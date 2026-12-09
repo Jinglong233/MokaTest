@@ -1,35 +1,34 @@
 <template>
-  <LoadError v-if="loadError" @retry="fetchMessages" />
+  <LoadError v-if="loadError" @retry="fetchMessages"/>
   <template v-else>
-    <a-list :bordered="false" :loading="loading">
-      <a-list-item
-          v-for="item in messageList"
-          :key="item.id"
-          class="message-item"
-          @click="goMessageCenter"
-      >
-        <a-list-item-meta
-            :title="item.title"
-            :description="item.content"
+    <n-spin :show="loading" style="width: 100%">
+      <n-list :bordered="false" hoverable>
+        <n-list-item
+            v-for="item in messageList"
+            :key="item.id"
+            class="message-item"
+            @click="goMessageCenter"
         >
-          <template #avatar>
-            <a-badge :dot="!item.isRead">
-              <a-avatar :style="{ backgroundColor: 'rgb(var(--arcoblue-6))' }">
-                <icon-notification/>
-              </a-avatar>
-            </a-badge>
+          <template #prefix>
+            <n-badge :dot="!item.isRead">
+              <n-avatar round :style="{ backgroundColor: 'rgb(var(--primary-6))' }">
+                <n-icon :component="NotificationsOutline"/>
+              </n-avatar>
+            </n-badge>
           </template>
-        </a-list-item-meta>
-        <template #actions>
-          <span class="message-time">{{ item.createTime }}</span>
+          <div class="message-title">{{ item.title }}</div>
+          <div class="message-desc">{{ item.content }}</div>
+          <template #suffix>
+            <span class="message-time">{{ item.createTime }}</span>
+          </template>
+        </n-list-item>
+        <template #empty>
+          <n-empty description="暂无消息"/>
         </template>
-      </a-list-item>
-      <template #empty>
-        <a-empty description="暂无消息"/>
-      </template>
-    </a-list>
+      </n-list>
+    </n-spin>
     <div class="footer-link">
-      <a-link @click="goMessageCenter">查看全部</a-link>
+      <n-button text type="primary" @click="goMessageCenter">查看全部</n-button>
     </div>
   </template>
 </template>
@@ -40,6 +39,7 @@ import {useRouter} from 'vue-router';
 import {queryMessageList} from '@/api/message';
 import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
+import {NotificationsOutline} from '@vicons/ionicons5';
 
 const router = useRouter();
 const {loading, loadError, track} = useLoadState();
@@ -66,13 +66,22 @@ onMounted(fetchMessages);
 .message-item {
   cursor: pointer;
   border-radius: 8px;
-  padding: 12px;
-  transition: background 0.2s;
 
   &:hover,
   &:focus-within {
     background: var(--color-fill-2);
   }
+}
+
+.message-title {
+  font-weight: 500;
+  color: var(--color-text-1);
+}
+
+.message-desc {
+  font-size: 12px;
+  color: var(--color-text-3);
+  margin-top: 2px;
 }
 
 .footer-link {

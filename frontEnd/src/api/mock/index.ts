@@ -5,6 +5,9 @@ import { loginLogMockRoutes } from './loginLog';
 import { userMockRoutes } from './user';
 import { teamMockRoutes } from './team';
 import { projectMockRoutes } from './project';
+import { rbacMockRoutes } from './rbac';
+import { operationLogMockRoutes } from './operationLog';
+import { messageMockRoutes } from './message';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -20,6 +23,9 @@ const routes: MockRoute[] = [
   ...userMockRoutes,
   ...teamMockRoutes,
   ...projectMockRoutes,
+  ...rbacMockRoutes,
+  ...operationLogMockRoutes,
+  ...messageMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {
@@ -49,13 +55,23 @@ export function setupMock(): void {
       console.warn(`[mock] 未命中 ${method.toUpperCase()} ${path}，放行真实请求`);
       return originalAdapter(config);
     }
+    const payload = route.response(config, path);
+    // handler 返回带数字 code 的普通对象视为完整业务信封（用于模拟失败分支），其余统一包 code 200
+    const isEnvelope =
+      payload instanceof Blob === false &&
+      payload != null &&
+      typeof payload === 'object' &&
+      !Array.isArray(payload) &&
+      typeof (payload as { code?: unknown }).code === 'number';
     const response: AxiosResponse = {
-      data: {
-        status: 200,
-        msg: 'ok (mock)',
-        code: 200,
-        data: route.response(config, path),
-      },
+      data: isEnvelope
+        ? payload
+        : {
+            status: 200,
+            msg: 'ok (mock)',
+            code: 200,
+            data: payload,
+          },
       status: 200,
       statusText: 'OK',
       headers: {},

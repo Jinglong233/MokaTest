@@ -1,31 +1,27 @@
 <template>
   <div class="setting-page">
-    <a-row class="user-panel-row">
-      <a-col :span="24">
-        <UserPanel/>
-      </a-col>
-    </a-row>
-    <a-row class="tabs-row">
-      <a-col :span="24">
-        <a-tabs class="setting-tabs" default-active-key="1" type="rounded">
-          <a-tab-pane key="1" title="基础信息">
-            <BasicInformation v-if="userInfo!=null" :user-info="userInfo" @refreshUserInfo="resetUserInfo"/>
-          </a-tab-pane>
-          <a-tab-pane key="2" title="安全设置">
-            <SecuritySettings/>
-          </a-tab-pane>
-          <a-tab-pane key="3" title="我的项目">
-            <MyProject/>
-          </a-tab-pane>
-          <a-tab-pane key="4" title="我的团队">
-            <MyTeam/>
-          </a-tab-pane>
-          <a-tab-pane key="5" title="最新消息">
-            <LatestNotification/>
-          </a-tab-pane>
-        </a-tabs>
-      </a-col>
-    </a-row>
+    <div class="user-panel-row">
+      <UserPanel/>
+    </div>
+    <div class="tabs-row">
+      <n-tabs default-value="1" class="setting-tabs">
+        <n-tab-pane name="1" tab="基础信息">
+          <BasicInformation v-if="userInfo!=null" :user-info="userInfo" @refreshUserInfo="resetUserInfo"/>
+        </n-tab-pane>
+        <n-tab-pane name="2" tab="安全设置">
+          <SecuritySettings/>
+        </n-tab-pane>
+        <n-tab-pane name="3" tab="我的项目">
+          <MyProject/>
+        </n-tab-pane>
+        <n-tab-pane name="4" tab="我的团队">
+          <MyTeam/>
+        </n-tab-pane>
+        <n-tab-pane name="5" tab="最新消息">
+          <LatestNotification/>
+        </n-tab-pane>
+      </n-tabs>
+    </div>
   </div>
 </template>
 
@@ -80,10 +76,6 @@ const resetUserInfo = async () => {
   overflow: hidden;
 }
 
-.tabs-row :deep(.arco-col) {
-  height: 100%;
-}
-
 .setting-tabs {
   height: 100%;
   display: flex;
@@ -93,7 +85,7 @@ const resetUserInfo = async () => {
   border-radius: 4px;
 }
 
-.setting-tabs :deep(.arco-tabs-content) {
+.setting-tabs :deep(.n-tabs-pane-wrapper) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;

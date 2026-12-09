@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig } from 'axios';
 import type { MockRoute } from './index';
+import { findRole } from './rbac';
 
 export interface MockTeam {
   id: number;
@@ -82,12 +83,7 @@ let members: Record<number, MockMember[]> = {
   ],
 };
 
-// 团队级可分配角色目录（用户管理页按 code 过滤 team 级）
-const TEAM_ROLES: Array<{ id: number; name: string; code: string; scopeType: string }> = [
-  { id: 2, name: '团队管理员', code: 'team_admin', scopeType: 'TEAM' },
-  { id: 3, name: '普通成员', code: 'team_member', scopeType: 'TEAM' },
-  { id: 4, name: '测试负责人', code: 'test_leader', scopeType: 'TEAM' },
-];
+// 团队级角色目录由 mock/rbac.ts 统一维护（成员改角色按 id 回查）
 
 export function teamMemberUserIds(teamId: number): number[] {
   return (members[teamId] || []).map((m) => m.userId);
@@ -122,22 +118,6 @@ function addMembersFromUserCatalog(teamId: number, userIds: number[]) {
     });
   });
 }
-
-// 宽权限集合，普通角色也能看到各管理入口（编码取自 src/constants/permissions.ts）
-const PERMISSION_CODES = [
-  'team:member:manage',
-  'team:role:manage',
-  'team:delete',
-  'project:view',
-  'project:create',
-  'project:update',
-  'project:delete',
-  'qa:requirement:view',
-  'qa:requirement:create',
-  'qa:requirement:update',
-  'qa:requirement:delete',
-  'qa:requirement:transition',
-];
 
 export const teamMockRoutes: MockRoute[] = [
   {
@@ -182,7 +162,7 @@ export const teamMockRoutes: MockRoute[] = [
       const data = JSON.parse(config.data || '{}');
       const list = members[Number(data.teamId)] || [];
       const target = list.find((m) => m.userId === Number(data.userId));
-      const role = TEAM_ROLES.find((r) => r.id === Number(data.roleId));
+      const role = findRole(Number(data.roleId));
       if (target && role) {
         target.roleId = role.id;
         target.roleCode = role.code;
@@ -224,15 +204,5 @@ export const teamMockRoutes: MockRoute[] = [
       addMembersFromUserCatalog(teamId, userIds);
       return true;
     },
-  },
-  {
-    method: 'get',
-    url: '/api/rbac/roles',
-    response: () => TEAM_ROLES,
-  },
-  {
-    method: 'get',
-    url: '/api/rbac/user/permissions',
-    response: () => PERMISSION_CODES,
   },
 ];

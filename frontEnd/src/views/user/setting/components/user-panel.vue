@@ -1,68 +1,36 @@
 <template>
-  <a-card :bordered="false">
-    <a-space :size="54">
-      <a-upload
+  <n-card :bordered="false">
+    <n-space :size="54">
+      <n-upload
           :custom-request="customRequest"
-          list-type="picture-card"
-          :file-list="fileList"
-          :show-upload-button="true"
           :show-file-list="false"
           accept="image/*"
-          @change="uploadChange"
       >
-        <template #upload-button>
-          <a-avatar :size="100" class="info-avatar">
-            <template #trigger-icon>
-              <icon-camera/>
-            </template>
-            <img v-if="fileList.length" :src="fileList[0].url"/>
-          </a-avatar>
-          <div class="avatar-upload-hint">图片不超过 1MB</div>
-        </template>
-      </a-upload>
-      <a-descriptions
-          :data="renderData"
-          :column="2"
-          align="right"
-          layout="inline-horizontal"
-          :label-style="{
-          width: '140px',
-          fontWeight: 'normal',
-          color: 'rgb(var(--gray-8))',
-        }"
-          :value-style="{
-          width: '200px',
-          paddingLeft: '8px',
-          textAlign: 'left',
-        }"
-      >
-        <template #label="{ label }">{{ label }} :</template>
-        <template #value="{ value }">
-          <span>{{ value || '-' }}</span>
-        </template>
-      </a-descriptions>
-    </a-space>
-  </a-card>
+        <div class="avatar-trigger">
+          <n-avatar :size="100" round class="info-avatar">
+            <img v-if="avatarUrl" :src="avatarUrl"/>
+            <span v-else>{{ (userStore.userInfo.username || 'U').slice(0, 1) }}</span>
+          </n-avatar>
+          <div class="avatar-upload-hint">点击上传，图片不超过 1MB</div>
+        </div>
+      </n-upload>
+      <n-descriptions :column="2" label-placement="left" class="panel-descriptions">
+        <n-descriptions-item v-for="item in renderData" :key="item.label" :label="`${item.label} :`">
+          {{ item.value || '-' }}
+        </n-descriptions-item>
+      </n-descriptions>
+    </n-space>
+  </n-card>
 </template>
 
 <script lang="ts" setup>
-import {computed, ref} from 'vue';
-import type {
-  FileItem,
-  RequestOption,
-} from '@arco-design/web-vue/es/upload/interfaces';
+import {computed} from 'vue';
 import {useUserStore} from '@/store';
-import {Message} from '@arco-design/web-vue';
+import {Message} from '@/ui/compat/message';
 import {uploadAvatar} from '@/api/MyApi/user';
 
 const userStore = useUserStore();
 
-
-const file = {
-  uid: '-2',
-  name: 'avatar.png',
-  url: userStore.userInfo.avatar,
-};
 const renderData = computed<any[]>(() => [
   {
     label: '用户名',
@@ -81,35 +49,22 @@ const renderData = computed<any[]>(() => [
     value: userStore.userInfo.phone,
   },
 ]);
-const fileList = ref<FileItem[]>([file]);
-const uploadChange = (fileItemList: FileItem[], fileItem: FileItem) => {
-  fileList.value = [fileItem];
-};
-const customRequest = (options: RequestOption) => {
-  const controller = new AbortController();
 
-  (async function requestWrap() {
-    const {
-      onProgress,
-      onError,
-      onSuccess,
-      fileItem,
-      name = 'file',
-    } = options;
-    onProgress(20);
-    const formData = new FormData();
-    formData.append(name as string, fileItem.file as Blob);
-    const onUploadProgress = (event: ProgressEvent) => {
-      let percent;
-      if (event.total > 0) {
-        percent = (event.loaded / event.total) * 100;
-      }
-      onProgress(parseInt(String(percent), 10), event);
-    };
+const avatarUrl = computed(() => userStore.userInfo.avatar);
 
+const customRequest = ({
+  file,
+  onError,
+  onSuccess,
+}: {
+  file: { file?: File } | File;
+  onError: (e: Error) => void;
+  onSuccess: (data?: unknown) => void;
+}) => {
+  const avatarFile = (file as { file?: File }).file ?? (file as File);
+  (async () => {
     try {
       // 头像文件大小校验：最大 1MB
-      const avatarFile = fileItem.file as File;
       if (avatarFile.size > 1 * 1024 * 1024) {
         Message.error('头像文件大小不能超过 1MB');
         onError(new Error('头像文件大小不能超过 1MB'));
@@ -122,46 +77,32 @@ const customRequest = (options: RequestOption) => {
         return;
       }
       const res = await uploadAvatar(avatarFile);
-      // 更新 store 中的头像
+      // 更新 store 中的头像（面板随 computed 自动刷新）
       userStore.setInfo({ avatar: res.data });
-      // 更新文件列表中的头像 URL
-      fileList.value = [{
-        uid: '-2',
-        name: 'avatar.png',
-        url: res.data,
-      }];
       Message.success('头像更新成功');
       onSuccess(res.data);
     } catch (error) {
       Message.error('头像上传失败');
-      onError(error);
+      onError(error as Error);
     }
   })();
-  return {
-    abort() {
-      controller.abort();
-    },
-  };
 };
 </script>
 
 <style scoped lang="less">
-.arco-card {
+:deep(.n-card-content) {
   padding: 14px 0 4px 4px;
-  border-radius: 4px;
 }
 
-:deep(.arco-avatar-trigger-icon-button) {
-  width: 32px;
-  height: 32px;
-  line-height: 32px;
-  background-color: #e8f3ff;
+.avatar-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
 
-  .arco-icon-camera {
-    margin-top: 8px;
-    color: rgb(var(--arcoblue-6));
-    font-size: 14px;
-  }
+.info-avatar {
+  background: var(--color-fill-2);
 }
 
 .avatar-upload-hint {
@@ -169,5 +110,17 @@ const customRequest = (options: RequestOption) => {
   font-size: 12px;
   color: rgb(var(--gray-6));
   margin-top: 8px;
+}
+
+.panel-descriptions {
+  :deep(.n-descriptions-table-header) {
+    width: 140px;
+    font-weight: normal;
+    color: rgb(var(--gray-8));
+  }
+
+  :deep(.n-descriptions-table-content) {
+    padding-left: 8px;
+  }
 }
 </style>

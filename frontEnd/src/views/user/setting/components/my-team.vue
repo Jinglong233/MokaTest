@@ -1,37 +1,34 @@
 <template>
-  <LoadError v-if="loadError" @retry="loadTeams" />
-  <a-list v-else :bordered="false" :loading="loading">
-    <a-list-item
-        v-for="team in teamList"
-        :key="team.id"
-        action-layout="horizontal"
-        class="team-item"
-        @click="enterTeam(team)"
-    >
-      <a-list-item-meta>
-        <template #avatar>
-          <a-avatar :style="{ backgroundColor: 'rgb(var(--arcoblue-6))' }">
+  <LoadError v-if="loadError" @retry="loadTeams"/>
+  <n-spin v-else :show="loading" style="width: 100%">
+    <n-list :bordered="false" hoverable clickable>
+      <n-list-item
+          v-for="team in teamList"
+          :key="team.id"
+          class="team-item"
+          @click="enterTeam(team)"
+      >
+        <template #prefix>
+          <n-avatar round :style="{ backgroundColor: 'rgb(var(--primary-6))' }">
             {{ (team.teamName || '').slice(0, 1) }}
-          </a-avatar>
+          </n-avatar>
         </template>
-        <template #title>
-          <a-space>
-            {{ team.teamName }}
-            <a-tag v-if="userStore.userInfo.id == team.createUserId" color="green">
-              拥有者
-            </a-tag>
-          </a-space>
+        <n-space :size="6" align="center">
+          {{ team.teamName }}
+          <n-tag v-if="userStore.userInfo.id == team.createUserId" type="success" size="small">
+            拥有者
+          </n-tag>
+        </n-space>
+        <div class="team-desc">共 {{ team.teamNumber }} 人</div>
+        <template #suffix>
+          <n-icon :component="ChevronForwardOutline"/>
         </template>
-        <template #description>共 {{ team.teamNumber }} 人</template>
-      </a-list-item-meta>
-      <template #actions>
-        <icon-right />
+      </n-list-item>
+      <template #empty>
+        <n-empty description="暂无团队"/>
       </template>
-    </a-list-item>
-    <template #empty>
-      <a-empty description="暂无团队"/>
-    </template>
-  </a-list>
+    </n-list>
+  </n-spin>
 </template>
 
 <script lang="ts" setup>
@@ -44,6 +41,7 @@ import useTeamStore from "@/store/modules/team";
 import useDataStore from "@/store/modules/nav";
 import useLoadState from "@/hooks/useLoadState";
 import LoadError from "@/components/load-error/index.vue";
+import {ChevronForwardOutline} from '@vicons/ionicons5';
 
 const router = useRouter();
 const teamList = ref<any[]>([]);
@@ -72,12 +70,16 @@ onMounted(loadTeams);
 .team-item {
   cursor: pointer;
   border-radius: 8px;
-  padding: 12px;
-  transition: background 0.2s;
 
   &:hover,
   &:focus-within {
     background: var(--color-fill-2);
   }
+}
+
+.team-desc {
+  font-size: 12px;
+  color: var(--color-text-3);
+  margin-top: 2px;
 }
 </style>

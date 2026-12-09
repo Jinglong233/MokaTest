@@ -93,6 +93,18 @@ export const userMockRoutes: MockRoute[] = [
     response: () => users,
   },
   {
+    method: 'post',
+    url: '/api/user/getUserListByPage',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      const kw = String(data.username || '').toLowerCase();
+      const list = kw
+        ? users.filter((u) => u.username.toLowerCase().includes(kw) || u.nickname.toLowerCase().includes(kw))
+        : users;
+      return { records: list, total: list.length };
+    },
+  },
+  {
     method: 'get',
     url: '/api/user/getInviteUserList',
     response: (config: AxiosRequestConfig) => {
@@ -136,6 +148,41 @@ export const userMockRoutes: MockRoute[] = [
       const params = config.params || {};
       const target = users.find((u) => u.id === Number(params.userId));
       if (target) target.status = Number(params.status);
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/user/updateUserInfo',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      const target = users.find((u) => u.id === Number(data.id));
+      if (target) {
+        if (data.nickname !== undefined) target.nickname = data.nickname;
+        if (data.email !== undefined) target.email = data.email;
+        if (data.phone !== undefined) target.phone = data.phone;
+      }
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/user/uploadAvatar',
+    response: () => {
+      // 内联 SVG 占位头像（免外部依赖）
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#18a058"/><text x="50" y="58" font-size="40" fill="#fff" text-anchor="middle">M</text></svg>`;
+      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/user/updatePwd',
+    response: (config: AxiosRequestConfig) => {
+      const params = config.params || {};
+      // oldPwd 传 wrong 可验证「原密码不正确」失败分支
+      if (String(params.oldPwd) === 'wrong') {
+        return { code: 500, msg: '原密码不正确', data: null };
+      }
       return true;
     },
   },
