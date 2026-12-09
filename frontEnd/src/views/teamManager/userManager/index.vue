@@ -2,693 +2,386 @@
   <div class="user-manager" :class="{ embedded: embeddedInWorkspace }">
     <!-- 顶部标题 -->
     <div class="page-header">
-      <a-space v-if="!embeddedInWorkspace">
+      <n-space v-if="!embeddedInWorkspace">
         <span class="page-title">{{ viewMode === 'all' ? '全部用户' : '团队用户管理' }}</span>
-      </a-space>
-      <a-space v-else></a-space>
-      <a-button
+      </n-space>
+      <n-space v-else></n-space>
+      <n-button
         v-permission="'team:member:manage'"
         v-if="viewMode === 'team' && !isPersonalTeam"
         type="primary"
-        shape="round"
+        round
         @click="openInviteModal"
       >
-        <template #icon><icon-plus /></template>
+        <template #icon>
+          <n-icon :component="AddOutline"/>
+        </template>
         邀请成员
-      </a-button>
+      </n-button>
     </div>
 
     <!-- 个人团队提示 -->
-    <a-alert
+    <n-alert
       v-if="viewMode === 'team' && isPersonalTeam"
       type="warning"
-      :show-icon="true"
       style="margin-bottom: 16px"
     >
       当前为个人团队（个人工作空间），不支持邀请其他成员。如需多人协作，请创建正式团队。
-    </a-alert>
+    </n-alert>
 
     <!-- 视图由角色决定：超管=全部用户(平台级)，团队管理员=团队成员；无需手动切换 -->
 
     <!-- 团队成员视图 -->
     <div v-if="viewMode === 'team'">
       <!-- 搜索栏 -->
-      <a-card class="search-card" :bordered="false">
-        <a-form :model="queryForm" layout="inline">
-          <a-form-item field="keyword" label="关键词">
-            <a-input
-              v-model="queryForm.keyword"
+      <n-card class="search-card">
+        <n-form :model="queryForm" inline label-placement="left">
+          <n-form-item label="关键词" path="keyword">
+            <n-input
+              v-model:value="queryForm.keyword"
               placeholder="用户名/昵称"
-              allow-clear
-              @press-enter="handleSearch"
+              clearable
+              @keydown.enter="handleSearch"
             />
-          </a-form-item>
-          <a-form-item field="roleId" label="角色">
-            <a-select
-              v-model="queryForm.roleId"
+          </n-form-item>
+          <n-form-item label="角色" path="roleId">
+            <n-select
+              v-model:value="queryForm.roleId"
+              :options="roleSelectOptions"
               placeholder="全部角色"
-              allow-clear
+              clearable
               style="width: 160px"
-              @change="handleSearch"
-            >
-              <a-option
-                v-for="role in roleList"
-                :key="role.id"
-                :value="role.id"
-                >{{ role.name }}</a-option
-              >
-            </a-select>
-          </a-form-item>
-          <a-form-item field="status" label="状态">
-            <a-select
-              v-model="queryForm.status"
+              @update:value="handleSearch"
+            />
+          </n-form-item>
+          <n-form-item label="状态" path="status">
+            <n-select
+              v-model:value="queryForm.status"
+              :options="statusOptions"
               placeholder="全部状态"
-              allow-clear
+              clearable
               style="width: 140px"
-              @change="handleSearch"
-            >
-              <a-option :value="1">正常</a-option>
-              <a-option :value="0">禁用</a-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-              <template #icon><icon-search /></template>
-              搜索
-            </a-button>
-            <a-button style="margin-left: 8px" @click="handleReset"
-              >重置</a-button
-            >
-          </a-form-item>
-        </a-form>
-      </a-card>
+              @update:value="handleSearch"
+            />
+          </n-form-item>
+          <n-form-item :show-label="false">
+            <n-space :size="8">
+              <n-button type="primary" @click="handleSearch">
+                <template #icon>
+                  <n-icon :component="SearchOutline"/>
+                </template>
+                搜索
+              </n-button>
+              <n-button @click="handleReset">重置</n-button>
+            </n-space>
+          </n-form-item>
+        </n-form>
+      </n-card>
 
       <!-- 成员表格 -->
-      <a-card class="table-card" :bordered="false">
-        <LoadError v-if="loadError" @retry="loadData" />
-        <a-table
+      <n-card class="table-card">
+        <LoadError v-if="loadError" @retry="loadData"/>
+        <n-data-table
           v-else
           :columns="columns"
           :data="filteredList"
           :loading="loading"
           :pagination="pagination"
-          @page-change="handlePageChange"
-        >
-          <template #role="{ record }">
-            <a-space>
-              <a-tag :color="record.roleCode === 'admin' || record.roleCode === 'team_admin' ? 'red' : 'blue'">
-                {{ record.roleName || '-' }}
-              </a-tag>
-              <a-tag v-if="record.superAdmin" size="small" color="red"
-                >超管</a-tag
-              >
-            </a-space>
-          </template>
-          <template #status="{ record }">
-            <a-tooltip
-              v-if="isSuperAdminMember(record)"
-              content="超级管理员不可被禁用"
-            >
-              <a-switch :model-value="record.status === 1" :disabled="true" />
-            </a-tooltip>
-            <a-tooltip
-              v-else-if="isSelf(record.userId)"
-              content="不能操作自己的状态"
-            >
-              <a-switch :model-value="record.status === 1" :disabled="true" />
-            </a-tooltip>
-            <a-tooltip
-              v-else-if="record.teamOwner"
-              content="团队管理员不可被禁用，请先在团队设置中变更团队管理员"
-            >
-              <a-switch :model-value="record.status === 1" :disabled="true" />
-            </a-tooltip>
-            <a-switch
-              v-else
-              :model-value="record.status === 1"
-              :disabled="!isAdmin"
-              @change="(val) => handleStatusChange(record, val as boolean)"
-            />
-          </template>
-          <template #joinTime="{ record }">
-            {{ formatDate(record.joinTime) }}
-          </template>
-          <template #optional="{ record }">
-            <a-space>
-              <a-button type="text" size="small" @click="viewUserInfo(record)">
-                <template #icon><icon-eye /></template>
-                查看
-              </a-button>
-              <template v-if="canManageMember">
-                <a-tooltip
-                  v-if="isSuperAdminMember(record)"
-                  content="超级管理员角色不可修改"
-                >
-                  <a-button type="text" size="small" :disabled="true">
-                    <template #icon><icon-user /></template>
-                    分配角色
-                  </a-button>
-                </a-tooltip>
-                <a-tooltip
-                  v-else-if="record.teamOwner"
-                  content="团队管理员的角色不可修改（其管理员身份来自团队设置）"
-                >
-                  <a-button type="text" size="small" :disabled="true">
-                    <template #icon><icon-user /></template>
-                    分配角色
-                  </a-button>
-                </a-tooltip>
-                <a-button
-                  v-else
-                  v-permission="'team:role:manage'"
-                  v-if="!isSelf(record.userId)"
-                  type="text"
-                  size="small"
-                  @click="openRoleModal(record)"
-                >
-                  <template #icon><icon-user /></template>
-                  分配角色
-                </a-button>
-                <a-tooltip
-                  v-if="isSuperAdminMember(record)"
-                  content="超级管理员不可被移除"
-                >
-                  <a-button
-                    type="text"
-                    status="danger"
-                    size="small"
-                    :disabled="true"
-                  >
-                    <template #icon><icon-delete /></template>
-                    移除
-                  </a-button>
-                </a-tooltip>
-                <a-tooltip
-                  v-else-if="record.teamOwner"
-                  content="团队管理员不可被移除，请先在团队设置中变更团队管理员"
-                >
-                  <a-button
-                    type="text"
-                    status="danger"
-                    size="small"
-                    :disabled="true"
-                  >
-                    <template #icon><icon-delete /></template>
-                    移除
-                  </a-button>
-                </a-tooltip>
-                <a-tooltip
-                  v-else-if="isSelf(record.userId)"
-                  content="不能移除自己"
-                >
-                  <a-button
-                    type="text"
-                    status="danger"
-                    size="small"
-                    :disabled="true"
-                  >
-                    <template #icon><icon-delete /></template>
-                    移除
-                  </a-button>
-                </a-tooltip>
-                <a-popconfirm
-                  v-else
-                  v-permission="'team:member:manage'"
-                  :content="`确定将成员「${record.nickname || record.username}」从团队移除吗？其在团队内各项目的角色将一并移除。`"
-                  type="warning"
-                  @ok="handleRemove(record)"
-                >
-                  <a-button type="text" status="danger" size="small">
-                    <template #icon><icon-delete /></template>
-                    移除
-                  </a-button>
-                </a-popconfirm>
-              </template>
-            </a-space>
-          </template>
-        </a-table>
-      </a-card>
+          @update:page="handlePageChange"
+        />
+      </n-card>
     </div>
 
     <!-- 全部用户视图（仅超管可见） -->
     <div v-if="viewMode === 'all' && isSuperAdmin">
-      <a-card class="table-card" :bordered="false">
-        <template #title>
-          <a-button type="primary" @click="openCreateUserModal">
-            <template #icon><icon-plus /></template>
+      <n-card class="table-card">
+        <template #header>
+          <n-button type="primary" @click="openCreateUserModal">
+            <template #icon>
+              <n-icon :component="AddOutline"/>
+            </template>
             新建用户
-          </a-button>
+          </n-button>
         </template>
-        <LoadError v-if="allUserLoadError" @retry="loadAllUsers" />
-        <a-table
+        <LoadError v-if="allUserLoadError" @retry="loadAllUsers"/>
+        <n-data-table
           v-if="!allUserLoadError"
           :columns="allUserColumns"
           :data="allUserList"
           :loading="allUserLoading"
           :pagination="allUserPagination"
-          @page-change="handleAllUserPageChange"
-        >
-          <template #role="{ record }">
-            <a-space wrap>
-              <a-tag v-if="record.role === 'super_admin'" color="red"
-                >超级管理员</a-tag
-              >
-              <a-button
-                v-if="record.teams && record.teams.length > 0"
-                type="text"
-                size="mini"
-                @click="openTeamRoleDrawer(record)"
-              >
-                {{ record.teams.length }} 个团队
-              </a-button>
-              <span
-                v-else-if="record.role !== 'super_admin'"
-                style="color: var(--color-text-3)"
-                >-</span
-              >
-            </a-space>
-          </template>
-          <template #status="{ record }">
-            <a-tag
-              v-if="record.status === '1' || record.status === 1"
-              color="green"
-              >正常</a-tag
-            >
-            <a-tag v-else color="red">禁用</a-tag>
-          </template>
-          <template #optional="{ record }">
-            <a-space>
-              <a-tooltip
-                v-if="record.role === 'super_admin'"
-                content="超级管理员密码不可被重置"
-              >
-                <a-button type="text" size="small" :disabled="true">
-                  <template #icon><icon-lock /></template>
-                  重置密码
-                </a-button>
-              </a-tooltip>
-              <a-button
-                v-else
-                type="text"
-                size="small"
-                @click="openResetPwdModal(record)"
-              >
-                <template #icon><icon-lock /></template>
-                重置密码
-              </a-button>
-              <a-tooltip
-                v-if="record.role === 'super_admin'"
-                content="超级管理员不可被禁用"
-              >
-                <a-button type="text" size="small" :disabled="true">
-                  <template #icon><icon-stop /></template>
-                  禁用
-                </a-button>
-              </a-tooltip>
-              <a-tooltip
-                v-else-if="String(record.id) === String(loginUserId)"
-                content="不能禁用/启用自己"
-              >
-                <a-button type="text" size="small" :disabled="true">
-                  <template #icon><icon-stop /></template>
-                  {{ record.status === 1 || record.status === '1' ? '禁用' : '启用' }}
-                </a-button>
-              </a-tooltip>
-              <a-popconfirm
-                v-else
-                :content="
-                  record.status === 1 || record.status === '1'
-                    ? '禁用后该用户将无法登录，现有会话立即失效，确定禁用吗？'
-                    : '确定启用该用户吗？'
-                "
-                :type="record.status === 1 || record.status === '1' ? 'warning' : 'info'"
-                @ok="handleToggleUserStatus(record)"
-              >
-                <a-button
-                  type="text"
-                  size="small"
-                  :status="record.status === 1 || record.status === '1' ? 'danger' : 'success'"
-                >
-                  <template #icon><icon-stop /></template>
-                  {{ record.status === 1 || record.status === '1' ? '禁用' : '启用' }}
-                </a-button>
-              </a-popconfirm>
-            </a-space>
-          </template>
-        </a-table>
-      </a-card>
+          @update:page="handleAllUserPageChange"
+        />
+      </n-card>
     </div>
 
     <!-- 用户团队角色抽屉（全部用户视图） -->
-    <a-drawer
-      :visible="teamRoleDrawerVisible"
-      :width="480"
-      :footer="false"
-      @cancel="closeTeamRoleDrawer"
-    >
-      <template #title>
-        <span v-if="selectedUserForTeams">
-          {{
-            selectedUserForTeams.nickname || selectedUserForTeams.username
-          }}
-          的团队角色
-        </span>
-      </template>
-      <a-descriptions
-        v-if="selectedUserForTeams"
-        :column="1"
-        style="margin-bottom: 16px"
-      >
-        <a-descriptions-item label="用户名">{{
-          selectedUserForTeams.username
-        }}</a-descriptions-item>
-        <a-descriptions-item label="昵称">{{
-          selectedUserForTeams.nickname || '-'
-        }}</a-descriptions-item>
-        <a-descriptions-item label="全局角色">
-          <a-tag v-if="selectedUserForTeams.role === 'super_admin'" color="red"
-            >超级管理员</a-tag
-          >
-          <a-tag v-else color="blue">普通用户</a-tag>
-        </a-descriptions-item>
-      </a-descriptions>
-      <a-table
-        v-if="selectedUserForTeams"
-        :columns="teamRoleColumns"
-        :data="selectedUserForTeams.teams || []"
-        :pagination="false"
-        size="small"
-      >
-        <template #roleName="{ record }">
-          <a-tag :color="getRoleTagColor(record.roleCode)">
-            {{ record.roleName || record.roleCode || '-' }}
-          </a-tag>
+    <n-drawer v-model:show="teamRoleDrawerVisible" :width="480">
+      <n-drawer-content closable>
+        <template #header>
+          <span v-if="selectedUserForTeams">
+            {{ selectedUserForTeams.nickname || selectedUserForTeams.username }}
+            的团队角色
+          </span>
         </template>
-        <template #status="{ record }">
-          <a-tag v-if="record.status === 1" color="green">正常</a-tag>
-          <a-tag v-else color="red">禁用</a-tag>
-        </template>
-      </a-table>
-    </a-drawer>
+        <n-descriptions
+          v-if="selectedUserForTeams"
+          :column="1"
+          label-placement="left"
+          style="margin-bottom: 16px"
+        >
+          <n-descriptions-item label="用户名">{{
+            selectedUserForTeams.username
+          }}</n-descriptions-item>
+          <n-descriptions-item label="昵称">{{
+            selectedUserForTeams.nickname || '-'
+          }}</n-descriptions-item>
+          <n-descriptions-item label="全局角色">
+            <n-tag v-if="selectedUserForTeams.role === 'super_admin'" type="error" size="small">
+              超级管理员
+            </n-tag>
+            <n-tag v-else type="info" size="small">普通用户</n-tag>
+          </n-descriptions-item>
+        </n-descriptions>
+        <n-data-table
+          v-if="selectedUserForTeams"
+          :columns="teamRoleColumns"
+          :data="selectedUserForTeams.teams || []"
+          :pagination="false"
+          size="small"
+        />
+      </n-drawer-content>
+    </n-drawer>
 
     <!-- 查看详情弹窗 -->
-    <a-modal
-      :visible="currentShowUser != null"
-      :footer="false"
-      @cancel="currentShowUser = null"
-    >
-      <template #title>用户详情</template>
-      <a-descriptions
-        v-if="currentShowUser"
-        style="margin-top: 20px"
-        :column="1"
-      >
-        <a-descriptions-item label="用户名">{{
-          currentShowUser.username
-        }}</a-descriptions-item>
-        <a-descriptions-item label="昵称">{{
-          currentShowUser.nickname
-        }}</a-descriptions-item>
-        <a-descriptions-item label="角色">
-          <a-tag :color="currentShowUser.roleCode === 'admin' ? 'red' : 'blue'">
+    <n-modal v-model:show="showDetailModal" preset="card" title="用户详情" style="width: 520px">
+      <n-descriptions v-if="currentShowUser" :column="1" label-placement="left">
+        <n-descriptions-item label="用户名">{{ currentShowUser.username }}</n-descriptions-item>
+        <n-descriptions-item label="昵称">{{ currentShowUser.nickname }}</n-descriptions-item>
+        <n-descriptions-item label="角色">
+          <n-tag :type="currentShowUser.roleCode === 'admin' ? 'error' : 'info'" size="small">
             {{ currentShowUser.roleName || '-' }}
-          </a-tag>
-        </a-descriptions-item>
-        <a-descriptions-item label="状态">
-          <a-tag v-if="currentShowUser.status === 1" color="green">正常</a-tag>
-          <a-tag v-else color="red">禁用</a-tag>
-        </a-descriptions-item>
-        <a-descriptions-item label="手机">{{
-          currentShowUser.phone
-        }}</a-descriptions-item>
-        <a-descriptions-item label="邮箱">{{
-          currentShowUser.email
-        }}</a-descriptions-item>
-        <a-descriptions-item label="加入时间">{{
-          formatDate(currentShowUser.joinTime)
-        }}</a-descriptions-item>
-      </a-descriptions>
-    </a-modal>
+          </n-tag>
+        </n-descriptions-item>
+        <n-descriptions-item label="状态">
+          <n-tag v-if="currentShowUser.status === 1" type="success" size="small">正常</n-tag>
+          <n-tag v-else type="error" size="small">禁用</n-tag>
+        </n-descriptions-item>
+        <n-descriptions-item label="手机">{{ currentShowUser.phone || '-' }}</n-descriptions-item>
+        <n-descriptions-item label="邮箱">{{ currentShowUser.email || '-' }}</n-descriptions-item>
+        <n-descriptions-item label="加入时间">{{ formatDate(currentShowUser.joinTime) }}</n-descriptions-item>
+      </n-descriptions>
+    </n-modal>
 
     <!-- 分配角色弹窗 -->
-    <a-modal
-      v-model:visible="roleModalVisible"
+    <n-modal
+      v-model:show="roleModalVisible"
+      preset="dialog"
       title="分配角色"
-      @before-ok="handleRoleSubmit"
+      positive-text="确定"
+      negative-text="取消"
+      @positive-click="handleRoleSubmit"
     >
-      <a-form :model="roleForm">
-        <a-form-item label="用户名">
+      <n-form :model="roleForm" label-placement="left">
+        <n-form-item label="用户名">
           <span>{{ roleForm.username }}</span>
-        </a-form-item>
-        <a-form-item
+        </n-form-item>
+        <n-form-item
           label="角色"
-          field="roleId"
-          :rules="[{ required: true, message: '请选择角色' }]"
+          path="roleId"
+          :rule="[{ required: true, message: '请选择角色', trigger: ['change', 'blur'] }]"
         >
-          <a-select
-            v-model="roleForm.roleId"
+          <n-select
+            v-model:value="roleForm.roleId"
+            :options="roleSelectOptions"
             placeholder="请选择角色"
-            style="width: 100%"
-          >
-            <a-option
-              v-for="role in roleList"
-              :key="role.id"
-              :value="role.id"
-              >{{ role.name }}</a-option
-            >
-          </a-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          />
+        </n-form-item>
+      </n-form>
+    </n-modal>
 
     <!-- 邀请成员弹窗 -->
-    <a-modal
-      v-model:visible="inviteModalVisible"
-      title="邀请成员"
-      :footer="false"
-      :width="700"
-    >
-      <p style="color: #86909c; margin-bottom: 16px"
-        >选择用户加入当前团队（作为团队成员），可同时指定加入的项目和项目角色</p
-      >
-      <a-form-item label="选择用户" required>
-        <a-select
-          v-model="selectedUserIds"
+    <n-modal v-model:show="inviteModalVisible" preset="card" title="邀请成员" style="width: 700px">
+      <p class="invite-hint">选择用户加入当前团队（作为团队成员），可同时指定加入的项目和项目角色</p>
+      <n-form-item label="选择用户" required>
+        <n-select
+          v-model:value="selectedUserIds"
           multiple
-          allow-search
-          allow-clear
+          filterable
+          clearable
           :loading="userLoading"
           :max-tag-count="5"
+          :options="inviteUserOptions"
           placeholder="请选择要邀请的用户（可多选）"
         >
-          <a-option
-            v-for="u in userOptions"
-            :key="u.id"
-            :value="String(u.id)"
-            :label="`${u.nickname || u.username}（${u.username}）`"
-          />
           <template #header>
             <div style="padding: 6px 12px">
-              <a-checkbox
-                :model-value="isAllUsersSelected"
+              <n-checkbox
+                :checked="isAllUsersSelected"
                 :indeterminate="isUserSelectionPartial"
-                @change="toggleSelectAllUsers"
-                >全选（{{ selectedUserIds.length }}/{{ userOptions.length }}）</a-checkbox
-              >
+                @update:checked="toggleSelectAllUsers"
+              >全选（{{ selectedUserIds.length }}/{{ userOptions.length }}）</n-checkbox>
             </div>
           </template>
-        </a-select>
-      </a-form-item>
-      <a-divider style="margin: 16px 0" />
-      <a-form :model="inviteForm" layout="vertical">
-        <a-form-item>
-          <a-checkbox v-model="inviteForm.assignProjectRole">同时加入项目并分配项目角色（可选）</a-checkbox>
-        </a-form-item>
+        </n-select>
+      </n-form-item>
+      <n-divider style="margin: 16px 0"/>
+      <n-form :model="inviteForm" label-placement="top">
+        <n-form-item :show-label="false">
+          <n-checkbox v-model:checked="inviteForm.assignProjectRole">
+            同时加入项目并分配项目角色（可选）
+          </n-checkbox>
+        </n-form-item>
         <template v-if="inviteForm.assignProjectRole">
-          <a-form-item label="选择项目" field="projectId" :rules="[{ required: true, message: '请选择项目' }]">
-            <a-select
-              v-model="inviteForm.projectId"
+          <n-form-item
+            label="选择项目"
+            path="projectId"
+            :rule="[{ required: true, message: '请选择项目', trigger: ['change', 'blur'] }]"
+          >
+            <n-select
+              v-model:value="inviteForm.projectId"
+              :options="projectSelectOptions"
               placeholder="请选择项目（仅当前团队）"
-              @change="(v) => onInviteProjectChange(v as number)"
-            >
-              <a-option
-                v-for="project in projectList"
-                :key="project.id"
-                :value="project.id"
-                >{{ project.projectName }}</a-option
-              >
-            </a-select>
-          </a-form-item>
-          <a-form-item label="选择角色" field="projectRoleId">
-            <a-select
-              v-model="inviteForm.projectRoleId"
+              @update:value="onInviteProjectChange"
+            />
+          </n-form-item>
+          <n-form-item label="选择角色" path="projectRoleId">
+            <n-select
+              v-model:value="inviteForm.projectRoleId"
+              :options="projectRoleSelectOptions"
               placeholder="不选默认为「项目成员」"
               :disabled="!inviteForm.projectId"
-              allow-clear
-            >
-              <a-option
-                :value="PROJECT_ADMIN_OPTION_VALUE"
-                :disabled="selectedUserIds.length > 1"
-              >
-                <span style="color: #f53f3f">项目管理员</span>
-                <span style="color: #86909c; font-size: 12px">（将替换现任项目管理员，多选时不可选）</span>
-              </a-option>
-              <a-option
-                v-for="role in projectRoleList"
-                :key="role.id"
-                :value="role.id"
-                >{{ role.name }}</a-option
-              >
-            </a-select>
-          </a-form-item>
+              clearable
+            />
+          </n-form-item>
         </template>
-      </a-form>
-      <div style="margin-top: 16px; text-align: right">
-        <a-button @click="inviteModalVisible = false">取消</a-button>
-        <a-button
+      </n-form>
+      <template #footer>
+        <n-button @click="inviteModalVisible = false">取消</n-button>
+        <n-button
           type="primary"
           style="margin-left: 8px"
           :loading="inviteLoading"
           @click="handleInvite"
         >
           确认邀请
-        </a-button>
-      </div>
-    </a-modal>
+        </n-button>
+      </template>
+    </n-modal>
 
     <!-- 新建用户弹窗（仅超管） -->
-    <a-modal
-      v-model:visible="createUserModalVisible"
-      title="新建用户"
-      :width="520"
-      :footer="false"
-      @cancel="createUserResult = null"
-    >
-      <!-- 表单模式 -->
+    <n-modal v-model:show="createUserModalVisible" preset="card" title="新建用户" style="width: 520px">
       <template v-if="!createUserResult">
-        <a-form :model="createUserForm" layout="vertical">
-          <a-form-item
-            field="username"
-            label="用户名"
-            :rules="[
-              { required: true, message: '请输入用户名' },
-              { minLength: 5, message: '用户名至少5个字符' },
-              { maxLength: 20, message: '用户名最多20个字符' },
-              {
-                match: /^[a-zA-Z0-9_]+$/,
-                message: '用户名只能包含字母、数字和下划线',
-              },
-            ]"
-          >
-            <a-input
-              v-model="createUserForm.username"
+        <n-form :model="createUserForm" label-placement="top">
+          <n-form-item label="用户名" path="username" :rule="usernameRules">
+            <n-input
+              v-model:value="createUserForm.username"
               placeholder="5-20位，字母、数字、下划线"
             />
-          </a-form-item>
-          <a-form-item field="nickname" label="昵称">
-            <a-input v-model="createUserForm.nickname" placeholder="选填" />
-          </a-form-item>
-          <a-form-item field="email" label="邮箱">
-            <a-input v-model="createUserForm.email" placeholder="选填" />
-          </a-form-item>
-          <a-form-item field="phone" label="手机号">
-            <a-input v-model="createUserForm.phone" placeholder="选填" />
-          </a-form-item>
-        </a-form>
-        <div style="text-align: right; margin-top: 16px">
-          <a-button @click="createUserModalVisible = false">取消</a-button>
-          <a-button
+          </n-form-item>
+          <n-form-item label="昵称" path="nickname">
+            <n-input v-model:value="createUserForm.nickname" placeholder="选填"/>
+          </n-form-item>
+          <n-form-item label="邮箱" path="email">
+            <n-input v-model:value="createUserForm.email" placeholder="选填"/>
+          </n-form-item>
+          <n-form-item label="手机号" path="phone">
+            <n-input v-model:value="createUserForm.phone" placeholder="选填"/>
+          </n-form-item>
+        </n-form>
+      </template>
+      <template v-else>
+        <n-result status="success" title="创建成功"/>
+        <div class="pwd-result">
+          <p>用户名：<strong>{{ createUserResult.username }}</strong></p>
+          <p>
+            初始密码：
+            <n-text code>{{ createUserResult.password }}</n-text>
+            <n-button quaternary size="tiny" @click="copyText(createUserResult.password)">
+              <template #icon>
+                <n-icon :component="CopyOutline"/>
+              </template>
+            </n-button>
+          </p>
+          <p class="pwd-hint">请提醒用户首次登录后修改密码</p>
+        </div>
+      </template>
+      <template #footer>
+        <template v-if="!createUserResult">
+          <n-button @click="createUserModalVisible = false">取消</n-button>
+          <n-button
             type="primary"
             style="margin-left: 8px"
             :loading="createUserLoading"
             @click="handleCreateUser"
           >
             确认创建
-          </a-button>
-        </div>
+          </n-button>
+        </template>
+        <n-button v-else type="primary" @click="createUserModalVisible = false">关闭</n-button>
       </template>
-      <!-- 成功结果 -->
-      <template v-else>
-        <a-result status="success">
-          <template #subtitle>
-            <p>用户名：<strong>{{ createUserResult.username }}</strong></p>
-            <p style="margin-top: 8px">
-              初始密码：<a-typography-text copyable code>{{
-                createUserResult.password
-              }}</a-typography-text>
-            </p>
-            <p style="margin-top: 8px; color: var(--color-text-3); font-size: 12px">
-              请提醒用户首次登录后修改密码
-            </p>
-          </template>
-        </a-result>
-        <div style="text-align: right; margin-top: 16px">
-          <a-button type="primary" @click="createUserModalVisible = false"
-            >关闭</a-button
-          >
-        </div>
-      </template>
-    </a-modal>
+    </n-modal>
 
     <!-- 重置密码弹窗（仅超管） -->
-    <a-modal
-      v-model:visible="resetPwdModalVisible"
-      title="重置密码"
-      :width="440"
-      :footer="false"
-      @cancel="resetPwdResult = null"
-    >
-      <!-- 确认模式 -->
+    <n-modal v-model:show="resetPwdModalVisible" preset="card" title="重置密码" style="width: 440px">
       <template v-if="!resetPwdResult">
         <p>
-          确认重置用户 <strong>{{ resetPwdTarget?.username || '-' }}</strong
-          > 的密码？
+          确认重置用户 <strong>{{ resetPwdTarget?.username || '-' }}</strong> 的密码？
         </p>
-        <p style="color: var(--color-text-3); margin-top: 8px">
-          系统将生成新的随机密码，重置后原密码将失效
-        </p>
-        <div style="text-align: right; margin-top: 16px">
-          <a-button @click="resetPwdModalVisible = false">取消</a-button>
-          <a-button
-            type="primary"
-            status="warning"
+        <p class="pwd-hint">系统将生成新的随机密码，重置后原密码将失效</p>
+      </template>
+      <template v-else>
+        <n-result status="success" title="重置成功"/>
+        <div class="pwd-result">
+          <p>用户名：<strong>{{ resetPwdResult.username }}</strong></p>
+          <p>
+            新密码：
+            <n-text code>{{ resetPwdResult.password }}</n-text>
+            <n-button quaternary size="tiny" @click="copyText(resetPwdResult!.password)">
+              <template #icon>
+                <n-icon :component="CopyOutline"/>
+              </template>
+            </n-button>
+          </p>
+          <p class="pwd-hint">请提醒用户使用新密码登录</p>
+        </div>
+      </template>
+      <template #footer>
+        <template v-if="!resetPwdResult">
+          <n-button @click="resetPwdModalVisible = false">取消</n-button>
+          <n-button
+            type="warning"
             style="margin-left: 8px"
             :loading="resetPwdLoading"
             @click="handleResetPwd"
           >
             确认重置
-          </a-button>
-        </div>
+          </n-button>
+        </template>
+        <n-button v-else type="primary" @click="resetPwdModalVisible = false">关闭</n-button>
       </template>
-      <!-- 成功结果 -->
-      <template v-else>
-        <a-result status="success">
-          <template #subtitle>
-            <p>用户名：<strong>{{ resetPwdResult.username }}</strong></p>
-            <p style="margin-top: 8px">
-              新密码：<a-typography-text copyable code>{{
-                resetPwdResult.password
-              }}</a-typography-text>
-            </p>
-            <p style="margin-top: 8px; color: var(--color-text-3); font-size: 12px">
-              请提醒用户使用新密码登录
-            </p>
-          </template>
-        </a-result>
-        <div style="text-align: right; margin-top: 16px">
-          <a-button type="primary" @click="resetPwdModalVisible = false"
-            >关闭</a-button
-          >
-        </div>
-      </template>
-    </a-modal>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, reactive, ref, watch } from 'vue';
-  import { Message, Modal } from '@arco-design/web-vue';
+  import { computed, h, onMounted, reactive, ref, resolveDirective, watch, withDirectives } from 'vue';
+  import type { Component, VNodeChild } from 'vue';
+  import { NButton, NIcon, NPopconfirm, NSpace, NSwitch, NTag, NTooltip } from 'naive-ui';
+  import type { DataTableColumns } from 'naive-ui';
+  import {
+    AddOutline,
+    CopyOutline,
+    EyeOutline,
+    LockClosedOutline,
+    PersonOutline,
+    SearchOutline,
+    StopOutline,
+    TrashOutline,
+  } from '@vicons/ionicons5';
   import dayjs from 'dayjs';
+  import { Message } from '@/ui/compat/message';
+  import { Modal } from '@/ui/compat/modal';
   import useTeamStore from '@/store/modules/team';
   import { useUserStore } from '@/store';
   import { usePermissionStore } from '@/store/modules/permission';
@@ -718,6 +411,8 @@
     adminResetPwd,
     updateUserStatus,
   } from '@/api/MyApi/user';
+
+  const vPermission = resolveDirective('permission');
 
   const teamStore = useTeamStore();
   const userStore = useUserStore();
@@ -821,8 +516,16 @@
     status: undefined as number | undefined,
   });
 
+  const statusOptions = [
+    { label: '正常', value: 1 },
+    { label: '禁用', value: 0 },
+  ];
+  const roleSelectOptions = computed(() =>
+    roleList.value.map((r) => ({ label: r.name, value: r.id as number }))
+  );
+
   const handleSearch = () => {
-    pagination.current = 1;
+    pagination.page = 1;
   };
 
   const handleReset = () => {
@@ -855,15 +558,12 @@
   });
 
   const pagination = reactive({
-    current: 1,
+    page: 1,
     pageSize: 10,
-    total: 0,
-    showTotal: true,
-    showJumper: true,
   });
 
   const handlePageChange = (page: number) => {
-    pagination.current = page;
+    pagination.page = page;
   };
 
   // ========== 全部用户（仅超管） ==========
@@ -874,22 +574,118 @@
   } = useLoadState();
   const allUserList = ref<UserVO[]>([]);
   const allUserPagination = reactive({
-    current: 1,
+    page: 1,
     pageSize: 10,
-    total: 0,
-    showTotal: true,
-    showJumper: true,
   });
 
-  const allUserColumns = [
-    { title: '用户名', dataIndex: 'username' },
-    { title: '昵称', dataIndex: 'nickname' },
-    { title: '邮箱', dataIndex: 'email' },
-    { title: '手机', dataIndex: 'phone' },
-    { title: '角色', slotName: 'role' },
-    { title: '状态', slotName: 'status' },
-    { title: '操作', slotName: 'optional', width: 140 },
+  const allUserColumns: DataTableColumns<UserVO> = [
+    { title: '用户名', key: 'username' },
+    { title: '昵称', key: 'nickname' },
+    { title: '邮箱', key: 'email' },
+    { title: '手机', key: 'phone' },
+    {
+      title: '角色',
+      key: 'role',
+      render(row) {
+        const children: VNodeChild[] = [];
+        if (row.role === 'super_admin') {
+          children.push(h(NTag, { type: 'error', size: 'small' }, { default: () => '超级管理员' }));
+        }
+        if (row.teams && row.teams.length > 0) {
+          children.push(
+            h(
+              NButton,
+              { size: 'tiny', quaternary: true, type: 'primary', onClick: () => openTeamRoleDrawer(row) },
+              { default: () => `${row.teams!.length} 个团队` }
+            )
+          );
+        } else if (row.role !== 'super_admin') {
+          children.push(h('span', { style: 'color: var(--color-text-3)' }, '-'));
+        }
+        return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+      },
+    },
+    {
+      title: '状态',
+      key: 'status',
+      render(row) {
+        const ok = Number(row.status) === 1;
+        return h(
+          NTag,
+          { type: ok ? 'success' : 'error', size: 'small' },
+          { default: () => (ok ? '正常' : '禁用') }
+        );
+      },
+    },
+    {
+      title: '操作',
+      key: 'operations',
+      width: 220,
+      render(row) {
+        return renderAllUserActions(row);
+      },
+    },
   ];
+
+  // 禁用态操作按钮（带悬浮原因说明）
+  const disabledActionBtn = (icon: Component, text: string, tip: string) =>
+    h(
+      NTooltip,
+      null,
+      {
+        trigger: () =>
+          h(
+            NButton,
+            { size: 'small', quaternary: true, disabled: true },
+            { icon: () => h(NIcon, { component: icon }), default: () => text }
+          ),
+        default: () => tip,
+      }
+    );
+
+  const renderAllUserActions = (row: UserVO): VNodeChild => {
+    const children: VNodeChild[] = [];
+    if (row.role === 'super_admin') {
+      children.push(disabledActionBtn(LockClosedOutline, '重置密码', '超级管理员密码不可被重置'));
+    } else {
+      children.push(
+        h(
+          NButton,
+          { size: 'small', quaternary: true, onClick: () => openResetPwdModal(row) },
+          { icon: () => h(NIcon, { component: LockClosedOutline }), default: () => '重置密码' }
+        )
+      );
+    }
+    const enabled = Number(row.status) === 1;
+    if (row.role === 'super_admin') {
+      children.push(disabledActionBtn(StopOutline, '禁用', '超级管理员不可被禁用'));
+    } else if (String(row.id) === String(loginUserId.value)) {
+      children.push(disabledActionBtn(StopOutline, enabled ? '禁用' : '启用', '不能禁用/启用自己'));
+    } else {
+      children.push(
+        h(
+          NPopconfirm,
+          { onPositiveClick: () => handleToggleUserStatus(row) },
+          {
+            trigger: () =>
+              h(
+                NButton,
+                { size: 'small', quaternary: true, type: enabled ? 'error' : 'success' },
+                {
+                  icon: () => h(NIcon, { component: StopOutline }),
+                  default: () => (enabled ? '禁用' : '启用'),
+                }
+              ),
+            default: () =>
+              enabled
+                ? '禁用后该用户将无法登录，现有会话立即失效，确定禁用吗？'
+                : '确定启用该用户吗？',
+          }
+        )
+      );
+    }
+    return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+  };
 
   // 用户团队角色抽屉
   const teamRoleDrawerVisible = ref(false);
@@ -900,37 +696,53 @@
     teamRoleDrawerVisible.value = true;
   };
 
-  const closeTeamRoleDrawer = () => {
-    teamRoleDrawerVisible.value = false;
-    selectedUserForTeams.value = null;
-  };
-
-  const teamRoleColumns = [
-    { title: '团队名称', dataIndex: 'teamName' },
-    { title: '角色', slotName: 'roleName' },
-    { title: '状态', slotName: 'status', width: 80 },
+  const teamRoleColumns: DataTableColumns<UserTeamVO> = [
+    { title: '团队名称', key: 'teamName' },
+    {
+      title: '角色',
+      key: 'roleName',
+      render(row) {
+        return h(
+          NTag,
+          { type: getRoleTagType(row.roleCode), size: 'small' },
+          { default: () => row.roleName || row.roleCode || '-' }
+        );
+      },
+    },
+    {
+      title: '状态',
+      key: 'status',
+      width: 80,
+      render(row) {
+        return h(
+          NTag,
+          { type: row.status === 1 ? 'success' : 'error', size: 'small' },
+          { default: () => (row.status === 1 ? '正常' : '禁用') }
+        );
+      },
+    },
   ];
 
-  const getRoleTagColor = (roleCode?: string) => {
+  // 角色标签（naive 原生 type）
+  const getRoleTagType = (roleCode?: string) => {
     switch (roleCode) {
       case 'admin':
       case 'team_admin':
-        return 'red';
+        return 'error';
       case 'test_leader':
-        return 'orange';
+        return 'warning';
       case 'tester':
-        return 'blue';
+        return 'info';
       case 'developer':
-        return 'cyan';
       case 'readonly':
-        return 'gray';
+        return 'default';
       default:
-        return 'arcoblue';
+        return 'info';
     }
   };
 
   const handleAllUserPageChange = (page: number) => {
-    allUserPagination.current = page;
+    allUserPagination.page = page;
   };
 
   const loadAllUsers = async () => {
@@ -938,10 +750,8 @@
     const res: any = await trackAllUsers(getUserList());
     if (res?.code === 200 && res.data) {
       allUserList.value = res.data;
-      allUserPagination.total = res.data.length;
     } else {
       allUserList.value = [];
-      allUserPagination.total = 0;
       if (res) allUserLoadError.value = true;
     }
   };
@@ -956,13 +766,136 @@
     }
   );
 
-  const columns = [
-    { title: '用户名', dataIndex: 'username' },
-    { title: '昵称', dataIndex: 'nickname' },
-    { title: '角色', slotName: 'role' },
-    { title: '状态', slotName: 'status' },
-    { title: '加入时间', slotName: 'joinTime' },
-    { title: '操作', slotName: 'optional', width: 240 },
+  // 成员表格渲染：状态列（超管/本人/团队管理员禁用，带悬浮说明）
+  const renderStatusSwitch = (row: TeamMemberVO): VNodeChild => {
+    const sw = (disabled: boolean) =>
+      h(NSwitch, {
+        size: 'small',
+        value: row.status === 1,
+        disabled,
+        'onUpdate:value': (val: boolean) => handleStatusChange(row, val),
+      });
+    if (isSuperAdminMember(row)) {
+      return h(NTooltip, null, { trigger: () => sw(true), default: () => '超级管理员不可被禁用' });
+    }
+    if (isSelf(row.userId)) {
+      return h(NTooltip, null, { trigger: () => sw(true), default: () => '不能操作自己的状态' });
+    }
+    if (row.teamOwner) {
+      return h(NTooltip, null, {
+        trigger: () => sw(true),
+        default: () => '团队管理员不可被禁用，请先在团队设置中变更团队管理员',
+      });
+    }
+    return sw(!isAdmin.value);
+  };
+
+  // 成员表格渲染：操作列
+  const renderMemberActions = (row: TeamMemberVO): VNodeChild => {
+    const children: VNodeChild[] = [
+      h(
+        NButton,
+        { size: 'small', quaternary: true, onClick: () => viewUserInfo(row) },
+        { icon: () => h(NIcon, { component: EyeOutline }), default: () => '查看' }
+      ),
+    ];
+    if (canManageMember.value) {
+      if (isSuperAdminMember(row)) {
+        children.push(disabledActionBtn(PersonOutline, '分配角色', '超级管理员角色不可修改'));
+      } else if (row.teamOwner) {
+        children.push(
+          disabledActionBtn(PersonOutline, '分配角色', '团队管理员的角色不可修改（其管理员身份来自团队设置）')
+        );
+      } else if (!isSelf(row.userId)) {
+        children.push(
+          withDirectives(
+            h(
+              NButton,
+              { size: 'small', quaternary: true, onClick: () => openRoleModal(row) },
+              { icon: () => h(NIcon, { component: PersonOutline }), default: () => '分配角色' }
+            ),
+            [[vPermission, 'team:role:manage']]
+          )
+        );
+      }
+
+      if (isSuperAdminMember(row)) {
+        children.push(disabledActionBtn(TrashOutline, '移除', '超级管理员不可被移除'));
+      } else if (row.teamOwner) {
+        children.push(
+          disabledActionBtn(TrashOutline, '移除', '团队管理员不可被移除，请先在团队设置中变更团队管理员')
+        );
+      } else if (isSelf(row.userId)) {
+        children.push(disabledActionBtn(TrashOutline, '移除', '不能移除自己'));
+      } else {
+        children.push(
+          h(
+            NPopconfirm,
+            { onPositiveClick: () => handleRemove(row) },
+            {
+              trigger: () =>
+                withDirectives(
+                  h(
+                    NButton,
+                    { size: 'small', quaternary: true, type: 'error' },
+                    { icon: () => h(NIcon, { component: TrashOutline }), default: () => '移除' }
+                  ),
+                  [[vPermission, 'team:member:manage']]
+                ),
+              default: () =>
+                `确定将成员「${row.nickname || row.username}」从团队移除吗？其在团队内各项目的角色将一并移除。`,
+            }
+          )
+        );
+      }
+    }
+    return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+  };
+
+  const columns: DataTableColumns<TeamMemberVO> = [
+    { title: '用户名', key: 'username' },
+    { title: '昵称', key: 'nickname' },
+    {
+      title: '角色',
+      key: 'role',
+      render(row) {
+        const isAdminRole = row.roleCode === 'admin' || row.roleCode === 'team_admin';
+        const children: VNodeChild[] = [
+          h(
+            NTag,
+            { type: isAdminRole ? 'error' : 'info', size: 'small' },
+            { default: () => row.roleName || '-' }
+          ),
+        ];
+        if (row.superAdmin) {
+          children.push(h(NTag, { type: 'error', size: 'small' }, { default: () => '超管' }));
+        }
+        return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+      },
+    },
+    {
+      title: '状态',
+      key: 'status',
+      width: 100,
+      render(row) {
+        return renderStatusSwitch(row);
+      },
+    },
+    {
+      title: '加入时间',
+      key: 'joinTime',
+      render(row) {
+        return formatDate(row.joinTime);
+      },
+    },
+    {
+      title: '操作',
+      key: 'operations',
+      width: 260,
+      render(row) {
+        return renderMemberActions(row);
+      },
+    },
   ];
 
   // ========== 加载数据 ==========
@@ -996,16 +929,20 @@
     const res: any = await track(getTeamMembers(teamStore.teamId));
     if (res?.code === 200 && res.data) {
       memberList.value = res.data;
-      pagination.total = res.data.length;
     } else {
       memberList.value = [];
-      pagination.total = 0;
       if (res) loadError.value = true;
     }
   };
 
   // ========== 查看详情 ==========
   const currentShowUser = ref<TeamMemberVO | null>(null);
+  const showDetailModal = computed({
+    get: () => currentShowUser.value != null,
+    set: (v: boolean) => {
+      if (!v) currentShowUser.value = null;
+    },
+  });
   const viewUserInfo = (record: TeamMemberVO) => {
     currentShowUser.value = record;
   };
@@ -1025,11 +962,11 @@
     roleModalVisible.value = true;
   };
 
-  const handleRoleSubmit = async (done: (closed: boolean) => void) => {
+  // 返回 false 阻止弹窗关闭
+  const handleRoleSubmit = async () => {
     if (!roleForm.userId || !teamStore.teamId || !roleForm.roleId) {
       Message.warning('缺少参数');
-      done(false);
-      return;
+      return false;
     }
     try {
       const res: any = await updateTeamMemberRole({
@@ -1040,15 +977,14 @@
       if (res.code === 200) {
         Message.success('角色分配成功');
         await loadData();
-        done(true);
-      } else {
-        Message.error(res.msg || '角色分配失败');
-        done(false);
+        return true;
       }
+      Message.error(res.msg || '角色分配失败');
+      return false;
     } catch (e) {
       console.error(e);
       Message.error('角色分配失败');
-      done(false);
+      return false;
     }
   };
 
@@ -1094,14 +1030,13 @@
 
   const handleStatusChange = async (record: TeamMemberVO, val: boolean) => {
     if (!record.userId || !teamStore.teamId) return;
-    // 禁用是高危操作，二次确认；启用低风险直接执行（switch 用 model-value，取消不会残留态）
+    // 禁用是高危操作，二次确认；启用低风险直接执行（switch 用受控 value，取消不会残留态）
     if (!val) {
       Modal.confirm({
         title: '禁用成员',
         content: `确定禁用成员「${record.nickname || record.username}」吗？禁用后其将无法在该团队下进行任何操作。`,
         okText: '禁用',
         cancelText: '取消',
-        okButtonProps: { status: 'danger' },
         onOk: () => doUpdateStatus(record, val),
       });
       return;
@@ -1116,6 +1051,13 @@
   const userOptions = ref<UserVO[]>([]);
   const selectedUserIds = ref<string[]>([]);
 
+  const inviteUserOptions = computed(() =>
+    userOptions.value.map((u) => ({
+      label: `${u.nickname || u.username}（${u.username}）`,
+      value: String(u.id),
+    }))
+  );
+
   // 用户下拉全选
   const isAllUsersSelected = computed(
     () => userOptions.value.length > 0 && selectedUserIds.value.length === userOptions.value.length
@@ -1123,8 +1065,8 @@
   const isUserSelectionPartial = computed(
     () => selectedUserIds.value.length > 0 && !isAllUsersSelected.value
   );
-  const toggleSelectAllUsers = (checked: unknown) => {
-    selectedUserIds.value = checked === true
+  const toggleSelectAllUsers = (checked: boolean) => {
+    selectedUserIds.value = checked
       ? userOptions.value.map((u) => String(u.id))
       : [];
   };
@@ -1138,6 +1080,18 @@
     projectId: undefined as number | undefined,
     projectRoleId: undefined as number | undefined,
   });
+
+  const projectSelectOptions = computed(() =>
+    projectList.value.map((p) => ({ label: p.projectName, value: p.id as number }))
+  );
+  const projectRoleSelectOptions = computed(() => [
+    {
+      label: '项目管理员（将替换现任项目管理员，多选用户时不可选）',
+      value: PROJECT_ADMIN_OPTION_VALUE,
+      disabled: selectedUserIds.value.length > 1,
+    },
+    ...projectRoleList.value.map((r) => ({ label: r.name, value: r.id as number })),
+  ]);
 
   // 多选用户时不支持指定项目管理员（owner_id 单人），自动清掉该选择
   watch(
@@ -1260,6 +1214,12 @@
     email: '',
     phone: '',
   });
+  const usernameRules = [
+    { required: true, message: '请输入用户名', trigger: ['input', 'blur'] },
+    { min: 5, message: '用户名至少5个字符', trigger: ['input', 'blur'] },
+    { max: 20, message: '用户名最多20个字符', trigger: ['input', 'blur'] },
+    { pattern: /^[a-zA-Z0-9_]+$/, message: '用户名只能包含字母、数字和下划线', trigger: ['input', 'blur'] },
+  ];
 
   const openCreateUserModal = () => {
     createUserForm.username = '';
@@ -1340,7 +1300,7 @@
   // ========== 启用/禁用用户（仅超管，全部用户视图） ==========
   const handleToggleUserStatus = async (record: UserVO) => {
     if (record.id == null) return;
-    const enabling = !(record.status === 1 || record.status === ('1' as any));
+    const enabling = !(Number(record.status) === 1);
     try {
       const res: any = await updateUserStatus(record.id, enabling ? 1 : 0);
       if (res.code === 200) {
@@ -1359,6 +1319,16 @@
   const formatDate = (date?: string) => {
     if (!date) return '-';
     return dayjs(date).format('YYYY-MM-DD HH:mm');
+  };
+
+  const copyText = async (text?: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      Message.success('已复制');
+    } catch {
+      Message.warning('复制失败，请手动复制');
+    }
   };
 
   // 监听团队变化
@@ -1419,10 +1389,21 @@
 
   .search-card {
     margin-bottom: 16px;
-    border-radius: 12px;
   }
 
-  .table-card {
-    border-radius: 12px;
+  .invite-hint {
+    margin: 0 0 16px;
+    color: var(--color-text-3);
+  }
+
+  .pwd-result {
+    p {
+      margin: 8px 0;
+    }
+  }
+
+  .pwd-hint {
+    color: var(--color-text-3);
+    font-size: 12px;
   }
 </style>

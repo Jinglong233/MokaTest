@@ -1,0 +1,142 @@
+import type { AxiosRequestConfig } from 'axios';
+import type { MockRoute } from './index';
+import { teamMemberUserIds } from './team';
+
+interface MockUser {
+  id: number;
+  username: string;
+  nickname: string;
+  role: string;
+  status: number;
+  email: string;
+  phone: string;
+  teams: Array<{ teamName: string; roleName: string; roleCode: string; status: number }>;
+}
+
+let users: MockUser[] = [
+  {
+    id: 1,
+    username: 'admin',
+    nickname: '超管演示账号',
+    role: 'super_admin',
+    status: 1,
+    email: 'mock@mokatest.local',
+    phone: '',
+    teams: [],
+  },
+  {
+    id: 1001,
+    username: 'zhangsan',
+    nickname: '张三',
+    role: 'user',
+    status: 1,
+    email: 'zhangsan@mock.local',
+    phone: '',
+    teams: [
+      { teamName: '演示测试团队', roleName: '团队管理员', roleCode: 'team_admin', status: 1 },
+      { teamName: '自动化平台组', roleName: '普通成员', roleCode: 'team_member', status: 1 },
+    ],
+  },
+  {
+    id: 1002,
+    username: 'lisi',
+    nickname: '李四',
+    role: 'user',
+    status: 1,
+    email: 'lisi@mock.local',
+    phone: '',
+    teams: [
+      { teamName: '演示测试团队', roleName: '普通成员', roleCode: 'team_member', status: 1 },
+      { teamName: '个人空间', roleName: '普通成员', roleCode: 'team_member', status: 1 },
+    ],
+  },
+  {
+    id: 1003,
+    username: 'wangwu',
+    nickname: '王五',
+    role: 'user',
+    status: 0,
+    email: '',
+    phone: '',
+    teams: [{ teamName: '演示测试团队', roleName: '普通成员', roleCode: 'team_member', status: 0 }],
+  },
+  {
+    id: 2001,
+    username: 'qianba',
+    nickname: '钱八',
+    role: 'user',
+    status: 1,
+    email: '',
+    phone: '',
+    teams: [],
+  },
+  {
+    id: 2002,
+    username: 'mocker',
+    nickname: '模拟账号',
+    role: 'user',
+    status: 1,
+    email: '',
+    phone: '',
+    teams: [],
+  },
+];
+
+function randomPassword() {
+  return `Mk${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export const userMockRoutes: MockRoute[] = [
+  {
+    method: 'post',
+    url: '/api/user/getUserList',
+    response: () => users,
+  },
+  {
+    method: 'get',
+    url: '/api/user/getInviteUserList',
+    response: (config: AxiosRequestConfig) => {
+      const teamId = Number(config.params?.teamId);
+      const inTeam = new Set(teamMemberUserIds(teamId));
+      return users.filter((u) => !inTeam.has(u.id) && u.role !== 'super_admin');
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/user/adminCreateUser',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      const created = {
+        id: Date.now(),
+        username: data.username || `user_${Date.now()}`,
+        nickname: data.nickname || '',
+        role: 'user',
+        status: 1,
+        email: data.email || '',
+        phone: data.phone || '',
+        teams: [],
+      };
+      users = [...users, created];
+      return { username: created.username, password: randomPassword() };
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/user/adminResetPwd',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      const target = users.find((u) => u.id === Number(data.userId));
+      return { username: target?.username || '-', password: randomPassword() };
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/user/updateUserStatus',
+    response: (config: AxiosRequestConfig) => {
+      const params = config.params || {};
+      const target = users.find((u) => u.id === Number(params.userId));
+      if (target) target.status = Number(params.status);
+      return true;
+    },
+  },
+];

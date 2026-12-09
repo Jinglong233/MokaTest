@@ -2,254 +2,268 @@
   <div class="team-workspace">
     <!-- 顶部面包屑栏（吸顶半透明） -->
     <div class="breadcrumb-bar">
-      <a-breadcrumb>
-        <a-breadcrumb-item v-if="isSuperAdmin">
+      <n-breadcrumb>
+        <n-breadcrumb-item v-if="isSuperAdmin">
           <a class="crumb-link" @click="goOverview">平台总览</a>
-        </a-breadcrumb-item>
-        <a-breadcrumb-item>{{ teamStore.teamName || '-' }}</a-breadcrumb-item>
-      </a-breadcrumb>
+        </n-breadcrumb-item>
+        <n-breadcrumb-item>{{ teamStore.teamName || '-' }}</n-breadcrumb-item>
+      </n-breadcrumb>
     </div>
 
-    <a-layout class="workspace-layout">
+    <n-layout class="workspace-layout" has-sider>
       <!-- 左侧团队列表 -->
-      <a-layout-sider class="team-sider" :width="260">
-        <div class="sider-header">
-          <span class="sider-title">{{ teamListTitle }}（{{ teamList.length }}）</span>
-          <a-tooltip v-if="isSuperAdmin" content="新建团队">
-            <a-button type="text" size="small" shape="circle" @click="openCreateTeam">
-              <template #icon><icon-plus /></template>
-            </a-button>
-          </a-tooltip>
-        </div>
-        <a-input-search
-          v-model="teamKeyword"
-          class="team-search"
-          placeholder="搜索团队"
-          allow-clear
-        />
-        <div class="team-list">
-          <div
-            v-for="item in filteredTeamList"
-            :key="String(item.id)"
-            class="team-item"
-            :class="{
-              active: String(item.id) === String(teamStore.teamId),
-              disabled: item.status === 0,
-            }"
-            role="button"
-            :tabindex="item.status === 0 ? -1 : 0"
-            :aria-label="`切换到团队 ${item.teamName}`"
-            @click="switchTeam(item)"
-            @keydown.enter.space.prevent="switchTeam(item)"
-          >
+      <n-layout-sider class="team-sider" :width="260">
+        <div class="sider-inner">
+          <div class="sider-header">
+            <span class="sider-title">{{ teamListTitle }}（{{ teamList.length }}）</span>
+            <n-tooltip v-if="isSuperAdmin">
+              <template #trigger>
+                <n-button quaternary circle size="small" @click="openCreateTeam">
+                  <template #icon>
+                    <n-icon :component="AddOutline"/>
+                  </template>
+                </n-button>
+              </template>
+              新建团队
+            </n-tooltip>
+          </div>
+          <n-input
+            v-model:value="teamKeyword"
+            class="team-search"
+            placeholder="搜索团队"
+            clearable
+          />
+          <div class="team-list">
             <div
-              class="team-icon"
-              :style="
-                String(item.id) === String(teamStore.teamId)
-                  ? { background: '#165dff', color: '#fff' }
-                  : getTeamIconStyle(item.teamName)
-              "
+              v-for="item in filteredTeamList"
+              :key="String(item.id)"
+              class="team-item"
+              :class="{
+                active: String(item.id) === String(teamStore.teamId),
+                disabled: item.status === 0,
+              }"
+              role="button"
+              :tabindex="item.status === 0 ? -1 : 0"
+              :aria-label="`切换到团队 ${item.teamName}`"
+              @click="switchTeam(item)"
+              @keydown.enter.space.prevent="switchTeam(item)"
             >
-              {{ (item.teamName || 'T').charAt(0) }}
-            </div>
-            <div class="team-item-info">
-              <div class="team-item-name" :title="item.teamName">{{ item.teamName }}</div>
-              <div class="team-item-meta">
-                {{ item.teamNumber || 0 }} 成员 /
-                {{ projectCountByTeam[String(item.id)] || 0 }} 项目
+              <div
+                class="team-icon"
+                :style="
+                  String(item.id) === String(teamStore.teamId)
+                    ? { background: 'var(--color-primary-6)', color: '#fff' }
+                    : getTeamIconStyle(item.teamName)
+                "
+              >
+                {{ (item.teamName || 'T').charAt(0) }}
               </div>
+              <div class="team-item-info">
+                <div class="team-item-name" :title="item.teamName">{{ item.teamName }}</div>
+                <div class="team-item-meta">
+                  {{ item.teamNumber || 0 }} 成员 /
+                  {{ projectCountByTeam[String(item.id)] || 0 }} 项目
+                </div>
+              </div>
+              <n-tag v-if="item.status === 0" size="small" type="error" class="team-role-tag">已禁用</n-tag>
+              <n-tag v-else size="small" :type="getMyRoleTag(item).type" class="team-role-tag">
+                {{ getMyRoleTag(item).text }}
+              </n-tag>
             </div>
-            <a-tag v-if="item.status === 0" size="small" color="red" class="team-role-tag">已禁用</a-tag>
-            <a-tag v-else size="small" :color="getMyRoleTag(item).color" class="team-role-tag">
-              {{ getMyRoleTag(item).text }}
-            </a-tag>
-          </div>
-          <div v-if="filteredTeamList.length === 0" class="team-empty">
-            <a-empty :description="teamKeyword ? '没有匹配的团队' : '暂无团队'" />
+            <div v-if="filteredTeamList.length === 0" class="team-empty">
+              <n-empty :description="teamKeyword ? '没有匹配的团队' : '暂无团队'"/>
+            </div>
           </div>
         </div>
-      </a-layout-sider>
+      </n-layout-sider>
 
       <!-- 中间主内容区 -->
-      <a-layout-content class="workspace-content">
-        <a-tabs v-model:activeKey="activeTab" class="workspace-tabs" type="line">
-          <a-tab-pane key="projects" title="项目列表">
+      <n-layout-content class="workspace-content">
+        <n-tabs v-model:value="activeTab" class="workspace-tabs">
+          <n-tab-pane name="projects" tab="项目列表">
             <!-- 项目指标条（轻量卡） -->
-            <a-grid
-              :cols="{ xs: 2, sm: 2, md: 2, lg: 4 }"
-              :colGap="16"
-              :rowGap="16"
+            <n-grid
               class="stats-grid"
+              cols="2 l:4"
+              responsive="screen"
+              :x-gap="16"
+              :y-gap="16"
             >
-              <a-grid-item v-for="s in projectStatItems" :key="s.key">
+              <n-grid-item v-for="s in projectStatItems" :key="s.key">
                 <div class="stat-card">
                   <div class="stat-card-icon" :style="{ background: s.iconBg, color: s.color }">
-                    <component :is="s.icon" />
+                    <n-icon :component="s.icon" :size="20"/>
                   </div>
                   <div class="stat-card-info">
                     <div class="stat-card-num">{{ s.value }}</div>
                     <div class="stat-card-label">{{ s.label }}</div>
                   </div>
                 </div>
-              </a-grid-item>
-            </a-grid>
+              </n-grid-item>
+            </n-grid>
 
             <!-- 项目工具条 -->
             <div class="project-toolbar">
               <div class="toolbar-left">
-                <a-radio-group v-model="projectStatusFilter" type="button" size="small">
-                  <a-radio value="all">全部</a-radio>
-                  <a-radio value="normal">正常</a-radio>
-                  <a-radio value="disabled">已禁用</a-radio>
-                </a-radio-group>
+                <n-radio-group v-model:value="projectStatusFilter" size="small">
+                  <n-radio-button value="all">全部</n-radio-button>
+                  <n-radio-button value="normal">正常</n-radio-button>
+                  <n-radio-button value="disabled">已禁用</n-radio-button>
+                </n-radio-group>
                 <span class="toolbar-count">
                   <b>{{ displayProjects.length }}</b> 个项目
                 </span>
               </div>
               <div class="toolbar-right">
-                <a-input-search
-                  v-model="projectKeyword"
+                <n-input
+                  v-model:value="projectKeyword"
                   placeholder="搜索项目"
-                  allow-clear
+                  clearable
                   style="width: 180px"
                 />
-                <a-select v-model="sortBy" size="small" style="width: 120px">
-                  <a-option value="updated">最近更新</a-option>
-                  <a-option value="name">名称</a-option>
-                  <a-option value="cases">用例数量</a-option>
-                </a-select>
-                <a-radio-group v-model="viewMode" type="button" size="small">
-                  <a-radio value="list"><icon-list /></a-radio>
-                  <a-radio value="grid"><icon-apps /></a-radio>
-                </a-radio-group>
-                <a-button
+                <n-select v-model:value="sortBy" size="small" style="width: 120px" :options="sortOptions"/>
+                <n-radio-group v-model:value="viewMode" size="small">
+                  <n-radio-button value="list">
+                    <n-icon :component="ListOutline"/>
+                  </n-radio-button>
+                  <n-radio-button value="grid">
+                    <n-icon :component="AppsOutline"/>
+                  </n-radio-button>
+                </n-radio-group>
+                <n-button
                   v-if="permissionStore.hasPermission('project:create')"
                   type="primary"
                   size="small"
                   @click="openCreateProject"
                 >
-                  <template #icon><icon-plus /></template>
+                  <template #icon>
+                    <n-icon :component="AddOutline"/>
+                  </template>
                   新建项目
-                </a-button>
+                </n-button>
               </div>
             </div>
 
             <!-- 加载中 -->
-            <a-spin
+            <n-spin
               v-if="loading"
-              :loading="loading"
+              size="large"
               style="width: 100%; padding-top: 120px"
             />
-            <LoadError v-else-if="loadError" style="padding-top: 80px" @retry="loadProjects" />
+            <LoadError v-else-if="loadError" style="padding-top: 80px" @retry="loadProjects"/>
             <template v-else>
               <!-- 列表视图 -->
-              <a-list
+              <n-list
                 v-if="viewMode === 'list' && displayProjects.length > 0"
-                :bordered="true"
-                :max-height="projectListMaxHeight"
-                :split="true"
-                :scrollbar="true"
-                :data="displayProjects"
+                bordered
                 class="project-list"
               >
-                <template #item="{ item }">
-                  <a-list-item :class="{ disabled: isProjectDisabled(item) }">
-                    <div class="project-item-body">
-                      <div class="project-icon" :style="getProjectIconStyle(item.projectName)">
-                        {{ item.projectName?.charAt(0) || 'P' }}
-                      </div>
-                      <div class="project-main">
-                        <div class="project-title-row">
-                          <span class="project-name-text" :title="item.projectName">
-                            {{ item.projectName }}
-                          </span>
-                          <a-tag
-                            class="status-pill"
-                            :class="`status-${statusColor(item.status as string)}`"
-                            size="small"
-                          >
-                            {{ statusText(item.status as string) }}
-                          </a-tag>
-                          <a-tag
-                            v-if="item.myRoleName"
-                            size="small"
-                            :color="myRoleTagColor(item.myRoleCode)"
-                          >{{ item.myRoleName }}</a-tag>
-                          <span class="creator-line">
-                            <icon-user class="creator-icon" />
-                            <span>{{ item.createUserName || '-' }}</span>
-                            <a-tag
-                              v-if="superAdminIds.has(String(item.createUserId))"
-                              size="small"
-                              color="red"
-                            >超管</a-tag>
-                          </span>
-                        </div>
-                        <div class="project-desc-row" :title="item.description || ''">
-                          {{ item.description || '暂无描述' }}
-                        </div>
-                        <div class="project-stats-row">
-                          <span class="metric-chip" :class="{ active: (item.apiTotal || 0) > 0 }">
-                            接口 {{ item.apiTotal || 0 }}
-                          </span>
-                          <span class="metric-chip" :class="{ active: (item.uiTotal || 0) > 0 }">
-                            UI {{ item.uiTotal || 0 }}
-                          </span>
-                          <span class="metric-chip" :class="{ active: (item.planTotal || 0) > 0 }">
-                            计划 {{ item.planTotal || 0 }}
-                          </span>
-                        </div>
-                      </div>
-                      <div class="project-action">
-                        <a-tooltip content="编辑">
-                          <a-button
-                            v-permission="'project:update'"
-                            type="text"
-                            size="small"
-                            shape="circle"
-                            @click.stop="openEditProject(item)"
-                          >
-                            <template #icon><icon-edit /></template>
-                          </a-button>
-                        </a-tooltip>
-                        <a-tooltip content="删除">
-                          <a-button
-                            v-permission="PROJECT_DELETE"
-                            type="text"
-                            size="small"
-                            shape="circle"
-                            class="danger-icon-btn"
-                            @click.stop="handleDeleteProject(item)"
-                          >
-                            <template #icon><icon-delete /></template>
-                          </a-button>
-                        </a-tooltip>
-                        <a-button
-                          v-if="isProjectDisabled(item)"
-                          type="text"
+                <n-list-item
+                  v-for="item in displayProjects"
+                  :key="item.id"
+                  :class="{ disabled: isProjectDisabled(item) }"
+                >
+                  <div class="project-item-body">
+                    <div class="project-icon" :style="getProjectIconStyle(item.projectName)">
+                      {{ item.projectName?.charAt(0) || 'P' }}
+                    </div>
+                    <div class="project-main">
+                      <div class="project-title-row">
+                        <span class="project-name-text" :title="item.projectName">
+                          {{ item.projectName }}
+                        </span>
+                        <n-tag :type="statusTagType(item.status as string)" size="small">
+                          {{ statusText(item.status as string) }}
+                        </n-tag>
+                        <n-tag
+                          v-if="item.myRoleName"
                           size="small"
-                          disabled
-                        >
-                          不可进入
-                        </a-button>
-                        <a-button
-                          v-else
-                          type="primary"
-                          size="small"
-                          @click.stop="enterProject(item)"
-                        >
-                          进入
-                        </a-button>
+                          :type="myRoleTagType(item.myRoleCode)"
+                        >{{ item.myRoleName }}</n-tag>
+                        <span class="creator-line">
+                          <n-icon :component="PersonOutline" :size="12" class="creator-icon"/>
+                          <span>{{ item.createUserName || '-' }}</span>
+                          <n-tag
+                            v-if="superAdminIds.has(String(item.createUserId))"
+                            size="small"
+                            type="error"
+                          >超管</n-tag>
+                        </span>
+                      </div>
+                      <div class="project-desc-row" :title="item.description || ''">
+                        {{ item.description || '暂无描述' }}
+                      </div>
+                      <div class="project-stats-row">
+                        <span class="metric-chip" :class="{ active: (item.apiTotal || 0) > 0 }">
+                          接口 {{ item.apiTotal || 0 }}
+                        </span>
+                        <span class="metric-chip" :class="{ active: (item.uiTotal || 0) > 0 }">
+                          UI {{ item.uiTotal || 0 }}
+                        </span>
+                        <span class="metric-chip" :class="{ active: (item.planTotal || 0) > 0 }">
+                          计划 {{ item.planTotal || 0 }}
+                        </span>
                       </div>
                     </div>
-                  </a-list-item>
-                </template>
-              </a-list>
+                    <div class="project-action">
+                      <n-tooltip>
+                        <template #trigger>
+                          <n-button
+                            v-permission="'project:update'"
+                            quaternary
+                            circle
+                            size="small"
+                            @click.stop="openEditProject(item)"
+                          >
+                            <template #icon>
+                              <n-icon :component="CreateOutline"/>
+                            </template>
+                          </n-button>
+                        </template>
+                        编辑
+                      </n-tooltip>
+                      <n-tooltip>
+                        <template #trigger>
+                          <n-button
+                            v-permission="PROJECT_DELETE"
+                            quaternary
+                            circle
+                            size="small"
+                            type="error"
+                            @click.stop="handleDeleteProject(item)"
+                          >
+                            <template #icon>
+                              <n-icon :component="TrashOutline"/>
+                            </template>
+                          </n-button>
+                        </template>
+                        删除
+                      </n-tooltip>
+                      <n-button
+                        v-if="isProjectDisabled(item)"
+                        quaternary
+                        size="small"
+                        disabled
+                      >
+                        不可进入
+                      </n-button>
+                      <n-button
+                        v-else
+                        type="primary"
+                        size="small"
+                        @click.stop="enterProject(item)"
+                      >
+                        进入
+                      </n-button>
+                    </div>
+                  </div>
+                </n-list-item>
+              </n-list>
 
               <!-- 网格视图 -->
               <div v-else-if="viewMode === 'grid' && displayProjects.length > 0" class="project-grid-wrap">
-                <a-grid :cols="{ xs: 1, sm: 1, md: 1, lg: 2 }" :colGap="16" :rowGap="16">
-                  <a-grid-item v-for="item in displayProjects" :key="item.id">
+                <n-grid cols="1 l:2" responsive="screen" :x-gap="16" :y-gap="16">
+                  <n-grid-item v-for="item in displayProjects" :key="item.id">
                     <div class="project-grid-card" :class="{ disabled: isProjectDisabled(item) }">
                       <div class="grid-card-header">
                         <div class="project-icon" :style="getProjectIconStyle(item.projectName)">
@@ -259,18 +273,14 @@
                           <span class="project-name-text" :title="item.projectName">
                             {{ item.projectName }}
                           </span>
-                          <a-tag
-                            class="status-pill"
-                            :class="`status-${statusColor(item.status as string)}`"
-                            size="small"
-                          >
+                          <n-tag :type="statusTagType(item.status as string)" size="small">
                             {{ statusText(item.status as string) }}
-                          </a-tag>
-                          <a-tag
+                          </n-tag>
+                          <n-tag
                             v-if="item.myRoleName"
                             size="small"
-                            :color="myRoleTagColor(item.myRoleCode)"
-                          >{{ item.myRoleName }}</a-tag>
+                            :type="myRoleTagType(item.myRoleCode)"
+                          >{{ item.myRoleName }}</n-tag>
                         </div>
                       </div>
                       <div class="project-desc-row" :title="item.description || ''">
@@ -289,63 +299,73 @@
                       </div>
                       <div class="grid-card-footer">
                         <span class="creator-line">
-                          <icon-user class="creator-icon" />
+                          <n-icon :component="PersonOutline" :size="12" class="creator-icon"/>
                           <span>{{ item.createUserName || '-' }}</span>
-                          <a-tag
+                          <n-tag
                             v-if="superAdminIds.has(String(item.createUserId))"
                             size="small"
-                            color="red"
-                          >超管</a-tag>
+                            type="error"
+                          >超管</n-tag>
                         </span>
                         <div class="project-action">
-                          <a-tooltip content="编辑">
-                            <a-button
-                              v-permission="'project:update'"
-                              type="text"
-                              size="small"
-                              shape="circle"
-                              @click.stop="openEditProject(item)"
-                            >
-                              <template #icon><icon-edit /></template>
-                            </a-button>
-                          </a-tooltip>
-                          <a-tooltip content="删除">
-                            <a-button
-                              v-permission="PROJECT_DELETE"
-                              type="text"
-                              size="small"
-                              shape="circle"
-                              class="danger-icon-btn"
-                              @click.stop="handleDeleteProject(item)"
-                            >
-                              <template #icon><icon-delete /></template>
-                            </a-button>
-                          </a-tooltip>
-                          <a-button
+                          <n-tooltip>
+                            <template #trigger>
+                              <n-button
+                                v-permission="'project:update'"
+                                quaternary
+                                circle
+                                size="small"
+                                @click.stop="openEditProject(item)"
+                              >
+                                <template #icon>
+                                  <n-icon :component="CreateOutline"/>
+                                </template>
+                              </n-button>
+                            </template>
+                            编辑
+                          </n-tooltip>
+                          <n-tooltip>
+                            <template #trigger>
+                              <n-button
+                                v-permission="PROJECT_DELETE"
+                                quaternary
+                                circle
+                                size="small"
+                                type="error"
+                                @click.stop="handleDeleteProject(item)"
+                              >
+                                <template #icon>
+                                  <n-icon :component="TrashOutline"/>
+                                </template>
+                              </n-button>
+                            </template>
+                            删除
+                          </n-tooltip>
+                          <n-button
                             v-if="isProjectDisabled(item)"
-                            type="text"
+                            quaternary
                             size="small"
                             disabled
                           >
                             不可进入
-                          </a-button>
-                          <a-button
+                          </n-button>
+                          <n-button
                             v-else
                             type="primary"
                             size="small"
                             @click.stop="enterProject(item)"
                           >
                             进入
-                          </a-button>
+                          </n-button>
                         </div>
                       </div>
                     </div>
-                  </a-grid-item>
-                </a-grid>
+                  </n-grid-item>
+                </n-grid>
               </div>
 
               <!-- 空状态：团队管理员 -->
-              <a-empty
+              <n-empty
                 v-if="displayProjects.length === 0 && isTeamAdmin"
                 style="margin-top: 120px"
                 :description="
@@ -354,19 +374,23 @@
                     : '暂无项目，创建一个开始管理吧'
                 "
               >
-                <a-button
-                  v-if="!projectKeyword && projectStatusFilter === 'all'"
-                  v-permission="'project:create'"
-                  type="primary"
-                  @click="openCreateProject"
-                >
-                  <template #icon><icon-plus /></template>
-                  创建第一个项目
-                </a-button>
-              </a-empty>
+                <template #extra>
+                  <n-button
+                    v-if="!projectKeyword && projectStatusFilter === 'all'"
+                    v-permission="'project:create'"
+                    type="primary"
+                    @click="openCreateProject"
+                  >
+                    <template #icon>
+                      <n-icon :component="AddOutline"/>
+                    </template>
+                    创建第一个项目
+                  </n-button>
+                </template>
+              </n-empty>
 
               <!-- 空状态：普通成员 -->
-              <a-empty
+              <n-empty
                 v-if="displayProjects.length === 0 && !isTeamAdmin"
                 style="margin-top: 120px"
                 :description="
@@ -376,123 +400,123 @@
                 "
               />
             </template>
-          </a-tab-pane>
+          </n-tab-pane>
 
-          <a-tab-pane key="members" title="团队成员">
-            <UserManager :embedded-in-workspace="true" />
-          </a-tab-pane>
+          <n-tab-pane name="members" tab="团队成员">
+            <UserManager :embedded-in-workspace="true"/>
+          </n-tab-pane>
 
-          <a-tab-pane v-if="canViewAdminTabs" key="roles" title="角色权限">
-            <RoleManager :embedded-in-workspace="true" />
-          </a-tab-pane>
+          <n-tab-pane v-if="canViewAdminTabs" name="roles" tab="角色权限">
+            <RoleManager :embedded-in-workspace="true"/>
+          </n-tab-pane>
 
-          <a-tab-pane v-if="canViewAdminTabs" key="settings" title="团队设置">
-            <TeamSetting :embedded-in-workspace="true" />
-          </a-tab-pane>
-        </a-tabs>
-      </a-layout-content>
+          <n-tab-pane v-if="canViewAdminTabs" name="settings" tab="团队设置">
+            <TeamSetting :embedded-in-workspace="true"/>
+          </n-tab-pane>
+        </n-tabs>
+      </n-layout-content>
 
       <!-- 右侧团队信息 -->
-      <a-layout-sider class="overview-sider" :width="288">
-        <!-- 团队卡 -->
-        <a-card :bordered="false" class="overview-card">
-          <div class="team-card-header">
-            <div class="team-icon" :style="getTeamIconStyle(teamStore.teamName)">
-              {{ (teamStore.teamName || 'T').charAt(0) }}
+      <n-layout-sider class="overview-sider" :width="288">
+        <div class="overview-inner">
+          <!-- 团队卡 -->
+          <n-card class="overview-card">
+            <div class="team-card-header">
+              <div class="team-icon" :style="getTeamIconStyle(teamStore.teamName)">
+                {{ (teamStore.teamName || 'T').charAt(0) }}
+              </div>
+              <div class="team-card-title">
+                <div class="overview-team-name">{{ teamStore.teamName || '-' }}</div>
+                <n-tag v-if="isSuperAdmin" size="small" type="error">超级管理员</n-tag>
+                <n-tag v-else-if="isTeamManager" size="small" type="warning">团队管理员</n-tag>
+                <n-tag v-else size="small" type="info">成员</n-tag>
+              </div>
             </div>
-            <div class="team-card-title">
-              <div class="overview-team-name">{{ teamStore.teamName || '-' }}</div>
-              <a-tag v-if="isSuperAdmin" size="small" color="red">超级管理员</a-tag>
-              <a-tag v-else-if="isTeamManager" size="small" color="orange">团队管理员</a-tag>
-              <a-tag v-else size="small" color="arcoblue">成员</a-tag>
+            <n-descriptions class="overview-descriptions" :column="1" label-placement="left" size="small">
+              <n-descriptions-item label="成员数">
+                {{ currentTeamInfo?.teamNumber ?? '-' }}
+              </n-descriptions-item>
+              <n-descriptions-item label="项目数">
+                {{ currentTeamProjectCount }}
+              </n-descriptions-item>
+              <n-descriptions-item label="创建时间">
+                {{ formatDate(currentTeamInfo?.createdAt) }}
+              </n-descriptions-item>
+            </n-descriptions>
+          </n-card>
+
+          <!-- 团队成员卡 -->
+          <n-card class="overview-card members-card">
+            <div class="members-card-header">
+              <span class="members-card-title">团队成员</span>
+              <n-button text type="primary" size="small" @click="activeTab = 'members'">邀请</n-button>
             </div>
-          </div>
-          <a-descriptions class="overview-descriptions" :column="1" size="small">
-            <a-descriptions-item label="成员数">
-              {{ currentTeamInfo?.teamNumber ?? '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="项目数">
-              {{ currentTeamProjectCount }}
-            </a-descriptions-item>
-            <a-descriptions-item label="创建时间">
-              {{ formatDate(currentTeamInfo?.createdAt) }}
-            </a-descriptions-item>
-          </a-descriptions>
-        </a-card>
+            <n-avatar-group v-if="teamMembers.length > 0" :max="8" :size="32">
+              <n-avatar
+                v-for="m in teamMembers"
+                :key="m.userId"
+                :style="{ background: getMemberColor(m.nickname || m.username) }"
+              >
+                {{ (m.nickname || m.username || 'U').charAt(0) }}
+              </n-avatar>
+            </n-avatar-group>
+            <div class="members-count">共 {{ teamMembers.length }} 名成员</div>
+          </n-card>
 
-        <!-- 团队成员卡 -->
-        <a-card :bordered="false" class="overview-card members-card">
-          <div class="members-card-header">
-            <span class="members-card-title">团队成员</span>
-            <a-link @click="activeTab = 'members'">邀请</a-link>
-          </div>
-          <a-avatar-group v-if="teamMembers.length > 0" :max-count="8" :size="32">
-            <a-avatar
-              v-for="m in teamMembers"
-              :key="m.userId"
-              :style="{ background: getMemberColor(m.nickname || m.username) }"
-            >
-              {{ (m.nickname || m.username || 'U').charAt(0) }}
-            </a-avatar>
-          </a-avatar-group>
-          <div class="members-count">共 {{ teamMembers.length }} 名成员</div>
-        </a-card>
-
-        <!-- 团队设置快捷入口 -->
-        <a-button v-if="canViewAdminTabs" long @click="activeTab = 'settings'">
-          <template #icon><icon-settings /></template>
-          团队设置
-        </a-button>
-      </a-layout-sider>
-    </a-layout>
+          <!-- 团队设置快捷入口 -->
+          <n-button v-if="canViewAdminTabs" block @click="activeTab = 'settings'">
+            <template #icon>
+              <n-icon :component="SettingsOutline"/>
+            </template>
+            团队设置
+          </n-button>
+        </div>
+      </n-layout-sider>
+    </n-layout>
     <!-- 创建/编辑项目弹窗 -->
-    <a-modal
-      v-model:visible="projectFormVisible"
+    <n-modal
+      v-model:show="projectFormVisible"
+      preset="dialog"
       title="新建项目"
       :mask-closable="true"
-      :esc-to-close="true"
-      :unmount-on-close="true"
-      @before-ok="handleProjectSubmit"
+      positive-text="确定"
+      negative-text="取消"
+      @positive-click="handleProjectSubmit"
     >
-      <a-form :model="editingProject" ref="projectFormRef">
-        <a-form-item
+      <n-form ref="projectFormRef" :model="editingProject" label-placement="left">
+        <n-form-item
           label="项目名称"
-          field="projectName"
-          :rules="[{ required: true, message: '请输入项目名称' }]"
+          path="projectName"
+          :rule="[{ required: true, message: '请输入项目名称', trigger: ['input', 'blur'] }]"
         >
-          <a-input
-            v-model="editingProject.projectName"
+          <n-input
+            v-model:value="editingProject.projectName"
             placeholder="请输入项目名称"
           />
-        </a-form-item>
-        <a-form-item label="项目描述" field="description">
-          <a-textarea
-            v-model="editingProject.description"
+        </n-form-item>
+        <n-form-item label="项目描述" path="description">
+          <n-input
+            v-model:value="editingProject.description"
+            type="textarea"
             placeholder="请输入项目描述"
           />
-        </a-form-item>
-        <a-form-item
+        </n-form-item>
+        <n-form-item
           v-if="isSuperAdmin"
           label="项目管理员"
-          field="ownerId"
+          path="ownerId"
         >
-          <a-select
-            v-model="editingProject.ownerId"
+          <n-select
+            v-model:value="editingProject.ownerId"
             placeholder="从团队成员中选择项目管理员"
-          >
-            <a-option
-              v-for="m in teamMemberOptions"
-              :key="m.userId"
-              :value="m.userId"
-              >{{ m.nickname || m.username }}</a-option
-            >
-          </a-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            :options="teamMemberSelectOptions"
+          />
+        </n-form-item>
+      </n-form>
+    </n-modal>
 
     <!-- 创建团队弹窗（仅超管可见入口） -->
-    <CreateTeamModal v-model:visible="teamFormVisible" @success="loadTeams" />
+    <CreateTeamModal v-model:visible="teamFormVisible" @success="loadTeams"/>
 
     <!-- 项目概览页同款编辑项目弹窗 -->
     <ProjectForm
@@ -507,9 +531,22 @@
 <script setup lang="ts">
   import { computed, onMounted, ref, watch } from 'vue';
   import { useRouter } from 'vue-router';
-  import { Message, Modal } from '@arco-design/web-vue';
-  import type { FormInstance } from '@arco-design/web-vue';
+  import type { FormInst } from 'naive-ui';
+  import {
+    AddOutline,
+    AppsOutline,
+    CheckmarkCircleOutline,
+    CreateOutline,
+    ListOutline,
+    PeopleOutline,
+    PersonOutline,
+    SettingsOutline,
+    StopOutline,
+    TrashOutline,
+  } from '@vicons/ionicons5';
   import dayjs from 'dayjs';
+  import { Message } from '@/ui/compat/message';
+  import { Modal } from '@/ui/compat/modal';
   import useTeamStore from '@/store/modules/team';
   import {
     useProjectStore,
@@ -537,12 +574,6 @@
   import ProjectForm from '@/components/project-form/index.vue';
   import CreateTeamModal from '../components/CreateTeamModal.vue';
   import { PROJECT_DELETE } from '@/constants/permissions';
-  import {
-    IconApps,
-    IconCheckCircle,
-    IconStop,
-    IconUserGroup,
-  } from '@arco-design/web-vue/es/icon';
 
   const router = useRouter();
   const teamStore = useTeamStore();
@@ -608,25 +639,25 @@
       key: 'total',
       label: '项目总数',
       value: projectStats.value.total,
-      color: '#165dff',
-      iconBg: '#e8f3ff',
-      icon: IconApps,
+      color: '#2080f0',
+      iconBg: '#e8f3fd',
+      icon: AppsOutline,
     },
     {
       key: 'active',
       label: '正常',
       value: projectStats.value.active,
-      color: '#00b42a',
-      iconBg: '#e8ffea',
-      icon: IconCheckCircle,
+      color: '#18a058',
+      iconBg: '#e8f7ef',
+      icon: CheckmarkCircleOutline,
     },
     {
       key: 'suspended',
       label: '禁用',
       value: projectStats.value.suspended,
-      color: '#ff7d00',
-      iconBg: '#fff7e8',
-      icon: IconStop,
+      color: '#f0a020',
+      iconBg: '#fdf3e3',
+      icon: StopOutline,
     },
     {
       key: 'managed',
@@ -634,7 +665,7 @@
       value: projectStats.value.managed,
       color: '#722ed1',
       iconBg: '#f5e8ff',
-      icon: IconUserGroup,
+      icon: PeopleOutline,
     },
   ]);
 
@@ -652,31 +683,30 @@
     isSuperAdmin.value ? '所有团队' : '我加入的团队'
   );
 
-  // 项目列表「我的角色」标签颜色
-  const myRoleTagColor = (code?: string) => {
+  // 项目列表「我的角色」标签（naive 原生 type）
+  const myRoleTagType = (code?: string) => {
     switch (code) {
       case 'project_admin':
-        return 'red';
-      case 'team_admin':
-        return 'purple';
       case 'super_admin':
-        return 'red';
+        return 'error';
+      case 'team_admin':
+        return 'default';
       case 'creator':
-        return 'orange';
+        return 'warning';
       default:
-        return 'arcoblue';
+        return 'info';
     }
   };
 
   // 我在各团队的角色标签（超管全局超管；团队管理员 = team.owner_id）
-  const getMyRoleTag = (team: Team) => {    if (isSuperAdmin.value) return { text: '超管', color: 'red' };
+  const getMyRoleTag = (team: Team) => {    if (isSuperAdmin.value) return { text: '超管', type: 'error' };
     if (
       team.manageable ||
       String(team.ownerId) === String(userStore.id)
     ) {
-      return { text: '管理员', color: 'orange' };
+      return { text: '管理员', type: 'warning' };
     }
-    return { text: '成员', color: 'arcoblue' };
+    return { text: '成员', type: 'info' };
   };
 
   // 团队搜索
@@ -693,6 +723,11 @@
   const projectStatusFilter = ref<'all' | 'normal' | 'disabled'>('all');
   const projectKeyword = ref('');
   const sortBy = ref<'updated' | 'name' | 'cases'>('updated');
+  const sortOptions = [
+    { label: '最近更新', value: 'updated' },
+    { label: '名称', value: 'name' },
+    { label: '用例数量', value: 'cases' },
+  ];
   const viewMode = ref<'list' | 'grid'>('list');
 
   const displayProjects = computed(() => {
@@ -763,8 +798,10 @@
 
   // 团队成员（右栏成员卡 + 项目负责人选项）
   const teamMembers = ref<any[]>([]);
-  const teamMemberOptions = computed(() =>
-    teamMembers.value.filter((m: any) => !m.superAdmin)
+  const teamMemberSelectOptions = computed(() =>
+    teamMembers.value
+      .filter((m: any) => !m.superAdmin)
+      .map((m: any) => ({ label: m.nickname || m.username, value: m.userId }))
   );
 
   const loadTeamMembers = async () => {
@@ -854,7 +891,7 @@
 
   // 项目表单（工作台内新建/简单编辑）
   const projectFormVisible = ref(false);
-  const projectFormRef = ref<FormInstance>();
+  const projectFormRef = ref<FormInst | null>(null);
   const editingProject = ref<Project>(new Project());
 
   // 项目概览页同款编辑弹窗
@@ -912,12 +949,12 @@
     });
   };
 
-  // 新建项目（编辑走 ProjectForm 组件，openEditProject）
-  const handleProjectSubmit = async (done: (closed: boolean) => void) => {
-    const validateRes = await projectFormRef.value?.validate();
-    if (validateRes) {
-      done(false);
-      return;
+  // 新建项目（编辑走 ProjectForm 组件，openEditProject）；返回 false 阻止弹窗关闭
+  const handleProjectSubmit = async () => {
+    try {
+      await projectFormRef.value?.validate();
+    } catch {
+      return false;
     }
     try {
       editingProject.value.teamId = String(teamStore.teamId || '');
@@ -926,28 +963,26 @@
         Message.success('创建成功');
         await loadProjects();
         await loadAllProjects();
-        done(true);
-      } else {
-        Message.error(res.msg || '操作失败');
-        done(false);
+        return true;
       }
+      Message.error(res.msg || '操作失败');
+      return false;
     } catch (e) {
       console.error(e);
       Message.error('操作失败');
-      done(false);
+      return false;
     }
   };
 
   // 状态显示
-  const statusColor = (status?: string) => {
+  const statusTagType = (status?: string) => {
     const map: Record<string, string> = {
-      normal: 'green',
-      ACTIVE: 'green',
-      disabled: 'red',
-      SUSPENDED: 'orange',
-      default: 'default',
+      normal: 'success',
+      ACTIVE: 'success',
+      disabled: 'error',
+      SUSPENDED: 'warning',
     };
-    return map[status || 'default'] || 'default';
+    return map[status || ''] || 'default';
   };
 
   const statusText = (status?: string) => {
@@ -966,10 +1001,10 @@
   };
 
   const iconColors = [
-    { bg: '#e8f3ff', color: '#165dff' },
-    { bg: '#e8ffea', color: '#00b42a' },
-    { bg: '#fff7e8', color: '#ff7d00' },
-    { bg: '#ffece8', color: '#f53f3f' },
+    { bg: '#e8f7ef', color: '#18a058' },
+    { bg: '#e8f3fd', color: '#2080f0' },
+    { bg: '#fdf3e3', color: '#f0a020' },
+    { bg: '#fce8ec', color: '#d03050' },
     { bg: '#f5e8ff', color: '#722ed1' },
   ];
 
@@ -983,7 +1018,7 @@
     return { background: style.bg, color: style.color };
   };
 
-  const memberColors = ['#165dff', '#00b42a', '#ff7d00', '#722ed1', '#14c9c9', '#f53f3f'];
+  const memberColors = ['#18a058', '#2080f0', '#f0a020', '#722ed1', '#14c9c9', '#d03050'];
   const getMemberColor = (name?: string) => {
     if (!name) return memberColors[0];
     return memberColors[name.charCodeAt(0) % memberColors.length];
@@ -1069,107 +1104,89 @@
   .workspace-layout {
     flex: 1;
     min-height: 0;
-    background: #f5f6f7;
     gap: 12px;
-
-    :deep(.arco-layout) {
-      height: 100%;
-    }
   }
 
-  .team-sider,
-  .workspace-content,
-  .overview-sider {
+  .sider-inner {
     height: 100%;
-    background: #fff;
-    border: 1px solid var(--color-border-2);
-    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 16px 12px 12px;
   }
 
-  .team-sider {
-    padding: 16px 12px 12px;
+  .team-search {
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
 
-    :deep(.arco-layout-sider-children) {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
+  .team-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .sider-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 12px;
+    flex-shrink: 0;
+  }
+
+  .sider-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-1);
+  }
+
+  .team-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: var(--color-fill-2);
     }
 
-    .sider-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 4px 12px;
-      flex-shrink: 0;
+    &:focus-visible {
+      outline: 2px solid var(--color-primary-6);
+      outline-offset: -2px;
+      background: var(--color-fill-2);
     }
 
-    .sider-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--color-text-1);
-    }
+    &.active {
+      background: var(--color-primary-light-1);
+      border-color: var(--color-primary-6);
 
-    .team-search {
-      margin-bottom: 12px;
-      flex-shrink: 0;
-    }
-
-    .team-list {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-    }
-
-    .team-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 8px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all 0.2s ease;
-
-      &:hover {
-        background: var(--color-fill-2);
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--color-primary-6);
-        outline-offset: -2px;
-        background: var(--color-fill-2);
-      }
-
-      &.active {
-        background: var(--color-primary-light-1);
-        border-color: var(--color-primary-6);
-
-        .team-item-name {
-          color: var(--color-primary-6);
-        }
-      }
-
-      &.disabled {
-        opacity: 0.6;
-      }
-
-      & + .team-item {
-        margin-top: 4px;
+      .team-item-name {
+        color: var(--color-primary-6);
       }
     }
 
-    .team-role-tag {
-      flex-shrink: 0;
+    &.disabled {
+      opacity: 0.6;
     }
 
-    .team-empty {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 120px;
+    & + .team-item {
+      margin-top: 4px;
     }
+  }
+
+  .team-role-tag {
+    flex-shrink: 0;
+  }
+
+  .team-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
   }
 
   .team-icon {
@@ -1238,21 +1255,11 @@
     }
   }
 
-  .overview-sider {
+  .overview-inner {
     padding: 16px;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-
-  .overview-card {
-    border-radius: 10px;
-    border: 1px solid var(--color-border-2);
-
-    :deep(.arco-card-body) {
-      padding: 16px;
-    }
   }
 
   .team-card-header {
@@ -1272,25 +1279,6 @@
     color: var(--color-text-1);
     margin-bottom: 4px;
     word-break: break-all;
-  }
-
-  .overview-descriptions {
-    :deep(.arco-descriptions-table) {
-      width: 100%;
-    }
-
-    :deep(.arco-descriptions-item-label-block) {
-      text-align: left;
-      width: 1px;
-      white-space: nowrap;
-      color: var(--color-text-2);
-    }
-
-    :deep(.arco-descriptions-item-value-block) {
-      text-align: right;
-      width: 100%;
-      color: var(--color-text-1);
-    }
   }
 
   .members-card {
@@ -1317,47 +1305,18 @@
   .workspace-tabs {
     height: 100%;
 
-    :deep(.arco-tabs) {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-
-    :deep(.arco-tabs-content) {
+    :deep(.n-tabs-pane-wrapper) {
       flex: 1;
       min-height: 0;
       padding-top: 4px;
     }
 
-    :deep(.arco-tabs-content-list),
-    :deep(.arco-tabs-content-item) {
-      height: 100%;
-    }
-
-    :deep(.arco-tab-pane) {
+    :deep(.n-tab-pane) {
       height: 100%;
     }
   }
 
-  .team-sider,
-  .workspace-content,
-  .overview-sider {
-    &::-webkit-scrollbar {
-      width: 4px;
-      height: 4px;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background: var(--color-fill-3);
-      border-radius: 2px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-  }
-
-  /* 项目指标条：与总览页一致的轻量卡 */
+  /* 项目指标条：轻量卡 */
   .stats-grid {
     width: 100%;
 
@@ -1406,10 +1365,10 @@
   }
 
   .project-list {
-    border-radius: 10px;
-    overflow: hidden;
+    max-height: v-bind(projectListMaxHeight);
+    overflow-y: auto;
 
-    :deep(.arco-list-item) {
+    :deep(.n-list-item) {
       padding: 0;
       transition: background 0.2s ease;
 
@@ -1476,33 +1435,6 @@
     max-width: 260px;
   }
 
-  .status-pill {
-    height: 20px;
-    padding: 0 8px;
-    border-radius: 10px;
-    border: none;
-    font-size: 12px;
-    line-height: 20px;
-    flex-shrink: 0;
-
-    &.status-green {
-      background: rgba(0, 180, 42, 0.12);
-      color: #00b42a;
-    }
-    &.status-red {
-      background: rgba(245, 63, 63, 0.12);
-      color: #f53f3f;
-    }
-    &.status-orange {
-      background: rgba(255, 125, 0, 0.12);
-      color: #ff7d00;
-    }
-    &.status-default {
-      background: var(--color-fill-2);
-      color: var(--color-text-2);
-    }
-  }
-
   .creator-line {
     display: inline-flex;
     align-items: center;
@@ -1556,11 +1488,6 @@
     flex-direction: row;
     align-items: center;
     gap: 4px;
-  }
-
-  .danger-icon-btn:hover {
-    color: #f53f3f;
-    background: #ffece8;
   }
 
   /* 网格视图 */
@@ -1622,23 +1549,6 @@
   @media (max-width: 991px) {
     .team-sider {
       display: none;
-    }
-  }
-
-  @media (max-width: 768px) {
-    .project-item-body {
-      flex-wrap: wrap;
-      gap: 10px 12px;
-    }
-
-    .project-action {
-      width: 100%;
-      align-self: flex-start;
-      justify-content: flex-end;
-    }
-
-    .project-name-text {
-      max-width: 100%;
     }
   }
 </style>
