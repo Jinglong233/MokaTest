@@ -20,6 +20,7 @@
 
     <modules>
         <module>platform-common</module>
+        <module>platform-ai</module>
         <module>platform-automation</module>
         <module>platform-qa</module>
         <module>platform-starter</module>
@@ -38,6 +39,7 @@
         <json-path.version>2.9.0</json-path.version>
         <playwright.version>1.52.0</playwright.version>
         <graaljs.version>22.3.5</graaljs.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
 
     <dependencyManagement>
@@ -52,6 +54,14 @@
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-extension</artifactId>
                 <version>${mybatis-plus.version}</version>
+            </dependency>
+            <!-- Spring AI BOM（统一管理所有 Spring AI 模块版本） -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>

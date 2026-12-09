@@ -23,6 +23,13 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- AI 模块（Spring AI） -->
+        <dependency>
+            <groupId>com.mokaTest</groupId>
+            <artifactId>platform-ai</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- QA 模块（可插拔） -->
         <dependency>
             <groupId>com.mokaTest</groupId>
