@@ -1,80 +1,87 @@
 <template>
   <div class="ai-config-page">
-    <Breadcrumb :items="['menu.ai', 'menu.aiConfig']" />
-    <a-card :bordered="false" class="config-card">
+    <Breadcrumb :items="['menu.ai', 'menu.aiConfig']"/>
+    <n-card :bordered="false" class="config-card">
       <div class="page-header">
         <h3 style="margin: 0">AI 配置</h3>
-        <a-button type="primary" size="small" @click="editConfig()">
-          <template #icon><IconPlus /></template>
+        <n-button type="primary" size="small" @click="editConfig()">
+          <template #icon>
+            <n-icon :component="AddOutline"/>
+          </template>
           新建配置
-        </a-button>
+        </n-button>
       </div>
       <div class="page-desc">
         为本项目独立配置 AI 模型接入（endpoint/key/模型/thinking）。未配置时该项目的 AI 功能不可用。
       </div>
 
-      <a-spin :loading="loading" style="width: 100%">
+      <n-spin :show="loading" style="width: 100%">
         <div v-if="configs.length" class="config-list">
           <div v-for="cfg in configs" :key="cfg.id" class="config-item" :class="{ active: cfg.enabled === 1 }">
             <div class="config-info">
               <span class="config-name">{{ cfg.configName || cfg.chatModel }}</span>
-              <a-tag v-if="cfg.enabled === 1" color="green" size="small">生效中</a-tag>
+              <n-tag v-if="cfg.enabled === 1" type="success" size="small">生效中</n-tag>
               <span class="config-sub">{{ cfg.chatModel }} · {{ cfg.baseUrl }}</span>
               <span v-if="cfg.embeddingModel" class="config-sub">向量模型：{{ cfg.embeddingModel }}</span>
               <span v-if="cfg.remark" class="config-sub">{{ cfg.remark }}</span>
             </div>
-            <a-space size="small">
-              <a-button size="mini" @click="editConfig(cfg)">编辑</a-button>
-              <a-button v-if="cfg.enabled !== 1" size="mini" type="primary" @click="activateItem(cfg.id)">激活</a-button>
-              <a-button v-else size="mini" status="warning" @click="deactivateItem(cfg.id)">停用</a-button>
-              <a-popconfirm content="确认删除？" @ok="deleteItem(cfg.id)">
-                <a-button size="mini" status="danger" :disabled="cfg.enabled === 1">删除</a-button>
-              </a-popconfirm>
-            </a-space>
+            <n-space :size="8">
+              <n-button size="tiny" @click="editConfig(cfg)">编辑</n-button>
+              <n-button v-if="cfg.enabled !== 1" size="tiny" type="primary" secondary @click="activateItem(cfg.id)">激活</n-button>
+              <n-button v-else size="tiny" type="warning" secondary @click="deactivateItem(cfg.id)">停用</n-button>
+              <n-popconfirm @positive-click="deleteItem(cfg.id)">
+                <template #trigger>
+                  <n-button size="tiny" type="error" secondary :disabled="cfg.enabled === 1">删除</n-button>
+                </template>
+                确认删除？
+              </n-popconfirm>
+            </n-space>
           </div>
         </div>
-        <a-empty v-else description="本项目暂无 AI 配置，AI 功能不可用。请新建配置。" :image-size="60" />
-      </a-spin>
-    </a-card>
+        <n-empty v-else description="本项目暂无 AI 配置，AI 功能不可用。请新建配置。" style="margin: 20px 0"/>
+      </n-spin>
+    </n-card>
 
     <!-- 编辑抽屉 -->
-    <a-drawer :visible="editorVisible" @cancel="editorVisible = false" :width="520" :footer="false" unmount-on-close>
-      <template #title>{{ editing?.id ? '编辑 AI 配置' : '新建 AI 配置' }}</template>
-      <a-form :model="editing" layout="vertical">
-        <a-form-item field="configName" label="配置名称" required>
-          <a-input v-model="editing.configName" placeholder="如：项目专用-DeepSeek" />
-        </a-form-item>
-        <a-form-item field="baseUrl" label="API 地址" required>
-          <a-input v-model="editing.baseUrl" placeholder="https://api.openai.com/v1" />
-        </a-form-item>
-        <a-form-item field="apiKey" label="API Key" :required="!editing?.id">
-          <a-input-password v-model="editing.apiKey" :placeholder="editing?.id ? '留空不修改' : '填写 API Key'" />
-        </a-form-item>
-        <a-form-item field="chatModel" label="对话模型" required>
-          <a-input v-model="editing.chatModel" placeholder="如：deepseek-chat" />
-        </a-form-item>
-        <a-form-item field="embeddingModel" label="向量模型" required>
-          <a-input v-model="editing.embeddingModel" placeholder="如：text-embedding-3-small" />
-        </a-form-item>
-        <a-form-item field="thinkingMode" label="Thinking 模式">
-          <a-select v-model="editing.thinkingMode">
-            <a-option value="AUTO">自动（按厂商适配）</a-option>
-            <a-option value="DISABLED">强制关闭</a-option>
-            <a-option value="ENABLED">强制开启</a-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item field="remark" label="备注">
-          <a-input v-model="editing.remark" placeholder="配置用途说明（可选）" />
-        </a-form-item>
-        <a-form-item>
-          <a-checkbox v-model="enabledChecked">保存后立即激活</a-checkbox>
-        </a-form-item>
-      </a-form>
-      <div style="display: flex; gap: 8px; margin-top: 16px">
-        <a-button type="primary" :loading="saving" @click="saveItem">保存</a-button>
-        <a-button @click="testItem" :loading="testing">连通性测试</a-button>
-      </div>
-    </a-drawer>
+    <n-drawer v-model:show="editorVisible" :width="520">
+      <n-drawer-content closable :title="editing?.id ? '编辑 AI 配置' : '新建 AI 配置'">
+        <n-form :model="editing" label-placement="top">
+          <n-form-item label="配置名称" path="configName">
+            <n-input v-model:value="editing.configName" placeholder="如：项目专用-DeepSeek"/>
+          </n-form-item>
+          <n-form-item label="API 地址" path="baseUrl">
+            <n-input v-model:value="editing.baseUrl" placeholder="https://api.openai.com/v1"/>
+          </n-form-item>
+          <n-form-item label="API Key" path="apiKey">
+            <n-input
+                v-model:value="editing.apiKey"
+                type="password"
+                show-password-on="click"
+                :placeholder="editing?.id ? '留空不修改' : '填写 API Key'"
+            />
+          </n-form-item>
+          <n-form-item label="对话模型" path="chatModel">
+            <n-input v-model:value="editing.chatModel" placeholder="如：deepseek-chat"/>
+          </n-form-item>
+          <n-form-item label="向量模型" path="embeddingModel">
+            <n-input v-model:value="editing.embeddingModel" placeholder="如：text-embedding-3-small"/>
+          </n-form-item>
+          <n-form-item label="Thinking 模式" path="thinkingMode">
+            <n-select v-model:value="editing.thinkingMode" :options="thinkingModeOptions"/>
+          </n-form-item>
+          <n-form-item label="备注" path="remark">
+            <n-input v-model:value="editing.remark" placeholder="配置用途说明（可选）"/>
+          </n-form-item>
+          <n-form-item :show-label="false">
+            <n-checkbox v-model:checked="enabledChecked">保存后立即激活</n-checkbox>
+          </n-form-item>
+        </n-form>
+        <div style="display: flex; gap: 8px; margin-top: 16px">
+          <n-button type="primary" :loading="saving" @click="saveItem">保存</n-button>
+          <n-button :loading="testing" @click="testItem">连通性测试</n-button>
+        </div>
+      </n-drawer-content>
+    </n-drawer>
   </div>
 </template>
 
@@ -84,8 +91,8 @@ export default { name: 'AiConfigIndex' };
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { Message } from '@arco-design/web-vue';
-import { IconPlus } from '@arco-design/web-vue/es/icon';
+import { AddOutline } from '@vicons/ionicons5';
+import { Message } from '@/ui/compat/message';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { useProjectStore } from '@/store';
 import { listAiConfigs, saveAiConfig, activateAiConfig, deactivateAiConfig, deleteAiConfig, testAiConfig } from '@/api/MyApi/ai';
@@ -98,7 +105,12 @@ const editing = ref<any>({});
 const saving = ref(false);
 const testing = ref(false);
 
-// Arco checkbox 仅支持布尔 v-model，这里与 editing.enabled 的 0/1 做映射
+const thinkingModeOptions = [
+  { label: '自动（按厂商适配）', value: 'AUTO' },
+  { label: '强制关闭', value: 'DISABLED' },
+  { label: '强制开启', value: 'ENABLED' },
+];
+
 const enabledChecked = computed({
   get: () => editing.value.enabled === 1,
   set: (v: boolean) => { editing.value.enabled = v ? 1 : 0; },

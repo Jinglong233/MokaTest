@@ -4,24 +4,24 @@
     <div class="main-row">
       <!-- 左侧函数列表 -->
       <div class="side-col">
-        <a-card class="list-card" size="small">
-          <template #title>
+        <n-card class="list-card" size="small">
+          <template #header>
             <span>函数列表</span>
           </template>
           <div class="list-search-wrap">
-            <a-input-search v-model="searchKeyword" placeholder="搜索函数" allow-clear/>
+            <n-input v-model:value="searchKeyword" placeholder="搜索函数" clearable/>
           </div>
           <div class="list-actions">
-            <a-button v-permission="'auto:function:create'" type="primary" long @click="handleAdd">
+            <n-button v-permission="'auto:function:create'" type="primary" block @click="handleAdd">
               <template #icon>
-                <icon-plus/>
+                <n-icon :component="AddOutline"/>
               </template>
               新建函数
-            </a-button>
+            </n-button>
           </div>
           <div class="list-scroll-wrapper">
-            <a-scrollbar style="height: 100%; overflow-y: auto;">
-              <a-empty v-if="filteredList.length === 0" description="暂无函数"/>
+            <n-scrollbar style="height: 100%; overflow-y: auto;">
+              <n-empty v-if="filteredList.length === 0" description="暂无函数"/>
               <div
                   v-for="item in filteredList"
                   :key="item.id"
@@ -33,78 +33,71 @@
                   <span class="func-item-name">{{ item.funcName }}</span>
                   <span class="func-item-signature">{{ buildSignature(item) }}</span>
                 </div>
-                <a-dropdown position="bottom" @click.stop>
-                  <a-button type="text" size="mini" class="func-item-more" @click.stop>
-                    <template #icon>
-                      <icon-more/>
-                    </template>
-                  </a-button>
-                  <template #content>
-                    <a-doption v-permission="'auto:function:update'" @click.stop="handleCopyCall(item)">
-                      复制调用表达式
-                    </a-doption>
-                    <a-doption v-permission="'auto:function:delete'" class="danger-option"
-                               @click.stop="handleDelete(item)">
-                      删除
-                    </a-doption>
-                  </template>
-                </a-dropdown>
+                <n-dropdown
+                    trigger="click"
+                    :options="itemMenuOptions"
+                    @select="(key: string) => handleItemMenu(key, item)"
+                >
+                  <n-button quaternary size="tiny" class="func-item-more" @click.stop>
+                    <n-icon :component="EllipsisHorizontalOutline"/>
+                  </n-button>
+                </n-dropdown>
               </div>
-            </a-scrollbar>
+            </n-scrollbar>
           </div>
-        </a-card>
+        </n-card>
       </div>
 
       <!-- 右侧编辑区 -->
       <div class="content-col">
-        <a-card class="editor-card" :title="editorTitle">
-          <template #extra>
-            <a-space v-if="editing">
-              <a-button type="primary" :loading="saving" @click="handleSave()">保存</a-button>
-              <a-button @click="handleCancel">取消</a-button>
-            </a-space>
+        <n-card class="editor-card" :title="editorTitle">
+          <template #header-extra>
+            <n-space v-if="editing" :size="8">
+              <n-button type="primary" :loading="saving" @click="handleSave()">保存</n-button>
+              <n-button @click="handleCancel">取消</n-button>
+            </n-space>
           </template>
 
-          <a-empty v-if="!editing" description="从左侧选择函数，或点击「新建函数」"/>
+          <n-empty v-if="!editing" description="从左侧选择函数，或点击「新建函数」"/>
           <div v-else class="editor-body">
-            <a-form :model="form" layout="vertical" size="small">
-              <a-row :gutter="16">
-                <a-col :span="12">
-                  <a-form-item label="函数名称" required>
-                    <a-input v-model="form.funcName" placeholder="如：请求签名" :max-length="100"/>
-                  </a-form-item>
-                </a-col>
-                <a-col :span="12">
-                  <a-form-item label="参数定义（逗号分隔，可为空）">
-                    <a-input v-model="form.funcParams" placeholder="如：text,key"/>
-                  </a-form-item>
-                </a-col>
-              </a-row>
-              <a-form-item label="描述">
-                <a-input v-model="form.description" placeholder="函数用途说明（可选）" :max-length="500"/>
-              </a-form-item>
-              <a-form-item label="函数体（JavaScript，用 return 返回结果）">
+            <n-form :model="form" label-placement="top" size="small">
+              <n-grid cols="1 m:2" responsive="screen" :x-gap="16">
+                <n-grid-item>
+                  <n-form-item label="函数名称" required>
+                    <n-input v-model:value="form.funcName" placeholder="如：请求签名" :maxlength="100"/>
+                  </n-form-item>
+                </n-grid-item>
+                <n-grid-item>
+                  <n-form-item label="参数定义（逗号分隔，可为空）">
+                    <n-input v-model:value="form.funcParams" placeholder="如：text,key"/>
+                  </n-form-item>
+                </n-grid-item>
+              </n-grid>
+              <n-form-item label="描述">
+                <n-input v-model:value="form.description" placeholder="函数用途说明（可选）" :maxlength="500"/>
+              </n-form-item>
+              <n-form-item label="函数体（JavaScript，用 return 返回结果）">
                 <div class="code-editor-wrap">
                   <BodyCodeEditor v-model="form.funcCode" lang="javascript" :show-mock-actions="false"/>
                 </div>
-              </a-form-item>
-            </a-form>
+              </n-form-item>
+            </n-form>
 
             <!-- 试运行 -->
-            <a-divider orientation="left">试运行</a-divider>
+            <n-divider title-placement="left">试运行</n-divider>
             <div class="test-run-panel">
               <div class="test-run-input-row">
-                <a-input
-                    v-model="testArgsInput"
+                <n-input
+                    v-model:value="testArgsInput"
                     placeholder='示例参数（JSON 数组），如 ["hello", 123]'
                     class="test-args-input"
                 />
-                <a-button type="outline" :loading="testRunning" @click="handleTestRun">运行</a-button>
+                <n-button :loading="testRunning" @click="handleTestRun">运行</n-button>
               </div>
-              <a-alert v-if="arityMismatchTip" type="warning" class="arity-tip">{{ arityMismatchTip }}</a-alert>
+              <n-alert v-if="arityMismatchTip" type="warning" class="arity-tip">{{ arityMismatchTip }}</n-alert>
               <div v-if="testResult" class="test-run-result">
-                <a-alert :type="testResult.success ? 'success' : 'error'" class="test-result-alert">
-                  <template #title>
+                <n-alert :type="testResult.success ? 'success' : 'error'" class="test-result-alert">
+                  <template #header>
                     {{ testResult.success ? '执行成功' : '执行失败' }}
                     <span v-if="testResult.executionTimeMs != null" class="test-cost">
                       （{{ testResult.executionTimeMs }}ms）
@@ -112,14 +105,14 @@
                   </template>
                   <div v-if="testResult.success" class="test-result-value">{{ testResult.value }}</div>
                   <div v-else class="test-result-error">{{ testResult.errorMessage }}</div>
-                </a-alert>
+                </n-alert>
                 <pre v-if="testResult.consoleLogs?.length" class="test-logs">{{
                     testResult.consoleLogs.join('\n')
                   }}</pre>
               </div>
             </div>
           </div>
-        </a-card>
+        </n-card>
       </div>
     </div>
   </div>
@@ -132,9 +125,11 @@
 </script>
 
 <script setup lang="ts">
-import {computed, reactive, ref, watch} from 'vue';
-import {Message, Modal} from '@arco-design/web-vue';
-import {IconMore, IconPlus} from '@arco-design/web-vue/es/icon';
+import {computed, h, reactive, ref, watch} from 'vue';
+import {NIcon} from 'naive-ui';
+import {AddOutline, EllipsisHorizontalOutline} from '@vicons/ionicons5';
+import {Message} from '@/ui/compat/message';
+import {Modal} from '@/ui/compat/modal';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import BodyCodeEditor from '@/views/apiManager/component/BodyCodeEditor.vue';
@@ -203,6 +198,16 @@ const editorTitle = computed(() => {
 const buildSignature = (item: CustomFunction) =>
     `fn.${item.funcName}(${item.funcParams || ''})`;
 
+const itemMenuOptions = [
+  { label: '复制调用表达式', key: 'copy', icon: () => h(NIcon) },
+  { label: '删除', key: 'delete', icon: () => h(NIcon) },
+];
+
+const handleItemMenu = (key: string, item: CustomFunction) => {
+  if (key === 'copy') handleCopyCall(item);
+  else if (key === 'delete') handleDelete(item);
+};
+
 const snapshot = () => JSON.stringify({
   funcName: form.funcName,
   funcParams: form.funcParams,
@@ -239,7 +244,6 @@ const confirmDiscardIfDirty = (): Promise<boolean> => {
       title: '未保存的修改',
       content: '当前函数有未保存的修改，确定要放弃吗？',
       okText: '放弃修改',
-      okButtonProps: {status: 'danger'},
       cancelText: '继续编辑',
       onOk: () => resolve(true),
       onCancel: () => resolve(false),
@@ -321,7 +325,6 @@ const handleDelete = (item: CustomFunction) => {
     title: '删除函数',
     content: `确定删除函数「${item.funcName}」吗？已引用该函数的 {{__CUSTOM(${item.id})__}} 表达式将失效。`,
     okText: '删除',
-    okButtonProps: {status: 'danger'},
     onOk: async () => {
       await deleteCustomFunction(item.id!);
       Message.success('删除成功');
@@ -421,7 +424,7 @@ watch(() => projectStore.getProjectId, async () => {
   min-height: 0;
 }
 
-.list-card :deep(.arco-card-body) {
+.list-card :deep(.n-card__content) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -488,10 +491,6 @@ watch(() => projectStore.getProjectId, async () => {
   flex-shrink: 0;
 }
 
-.danger-option {
-  color: rgb(var(--red-6));
-}
-
 .content-col {
   flex: 1;
   min-width: 0;
@@ -506,7 +505,7 @@ watch(() => projectStore.getProjectId, async () => {
   min-height: 0;
 }
 
-.editor-card :deep(.arco-card-body) {
+.editor-card :deep(.n-card__content) {
   flex: 1;
   overflow-y: auto;
 }

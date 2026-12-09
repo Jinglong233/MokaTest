@@ -9,6 +9,7 @@ import { rbacMockRoutes } from './rbac';
 import { operationLogMockRoutes } from './operationLog';
 import { messageMockRoutes } from './message';
 import { qaAutoMockRoutes } from './qaAuto';
+import { aiKnowledgeMockRoutes } from './aiKnowledge';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -28,6 +29,7 @@ const routes: MockRoute[] = [
   ...operationLogMockRoutes,
   ...messageMockRoutes,
   ...qaAutoMockRoutes,
+  ...aiKnowledgeMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {

@@ -2,34 +2,34 @@
   <div class="knowledge-edit-page">
     <Breadcrumb :items="['menu.ai', 'menu.knowledge', docId ? '编辑文档' : '新建文档']"/>
 
-    <a-card class="general-card" :bordered="false" :loading="loading">
+    <n-card class="general-card" :bordered="false" :loading="loading">
       <!-- 标题 + 操作 -->
       <div class="header-row" style="margin-top: 15px">
-        <a-input
-            v-model="form.title"
+        <n-input
+            v-model:value="form.title"
             placeholder="文档标题，如：支付系统设计说明"
-            :max-length="200"
-            show-word-limit
+            :maxlength="200"
+            show-count
             class="title-input"
         />
-        <a-space>
-          <a-button @click="goBack">返回</a-button>
-          <a-button type="primary" :loading="saving" :disabled="!form.title.trim()" @click="handleSave">
+        <n-space :size="8">
+          <n-button @click="goBack">返回</n-button>
+          <n-button type="primary" :loading="saving" :disabled="!form.title.trim()" @click="handleSave">
             保存并索引
-          </a-button>
-        </a-space>
+          </n-button>
+        </n-space>
       </div>
 
-      <a-alert v-if="!docId" type="info" style="margin-bottom: 10px">
+      <n-alert v-if="!docId" type="info" style="margin-bottom: 10px">
         保存后自动分块并建立索引；AI 生成用例时将检索最相关的片段作为参考依据。
-      </a-alert>
+      </n-alert>
 
       <RichEditor
           v-model="form.content"
           placeholder="编写文档内容（设计说明、业务规则、接口约定等）"
           height="calc(100vh - 320px)"
       />
-    </a-card>
+    </n-card>
   </div>
 </template>
 
@@ -41,7 +41,7 @@
 <script setup lang="ts">
 import {onMounted, ref} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
+import {Message} from '@/ui/compat/message';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {getKnowledgeDoc, saveKnowledgeDoc} from '@/api/MyApi/knowledge';
@@ -109,7 +109,7 @@ onMounted(loadDetail);
   flex-direction: column;
 }
 
-.knowledge-edit-page :deep(.general-card .arco-card-body) {
+.knowledge-edit-page :deep(.general-card .n-card-content) {
   display: flex;
   flex-direction: column;
   flex: 1;

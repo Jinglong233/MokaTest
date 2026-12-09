@@ -21,6 +21,7 @@ interface ModalOptions {
   okText?: string;
   cancelText?: string;
   onOk?: () => void | Promise<void>;
+  onCancel?: () => void;
 }
 
 const open = (type: 'warning' | 'success', options: ModalOptions) => {
@@ -32,6 +33,9 @@ const open = (type: 'warning' | 'success', options: ModalOptions) => {
     negativeText: type === 'success' ? undefined : options.cancelText || '取消',
     onPositiveClick: async () => {
       await options.onOk?.();
+    },
+    onNegativeClick: () => {
+      options.onCancel?.();
     },
   });
 };
