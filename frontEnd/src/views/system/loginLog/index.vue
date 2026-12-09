@@ -1,158 +1,104 @@
 <template>
   <div class="login-log-page">
-    <a-card class="general-card" title="登录日志">
+    <n-card class="general-card" title="登录日志">
       <!-- 筛选栏 -->
-      <a-row class="toolbar" justify="space-between" style="margin-bottom: 16px;">
-        <a-space wrap>
-          <a-select
-            v-model="searchStatus"
+      <n-flex justify="space-between" :wrap="true" style="margin-bottom: 16px">
+        <n-flex :wrap="true">
+          <n-select
+            v-model:value="searchStatus"
+            :options="statusOptions"
             placeholder="状态"
-            allow-clear
+            clearable
             style="width: 100px"
-          >
-            <a-option value="SUCCESS">成功</a-option>
-            <a-option value="FAIL">失败</a-option>
-          </a-select>
-          <a-input
-            v-model="searchKeyword"
+          />
+          <n-input
+            v-model:value="searchKeyword"
             placeholder="搜索用户名或昵称"
-            allow-clear
+            clearable
             style="width: 180px"
-            @press-enter="handleSearch"
+            @keydown.enter="handleSearch"
           />
-          <a-input
-            v-model="searchIp"
+          <n-input
+            v-model:value="searchIp"
             placeholder="搜索IP"
-            allow-clear
+            clearable
             style="width: 150px"
-            @press-enter="handleSearch"
+            @keydown.enter="handleSearch"
           />
-          <a-range-picker
-            v-model="searchTimeRange"
-            show-time
-            format="YYYY-MM-DD HH:mm:ss"
+          <n-date-picker
+            v-model:value="searchTimeRange"
+            type="datetimerange"
+            clearable
             style="width: 340px"
           />
-          <a-button type="primary" @click="handleSearch">
-            <template #icon><icon-search /></template>
+          <n-button type="primary" @click="handleSearch">
+            <template #icon>
+              <n-icon :component="SearchOutline"/>
+            </template>
             查询
-          </a-button>
-          <a-button @click="handleReset">重置</a-button>
-        </a-space>
-        <a-space wrap>
-          <a-button
-            status="danger"
-            :disabled="selectedIds.length === 0"
-            @click="handleBatchDelete"
+          </n-button>
+          <n-button @click="handleReset">重置</n-button>
+        </n-flex>
+        <n-flex :wrap="true">
+          <n-button
+              type="error"
+              secondary
+              :disabled="selectedIds.length === 0"
+              @click="handleBatchDelete"
           >
-            <template #icon><icon-delete /></template>
+            <template #icon>
+              <n-icon :component="TrashOutline"/>
+            </template>
             批量删除
-          </a-button>
-          <a-popconfirm
-            content="确定清空全部登录日志吗？该操作不可恢复！"
-            type="error"
-            @ok="handleClear"
-          >
-            <a-button status="danger">
-              <template #icon><icon-eraser /></template>
-              清空
-            </a-button>
-          </a-popconfirm>
-          <a-button @click="handleExport">
-            <template #icon><icon-download /></template>
+          </n-button>
+          <n-popconfirm @positive-click="handleClear">
+            <template #trigger>
+              <n-button type="error" secondary>
+                <template #icon>
+                  <n-icon :component="BrushOutline"/>
+                </template>
+                清空
+              </n-button>
+            </template>
+            确定清空全部登录日志吗？该操作不可恢复！
+          </n-popconfirm>
+          <n-button @click="handleExport">
+            <template #icon>
+              <n-icon :component="DownloadOutline"/>
+            </template>
             导出
-          </a-button>
-        </a-space>
-      </a-row>
+          </n-button>
+        </n-flex>
+      </n-flex>
 
       <!-- 表格 -->
-      <LoadError v-if="loadError" @retry="loadList" />
-      <a-table
-        v-else
-        v-model:selected-keys="selectedIds"
-        :data="logList"
-        :loading="loading"
-        :pagination="pagination"
-        :row-selection="{ type: 'checkbox', showCheckedAll: true }"
-        :scroll="{ x: 1300, y: tableHeight }"
-        row-key="id"
-        stripe
-        @page-change="handlePageChange"
-        @page-size-change="handlePageSizeChange"
-      >
-        <template #columns>
-          <a-table-column title="时间" data-index="operateTime" :width="165" />
-          <a-table-column title="用户" data-index="username" :width="170">
-            <template #cell="{ record }">
-              <a-space size="mini">
-                <span>{{ record.nickname || record.username || '-' }}</span>
-                <span v-if="record.nickname && record.username" style="color: #86909c; font-size: 12px;">
-                  ({{ record.username }})
-                </span>
-              </a-space>
-            </template>
-          </a-table-column>
-          <a-table-column title="状态" data-index="status" :width="80" align="center">
-            <template #cell="{ record }">
-              <a-tag size="small" :color="record.status === 'SUCCESS' ? 'green' : 'red'">
-                {{ record.status === 'SUCCESS' ? '成功' : '失败' }}
-              </a-tag>
-            </template>
-          </a-table-column>
-          <a-table-column title="失败原因" data-index="message" :width="130">
-            <template #cell="{ record }">
-              <span v-if="record.message" style="color: #f53f3f;">{{ record.message }}</span>
-              <span v-else style="color: #86909c;">-</span>
-            </template>
-          </a-table-column>
-          <a-table-column title="IP" data-index="ip" :width="130">
-            <template #cell="{ record }">
-              <span style="font-family: monospace;">{{ record.ip || '-' }}</span>
-            </template>
-          </a-table-column>
-          <a-table-column title="归属地" data-index="ipRegion" :width="160">
-            <template #cell="{ record }">
-              <a-tag v-if="record.ipRegion" size="small" :color="record.ipRegion === '内网IP' ? 'gray' : 'arcoblue'">
-                {{ record.ipRegion }}
-              </a-tag>
-              <span v-else style="color: #86909c;">-</span>
-            </template>
-          </a-table-column>
-          <a-table-column title="浏览器" :width="110">
-            <template #cell="{ record }">
-              <a-tooltip :content="record.userAgent" position="tl">
-                <span>{{ parseBrowser(record.userAgent) }}</span>
-              </a-tooltip>
-            </template>
-          </a-table-column>
-          <a-table-column title="操作系统" :width="110">
-            <template #cell="{ record }">
-              <a-tooltip :content="record.userAgent" position="tl">
-                <span>{{ parseOs(record.userAgent) }}</span>
-              </a-tooltip>
-            </template>
-          </a-table-column>
-          <a-table-column title="操作" :width="80" align="center" fixed="right">
-            <template #cell="{ record }">
-              <a-popconfirm content="确定删除该条日志吗？" @ok="handleDelete(record)">
-                <a-tooltip content="删除">
-                  <a-button type="text" size="small" status="danger">
-                    <template #icon><icon-delete /></template>
-                  </a-button>
-                </a-tooltip>
-              </a-popconfirm>
-            </template>
-          </a-table-column>
-        </template>
-      </a-table>
-    </a-card>
+      <LoadError v-if="loadError" @retry="loadList"/>
+      <n-data-table
+          v-else
+          v-model:checked-row-keys="selectedIds"
+          remote
+          striped
+          :columns="columns"
+          :data="logList"
+          :loading="loading"
+          :pagination="pagination"
+          :row-key="rowKey"
+          :max-height="tableHeight"
+          :scroll-x="1300"
+          @update:page="handlePageChange"
+          @update:page-size="handlePageSizeChange"
+      />
+    </n-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, reactive } from 'vue';
-import { Message } from '@arco-design/web-vue';
+import {h, onMounted, onUnmounted, reactive, ref} from 'vue';
+import {NButton, NIcon, NPopconfirm, NTag, NTooltip} from 'naive-ui';
+import type {DataTableColumns, PaginationInfo} from 'naive-ui';
+import {BrushOutline, DownloadOutline, SearchOutline, TrashOutline} from '@vicons/ionicons5';
 import dayjs from 'dayjs';
+import {Message} from '@/ui/compat/message';
 import {
   getLoginLogList,
   deleteLoginLog,
@@ -160,11 +106,11 @@ import {
   clearLoginLog,
   exportLoginLog,
 } from '@/api/MyApi/loginLog';
-import { parseBrowser, parseOs } from '@/utils/uaParse';
+import {parseBrowser, parseOs} from '@/utils/uaParse';
 import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
 
-const { loading, loadError, track } = useLoadState();
+const {loading, loadError, track} = useLoadState();
 const logList = ref<any[]>([]);
 const selectedIds = ref<number[]>([]);
 
@@ -174,28 +120,163 @@ const calcTableHeight = () => {
   tableHeight.value = Math.max(300, window.innerHeight - 330);
 };
 
-const searchStatus = ref(undefined);
+const searchStatus = ref<string | null>(null);
 const searchKeyword = ref('');
 const searchIp = ref('');
-const searchTimeRange = ref<any[]>([]);
+const searchTimeRange = ref<[number, number] | null>(null);
+const statusOptions = [
+  {label: '成功', value: 'SUCCESS'},
+  {label: '失败', value: 'FAIL'},
+];
 
 const pagination = reactive({
-  total: 0,
-  current: 1,
+  page: 1,
   pageSize: 20,
-  showTotal: true,
-  showJumper: true,
-  showPageSize: true,
+  itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [10, 20, 30, 50],
+  showQuickJumper: true,
+  prefix: ({itemCount}: PaginationInfo) => `共 ${itemCount} 条`,
 });
+
+interface LoginLogRow {
+  id: number;
+  operateTime: string;
+  username: string;
+  nickname: string;
+  status: string;
+  message: string;
+  ip: string;
+  ipRegion: string;
+  userAgent: string;
+}
+
+const rowKey = (row: LoginLogRow) => row.id;
+
+const columns: DataTableColumns<LoginLogRow> = [
+  {type: 'selection'},
+  {title: '时间', key: 'operateTime', width: 165},
+  {
+    title: '用户',
+    key: 'username',
+    width: 170,
+    render(row) {
+      const name = row.nickname || row.username || '-';
+      const children = [h('span', null, name)];
+      if (row.nickname && row.username) {
+        children.push(h('span', {style: 'color: #86909c; font-size: 12px'}, `(${row.username})`));
+      }
+      return h('div', {style: 'display: inline-flex; align-items: baseline; gap: 4px'}, children);
+    },
+  },
+  {
+    title: '状态',
+    key: 'status',
+    width: 80,
+    align: 'center',
+    render(row) {
+      const success = row.status === 'SUCCESS';
+      return h(
+          NTag,
+          {size: 'small', type: success ? 'success' : 'error'},
+          {default: () => (success ? '成功' : '失败')}
+      );
+    },
+  },
+  {
+    title: '失败原因',
+    key: 'message',
+    width: 130,
+    render(row) {
+      return row.message
+          ? h('span', {style: 'color: #f53f3f'}, row.message)
+          : h('span', {style: 'color: #86909c'}, '-');
+    },
+  },
+  {
+    title: 'IP',
+    key: 'ip',
+    width: 130,
+    render(row) {
+      return h('span', {style: 'font-family: monospace'}, row.ip || '-');
+    },
+  },
+  {
+    title: '归属地',
+    key: 'ipRegion',
+    width: 160,
+    render(row) {
+      return row.ipRegion
+          ? h(
+              NTag,
+              {size: 'small', type: row.ipRegion === '内网IP' ? 'default' : 'info'},
+              {default: () => row.ipRegion}
+          )
+          : h('span', {style: 'color: #86909c'}, '-');
+    },
+  },
+  {
+    title: '浏览器',
+    key: 'browser',
+    width: 110,
+    render(row) {
+      return h(
+          NTooltip,
+          {placement: 'top-start'},
+          {
+            trigger: () => h('span', null, parseBrowser(row.userAgent)),
+            default: () => row.userAgent,
+          }
+      );
+    },
+  },
+  {
+    title: '操作系统',
+    key: 'os',
+    width: 110,
+    render(row) {
+      return h(
+          NTooltip,
+          {placement: 'top-start'},
+          {
+            trigger: () => h('span', null, parseOs(row.userAgent)),
+            default: () => row.userAgent,
+          }
+      );
+    },
+  },
+  {
+    title: '操作',
+    key: 'operations',
+    width: 80,
+    align: 'center',
+    fixed: 'right',
+    render(row) {
+      return h(
+          NPopconfirm,
+          {onPositiveClick: () => handleDelete(row)},
+          {
+            trigger: () =>
+                h(
+                    NButton,
+                    {size: 'small', type: 'error', quaternary: true},
+                    {icon: () => h(NIcon, {component: TrashOutline})}
+                ),
+            default: () => '确定删除该条日志吗？',
+          }
+      );
+    },
+  },
+];
 
 const buildParams = () => {
   const params: any = {
-    status: searchStatus.value,
+    status: searchStatus.value ?? undefined,
     keyword: searchKeyword.value || undefined,
     ip: searchIp.value || undefined,
   };
   if (searchTimeRange.value && searchTimeRange.value.length === 2) {
-    // range-picker 可能返回 Date 对象，统一格式化成 MySQL 可识别的字符串
+    // date-picker 返回时间戳，统一格式化成 MySQL 可识别的字符串
     params.startTime = dayjs(searchTimeRange.value[0]).format('YYYY-MM-DD HH:mm:ss');
     params.endTime = dayjs(searchTimeRange.value[1]).format('YYYY-MM-DD HH:mm:ss');
   }
@@ -205,13 +286,13 @@ const buildParams = () => {
 const loadList = async () => {
   const params: any = {
     ...buildParams(),
-    pageNum: pagination.current,
+    pageNum: pagination.page,
     pageSize: pagination.pageSize,
   };
   const res: any = await track(getLoginLogList(params));
   if (res?.code === 200) {
     logList.value = res.data.list || [];
-    pagination.total = res.data.total || 0;
+    pagination.itemCount = res.data.total || 0;
     selectedIds.value = [];
   } else {
     loadError.value = true;
@@ -219,16 +300,16 @@ const loadList = async () => {
 };
 
 const handleSearch = () => {
-  pagination.current = 1;
+  pagination.page = 1;
   loadList();
 };
 
 const handleReset = () => {
-  searchStatus.value = undefined;
+  searchStatus.value = null;
   searchKeyword.value = '';
   searchIp.value = '';
-  searchTimeRange.value = [];
-  pagination.current = 1;
+  searchTimeRange.value = null;
+  pagination.page = 1;
   loadList();
 };
 
@@ -257,7 +338,7 @@ const handleClear = async () => {
   const res: any = await clearLoginLog();
   if (res?.code === 200) {
     Message.success('已清空登录日志');
-    pagination.current = 1;
+    pagination.page = 1;
     loadList();
   } else {
     Message.error(res?.msg || '清空失败');
@@ -282,14 +363,14 @@ const handleExport = async () => {
   }
 };
 
-const handlePageChange = (current: number) => {
-  pagination.current = current;
+const handlePageChange = (page: number) => {
+  pagination.page = page;
   loadList();
 };
 
 const handlePageSizeChange = (pageSize: number) => {
   pagination.pageSize = pageSize;
-  pagination.current = 1;
+  pagination.page = 1;
   loadList();
 };
 

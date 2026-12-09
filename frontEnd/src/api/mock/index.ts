@@ -1,16 +1,17 @@
 import axios from 'axios';
 import type { AxiosAdapter, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { loginMockRoutes } from './login';
+import { loginLogMockRoutes } from './loginLog';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
-  /** 去掉 baseURL 后的完整路径，如 /api/user/login */
-  url: string;
+  /** 去掉 baseURL 后的路径，字符串精确匹配，正则匹配动态路径段 */
+  url: string | RegExp;
   /** 返回业务 data 载荷，外层 HttpResponse 结构由 setupMock 统一构造 */
-  response: (config: AxiosRequestConfig) => unknown;
+  response: (config: AxiosRequestConfig, path: string) => unknown;
 }
 
-const routes: MockRoute[] = [...loginMockRoutes];
+const routes: MockRoute[] = [...loginMockRoutes, ...loginLogMockRoutes];
 
 export function isMockEnabled(): boolean {
   return import.meta.env.VITE_USE_MOCK === 'true';
@@ -31,7 +32,10 @@ export function setupMock(): void {
   axios.defaults.adapter = (config: AxiosRequestConfig) => {
     const path = normalizePath(config);
     const method = (config.method || 'get').toLowerCase();
-    const route = routes.find((item) => item.method === method && item.url === path);
+    const route = routes.find((item) => {
+      if (item.method !== method) return false;
+      return typeof item.url === 'string' ? item.url === path : item.url.test(path);
+    });
     if (!route) {
       console.warn(`[mock] 未命中 ${method.toUpperCase()} ${path}，放行真实请求`);
       return originalAdapter(config);
@@ -41,7 +45,7 @@ export function setupMock(): void {
         status: 200,
         msg: 'ok (mock)',
         code: 200,
-        data: route.response(config),
+        data: route.response(config, path),
       },
       status: 200,
       statusText: 'OK',
