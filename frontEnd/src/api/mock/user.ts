@@ -6,6 +6,7 @@ interface MockUser {
   id: number;
   username: string;
   nickname: string;
+  createTime: string;
   role: string;
   status: number;
   email: string;
@@ -18,6 +19,7 @@ let users: MockUser[] = [
     id: 1,
     username: 'admin',
     nickname: '超管演示账号',
+    createTime: '2026-06-15 09:00:00',
     role: 'super_admin',
     status: 1,
     email: 'mock@mokatest.local',
@@ -28,6 +30,7 @@ let users: MockUser[] = [
     id: 1001,
     username: 'zhangsan',
     nickname: '张三',
+    createTime: '2026-08-20 14:10:00',
     role: 'user',
     status: 1,
     email: 'zhangsan@mock.local',
@@ -41,6 +44,7 @@ let users: MockUser[] = [
     id: 1002,
     username: 'lisi',
     nickname: '李四',
+    createTime: '2026-09-05 10:30:00',
     role: 'user',
     status: 1,
     email: 'lisi@mock.local',
@@ -54,6 +58,7 @@ let users: MockUser[] = [
     id: 1003,
     username: 'wangwu',
     nickname: '王五',
+    createTime: '2026-10-18 16:20:00',
     role: 'user',
     status: 0,
     email: '',
@@ -64,6 +69,7 @@ let users: MockUser[] = [
     id: 2001,
     username: 'qianba',
     nickname: '钱八',
+    createTime: '2026-11-25 11:00:00',
     role: 'user',
     status: 1,
     email: '',
@@ -74,6 +80,7 @@ let users: MockUser[] = [
     id: 2002,
     username: 'mocker',
     nickname: '模拟账号',
+    createTime: '2026-12-01 09:40:00',
     role: 'user',
     status: 1,
     email: '',
@@ -124,6 +131,7 @@ export const userMockRoutes: MockRoute[] = [
         nickname: data.nickname || '',
         role: 'user',
         status: 1,
+        createTime: new Date().toISOString(),
         email: data.email || '',
         phone: data.phone || '',
         teams: [],

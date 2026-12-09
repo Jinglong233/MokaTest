@@ -11,6 +11,8 @@ export interface MockTeam {
   description: string;
   createdAt: string;
   ownerId: string;
+  createUserId: number;
+  createUserName: string;
   manageable: boolean;
 }
 
@@ -38,6 +40,8 @@ let teams: MockTeam[] = [
     description: 'Mock 演示团队 A',
     createdAt: '2026-09-01 10:00:00',
     ownerId: '1001',
+    createUserId: 1001,
+    createUserName: '张三',
     manageable: true,
   },
   {
@@ -49,6 +53,8 @@ let teams: MockTeam[] = [
     description: 'Mock 演示团队 B',
     createdAt: '2026-10-12 14:30:00',
     ownerId: '1',
+    createUserId: 1,
+    createUserName: '超管演示账号',
     manageable: false,
   },
   {
@@ -60,6 +66,8 @@ let teams: MockTeam[] = [
     description: '默认个人团队',
     createdAt: '2026-11-20 09:00:00',
     ownerId: '1002',
+    createUserId: 1002,
+    createUserName: '李四',
     manageable: true,
   },
 ];
@@ -149,6 +157,8 @@ export const teamMockRoutes: MockRoute[] = [
           description: team.description || '',
           createdAt: new Date().toISOString(),
           ownerId: String(team.ownerId || '1'),
+          createUserId: Number(team.ownerId || 1),
+          createUserName: '超管演示账号',
           manageable: true,
         },
       ];
