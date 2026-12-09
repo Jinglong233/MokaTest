@@ -2,6 +2,9 @@ import axios from 'axios';
 import type { AxiosAdapter, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { loginMockRoutes } from './login';
 import { loginLogMockRoutes } from './loginLog';
+import { userMockRoutes } from './user';
+import { teamMockRoutes } from './team';
+import { projectMockRoutes } from './project';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -11,7 +14,13 @@ export interface MockRoute {
   response: (config: AxiosRequestConfig, path: string) => unknown;
 }
 
-const routes: MockRoute[] = [...loginMockRoutes, ...loginLogMockRoutes];
+const routes: MockRoute[] = [
+  ...loginMockRoutes,
+  ...loginLogMockRoutes,
+  ...userMockRoutes,
+  ...teamMockRoutes,
+  ...projectMockRoutes,
+];
 
 export function isMockEnabled(): boolean {
   return import.meta.env.VITE_USE_MOCK === 'true';
