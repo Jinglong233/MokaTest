@@ -165,6 +165,14 @@ export const projectMockRoutes: MockRoute[] = [
   },
   {
     method: 'get',
+    url: /^\/api\/project\/getProjectById\/\d+$/,
+    response: (_config: AxiosRequestConfig, path: string) => {
+      const id = Number(path.split('/').pop());
+      return projects.find((p) => p.id === id) || null;
+    },
+  },
+  {
+    method: 'get',
     url: /^\/api\/project\/member\/roleOptions\/\d+$/,
     // 项目级可分配角色模板（页面按 scopeType=TEMPLATE 过滤）
     response: () => [

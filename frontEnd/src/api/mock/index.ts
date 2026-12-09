@@ -8,6 +8,7 @@ import { projectMockRoutes } from './project';
 import { rbacMockRoutes } from './rbac';
 import { operationLogMockRoutes } from './operationLog';
 import { messageMockRoutes } from './message';
+import { qaAutoMockRoutes } from './qaAuto';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -26,6 +27,7 @@ const routes: MockRoute[] = [
   ...rbacMockRoutes,
   ...operationLogMockRoutes,
   ...messageMockRoutes,
+  ...qaAutoMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {
