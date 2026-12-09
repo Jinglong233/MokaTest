@@ -9,9 +9,9 @@ import java.util.Date;
 
 /**
  * 用户表
- * @TableName user
+ * @TableName sys_user
  */
-@TableName(value ="user")
+@TableName(value ="sys_user")
 @Data
 public class User {
     /**

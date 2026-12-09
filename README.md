@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/license-BSL%201.1-blue" alt="License">
   <img src="https://img.shields.io/badge/Spring%20Boot-3-brightgreen" alt="Spring Boot">
   <img src="https://img.shields.io/badge/Vue-3-brightgreen" alt="Vue">
-  <img src="https://img.shields.io/badge/MySQL-8.0-orange" alt="MySQL">
+  <img src="https://img.shields.io/badge/PostgreSQL-18-blue" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/Docker-compose-blue" alt="Docker">
 </p>
 <p align="center">
@@ -74,7 +74,7 @@ AI 不是附属插件，而是贯穿测试全流程的核心能力：
 | 前端 | Vue 3 + Vite + Arco Design Vue + TypeScript |
 | 后端 | Spring Boot 3 + MyBatis-Plus + Sa-Token |
 | AI | LangChain4j（Agent / RAG / 护栏）+ Qdrant（向量检索，可选）|
-| 数据库 | MySQL 8.0 |
+| 数据库 | PostgreSQL 18（含 pgvector，AI 向量检索回归时直接使用）|
 | 其他 | Playwright（UI 自动化）、MinIO（文件存储）|
 
 ## 快速开始（Docker 一键部署）
@@ -92,7 +92,7 @@ docker compose up -d --build
 - 访问地址：`http://<服务器IP>`（端口由 `.env` 的 `HOST_HTTP_PORT` 控制，默认 80）
 - 默认账号：`admin` / `abc123`（**生产部署请立即修改**）
 
-服务包含：MySQL、后端、前端 Nginx、MinIO 对象存储，全部容器化，无需本机安装任何依赖。
+服务包含：PostgreSQL、后端、前端 Nginx、MinIO 对象存储，全部容器化，无需本机安装任何依赖。
 
 **启用 AI 功能**：登录后进入「AI 中心 → AI 配置」，添加模型配置（填入你的模型服务地址与 API Key）即可使用全部 AI 功能。知识库的语义检索（RAG）需额外部署 [Qdrant](https://qdrant.tech/) 向量库（可选，不部署不影响其他 AI 功能，仅知识库引用失效）。
 
@@ -102,7 +102,8 @@ docker compose up -d --build
 
 ```bash
 # 准备数据库：创建数据库并导入表结构
-mysql -u root -p < backEnd/sql/mokatest_full_schema.sql
+createdb mokatest
+psql -U postgres -d mokatest -f backEnd/sql/mokatest_full_schema.sql
 
 cd backEnd
 ```
