@@ -1,132 +1,97 @@
 <template>
   <div class="container" style="height: 100%">
-    <Breadcrumb :items="['menu.testRun', 'menu.testRun.webhook']" />
-    <a-space direction="vertical" :size="12" fill>
-      <a-card title="Webhook 通知配置">
-        <template #extra>
-          <a-button v-permission="'auto:plan:webhook:create'" type="primary" @click="openEdit()">
+    <Breadcrumb :items="['menu.testRun', 'menu.testRun.webhook']"/>
+    <n-space vertical :size="12" style="width: 100%">
+      <n-card title="Webhook 通知配置">
+        <template #header-extra>
+          <n-button v-permission="'auto:plan:webhook:create'" type="primary" @click="openEdit()">
             <template #icon>
-              <icon-plus />
+              <n-icon :component="AddOutline"/>
             </template>
             新增配置
-          </a-button>
+          </n-button>
         </template>
 
-        <a-table
+        <n-data-table
             row-key="id"
             :columns="columns"
             :data="webhookList"
             :loading="loading"
             :pagination="false"
-        >
-          <template #enabled="{ record }">
-            <a-tag v-if="record.enabled" color="green">启用</a-tag>
-            <a-tag v-else color="gray">禁用</a-tag>
-          </template>
-          <template #type="{ record }">
-            <a-tag :color="typeColorMap[record.type]">{{ typeLabelMap[record.type] }}</a-tag>
-          </template>
-          <template #url="{ record }">
-            <span
-                :title="record.url"
-                style="max-width: 300px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
-            >
-              {{ record.url }}
-            </span>
-          </template>
-          <template #operations="{ record }">
-            <a-space>
-              <a-button v-permission="'auto:plan:webhook:update'" type="primary" size="small" @click="handleTest(record)">
-                测试
-              </a-button>
-              <a-button v-permission="'auto:plan:webhook:update'" type="primary" size="small" @click="openEdit(record)">
-                编辑
-              </a-button>
-              <a-popconfirm
-                  content="确认删除该Webhook配置吗？"
-                  type="warning"
-                  @ok="handleDelete(record.id)"
-              >
-                <a-button v-permission="'auto:plan:webhook:delete'" type="primary" status="danger" size="small">
-                  删除
-                </a-button>
-              </a-popconfirm>
-            </a-space>
-          </template>
-        </a-table>
-      </a-card>
-    </a-space>
+        />
+      </n-card>
+    </n-space>
 
     <!-- 新增/编辑弹窗 -->
-    <a-modal
-        v-model:visible="editVisible"
+    <n-modal
+        v-model:show="editVisible"
+        preset="dialog"
         :title="editForm.id ? '编辑 Webhook 配置' : '新增 Webhook 配置'"
-        @before-ok="handleEditBeforeOk"
-        @cancel="editVisible = false"
+        positive-text="确定"
+        negative-text="取消"
+        @positive-click="handleEditBeforeOk"
     >
-      <a-form
+      <n-form
           ref="editFormRef"
           :model="editForm"
-          layout="vertical"
+          label-placement="top"
           :rules="editRules"
       >
-        <a-form-item field="name" label="配置名称" required>
-          <a-input
-              v-model="editForm.name"
+        <n-form-item path="name" label="配置名称" required>
+          <n-input
+              v-model:value="editForm.name"
               placeholder="如：钉钉-测试群"
           />
-        </a-form-item>
+        </n-form-item>
 
-        <a-form-item field="type" label="平台类型" required>
-          <a-select v-model="editForm.type" placeholder="请选择平台类型">
-            <a-option value="DINGTALK">钉钉</a-option>
-            <a-option value="WECHAT">企业微信</a-option>
-            <a-option value="FEISHU">飞书</a-option>
-            <a-option value="CUSTOM">自定义 URL</a-option>
-          </a-select>
-        </a-form-item>
+        <n-form-item path="type" label="平台类型" required>
+          <n-select v-model:value="editForm.type" :options="typeOptions" placeholder="请选择平台类型"/>
+        </n-form-item>
 
-        <a-form-item field="url" label="Webhook URL" required>
-          <a-input
-              v-model="editForm.url"
+        <n-form-item path="url" label="Webhook URL" required>
+          <n-input
+              v-model:value="editForm.url"
               placeholder="请输入 Webhook 地址"
           />
-        </a-form-item>
+        </n-form-item>
 
-        <a-form-item field="secret" label="签名密钥">
-          <a-input-password
-              v-model="editForm.secret"
+        <n-form-item path="secret" label="签名密钥">
+          <n-input
+              v-model:value="editForm.secret"
+              type="password"
+              show-password-on="click"
               placeholder="开启加签安全设置时填写（选填）"
           />
-        </a-form-item>
+        </n-form-item>
 
-        <a-form-item field="notifyOnArray" label="触发时机" required>
-          <a-checkbox-group v-model="editForm.notifyOnArray">
-            <a-checkbox value="SUCCESS">执行成功</a-checkbox>
-            <a-checkbox value="FAILURE">执行失败</a-checkbox>
-          </a-checkbox-group>
-        </a-form-item>
+        <n-form-item path="notifyOnArray" label="触发时机" required>
+          <n-checkbox-group v-model:value="editForm.notifyOnArray">
+            <n-space>
+              <n-checkbox value="SUCCESS" label="执行成功"/>
+              <n-checkbox value="FAILURE" label="执行失败"/>
+            </n-space>
+          </n-checkbox-group>
+        </n-form-item>
 
-        <a-form-item
+        <n-form-item
             v-if="editForm.type === 'DINGTALK' || editForm.type === 'WECHAT'"
-            field="atMobiles"
+            path="atMobiles"
             label="@指定人手机号"
         >
-          <a-input
-              v-model="editForm.atMobiles"
+          <n-input
+              v-model:value="editForm.atMobiles"
               placeholder="多个手机号用逗号分隔，如：13800138000,13900139000"
           />
-        </a-form-item>
+        </n-form-item>
 
-        <a-form-item field="enabled" label="是否启用">
-          <a-switch
-              v-model="editForm.enabled"
-              checked-text="启用"
-              unchecked-text="禁用"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        <n-form-item path="enabled" label="是否启用">
+          <n-switch v-model:value="editForm.enabled">
+            <template #checked>启用</template>
+            <template #unchecked>禁用</template>
+          </n-switch>
+        </n-form-item>
+      </n-form>
+    </n-modal>
   </div>
 </template>
 
@@ -136,9 +101,12 @@
 </script>
 
 <script lang="ts" setup>
-import { ref, onMounted, reactive, watch } from 'vue';
+import { ref, onMounted, reactive, watch, h } from 'vue';
+import { AddOutline } from '@vicons/ionicons5';
+import { NButton, NPopconfirm, NSpace, NTag } from 'naive-ui';
+import type { DataTableColumns, FormInst } from 'naive-ui';
 import { useProjectStore } from '@/store';
-import { Message } from '@arco-design/web-vue';
+import { Message } from '@/ui/compat/message';
 import {
   listPlanWebhooks,
   savePlanWebhook,
@@ -148,12 +116,14 @@ import {
 } from '@/api/MyApi/planWebhook';
 import { PlanWebhook } from '@/types/domain/PlanWebhook';
 
+type TagType = 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error';
+
 const projectStore = useProjectStore();
 const loading = ref(false);
 const webhookList = ref<PlanWebhook[]>([]);
 
 const editVisible = ref(false);
-const editFormRef = ref();
+const editFormRef = ref<FormInst | null>(null);
 
 /**
  * 编辑表单数据
@@ -179,14 +149,21 @@ const editForm = reactive<{
   atMobiles: '',
 });
 
+const typeOptions = [
+  { label: '钉钉', value: 'DINGTALK' },
+  { label: '企业微信', value: 'WECHAT' },
+  { label: '飞书', value: 'FEISHU' },
+  { label: '自定义 URL', value: 'CUSTOM' },
+];
+
 /**
- * 平台类型颜色映射
+ * 平台类型颜色映射（naive tag type）
  */
-const typeColorMap: Record<string, string> = {
-  DINGTALK: 'arcoblue',
-  WECHAT: 'green',
-  FEISHU: 'orange',
-  CUSTOM: 'gray',
+const TYPE_TAG: Record<string, TagType> = {
+  DINGTALK: 'info',
+  WECHAT: 'success',
+  FEISHU: 'warning',
+  CUSTOM: 'default',
 };
 
 /**
@@ -202,33 +179,71 @@ const typeLabelMap: Record<string, string> = {
 /**
  * 表格列定义
  */
-const columns = [
-  { title: '配置名称', dataIndex: 'name' },
-  { title: '平台类型', slotName: 'type' },
-  { title: 'Webhook URL', slotName: 'url' },
-  { title: '启用状态', slotName: 'enabled', width: 100 },
-  { title: '操作', slotName: 'operations', width: 240 },
+const columns: DataTableColumns<PlanWebhook> = [
+  { title: '配置名称', key: 'name' },
+  {
+    title: '平台类型', key: 'type',
+    render(row) {
+      return h(NTag, { type: TYPE_TAG[row.type as string] || 'default', size: 'small' },
+          { default: () => typeLabelMap[row.type as string] || row.type });
+    },
+  },
+  {
+    title: 'Webhook URL', key: 'url',
+    render(row) {
+      return h('span', {
+        title: row.url,
+        style: 'max-width: 300px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
+      }, row.url);
+    },
+  },
+  {
+    title: '启用状态', key: 'enabled', width: 100,
+    render(row) {
+      return row.enabled
+          ? h(NTag, { type: 'success', size: 'small' }, { default: () => '启用' })
+          : h(NTag, { size: 'small' }, { default: () => '禁用' });
+    },
+  },
+  {
+    title: '操作', key: 'operations', width: 240,
+    render(row) {
+      return h(NSpace, { size: 8 }, {
+        default: () => [
+          h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => handleTest(row) },
+              { default: () => '测试' }),
+          h(NButton, { size: 'small', type: 'primary', secondary: true, onClick: () => openEdit(row) },
+              { default: () => '编辑' }),
+          h(NPopconfirm, { onPositiveClick: () => handleDelete(row.id as number) }, {
+            trigger: () =>
+                h(NButton, { size: 'small', type: 'error', secondary: true }, { default: () => '删除' }),
+            default: () => '确认删除该Webhook配置吗？',
+          }),
+        ],
+      });
+    },
+  },
 ];
 
 /**
  * 表单校验规则
  */
 const editRules = {
-  name: [{ required: true, message: '配置名称不能为空' }],
-  type: [{ required: true, message: '请选择平台类型' }],
+  name: [{ required: true, message: '配置名称不能为空', trigger: ['input', 'blur'] }],
+  type: [{ required: true, message: '请选择平台类型', trigger: ['change', 'blur'] }],
   url: [
-    { required: true, message: 'Webhook URL 不能为空' },
+    { required: true, message: 'Webhook URL 不能为空', trigger: ['input', 'blur'] },
     {
-      validator: (value: string, callback: any) => {
+      validator: (_rule: any, value: string) => {
         if (value && !value.startsWith('http')) {
-          callback('URL 必须以 http 或 https 开头');
-        } else {
-          callback();
+          return new Error('URL 必须以 http 或 https 开头');
         }
+        return true;
       },
+      trigger: ['input', 'blur'],
     },
   ],
-  notifyOnArray: [{ required: true, message: '请至少选择一种触发时机' }],
+  notifyOnArray: [{ required: true, message: '请至少选择一种触发时机', trigger: ['change', 'blur'] }],
 };
 
 /**
@@ -281,15 +296,16 @@ const openEdit = (record?: PlanWebhook) => {
     });
   }
   // 清除校验状态
-  editFormRef.value?.clearValidate?.();
+  editFormRef.value?.restoreValidation?.();
 };
 
 /**
- * 弹窗确认前的校验与提交
+ * 弹窗确认前的校验与提交；返回 false 阻止弹窗关闭
  */
 const handleEditBeforeOk = async () => {
-  const error = await editFormRef.value?.validate?.();
-  if (error) {
+  try {
+    await editFormRef.value?.validate?.();
+  } catch {
     return false;
   }
 
@@ -317,10 +333,9 @@ const handleEditBeforeOk = async () => {
       Message.success(isEdit ? '更新成功' : '新增成功');
       await loadList();
       return true;
-    } else {
-      Message.error(res.data?.msg || '操作失败');
-      return false;
     }
+    Message.error(res.data?.msg || '操作失败');
+    return false;
   } catch (e: any) {
     Message.error(e?.response?.data?.msg || '操作失败');
     return false;
@@ -348,17 +363,14 @@ const handleDelete = async (id: number) => {
  * 测试发送
  */
 const handleTest = async (record: PlanWebhook) => {
-  const loadingMsg = Message.loading({ content: '发送中...', duration: 0 });
   try {
     const res = await testPlanWebhook(record);
-    loadingMsg.close();
     if (res.data && (res.data === true || res.data.data === true)) {
       Message.success('测试消息发送成功，请检查对应群消息');
     } else {
       Message.error(res.data?.msg || '发送失败，请检查 URL 和密钥');
     }
   } catch (e: any) {
-    loadingMsg.close();
     Message.error(e?.response?.data?.msg || '发送失败，请检查 URL 和密钥');
   }
 };

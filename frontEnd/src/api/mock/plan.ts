@@ -168,6 +168,25 @@ const sceneMeta: Record<number, { name: string; description: string; createAt: s
 
 const reportStore: Record<number, any> = {};
 
+// ===== Webhook 配置 =====
+interface MockWebhook {
+  id: number;
+  projectId: string;
+  name: string;
+  type: string;
+  url: string;
+  secret?: string;
+  notifyOn: string;
+  atMobiles?: string;
+  enabled: boolean;
+}
+
+let webhooks: MockWebhook[] = [
+  { id: 1, projectId: '101', name: '企业微信群机器人', type: 'WECHAT', url: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=mock', notifyOn: 'SUCCESS,FAILURE', enabled: true },
+  { id: 2, projectId: '101', name: '钉钉群机器人', type: 'DINGTALK', url: 'https://oapi.dingtalk.com/robot/send?access_token=mock', notifyOn: 'FAILURE', enabled: true },
+  { id: 3, projectId: '101', name: '飞书机器人（停用）', type: 'FEISHU', url: 'https://open.feishu.cn/open-apis/bot/v2/hook/mock', notifyOn: 'SUCCESS', enabled: false },
+];
+
 export const planDetailMockRoutes: MockRoute[] = [
   {
     method: 'get',
@@ -200,11 +219,40 @@ export const planDetailMockRoutes: MockRoute[] = [
   {
     method: 'get',
     url: '/api/planWebhook/list',
-    response: () => [
-      { id: 1, name: '企业微信群机器人', type: 'WECOM', enabled: true },
-      { id: 2, name: '钉钉群机器人', type: 'DINGTALK', enabled: true },
-      { id: 3, name: '飞书机器人（停用）', type: 'FEISHU', enabled: false },
-    ],
+    response: () => webhooks,
+  },
+  {
+    method: 'get',
+    url: '/api/planWebhook/delete',
+    response: (config: AxiosRequestConfig) => {
+      const id = Number((config.params || {}).id);
+      webhooks = webhooks.filter((w) => w.id !== id);
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/planWebhook/save',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      webhooks = [...webhooks, { ...data, id: Date.now(), enabled: data.enabled ?? true }];
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/planWebhook/update',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      const target = webhooks.find((w) => w.id === Number(data.id));
+      if (target) Object.assign(target, data);
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/planWebhook/test',
+    response: () => true,
   },
   {
     method: 'post',
