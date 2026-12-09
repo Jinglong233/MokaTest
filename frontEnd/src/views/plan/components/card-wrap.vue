@@ -1,33 +1,26 @@
 <template>
   <div class="card-wrap">
-    <a-card v-if="loading" :bordered="false" hoverable>
+    <n-card v-if="loading" :bordered="false" hoverable>
       <slot name="skeleton"></slot>
-    </a-card>
-    <a-card v-else :bordered="false" hoverable class="plan-item-card">
+    </n-card>
+    <n-card v-else :bordered="false" hoverable class="plan-item-card">
       <div class="plan-card-header">
-        <a-avatar v-if="icon" :size="32" class="plan-icon">
-          <icon-filter/>
-        </a-avatar>
+        <n-avatar v-if="icon" :size="32" round class="plan-icon">
+          <n-icon :component="FunnelOutline"/>
+        </n-avatar>
         <div class="plan-title-wrap">
-          <a-typography-text class="plan-title" :ellipsis="{ rows: 1, showTooltip: true }">
+          <n-ellipsis class="plan-title" :tooltip="true">
             {{ title }}
-          </a-typography-text>
-          <a-tag :color="taskTypeColor" size="small">
-            <template v-if="taskType === TaskType.TIMING" #icon>
-              <icon-clock-circle/>
-            </template>
+          </n-ellipsis>
+          <n-tag :type="taskType === TaskType.TIMING ? 'info' : 'warning'" size="small">
             {{ taskTypeDesc }}
-          </a-tag>
+          </n-tag>
         </div>
-        <a-switch
+        <n-switch
             v-if="taskType === TaskType.TIMING"
-            v-model="isActive"
+            v-model:value="isActiveValue"
             size="small"
-            :checked-value="1"
-            :unchecked-value="0"
-            checked-color="#4e8752"
-            unchecked-color="#ff4109"
-            @change="handleActivePlan"
+            @update:value="handleActivePlan"
         />
       </div>
 
@@ -49,28 +42,34 @@
         </div>
       </div>
 
-      <template #actions>
+      <template #action>
         <div class="plan-card-actions">
-          <a-space>
-            <a-button v-permission="'auto:plan:update'" size="small" @click="editPlan">
-              <template #icon><icon-edit /></template>
+          <n-space :size="8">
+            <n-button v-permission="'auto:plan:update'" size="small" @click="editPlan">
+              <template #icon>
+                <n-icon :component="CreateOutline"/>
+              </template>
               编辑
-            </a-button>
-            <a-button v-permission="'auto:plan:delete'" size="small" status="danger" @click.stop="handleDeletePlan">
-              <template #icon><icon-delete /></template>
+            </n-button>
+            <n-button v-permission="'auto:plan:delete'" size="small" type="error" secondary @click.stop="handleDeletePlan">
+              <template #icon>
+                <n-icon :component="TrashOutline"/>
+              </template>
               删除
-            </a-button>
-          </a-space>
+            </n-button>
+          </n-space>
         </div>
       </template>
-    </a-card>
+    </n-card>
   </div>
 </template>
 
 <script lang="ts" setup>
 import {computed, ref} from 'vue';
 import {useRouter} from "vue-router";
-import {Message, Modal} from "@arco-design/web-vue";
+import {CreateOutline, FunnelOutline, TrashOutline} from '@vicons/ionicons5';
+import {Message} from "@/ui/compat/message";
+import {Modal} from "@/ui/compat/modal";
 import {deletePlan} from "@/api/MyApi/plan";
 import {activeTask, cancelTask} from "@/api/MyApi/task";
 import {TaskType} from "@/types/enum/task/TaskType";
@@ -94,13 +93,9 @@ const props = defineProps({
 });
 
 const router = useRouter();
-const isActive = ref(props.isActive);
+const isActiveValue = ref(props.isActive === 1);
 
 const emits = defineEmits(['reloadPlanList']);
-
-const taskTypeColor = computed(() => {
-  return props.taskType === TaskType.TIMING ? 'arcoblue' : 'orange';
-});
 
 const frequencyText = computed(() => {
   if (props.taskType === TaskType.TIMING) {
@@ -112,10 +107,9 @@ const frequencyText = computed(() => {
 const handleDeletePlan = () => {
   Modal.warning({
     title: "删除确认",
-    content: () => `确认删除任务【${props.planName}】吗？`,
+    content: `确认删除任务【${props.planName}】吗？`,
     cancelText: "取消",
     okText: "确认",
-    hideCancel: false,
     onOk: async () => {
       const res = await deletePlan(props.planId);
       if (res.data === true) {
@@ -167,7 +161,7 @@ const handleActivePlan = async (value: boolean) => {
   border: 1px solid var(--color-neutral-3);
   border-radius: 8px;
 
-  :deep(.arco-card-body) {
+  :deep(.n-card__content) {
     padding: 16px;
   }
 }
@@ -239,7 +233,7 @@ const handleActivePlan = async (value: boolean) => {
   display: flex;
   justify-content: flex-end;
 
-  :deep(.arco-btn) {
+  :deep(.n-button) {
     padding: 0 12px;
   }
 }

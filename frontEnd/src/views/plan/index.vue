@@ -1,98 +1,102 @@
 <template>
   <div class="plan-page">
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.planList']"/>
-    <a-card class="plan-card" :bordered="false">
-      <template #title>
+    <n-card class="plan-card" :bordered="false">
+      <template #header>
         <div class="plan-card-header">
           <span class="plan-card-title">{{ $t('menu.plan.planList') }}</span>
-          <a-input-search
-              v-model="searchKeyword"
+          <n-input
+              v-model:value="searchKeyword"
               placeholder="输入任务名称搜索"
-              allow-clear
+              clearable
               style="width: 240px"
           />
         </div>
       </template>
-      <template #extra>
-        <a-button v-permission="'auto:plan:create'" type="primary" @click="openAddPlan">
-          <template #icon><icon-plus /></template>
+      <template #header-extra>
+        <n-button v-permission="'auto:plan:create'" type="primary" @click="openAddPlan">
+          <template #icon>
+            <n-icon :component="AddOutline"/>
+          </template>
           新建任务
-        </a-button>
+        </n-button>
       </template>
 
       <!-- 统计卡片 -->
-      <a-row :gutter="16" class="stat-row">
-        <a-col :span="6">
-          <a-card class="stat-card" :bordered="false">
+      <n-grid cols="2 m:4" responsive="screen" :x-gap="16" :y-gap="16" class="stat-row">
+        <n-grid-item>
+          <n-card class="stat-card" :bordered="false">
             <div class="stat-value">{{ planList.length }}</div>
             <div class="stat-label">总任务</div>
-          </a-card>
-        </a-col>
-        <a-col :span="6">
-          <a-card class="stat-card stat-normal" :bordered="false">
+          </n-card>
+        </n-grid-item>
+        <n-grid-item>
+          <n-card class="stat-card stat-normal" :bordered="false">
             <div class="stat-value">{{ normalCount }}</div>
             <div class="stat-label">普通任务</div>
-          </a-card>
-        </a-col>
-        <a-col :span="6">
-          <a-card class="stat-card stat-timing" :bordered="false">
+          </n-card>
+        </n-grid-item>
+        <n-grid-item>
+          <n-card class="stat-card stat-timing" :bordered="false">
             <div class="stat-value">{{ timingCount }}</div>
             <div class="stat-label">定时任务</div>
-          </a-card>
-        </a-col>
-        <a-col :span="6">
-          <a-card class="stat-card stat-active" :bordered="false">
+          </n-card>
+        </n-grid-item>
+        <n-grid-item>
+          <n-card class="stat-card stat-active" :bordered="false">
             <div class="stat-value">{{ activeCount }}</div>
             <div class="stat-label">启用中</div>
-          </a-card>
-        </a-col>
-      </a-row>
+          </n-card>
+        </n-grid-item>
+      </n-grid>
 
-      <a-tabs class="plan-tabs" :default-active-tab="1" type="rounded">
-        <a-tab-pane key="1" :title="$t('menu.plan.planList.all')">
+      <n-tabs class="plan-tabs" default-value="1">
+        <n-tab-pane name="1" :tab="$t('menu.plan.planList.all')">
           <PlanCard :plan-list="filteredPlanList" @reloadPlanList="reloadPlanList"/>
-        </a-tab-pane>
-      </a-tabs>
-    </a-card>
+        </n-tab-pane>
+      </n-tabs>
+    </n-card>
 
     <!-- 新建任务弹窗 -->
-    <a-modal
-        width="600px"
-        :visible="addPlanVisible"
+    <n-modal
+        v-model:show="addPlanVisible"
+        preset="dialog"
         title="新建任务"
-        @cancel="addPlanVisible = false"
-        @before-ok="handleSubmitPlan"
+        style="width: 600px"
+        positive-text="确定"
+        negative-text="取消"
+        @positive-click="handleSubmitPlan"
     >
-      <a-form ref="addPlanFormRef" :model="addPlanForm" layout="vertical" :rules="rules">
-        <a-form-item field="planName" label="任务名称">
-          <a-input v-model="addPlanForm.planName" placeholder="请输入任务名称"/>
-        </a-form-item>
-        <a-form-item field="description" label="任务描述">
-          <a-textarea v-model="addPlanForm.description" placeholder="请输入任务描述"/>
-        </a-form-item>
-        <a-form-item field="taskType" label="任务类型">
-          <a-radio-group v-model="addPlanForm.taskType">
-            <a-radio value="NORMAL">普通任务</a-radio>
-            <a-radio value="TIMING">定时任务</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item field="planCategory" label="计划类型">
-          <a-radio-group v-model="addPlanForm.planCategory">
-            <a-radio value="UI">UI 自动化</a-radio>
-            <a-radio value="API">API 自动化</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item v-if="addPlanForm.taskType === TaskType.TIMING" field="cronExpression" label="Cron 表达式">
+      <n-form ref="addPlanFormRef" :model="addPlanForm" label-placement="top" :rules="rules">
+        <n-form-item path="planName" label="任务名称">
+          <n-input v-model:value="addPlanForm.planName" placeholder="请输入任务名称"/>
+        </n-form-item>
+        <n-form-item path="description" label="任务描述">
+          <n-input v-model:value="addPlanForm.description" type="textarea" placeholder="请输入任务描述"/>
+        </n-form-item>
+        <n-form-item path="taskType" label="任务类型">
+          <n-radio-group v-model:value="addPlanForm.taskType">
+            <n-radio value="NORMAL">普通任务</n-radio>
+            <n-radio value="TIMING">定时任务</n-radio>
+          </n-radio-group>
+        </n-form-item>
+        <n-form-item path="planCategory" label="计划类型">
+          <n-radio-group v-model:value="addPlanForm.planCategory">
+            <n-radio value="UI">UI 自动化</n-radio>
+            <n-radio value="API">API 自动化</n-radio>
+          </n-radio-group>
+        </n-form-item>
+        <n-form-item v-if="addPlanForm.taskType === TaskType.TIMING" path="cronExpression" label="Cron 表达式">
           <CronConfig v-model="addPlanForm.cronExpression"/>
-        </a-form-item>
-        <a-form-item field="executionType" label="执行类型">
-          <a-radio-group v-model="addPlanForm.executionType">
-            <a-radio value="ORDER">顺序执行</a-radio>
-            <a-radio value="PARALLEL">并发执行</a-radio>
-          </a-radio-group>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </n-form-item>
+        <n-form-item path="executionType" label="执行类型">
+          <n-radio-group v-model:value="addPlanForm.executionType">
+            <n-radio value="ORDER">顺序执行</n-radio>
+            <n-radio value="PARALLEL">并发执行</n-radio>
+          </n-radio-group>
+        </n-form-item>
+      </n-form>
+    </n-modal>
   </div>
 </template>
 
@@ -103,10 +107,12 @@
 
 <script lang="ts" setup>
 import {computed, onMounted, ref, watch} from "vue";
+import {AddOutline} from '@vicons/ionicons5';
+import type {FormInst} from 'naive-ui';
 import {getAllPlan} from "@/api/MyApi/plan";
 import PlanCard from "@/views/plan/components/plan-card.vue";
 import {useProjectStore} from "@/store";
-import {Message} from "@arco-design/web-vue";
+import {Message} from "@/ui/compat/message";
 import {add} from "@/api/MyApi/plan";
 import {Plan} from "@/types/domain/Plan";
 import CronConfig from "@/views/plan/components/CronConfig.vue";
@@ -150,20 +156,21 @@ watch(
 // 新建任务
 const addPlanVisible = ref(false);
 const addPlanForm = ref<Plan>(new Plan());
-const addPlanFormRef = ref<any>(null);
+const addPlanFormRef = ref<FormInst | null>(null);
 
 const openAddPlan = () => {
-  addPlanFormRef.value?.clearValidate?.();
+  addPlanFormRef.value?.restoreValidation?.();
   addPlanForm.value = new Plan();
   addPlanForm.value.planCategory = PlanCategory.UI;
   addPlanVisible.value = true;
 }
 
-const handleSubmitPlan = async (done: (closed: boolean) => void) => {
-  const error = await addPlanFormRef.value?.validate();
-  if (error) {
-    done(false);
-    return;
+// 返回 false 阻止弹窗关闭
+const handleSubmitPlan = async () => {
+  try {
+    await addPlanFormRef.value?.validate();
+  } catch {
+    return false;
   }
 
   addPlanForm.value.projectId = projectStore.getProjectId;
@@ -171,25 +178,23 @@ const handleSubmitPlan = async (done: (closed: boolean) => void) => {
     const result = await add(addPlanForm.value);
     if (result.data) {
       Message.success({ content: '添加成功', duration: 1000 });
-      addPlanVisible.value = false;
       await reloadPlanList();
-      done(true);
-    } else {
-      Message.error({ content: '添加失败', duration: 1000 });
-      done(false);
+      return true;
     }
+    Message.error({ content: '添加失败', duration: 1000 });
+    return false;
   } catch (e) {
     Message.error({ content: '添加失败', duration: 1000 });
-    done(false);
+    return false;
   }
 }
 
 const rules = {
-  planName: [{ required: true, message: '任务名称不能为空' }],
-  description: [{ max: 100, message: '任务描述不能超过100个字符' }],
-  taskType: [{ required: true, message: '任务类型不能为空' }],
-  planCategory: [{ required: true, message: '计划类型不能为空' }],
-  executionType: [{ required: true, message: '任务执行类型不能为空' }],
+  planName: [{ required: true, message: '任务名称不能为空', trigger: ['input', 'blur'] }],
+  description: [{ max: 100, message: '任务描述不能超过100个字符', trigger: ['input', 'blur'] }],
+  taskType: [{ required: true, message: '任务类型不能为空', trigger: ['change', 'blur'] }],
+  planCategory: [{ required: true, message: '计划类型不能为空', trigger: ['change', 'blur'] }],
+  executionType: [{ required: true, message: '任务执行类型不能为空', trigger: ['change', 'blur'] }],
 }
 </script>
 
@@ -209,7 +214,7 @@ const rules = {
   display: flex;
   flex-direction: column;
 
-  :deep(.arco-card-body) {
+  :deep(.n-card__content) {
     flex: 1;
     height: 100%;
     min-height: 0;
@@ -253,26 +258,26 @@ const rules = {
   }
 
   &.stat-normal {
-    background: linear-gradient(135deg, #e8ffea 0%, #c9f7d6 100%);
+    background: linear-gradient(135deg, #e8f7ef 0%, #c9f7d6 100%);
 
     .stat-value {
-      color: #00b42a;
+      color: #18a058;
     }
   }
 
   &.stat-timing {
-    background: linear-gradient(135deg, #fff7e8 0%, #ffe4ba 100%);
+    background: linear-gradient(135deg, #fdf3e3 0%, #ffe4ba 100%);
 
     .stat-value {
-      color: #ff7d00;
+      color: #f0a020;
     }
   }
 
   &.stat-active {
-    background: linear-gradient(135deg, #e8f3ff 0%, #cbe3ff 100%);
+    background: linear-gradient(135deg, #e8f3fd 0%, #cbe3ff 100%);
 
     .stat-value {
-      color: #165dff;
+      color: #2080f0;
     }
   }
 }
@@ -285,36 +290,12 @@ const rules = {
   flex-direction: column;
 }
 
-.plan-tabs :deep(.arco-tabs-content) {
+.plan-tabs :deep(.n-tabs-pane-wrapper) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-text-4) transparent;
-}
-
-:deep(.arco-list-content) {
-  overflow-x: hidden;
-}
-
-:deep(.arco-card-meta-title) {
-  font-size: 14px;
-}
-
-:deep(.arco-list-col) {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-:deep(.arco-list-item) {
-  width: 33%;
-}
-
-:deep(.block-title) {
-  margin: 0 0 12px 0;
-  font-size: 14px;
 }
 
 :deep(.list-wrap) {

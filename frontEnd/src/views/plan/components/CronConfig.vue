@@ -1,134 +1,77 @@
 <template>
-  <a-space direction="vertical" size="large" fill>
+  <n-space vertical :size="24" style="width: 100%">
     <!-- 频率选择 -->
-    <a-form-item>
-      <a-radio-group v-model="frequency" type="button">
-        <a-radio value="second">每秒</a-radio>
-        <a-radio value="minute">每分钟</a-radio>
-        <a-radio value="hourly">每小时</a-radio>
-        <a-radio value="daily">每天</a-radio>
-        <a-radio value="weekly">每周</a-radio>
-        <a-radio value="monthly">每月</a-radio>
-      </a-radio-group>
-    </a-form-item>
+    <n-radio-group v-model:value="frequency">
+      <n-radio-button value="second">每秒</n-radio-button>
+      <n-radio-button value="minute">每分钟</n-radio-button>
+      <n-radio-button value="hourly">每小时</n-radio-button>
+      <n-radio-button value="daily">每天</n-radio-button>
+      <n-radio-button value="weekly">每周</n-radio-button>
+      <n-radio-button value="monthly">每月</n-radio-button>
+    </n-radio-group>
 
     <!-- 每分钟配置 -->
-    <a-form-item v-if="frequency === 'minute'" label="秒">
-      <a-input-number
-          v-model="config.second"
-          :min="0"
-          :max="59"
-          placeholder="选择秒"
-          style="width: 200px"
-      >
+    <n-form-item v-if="frequency === 'minute'" label="秒" label-placement="left" :show-feedback="false">
+      <n-input-number v-model:value="config.second" :min="0" :max="59" placeholder="选择秒" style="width: 200px">
         <template #suffix>秒</template>
-      </a-input-number>
-    </a-form-item>
+      </n-input-number>
+    </n-form-item>
 
     <!-- 每小时配置 -->
-    <a-form-item v-if="frequency === 'hourly'" label="分钟">
-      <a-input-number
-          v-model="config.minute"
-          :min="0"
-          :max="59"
-          placeholder="选择分钟"
-          style="width: 200px"
-      >
+    <n-form-item v-if="frequency === 'hourly'" label="分钟" label-placement="left" :show-feedback="false">
+      <n-input-number v-model:value="config.minute" :min="0" :max="59" placeholder="选择分钟" style="width: 200px">
         <template #suffix>分</template>
-      </a-input-number>
-    </a-form-item>
+      </n-input-number>
+    </n-form-item>
 
     <!-- 每天配置 -->
-    <a-form-item v-if="frequency === 'daily'" label="时间">
-      <a-time-picker
-          v-model="config.time"
-          format="HH:mm"
-          placeholder="选择时间"
-          :allow-clear="false"
-          style="width: 200px"
-      />
-    </a-form-item>
+    <n-form-item v-if="frequency === 'daily'" label="时间" label-placement="left" :show-feedback="false">
+      <n-time-picker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :clearable="false" style="width: 200px"/>
+    </n-form-item>
 
     <!-- 每周配置 -->
     <template v-if="frequency === 'weekly'">
-      <a-form-item label="星期">
-        <a-checkbox-group v-model="config.daysOfWeek">
-          <a-checkbox value="1">周一</a-checkbox>
-          <a-checkbox value="2">周二</a-checkbox>
-          <a-checkbox value="3">周三</a-checkbox>
-          <a-checkbox value="4">周四</a-checkbox>
-          <a-checkbox value="5">周五</a-checkbox>
-          <a-checkbox value="6">周六</a-checkbox>
-          <a-checkbox value="0">周日</a-checkbox>
-        </a-checkbox-group>
-      </a-form-item>
-      <a-form-item label="时间">
-        <a-time-picker
-            v-model="config.time"
-            format="HH:mm"
-            placeholder="选择时间"
-            :allow-clear="false"
-            style="width: 200px"
-        />
-      </a-form-item>
+      <n-form-item label="星期" label-placement="left" :show-feedback="false">
+        <n-checkbox-group v-model:value="config.daysOfWeek">
+          <n-space>
+            <n-checkbox value="1" label="周一"/>
+            <n-checkbox value="2" label="周二"/>
+            <n-checkbox value="3" label="周三"/>
+            <n-checkbox value="4" label="周四"/>
+            <n-checkbox value="5" label="周五"/>
+            <n-checkbox value="6" label="周六"/>
+            <n-checkbox value="0" label="周日"/>
+          </n-space>
+        </n-checkbox-group>
+      </n-form-item>
+      <n-form-item label="时间" label-placement="left" :show-feedback="false">
+        <n-time-picker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :clearable="false" style="width: 200px"/>
+      </n-form-item>
     </template>
 
     <!-- 每月配置 -->
     <template v-if="frequency === 'monthly'">
-      <a-form-item label="日期">
-        <a-select
-            v-model="config.dayOfMonth"
-            placeholder="选择日期"
-            style="width: 200px"
-        >
-          <a-option
-              v-for="day in 31"
-              :key="day"
-              :value="day"
-          >
-            {{ day }} 号
-          </a-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item label="时间">
-        <a-time-picker
-            v-model="config.time"
-            format="HH:mm"
-            placeholder="选择时间"
-            :allow-clear="false"
-            style="width: 200px"
-        />
-      </a-form-item>
+      <n-form-item label="日期" label-placement="left" :show-feedback="false">
+        <n-select v-model:value="config.dayOfMonth" :options="dayOptions" placeholder="选择日期" style="width: 200px"/>
+      </n-form-item>
+      <n-form-item label="时间" label-placement="left" :show-feedback="false">
+        <n-time-picker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :clearable="false" style="width: 200px"/>
+      </n-form-item>
     </template>
-    <div class="result-section">
-      <a-form-item label="Cron 表达式">
-        <a-input
-            :model-value="cronExpression"
-            readonly
-            style="width: 100%"
-        >
-          <!--          <template #append>
-                      <a-button type="primary" @click="copyCron">
-                        <template #icon>
-                          <icon-copy/>
-                        </template>
-                        复制
-                      </a-button>
-                    </template>-->
-        </a-input>
-      </a-form-item>
 
-      <a-alert type="info" :show-icon="false">
-        <template #icon>
-          <icon-info-circle/>
-        </template>
+    <div class="result-section">
+      <n-form-item label="Cron 表达式" label-placement="left" :show-feedback="false">
+        <n-input :value="cronExpression" readonly style="width: 100%"/>
+      </n-form-item>
+
+      <n-alert type="info" :show-icon="true">
         {{ cronDescription }}
-      </a-alert>
+      </n-alert>
     </div>
 
     <!-- 格式说明 -->
-    <a-collapse :bordered="false">
-      <a-collapse-item header="Cron 表达式格式说明">
+    <n-collapse>
+      <n-collapse-item title="Cron 表达式格式说明" name="format">
         <div class="format-info">
           <p><strong>标准格式：</strong>秒 分 时 日 月 星期</p>
           <ul>
@@ -146,20 +89,19 @@
             <li><code>0 0 9 * * 1,3,5</code> - 周一到周五 09:00:00 执行</li>
           </ul>
         </div>
-      </a-collapse-item>
-    </a-collapse>
-  </a-space>
+      </n-collapse-item>
+    </n-collapse>
+  </n-space>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
-import {Message} from '@arco-design/web-vue'
-import {IconCopy, IconInfoCircle} from '@arco-design/web-vue/es/icon'
+import {Message} from '@/ui/compat/message'
 
 // 类型定义
 type Frequency = 'second' | 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly'
 
-interface CronConfig {
+interface CronConfigData {
   second: number
   minute: number
   time: string
@@ -181,7 +123,7 @@ const emit = defineEmits<{
 
 // 响应式数据
 const frequency = ref<Frequency>('daily')
-const config = ref<CronConfig>({
+const config = ref<CronConfigData>({
   second: 0,
   minute: 0,
   time: '09:00',
@@ -190,6 +132,27 @@ const config = ref<CronConfig>({
 })
 
 const isUpdatingFromProp = ref(false)
+
+// n-time-picker 绑定的是时间戳，与 config.time（HH:mm 字符串）互转
+const timeValue = computed<number>({
+  get: () => {
+    const [h, m] = (config.value.time || '09:00').split(':').map(Number)
+    const d = new Date()
+    d.setHours(h || 0, m || 0, 0, 0)
+    return d.getTime()
+  },
+  set: (ts: number) => {
+    const d = new Date(ts)
+    const h = String(d.getHours()).padStart(2, '0')
+    const m = String(d.getMinutes()).padStart(2, '0')
+    config.value.time = `${h}:${m}`
+  },
+})
+
+const dayOptions = Array.from({ length: 31 }, (_, i) => ({
+  label: `${i + 1} 号`,
+  value: i + 1,
+}))
 
 // 生成 Cron 表达式
 const cronExpression = computed<string>(() => {
@@ -211,7 +174,7 @@ const cronExpression = computed<string>(() => {
     case 'weekly': {
       if (config.value.daysOfWeek.length === 0) return '0 0 0 * * *'
       const [hour, minute] = config.value.time.split(':')
-      const days = config.value.daysOfWeek.sort().join(',')
+      const days = [...config.value.daysOfWeek].sort().join(',')
       return `0 ${minute} ${hour} * * ${days}`
     }
 
@@ -251,7 +214,7 @@ const cronDescription = computed<string>(() => {
         '5': '周五',
         '6': '周六'
       }
-      const days = config.value.daysOfWeek
+      const days = [...config.value.daysOfWeek]
           .sort()
           .map(d => dayNames[d])
           .join('、')
@@ -339,25 +302,9 @@ watch(cronExpression, (newValue) => {
     emit('update:modelValue', newValue)
   }
 })
-
-// 复制到剪贴板
-const copyCron = async (): Promise<void> => {
-  try {
-    await navigator.clipboard.writeText(cronExpression.value)
-    Message.success('Cron 表达式已复制到剪贴板')
-  } catch (err) {
-    Message.error('复制失败，请手动复制')
-  }
-}
 </script>
 
 <style scoped>
-.cron-generator {
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 20px;
-}
-
 .result-section {
   background: linear-gradient(135deg, #f5f7fa 0%, #f0f2f5 100%);
   padding: 24px;
@@ -365,11 +312,7 @@ const copyCron = async (): Promise<void> => {
   margin-top: 8px;
 }
 
-.result-section :deep(.arco-form-item) {
-  margin-bottom: 16px;
-}
-
-.result-section :deep(.arco-alert) {
+.result-section :deep(.n-alert) {
   background: white;
   border: 1px solid #e5e7eb;
 }
@@ -400,17 +343,7 @@ const copyCron = async (): Promise<void> => {
   color: #e03e2d;
 }
 
-:deep(.arco-form-item-label-col) {
-  font-weight: 500;
-}
-
-:deep(.arco-checkbox-group) {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-:deep(.arco-radio-button) {
+:deep(.n-radio-button) {
   min-width: 80px;
   text-align: center;
 }

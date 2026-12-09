@@ -1,16 +1,10 @@
 <template>
   <div class="list-wrap">
-    <a-row class="list-row" :gutter="[16, 16]">
-      <a-col
+    <n-grid cols="2 m:3 xl:4" responsive="screen" :x-gap="16" :y-gap="16" class="list-row">
+      <n-grid-item
           v-for="item in planList"
           :key="item.id"
           class="list-col"
-          :xs="12"
-          :sm="12"
-          :md="12"
-          :lg="8"
-          :xl="6"
-          :xxl="6"
       >
         <CardWrap
             :loading="loading"
@@ -28,9 +22,9 @@
             :status-desc="getTaskExecuteStatusDescription(item.status)"
             @reloadPlanList="emits('reloadPlanList')"
         />
-      </a-col>
-    </a-row>
-    <a-empty v-if="!loading && planList.length === 0" description="暂无任务，点击右上角新建任务" />
+      </n-grid-item>
+    </n-grid>
+    <n-empty v-if="!loading && planList.length === 0" description="暂无任务，点击右上角新建任务"/>
   </div>
 </template>
 
