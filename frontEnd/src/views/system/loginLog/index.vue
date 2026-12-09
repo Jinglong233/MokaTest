@@ -189,7 +189,7 @@ const columns: DataTableColumns<LoginLogRow> = [
     width: 130,
     render(row) {
       return row.message
-          ? h('span', {style: 'color: #f53f3f'}, row.message)
+          ? h('span', {style: 'color: #d03050'}, row.message)
           : h('span', {style: 'color: #86909c'}, '-');
     },
   },

@@ -1,59 +1,160 @@
-// Arco token 桥接：值逐条取自 @arco-design/web-vue/dist/arco.css（2.58.0）。
-// 共存期 Arco 自身会注入同名变量且值相同，本文件不产生视觉差异；
-// 移除 Arco 后由本文件接住全部 var(--xxx) / rgb(var(--xxx)) 引用，naive 主题使用同一套色值。
-// 品牌色保持 Arco 的 rgb 三元组格式，与 rgb(var(--primary-6)) 用法兼容。
-:root {
-  --primary-5: 64, 128, 255;
-  --primary-6: 22, 93, 255;
-  --primary-7: 14, 66, 210;
-  --arcoblue-6: 22, 93, 255;
-  --red-6: 245, 63, 63;
-  --green-6: 0, 180, 42;
-  --orange-6: 255, 125, 0;
-  --success-6: 0, 180, 42;
-  --warning-6: 255, 125, 0;
-  --danger-6: 245, 63, 63;
+// Arco token 桥接：应用基线已切 naive 原生色板（2026-12-09 拍板）。
+// 本文件把全库 1400+ 处 var(--xxx) / rgb(var(--xxx)) 引用所依赖的 Arco 命名变量，
+// 重定义为 naive 的亮暗两套色值（取自 naive-ui es/_styles/common/light|dark.mjs 实测值，
+// 1..10 色阶按 naive 的 hover/pressed 锚点向白/黑插值生成）。
+// 选择器用 html:root / html body[arco-theme] 提高优先级，压过 arco.css 的 :root 定义，
+// 使未迁移的 Arco 页面也同步换成 naive 色板（迁移期全局一套色）；移除 Arco 后本文件是唯一供值方。
+// 品牌色保持 rgb 三元组格式，与 rgb(var(--primary-6)) 用法兼容。
+html:root {
+  --primary-1: var(--arcoblue-1);
+  --primary-2: var(--arcoblue-2);
+  --primary-3: var(--arcoblue-3);
+  --primary-4: var(--arcoblue-4);
+  --primary-5: var(--arcoblue-5);
+  --primary-6: var(--arcoblue-6);
+  --primary-7: var(--arcoblue-7);
+  --arcoblue-1: 232, 246, 238;
+  --arcoblue-2: 209, 236, 222;
+  --arcoblue-3: 186, 227, 205;
+  --arcoblue-4: 140, 208, 172;
+  --arcoblue-5: 54, 173, 106;
+  --arcoblue-6: 24, 160, 88;
+  --arcoblue-7: 12, 122, 67;
+  --arcoblue-8: 20, 136, 75;
+  --arcoblue-9: 17, 112, 62;
+  --arcoblue-10: 13, 88, 48;
+  --red-1: 250, 234, 238;
+  --red-2: 246, 214, 220;
+  --red-3: 241, 193, 203;
+  --red-4: 232, 152, 168;
+  --red-5: 222, 87, 109;
+  --red-6: 208, 48, 80;
+  --red-7: 171, 31, 63;
+  --red-8: 177, 41, 68;
+  --red-9: 146, 34, 56;
+  --red-10: 114, 26, 44;
+  --orange-1: 254, 246, 233;
+  --orange-2: 252, 236, 210;
+  --orange-3: 251, 227, 188;
+  --orange-4: 248, 208, 144;
+  --orange-5: 252, 176, 64;
+  --orange-6: 240, 160, 32;
+  --orange-7: 201, 124, 16;
+  --orange-8: 204, 136, 27;
+  --orange-9: 168, 112, 22;
+  --orange-10: 132, 88, 18;
+  --green-6: 24, 160, 88;
+  --success-6: 24, 160, 88;
+  --warning-6: 240, 160, 32;
+  --danger-6: 208, 48, 80;
 
-  --color-text-1: #1d2129;
-  --color-text-2: #4e5969;
-  --color-text-3: #86909c;
-  --color-border-1: #f2f3f5;
-  --color-border-2: #e5e6eb;
-  --color-border-3: #c9cdd4;
-  --color-fill-1: #f7f8fa;
-  --color-fill-2: #f2f3f5;
-  --color-fill-3: #e5e6eb;
+  --gray-1: 240, 240, 240;
+  --gray-2: 224, 224, 224;
+  --gray-3: 214, 214, 214;
+  --gray-4: 199, 199, 199;
+  --gray-5: 184, 184, 184;
+  --gray-6: 158, 158, 158;
+  --gray-7: 122, 122, 122;
+  --gray-8: 71, 71, 71;
+  --gray-9: 56, 56, 56;
+  --gray-10: 46, 46, 46;
+
+  --color-text-1: rgba(0, 0, 0, 0.82);
+  --color-text-2: rgba(0, 0, 0, 0.72);
+  --color-text-3: rgba(0, 0, 0, 0.38);
+  --color-border-1: rgba(0, 0, 0, 0.06);
+  --color-border-2: rgba(0, 0, 0, 0.12);
+  --color-border-3: rgba(0, 0, 0, 0.2);
+  --color-fill-1: rgba(0, 0, 0, 0.03);
+  --color-fill-2: rgba(0, 0, 0, 0.06);
+  --color-fill-3: rgba(0, 0, 0, 0.09);
   --color-bg-1: #ffffff;
   --color-bg-2: #ffffff;
   --color-bg-3: #ffffff;
+  --color-border: rgba(0, 0, 0, 0.12);
+
+  --color-primary-light-1: rgb(var(--primary-1));
+  --color-primary-light-2: rgb(var(--primary-2));
+  --color-primary-light-3: rgb(var(--primary-3));
+  --color-primary-light-4: rgb(var(--primary-4));
 
   --border-radius-none: 0;
-  --border-radius-small: 2px;
+  --border-radius-small: 3px;
   --border-radius-medium: 4px;
   --border-radius-large: 8px;
   --border-radius-circle: 50%;
 }
 
-body[arco-theme='dark'] {
-  --primary-5: 48, 111, 255;
-  --primary-6: 60, 126, 255;
-  --primary-7: 104, 159, 255;
-  --arcoblue-6: 60, 126, 255;
-  --red-6: 247, 105, 101;
-  --green-6: 39, 195, 70;
-  --orange-6: 255, 150, 38;
-  --success-6: 39, 195, 70;
-  --warning-6: 255, 150, 38;
-  --danger-6: 247, 105, 101;
+html body[arco-theme='dark'] {
+  --primary-1: var(--arcoblue-1);
+  --primary-2: var(--arcoblue-2);
+  --primary-3: var(--arcoblue-3);
+  --primary-4: var(--arcoblue-4);
+  --primary-5: var(--arcoblue-5);
+  --primary-6: var(--arcoblue-6);
+  --primary-7: var(--arcoblue-7);
+  --arcoblue-1: 10, 23, 18;
+  --arcoblue-2: 20, 45, 37;
+  --arcoblue-3: 30, 68, 55;
+  --arcoblue-4: 50, 113, 92;
+  --arcoblue-5: 127, 231, 196;
+  --arcoblue-6: 99, 226, 183;
+  --arcoblue-7: 90, 206, 167;
+  --arcoblue-8: 120, 230, 195;
+  --arcoblue-9: 141, 235, 206;
+  --arcoblue-10: 162, 239, 217;
+  --red-1: 23, 13, 13;
+  --red-2: 46, 26, 26;
+  --red-3: 70, 38, 38;
+  --red-4: 116, 64, 64;
+  --red-5: 233, 139, 139;
+  --red-6: 232, 128, 128;
+  --red-7: 229, 114, 114;
+  --red-8: 235, 145, 145;
+  --red-9: 238, 162, 162;
+  --red-10: 240, 178, 178;
+  --orange-1: 24, 20, 13;
+  --orange-2: 48, 40, 25;
+  --orange-3: 73, 60, 38;
+  --orange-4: 121, 101, 63;
+  --orange-5: 245, 213, 153;
+  --orange-6: 242, 201, 125;
+  --orange-7: 230, 194, 96;
+  --orange-8: 244, 210, 141;
+  --orange-9: 246, 222, 164;
+  --orange-10: 248, 232, 187;
+  --green-6: 99, 226, 183;
+  --success-6: 99, 226, 183;
+  --warning-6: 242, 201, 125;
+  --danger-6: 232, 128, 128;
+
+  --gray-1: 20, 20, 24;
+  --gray-2: 30, 30, 35;
+  --gray-3: 36, 36, 42;
+  --gray-4: 46, 46, 53;
+  --gray-5: 57, 57, 65;
+  --gray-6: 68, 68, 76;
+  --gray-7: 94, 94, 102;
+  --gray-8: 141, 141, 147;
+  --gray-9: 184, 184, 188;
+  --gray-10: 230, 230, 232;
 
   --color-text-1: rgba(255, 255, 255, 0.9);
-  --color-text-2: rgba(255, 255, 255, 0.7);
-  --color-text-3: rgba(255, 255, 255, 0.5);
-  --color-bg-1: #17171a;
-  --color-bg-2: #232324;
-  --color-bg-3: #2a2a2b;
-  --color-fill-1: rgba(255, 255, 255, 0.04);
-  --color-fill-2: rgba(255, 255, 255, 0.08);
-  --color-fill-3: rgba(255, 255, 255, 0.12);
-  --color-border: #333335;
+  --color-text-2: rgba(255, 255, 255, 0.82);
+  --color-text-3: rgba(255, 255, 255, 0.52);
+  --color-border-1: rgba(255, 255, 255, 0.12);
+  --color-border-2: rgba(255, 255, 255, 0.24);
+  --color-border-3: rgba(255, 255, 255, 0.35);
+  --color-fill-1: rgba(255, 255, 255, 0.06);
+  --color-fill-2: rgba(255, 255, 255, 0.09);
+  --color-fill-3: rgba(255, 255, 255, 0.13);
+  --color-bg-1: #101014;
+  --color-bg-2: #18181c;
+  --color-bg-3: #2c2c32;
+  --color-border: rgba(255, 255, 255, 0.24);
+
+  --color-primary-light-1: rgba(var(--primary-6), 0.2);
+  --color-primary-light-2: rgba(var(--primary-6), 0.35);
+  --color-primary-light-3: rgba(var(--primary-6), 0.5);
+  --color-primary-light-4: rgba(var(--primary-6), 0.65);
 }
