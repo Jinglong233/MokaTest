@@ -1,150 +1,78 @@
 <template>
   <div class="report-page">
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.reportList']"/>
-    <a-card class="report-card general-card" :title="$t('menu.list.reportList')">
+    <n-card class="report-card general-card" :title="$t('menu.list.reportList')">
       <div class="report-toolbar">
-        <a-row>
-          <a-col :flex="1">
-            <a-form
+        <n-flex :wrap="false" align="flex-start">
+          <n-form
               :model="reportSearchForm"
-              :label-col-props="{ span: 6 }"
-              :wrapper-col-props="{ span: 18 }"
-              label-align="left"
+              label-placement="left"
+              :label-width="70"
+              style="flex: 1; min-width: 0"
           >
-            <a-row :gutter="16">
-              <a-col :span="8">
-                <a-form-item
-                    field="reportName"
-                    label="报告名称"
-                >
-                  <a-input
-                      v-model="reportSearchForm.reportName"
-                      placeholder="输入报告名称"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item field="planName" label="任务名称">
-                  <a-input
-                      v-model="reportSearchForm.planName"
-                      placeholder="输入任务名称"
-                  />
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item
-                    field="taskType"
-                    label="任务类型"
-                >
-                  <a-select
-                      v-model="reportSearchForm.taskType"
+            <n-grid cols="1 m:2 l:4" responsive="screen" :x-gap="16">
+              <n-grid-item>
+                <n-form-item path="reportName" label="报告名称" :show-feedback="false">
+                  <n-input v-model:value="reportSearchForm.reportName" placeholder="输入报告名称"/>
+                </n-form-item>
+              </n-grid-item>
+              <n-grid-item>
+                <n-form-item path="planName" label="任务名称" :show-feedback="false">
+                  <n-input v-model:value="reportSearchForm.planName" placeholder="输入任务名称"/>
+                </n-form-item>
+              </n-grid-item>
+              <n-grid-item>
+                <n-form-item path="taskType" label="任务类型" :show-feedback="false">
+                  <n-select
+                      v-model:value="reportSearchForm.taskType"
+                      :options="taskTypeOptions"
                       placeholder="选择任务类型"
-                      allow-clear
-                  >
-                    <a-option :value="TaskType.TIMING">定时任务</a-option>
-                    <a-option :value="TaskType.NORMAL">普通任务</a-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="8">
-                <a-form-item
-                    field="status"
-                    label="状态"
-                >
-                  <a-select
-                      v-model="reportSearchForm.status"
+                      clearable
+                  />
+                </n-form-item>
+              </n-grid-item>
+              <n-grid-item>
+                <n-form-item path="status" label="状态" :show-feedback="false">
+                  <n-select
+                      v-model:value="reportSearchForm.status"
+                      :options="statusOptions"
                       placeholder="选择状态"
-                      allow-clear
-                  >
-                    <a-option value="1">已完成</a-option>
-                    <a-option value="0">进行中</a-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-form>
-        </a-col>
-        <a-divider style="height: 84px" direction="vertical"/>
-        <a-col :flex="'86px'" style="text-align: right">
-          <a-space direction="vertical" :size="18">
-            <a-button type="primary" @click="search">
+                      clearable
+                  />
+                </n-form-item>
+              </n-grid-item>
+            </n-grid>
+          </n-form>
+          <n-space vertical :size="18">
+            <n-button type="primary" @click="search">
               <template #icon>
-                <icon-search/>
+                <n-icon :component="SearchOutline"/>
               </template>
               搜索
-            </a-button>
-            <a-button @click="reset">
+            </n-button>
+            <n-button @click="reset">
               <template #icon>
-                <icon-refresh/>
+                <n-icon :component="RefreshOutline"/>
               </template>
               重置
-            </a-button>
-          </a-space>
-        </a-col>
-      </a-row>
+            </n-button>
+          </n-space>
+        </n-flex>
       </div>
       <div class="table-wrapper">
-        <a-table
+        <n-data-table
             row-key="id"
+            remote
             :loading="loading"
             :pagination="pagination"
-            :columns="(cloneColumns as TableColumnData[])"
+            :columns="columns"
             :data="renderData"
             :bordered="false"
-            :size="size"
-            @page-change="onPageChange"
-        >
-        <template #index="{ rowIndex }">
-          {{ rowIndex + 1 + (pagination.current - 1) * pagination.pageSize }}
-        </template>
-        <template #taskType="{record}">
-          <a-tag v-if="record.taskType === TaskType.NORMAL" color="arcoblue">
-            <template #icon>
-              <icon-thumb-up/>
-            </template>
-            普通任务
-          </a-tag>
-          <a-tag v-else-if="record.taskType === TaskType.TIMING" color="arcoblue">
-            <template #icon>
-              <icon-clock-circle/>
-            </template>
-            定时任务
-          </a-tag>
-          <a-tag v-else color="red">
-            <template #icon>
-              <icon-question-circle/>
-            </template>
-            未知类型
-          </a-tag>
-        </template>
-
-        <template #status="{record}">
-          <a-tag v-if="record.status === 1" color="arcoblue">已完成</a-tag>
-          <a-tag v-if="record.status === 0" color="arcoblue">
-            <a-space align="center">
-              <a-spin :size="14"/>
-              进行中
-            </a-space>
-          </a-tag>
-        </template>
-        <template #options="{record }">
-          <a-button :disabled="record.status===0" type="text" @click="getReportDetail(record.id)">
-            查看
-          </a-button>
-          <a-divider v-if="record.status === 1" direction="vertical"/>
-          <a-popconfirm
-              v-if="record.status === 1"
-              content="确认删除该报告吗？"
-              type="warning"
-              @ok="handleDeleteReport(record.id)"
-          >
-            <a-button v-permission="PERMISSIONS.REPORT_DELETE" type="text" status="danger">删除</a-button>
-          </a-popconfirm>
-        </template>
-
-      </a-table>
+            :max-height="'100%'"
+            @update:page="onPageChange"
+        />
       </div>
-    </a-card>
+    </n-card>
   </div>
 </template>
 
@@ -154,11 +82,12 @@
 </script>
 
 <script lang="ts" setup>
-import {computed, reactive, ref, watch} from 'vue';
+import {computed, h, reactive, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
+import {RefreshOutline, SearchOutline, ThumbsUpOutline, TimeOutline, HelpCircleOutline} from '@vicons/ionicons5';
+import {NButton, NIcon, NPopconfirm, NSpace, NSpin, NTag} from 'naive-ui';
+import type {DataTableColumns, PaginationInfo} from 'naive-ui';
 import useLoading from '@/hooks/loading';
-import type {TableColumnData} from '@arco-design/web-vue/es/table/interface';
-import cloneDeep from 'lodash/cloneDeep';
 import {reportPageList, deleteReport} from "@/api/MyApi/report";
 import {useRouter} from "vue-router";
 import {ReportQueryDTO} from "@/types/dto/queryDTO/ReportQueryDTO";
@@ -166,21 +95,22 @@ import {BasePageQueryDTO} from "@/types/dto/queryDTO/BasePageQueryDTO";
 import {TaskType} from "@/types/enum/task/TaskType";
 import {useProjectStore} from "@/store";
 import PERMISSIONS from "@/constants/permissions";
-import {Message} from "@arco-design/web-vue";
-
-type SizeProps = 'mini' | 'small' | 'medium' | 'large';
-type Column = TableColumnData & { checked?: true };
+import {Message} from "@/ui/compat/message";
 
 const router = useRouter();
 const {loading, setLoading} = useLoading(true);
 const {t} = useI18n();
 const renderData = ref<any[]>([]);
 const reportSearchForm = ref<ReportQueryDTO>(new ReportQueryDTO());
-const cloneColumns = ref<Column[]>([]);
-const showColumns = ref<Column[]>([]);
 
-
-const size = ref<SizeProps>('medium');
+const taskTypeOptions = [
+  { label: '定时任务', value: TaskType.TIMING },
+  { label: '普通任务', value: TaskType.NORMAL },
+];
+const statusOptions = [
+  { label: '已完成', value: '1' },
+  { label: '进行中', value: '0' },
+];
 
 const basePagination: BasePageQueryDTO = {
   pageNum: 1,
@@ -188,40 +118,80 @@ const basePagination: BasePageQueryDTO = {
 };
 const pagination = reactive({
   ...basePagination,
+  current: 1,
+  total: 0,
+  showSizePicker: true,
+  prefix: ({ itemCount }: PaginationInfo) => `共 ${itemCount} 条`,
 });
-const columns = computed<TableColumnData[]>(() => [
+
+const columns = computed<DataTableColumns<any>>(() => [
   {
     title: t('序号'),
-    dataIndex: 'index',
-    slotName: 'index',
+    key: 'index',
+    width: 70,
+    render(_row, rowIndex) {
+      return String(rowIndex + 1 + (pagination.current - 1) * pagination.pageSize);
+    },
   },
   {
     title: '报告名称',
-    dataIndex: 'reportName',
+    key: 'reportName',
   },
   {
     title: '任务类型',
-    dataIndex: 'taskType',
-    slotName: 'taskType',
+    key: 'taskType',
+    render(row) {
+      const mkTag = (icon: any, text: string) =>
+          h(NTag, { type: 'info', size: 'small' }, {
+            icon: () => h(NIcon, { component: icon }),
+            default: () => text,
+          });
+      if (row.taskType === TaskType.NORMAL) return mkTag(ThumbsUpOutline, '普通任务');
+      if (row.taskType === TaskType.TIMING) return mkTag(TimeOutline, '定时任务');
+      return h(NTag, { type: 'error', size: 'small' }, {
+        icon: () => h(NIcon, { component: HelpCircleOutline }),
+        default: () => '未知类型',
+      });
+    },
   },
-
   {
     title: '任务名称',
-    dataIndex: 'planName',
+    key: 'planName',
   },
   {
     title: '执行者',
-    dataIndex: 'executionUserName',
+    key: 'executionUserName',
   },
   {
     title: '状态',
-    dataIndex: 'status',
-    slotName: 'status',
+    key: 'status',
+    render(row) {
+      if (row.status === 1) return h(NTag, { type: 'info', size: 'small' }, { default: () => '已完成' });
+      return h(NTag, { type: 'info', size: 'small' }, {
+        icon: () => h(NSpin, { size: 14 }),
+        default: () => '进行中',
+      });
+    },
   },
   {
     title: '操作',
-    slotName: 'options',
-  }
+    key: 'options',
+    render(row) {
+      const children = [
+        h(NButton, { text: true, disabled: row.status === 0, onClick: () => getReportDetail(row.id) },
+            { default: () => '查看' }),
+      ];
+      if (row.status === 1) {
+        children.push(
+            h(NPopconfirm, { onPositiveClick: () => handleDeleteReport(row.id) }, {
+              trigger: () => h(NButton, { text: true, type: 'error' }, { default: () => '删除' }),
+              default: () => '确认删除该报告吗？',
+            })
+        );
+      }
+      return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+    },
+  },
 ]);
 
 const fetchData = async () => {
@@ -240,6 +210,7 @@ const fetchData = async () => {
 };
 
 const search = async () => {
+  pagination.pageNum = 1;
   await fetchData();
 };
 const onPageChange = async (current: number) => {
@@ -279,22 +250,9 @@ const handleDeleteReport = async (reportId: number) => {
   }
 }
 
-
-watch(
-    () => columns.value,
-    (val) => {
-      cloneColumns.value = cloneDeep(val);
-      cloneColumns.value.forEach((item, index) => {
-        item.checked = true;
-      });
-      showColumns.value = cloneDeep(cloneColumns.value);
-    },
-    {deep: true, immediate: true}
-);
-
 watch(
     () => useProjectStore().getProjectId,
-    (newProjectId, oldProjectId) => {
+    (newProjectId) => {
       // 当 projectId 变化时重新获取数据
       if (newProjectId) {
         fetchData();
@@ -322,7 +280,7 @@ watch(
   flex-direction: column;
 }
 
-.report-card :deep(.arco-card-body) {
+.report-card :deep(.n-card__content) {
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -340,14 +298,6 @@ watch(
   flex: 1;
   min-height: 0;
   overflow: auto;
-}
-
-:deep(.arco-list-content) {
-  overflow-x: hidden;
-}
-
-:deep(.arco-card-meta-title) {
-  font-size: 14px;
 }
 
 </style>
