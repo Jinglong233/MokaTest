@@ -4,461 +4,156 @@
       <Breadcrumb
           :items="['menu.list.reportList', 'menu.report.reportDetail']"
       />
-      <a-space direction="vertical" :size="12" fill>
-        <a-space direction="vertical" :size="16" fill>
-          <a-card :title="$t('menu.report.reportOverview')">
-          <template #title>
-            <a-space align="center">
-              <a-button type="text" @click="router.back()">
+      <n-space vertical :size="16" style="width: 100%">
+        <n-card>
+          <template #header>
+            <n-space align="center">
+              <n-button quaternary @click="router.back()">
                 <template #icon>
-                  <icon-undo/>
+                  <n-icon :component="ArrowUndoOutline"/>
                 </template>
                 返回
-              </a-button>
-              <icon-user style="color: #3cc071"/>
+              </n-button>
+              <n-icon :component="PersonOutline" style="color: #3cc071"/>
               执行者：
-              <a-avatar :size="32">
+              <n-avatar :size="32" round>
                 <img
                     alt="avatar"
                     src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
                 />
-              </a-avatar>
+              </n-avatar>
               「{{ reportInfo.executionUserName }}」
               任务名称：[{{ reportInfo.planName }}]
-              <icon-calendar-clock style="color: #0960bd"/>
+              <n-icon :component="CalendarClearOutline" style="color: #0960bd"/>
               开始时间：【{{ reportInfo.createTime }}】
               结束时间：【{{ reportInfo.endTime }}】
-            </a-space>
-
+            </n-space>
           </template>
-          <template #extra>
-            <a-button v-if="sceneListOverview['failed'] && Object.values(sceneListOverview['failed']).length > 0 "
+          <template #header-extra>
+            <n-button v-if="sceneListOverview['failed'] && Object.values(sceneListOverview['failed']).length > 0 "
                       type="primary" @click="failSceneRetry()">失败场景执行
-            </a-button>
+            </n-button>
           </template>
           <DataOverview :report-detail="reportInfo"/>
-        </a-card>
-      </a-space>
-    </a-space>
+        </n-card>
+      </n-space>
     </div>
-    <a-row class="report-detail-body">
-      <a-col :span="4" style="height: 100%">
-        <a-card class="detail-card" title="场景结果" style="height: 100%">
-          <a-tabs default-active-key="1">
-            <a-tab-pane key="1" title="全部">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-                <a-card v-for="(value,key) in sceneListOverview['all']" :key="key"
-                        style="cursor: pointer;"
-                        :title="`场景名称：${key.split('_')[1]}`" :class="{'active':selectKey== key}"
-                        @click="selectScene(key)">
-                  <template #extra>
-                    <a-button type="text" @click="goSceneDetail(key.split('_')[0])">
-                      详情
-                    </a-button>
-                  </template>
-                  <a-space>
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.SUCCESS, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="#3cc071"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.FAILURE, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="red"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.SKIPPED, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="gray"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                  </a-space>
-                </a-card>
-              </a-scrollbar>
-            </a-tab-pane>
-            <a-tab-pane key="2" title="成功">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-                <a-card v-for="(value,key) in sceneListOverview['success']" :key="key"
-                        style="cursor: pointer;"
-                        :title="`场景名称：${key.split('_')[1]}`" :class="{'active':selectKey== key}"
-                        @click="selectScene(key)">
-                  <template #extra>
-                    <a-button type="text" @click="goSceneDetail(key.split('_')[0])">
-                      详情
-                    </a-button>
-                  </template>
-                  <a-space>
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.SUCCESS, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="#3cc071"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.FAILURE, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="red"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.SKIPPED, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="gray"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                  </a-space>
-                </a-card>
-              </a-scrollbar>
-            </a-tab-pane>
-            <a-tab-pane key="3" title="失败">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-                <a-card v-for="(value,key) in sceneListOverview['failed']" :key="key"
-                        style="cursor: pointer;"
-                        :title="`场景名称：${key.split('_')[1]}`" :class="{'active':selectKey== key}"
-                        @click="selectScene(key)">
-                  <template #extra>
-                    <a-button type="text" @click="goSceneDetail(key.split('_')[0])">
-                      详情
-                    </a-button>
-                  </template>
-                  <a-space>
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.SUCCESS, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="#3cc071"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.FAILURE, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="red"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                    <a-progress
-                        :percent="calcPercent(value.statusSummary.SKIPPED, value.statusSummary.SUCCESS + value.statusSummary.FAILURE + value.statusSummary.SKIPPED)"
-                        color="gray"
-                        animation
-                        type="circle"
-                        style="margin-bottom: 20px;"
-                    />
-                  </a-space>
-                </a-card>
-              </a-scrollbar>
-            </a-tab-pane>
-          </a-tabs>
-        </a-card>
-      </a-col>
-      <a-col :span="20" style="height: 100%;">
-        <a-card class="detail-card" style="height: 100%;width: 100%;" title="场景步骤" id="parentNode">
-          <a-tabs default-active-key="1">
-            <a-tab-pane key="1" title="全部">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-                <a-tree
+    <n-grid cols="1 l:5" responsive="screen" :x-gap="12" class="report-detail-body">
+      <n-grid-item style="height: 100%; min-height: 0;">
+        <n-card class="detail-card" title="场景结果" style="height: 100%;">
+          <n-tabs default-value="all" class="detail-tabs">
+            <n-tab-pane name="all" tab="全部">
+              <n-scrollbar style="height: 100%;">
+                <SceneProgressCard
+                    v-for="(value, key) in sceneListOverview['all']"
+                    :key="key"
+                    :scene-key="String(key)"
+                    :summary="value.statusSummary"
+                    :active="selectKey === key"
+                    @select="selectScene(key as string)"
+                    @detail="goSceneDetail(String(key).split('_')[0])"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+            <n-tab-pane name="success" tab="成功">
+              <n-scrollbar style="height: 100%;">
+                <SceneProgressCard
+                    v-for="(value, key) in sceneListOverview['success']"
+                    :key="key"
+                    :scene-key="String(key)"
+                    :summary="value.statusSummary"
+                    :active="selectKey === key"
+                    @select="selectScene(key as string)"
+                    @detail="goSceneDetail(String(key).split('_')[0])"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+            <n-tab-pane name="failed" tab="失败">
+              <n-scrollbar style="height: 100%;">
+                <SceneProgressCard
+                    v-for="(value, key) in sceneListOverview['failed']"
+                    :key="key"
+                    :scene-key="String(key)"
+                    :summary="value.statusSummary"
+                    :active="selectKey === key"
+                    @select="selectScene(key as string)"
+                    @detail="goSceneDetail(String(key).split('_')[0])"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+          </n-tabs>
+        </n-card>
+      </n-grid-item>
+      <n-grid-item span="4" style="height: 100%; min-height: 0;">
+        <n-card class="detail-card" style="height: 100%; width: 100%;" title="场景步骤">
+          <n-tabs v-model:value="activeStepTab" class="detail-tabs">
+            <n-tab-pane name="all" tab="全部">
+              <n-scrollbar style="height: 100%;">
+                <n-tree
                     style="width: 100%"
                     v-if="currentSelectSceneReport['all'] && currentSelectSceneReport['all'].length > 0"
                     :data="currentSelectSceneReport['all']"
-                    :fieldNames="{
-                    key: 'id',
-                    title: 'title',
-                    children: 'children',
-                  }"
-                    @select="showStepResult"
-                    :blockNode="true"
-                >
-                  <template #title="el">
-                    <a-card
-                        :style="{
-                          width: '100%',
-                          boxSizing: 'border-box',
-                          margin: '0',
-                          backgroundColor: el.step.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : ''
-                        }"
-                        :class="{
-                        'active': currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id,
-                        'success': el.status=== StepExecutionType.SUCCESS && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'skipped': el.status=== StepExecutionType.SKIPPED && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'failure': el.status === StepExecutionType.FAILURE && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id)
-                      }"
-                    >
-                      <div style="display: flex;align-items: center;gap: 8px;width: 100%;">
-                        <!-- 序号 -->
-                        <div style="flex-shrink: 0; width: 32px;">
-                          <a-badge :count="el.step.orderIndex"/>
-                        </div>
-                        <!-- 中间内容区域 -->
-                        <div style="display: flex;align-items: center;gap: 8px;flex: 1;min-width: 0;">
-                          <a-avatar
-                              shape="square"
-                              :style="{ backgroundColor: '#165DFF', flexShrink: 0 }"
-                              :size="28">
-                            <icon-code-sandbox/>
-                          </a-avatar>
-
-                          <a-tag color="cyan" size="large" style="flex-shrink: 0;">
-                            {{ getStepTypeChinese(el.stepType) }}
-                          </a-tag>
-
-                          <!-- 文本区域 -->
-                          <a-typography-text
-                              style="flex: 1;min-width: 0;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;">
-                            {{ el.step.stepName }}
-                          </a-typography-text>
-                        </div>
-                        <!-- 状态图标 -->
-                        <div style="flex-shrink: 0; width: 24px; display: flex; justify-content: center;">
-                          <icon-check-circle
-                              style="color: #3cc071; font-size: 20px;"
-                              v-if="getStepStatus(el) === StepExecutionType.SUCCESS"
-                          />
-                          <icon-minus-circle
-                              style="color: #c2c8d5; font-size: 20px;"
-                              v-if="getStepStatus(el) === StepExecutionType.SKIPPED"
-                          />
-                          <icon-close-circle
-                              style="color: red; font-size: 20px;"
-                              v-else-if="getStepStatus(el) === StepExecutionType.FAILURE"
-                          />
-                        </div>
-                      </div>
-                    </a-card>
-                  </template>
-                </a-tree>
-              </a-scrollbar>
-            </a-tab-pane>
-            <a-tab-pane key="2" title="成功">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-                <a-tree
+                    key-field="id"
+                    label-field="title"
+                    children-field="children"
+                    block-line
+                    :render-label="renderStepLabel"
+                    :node-props="stepNodeProps"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+            <n-tab-pane name="success" tab="成功">
+              <n-scrollbar style="height: 100%;">
+                <n-tree
                     v-if="currentSelectSceneReport['success'] && currentSelectSceneReport['success'].length > 0"
                     :data="currentSelectSceneReport['success']"
-                    :fieldNames="{
-                    key: 'id',
-                    title: 'title',
-                    children: 'children',
-                  }"
-                    @select="showStepResult"
-                    :blockNode="true"
-                >
-                  <template #title="el">
-                    <a-card
-                        :style="{
-                          width: '100%',
-                          boxSizing: 'border-box',
-                          margin: '0',
-                          backgroundColor: el.step.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : ''
-                        }"
-                        :class="{
-                        'active': currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id,
-                       'success': el.status=== StepExecutionType.SUCCESS && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                       'skipped': el.status=== StepExecutionType.SKIPPED && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'failure': el.status === StepExecutionType.FAILURE && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id)
-                      }"
-                    >
-                      <div style="display: flex;align-items: center;gap: 8px;width: 100%;">
-                        <!-- 序号 -->
-                        <div style="flex-shrink: 0; width: 32px;">
-                          <a-badge :count="el.step.orderIndex"/>
-                        </div>
-                        <!-- 中间内容区域 -->
-                        <div style="display: flex;align-items: center;gap: 8px;flex: 1;min-width: 0;">
-                          <a-avatar shape="square" :style="{ marginRight: '8px', backgroundColor: '#165DFF' }"
-                                    :size="28">
-                            <icon-code-sandbox/>
-                          </a-avatar>
-                          <a-tag color="cyan" size="large">
-                            {{ getStepTypeChinese(el.step.stepType) }}
-                          </a-tag>
-                          <!-- 文本区域 -->
-                          <a-typography-text> {{ el.step.stepName }}</a-typography-text>
-                        </div>
-                        <!-- 状态图标 -->
-                        <div style="flex-shrink: 0; width: 24px; display: flex; justify-content: center;">
-                          <icon-check-circle style="color: #3cc071; font-size: 20px;"
-                                             v-if="getStepStatus(el) === StepExecutionType.SUCCESS"/>
-                          <icon-minus-circle style="color: #c2c8d5; font-size: 20px;"
-                                             v-if="getStepStatus(el) === StepExecutionType.SKIPPED"/>
-                          <icon-close-circle style="color: red; font-size: 20px;"
-                                             v-else-if="getStepStatus(el) === StepExecutionType.FAILURE"/>
-                        </div>
-                      </div>
-                    </a-card>
-                  </template>
-
-                </a-tree>
-              </a-scrollbar>
-            </a-tab-pane>
-            <a-tab-pane key="3" title="失败">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-                <a-tree
+                    key-field="id"
+                    label-field="title"
+                    children-field="children"
+                    block-line
+                    :render-label="renderStepLabel"
+                    :node-props="stepNodeProps"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+            <n-tab-pane name="failure" tab="失败">
+              <n-scrollbar style="height: 100%;">
+                <n-tree
                     v-if="currentSelectSceneReport['failure'] && currentSelectSceneReport['failure'].length > 0"
                     :data="currentSelectSceneReport['failure']"
-                    :fieldNames="{
-                    key: 'id',
-                    title: 'title',
-                    children: 'children',
-                  }"
-                    @select="showStepResult"
-                    :blockNode="true"
-                >
-                  <template #title="el">
-                    <a-card
-                        :style="{
-                          width: '100%',
-                          boxSizing: 'border-box',
-                          margin: '0',
-                          backgroundColor: el.step.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : ''
-                        }"
-                        :class="{
-                        'active': currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id,
-                        'success': el.status=== StepExecutionType.SUCCESS && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'skipped': el.status=== StepExecutionType.SKIPPED && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'failure': el.status === StepExecutionType.FAILURE && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id)
-                      }"
-                    >
-                      <div style="display: flex;align-items: center;gap: 8px;width: 100%;">
-                        <!-- 序号 -->
-                        <div style="flex-shrink: 0; width: 32px;">
-                          <a-badge :count="el.step.orderIndex"/>
-                        </div>
-                        <!-- 中间内容区域 -->
-                        <div
-                            style="display: flex;align-items: center;gap: 8px;flex: 1;min-width: 0;">
-                          <a-avatar
-                              shape="square"
-                              :style="{ backgroundColor: '#165DFF', flexShrink: 0 }"
-                              :size="28"
-                          >
-                            <icon-code-sandbox/>
-                          </a-avatar>
-
-                          <a-tag color="cyan" size="large" style="flex-shrink: 0;">
-                            {{ getStepTypeChinese(el.stepType) }}
-                          </a-tag>
-
-                          <!-- 文本区域 -->
-                          <a-typography-text
-                              style="flex: 1;min-width: 0;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;">
-                            {{ el.step.stepName }}
-                          </a-typography-text>
-                        </div>
-                        <!-- 状态图标 -->
-                        <div style="flex-shrink: 0; width: 24px; display: flex; justify-content: center;">
-                          <icon-check-circle
-                              style="color: #3cc071; font-size: 20px;"
-                              v-if="getStepStatus(el) === StepExecutionType.SUCCESS"
-                          />
-                          <icon-minus-circle
-                              style="color: #c2c8d5; font-size: 20px;"
-                              v-if="getStepStatus(el) === StepExecutionType.SKIPPED"
-                          />
-                          <icon-close-circle
-                              style="color: red; font-size: 20px;"
-                              v-else-if="getStepStatus(el) === StepExecutionType.FAILURE"
-                          />
-                        </div>
-                      </div>
-                    </a-card>
-                  </template>
-
-                </a-tree>
-              </a-scrollbar>
-            </a-tab-pane>
-            <a-tab-pane key="4" title="跳过">
-              <a-scrollbar type="track" :outer-style="{ height: '100%' }" style="height: 100%;overflow: auto">
-
-                <a-tree
+                    key-field="id"
+                    label-field="title"
+                    children-field="children"
+                    block-line
+                    :render-label="renderStepLabel"
+                    :node-props="stepNodeProps"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+            <n-tab-pane name="skipped" tab="跳过">
+              <n-scrollbar style="height: 100%;">
+                <n-tree
                     v-if="currentSelectSceneReport['skipped'] && currentSelectSceneReport['skipped'].length > 0"
                     :data="currentSelectSceneReport['skipped']"
-                    :fieldNames="{
-                                key: 'id',
-                                title: 'title',
-                                children: 'children',
-                              }"
-                    @select="showStepResult"
-                    :block-node="true"
-                >
-                  <template #title="el">
-                    <a-card
-                        :style="{
-                          width: '100%',
-                          boxSizing: 'border-box',
-                          margin: '0',
-                          backgroundColor: el.step.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : ''
-                        }"
-                        :class="{
-                        'active': currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id,
-                        'success': el.status=== StepExecutionType.SUCCESS && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'skipped': el.status=== StepExecutionType.SKIPPED && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id),
-                        'failure': el.status === StepExecutionType.FAILURE && !(currentSelectStep && currentSelectStep.step && currentSelectStep.step.id === el.step.id)
-                      }"
-                    >
-                      <div style="display: flex;align-items: center;gap: 8px;width: 100%;">
-                        <!-- 序号 -->
-                        <div style="flex-shrink: 0; width: 32px;">
-                          <a-badge :count="el.step.orderIndex"/>
-                        </div>
-                        <!-- 中间内容区域 -->
-                        <div
-                            style="display: flex;align-items: center;gap: 8px;flex: 1;min-width: 0;">
-                          <a-avatar
-                              shape="square"
-                              :style="{ backgroundColor: '#165DFF', flexShrink: 0 }"
-                              :size="28"
-                          >
-                            <icon-code-sandbox/>
-                          </a-avatar>
-
-                          <a-tag color="cyan" size="large" style="flex-shrink: 0;">
-                            {{ getStepTypeChinese(el.stepType) }}
-                          </a-tag>
-
-                          <!-- 文本区域 -->
-                          <a-typography-text
-                              style="flex: 1;min-width: 0;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;">
-                            {{ el.step.stepName }}
-                          </a-typography-text>
-                        </div>
-                        <!-- 状态图标 -->
-                        <div style="flex-shrink: 0; width: 24px; display: flex; justify-content: center;">
-                          <icon-check-circle
-                              style="color: #3cc071; font-size: 20px;"
-                              v-if="getStepStatus(el) === StepExecutionType.SUCCESS"
-                          />
-                          <icon-minus-circle
-                              style="color: #c2c8d5; font-size: 20px;"
-                              v-if="getStepStatus(el) === StepExecutionType.SKIPPED"
-                          />
-                          <icon-close-circle
-                              style="color: red; font-size: 20px;"
-                              v-else-if="getStepStatus(el) === StepExecutionType.FAILURE"
-                          />
-                        </div>
-                      </div>
-                    </a-card>
-                  </template>
-                </a-tree>
-              </a-scrollbar>
-            </a-tab-pane>
-            <StepDebugResultDraw :step-result="currentSelectStep" :visible="drawerVisible" @cancel="closeDraw"/>
-            <ApiStepDebugResult
-                :visible="apiDrawerVisible"
-                :step-result="currentApiStepResult"
-                @update:visible="apiDrawerVisible = $event"
-            />
-          </a-tabs>
-        </a-card>
-      </a-col>
-    </a-row>
+                    key-field="id"
+                    label-field="title"
+                    children-field="children"
+                    block-line
+                    :render-label="renderStepLabel"
+                    :node-props="stepNodeProps"
+                />
+              </n-scrollbar>
+            </n-tab-pane>
+          </n-tabs>
+          <StepDebugResultDraw :step-result="currentSelectStep" :visible="drawerVisible" @cancel="closeDraw"/>
+          <ApiStepDebugResult
+              :visible="apiDrawerVisible"
+              :step-result="currentApiStepResult"
+              @update:visible="apiDrawerVisible = $event"
+          />
+        </n-card>
+      </n-grid-item>
+    </n-grid>
   </div>
 </template>
 
@@ -469,16 +164,27 @@
 
 <script setup lang="ts">
 import DataOverview from "@/views/report/report-detail/components/data-overview.vue";
+import SceneProgressCard from '@/views/report/report-detail/components/scene-progress-card.vue';
 import {useI18n} from 'vue-i18n';
-import {onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, defineComponent, h, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
+import {
+  ArrowUndoOutline,
+  CalendarClearOutline,
+  CheckmarkCircleOutline,
+  CloseCircleOutline,
+  PersonOutline,
+  RemoveCircleOutline,
+} from '@vicons/ionicons5';
+import {NBadge, NIcon, NTag} from 'naive-ui';
 import {Report} from "@/types/domain/Report";
 import {getReportDetail, reRunFailScene} from "@/api/MyApi/report";
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import StepDebugResultDraw from "@/views/scene/component/StepDebugResultDraw.vue";
 import ApiStepDebugResult from "@/views/scene/component/ApiStepDebugResult.vue";
 import {StepExecutionType} from "@/types/enum/StepExecutionType";
-import {Message, Modal} from "@arco-design/web-vue";
+import {Message} from "@/ui/compat/message";
+import {Modal} from "@/ui/compat/modal";
 import {PlanCategory} from "@/types/enum/plan/PlanCategory";
 
 const {t} = useI18n();
@@ -493,6 +199,7 @@ const currentSelectStep = ref({});
 const sceneResultList = ref([]);
 
 const selectKey = ref<string>('');
+const activeStepTab = ref('all');
 
 // 步骤结果抽屉显示框
 const drawerVisible = ref(false);
@@ -570,6 +277,31 @@ onUnmounted(() => {
   stopPolling();
 })
 
+// 步骤树节点：点击选中并打开结果
+const stepNodeProps = ({ option }: { option: any }) => ({
+  onclick: () => showStepResult(option.id),
+});
+
+// 步骤树节点自定义渲染（badge 序号+步骤类型标签+名称+状态图标）
+const renderStepLabel = ({ option }: { option: any }) => {
+  const el = option;
+  const status = getStepStatus(el);
+  const statusIcon = () => {
+    if (status === StepExecutionType.SUCCESS) return h(NIcon, { component: CheckmarkCircleOutline, style: 'color: #18a058; font-size: 20px;' });
+    if (status === StepExecutionType.SKIPPED) return h(NIcon, { component: RemoveCircleOutline, style: 'color: #c2c8d5; font-size: 20px;' });
+    if (status === StepExecutionType.FAILURE) return h(NIcon, { component: CloseCircleOutline, style: 'color: #d03050; font-size: 20px;' });
+    return null;
+  };
+  return h('div', { class: 'step-node-card', style: { backgroundColor: el.step?.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : '' } }, [
+    h('div', { class: 'step-node-inner' }, [
+      h(NBadge, { value: el.step?.orderIndex, show: el.step?.orderIndex != null, type: 'info' }),
+      h(NTag, { size: 'small', bordered: false }, { default: () => getStepTypeChinese(el.step?.stepType || el.stepType) }),
+      h('span', { class: 'step-node-name' }, el.step?.stepName || ''),
+      h('div', { class: 'step-node-status' }, [statusIcon()]),
+    ]),
+  ]);
+};
+
 const showStepResult = (stepResultId: any) => {
   const findStepResult = (steps: any[]): any => {
     for (const stepResult of steps) {
@@ -616,15 +348,9 @@ const closeDraw = () => {
   currentApiStepResult.value = {};
 }
 
-// 计算进度百分比，返回 Number 并处理除零
-const calcPercent = (count: number, total: number): number => {
-  if (!total) return 0;
-  return Number((count / total).toFixed(2));
-};
-
 /**
  * 将报告结果做进一步处理
- * 1. 将数据处理成arco design 树组件可以解析的数据结构。原数据也都保存在dataRef字段中
+ * 1. 将数据处理成树组件可以解析的数据结构。原数据也都保存在dataRef字段中
  * @param stepResults
  */
 const transformToTreeData = (stepResults: any) => {
@@ -637,7 +363,6 @@ const transformToTreeData = (stepResults: any) => {
 
     // 构建树节点，保留所有原始数据
     const treeNode = {
-      // Arco Tree 需要的字段
       id: step.id.toString(),
       title: step.stepName,
       children: [],
@@ -681,16 +406,16 @@ const transformToTreeData = (stepResults: any) => {
  */
 const classificationProcessReportData = () => {
 
-  const result = {
+  const result: Record<string, any[]> = {
     'all': [],
     'success': [],
     'failure': [],
     'skipped': []
   }
-  result.all = transformToTreeData(JSON.parse(reportInfo.value.scenes)[selectKey.value]) as any[];
-  result.success = transformToTreeData(filterSuccessfulSteps(JSON.parse(reportInfo.value.scenes)[selectKey.value])) as any[];
-  result.failure = transformToTreeData(filterFailedSteps(JSON.parse(reportInfo.value.scenes)[selectKey.value])) as any[];
-  result.skipped = transformToTreeData(filterSkippedSteps(JSON.parse(reportInfo.value.scenes)[selectKey.value])) as any[];
+  result.all = transformToTreeData(JSON.parse(reportInfo.value.scenes)[selectKey.value]);
+  result.success = transformToTreeData(filterSuccessfulSteps(JSON.parse(reportInfo.value.scenes)[selectKey.value]));
+  result.failure = transformToTreeData(filterFailedSteps(JSON.parse(reportInfo.value.scenes)[selectKey.value]));
+  result.skipped = transformToTreeData(filterSkippedSteps(JSON.parse(reportInfo.value.scenes)[selectKey.value]));
   return result;
 }
 
@@ -704,11 +429,6 @@ const filterSuccessfulSteps = (steps: any) => {
     return [];
   }
 
-  /**
-   * 递归检查步骤是否完全成功
-   * @param {Object} stepData 步骤数据
-   * @returns {boolean} 是否完全成功
-   */
   const isStepCompletelySuccessful = (stepData: any) => {
 
     // 判断是否有 iterations 且不为空
@@ -762,11 +482,6 @@ const filterFailedSteps = (steps: any) => {
     return [];
   }
 
-  /**
-   * 递归检查步骤是否失败
-   * @param {Object} stepData 步骤数据
-   * @returns {boolean} 是否失败
-   */
   const isStepFailed = (stepData: any) => {
 
     // 判断是否有 iterations 且不为空
@@ -820,11 +535,6 @@ const filterSkippedSteps = (steps: any) => {
     return [];
   }
 
-  /**
-   * 递归检查步骤是否被跳过（且没有失败）
-   * @param {Object} stepData 步骤数据
-   * @returns {boolean} 是否被跳过且无失败
-   */
   const isStepSkipped = (stepData: any) => {
     // 判断是否有 iterations 且不为空
     if (stepData.iterations != null && Object.keys(stepData.iterations).length > 0) {
@@ -958,7 +668,7 @@ const processStepDataEnhanced = (stepResults: any) => {
     };
 
     // 处理外层步骤
-    steps.forEach((stepData: any) => {
+    (steps as any[]).forEach((stepData: any) => {
       processStepRecursively(stepData, true);
     });
 
@@ -987,7 +697,7 @@ const sceneResultListEnhanced = (stepResults: any) => {
   }
   result.all = temp;
   for (const [key, value] of Object.entries(temp)) {
-    if (value.statusSummary.SUCCESS === value.totalSteps) {
+    if ((value as any).statusSummary.SUCCESS === (value as any).totalSteps) {
       result.success[key] = value;
     } else {
       result.failed[key] = value;
@@ -1003,7 +713,6 @@ const sceneResultListEnhanced = (stepResults: any) => {
  */
 const selectScene = (sceneKey: any) => {
   selectKey.value = sceneKey;
-  // currentSelectSceneReport.value = transformToTreeData(JSON.parse(reportInfo.value.scenes)[selectKey.value]);
   currentSelectSceneReport.value = classificationProcessReportData()
 }
 
@@ -1020,9 +729,6 @@ const goSceneDetail = (sceneId: any) => {
 
 /**
  * 获取步骤状态，仅判断当前步骤，不考虑子步骤
- * 作用：用于处理步骤列表 右侧 的步骤执行状态图标显示
- * @param stepData 步骤数据
- * @returns 步骤状态
  */
 const getStepStatus = (stepData: any) => {
   // 判断是否有 iterations 且不为空
@@ -1092,9 +798,6 @@ const failSceneRetry = async () => {
         });
       }
     },
-    onCancel: () => {
-      // 取消
-    }
   });
 
 }
@@ -1124,7 +827,7 @@ const failSceneRetry = async () => {
   flex-direction: column;
 }
 
-.detail-card :deep(.arco-card-body) {
+.detail-card :deep(.n-card__content) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -1132,81 +835,62 @@ const failSceneRetry = async () => {
   flex-direction: column;
 }
 
-.detail-card :deep(.arco-tabs) {
+.detail-card :deep(.n-tabs) {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.detail-card :deep(.arco-tabs-nav) {
+.detail-card :deep(.n-tabs-pane-wrapper) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.detail-card :deep(.n-tabs-pane-wrapper .n-tab-pane) {
+  height: 100%;
+  overflow: hidden;
+}
+
+:deep(.n-tree-node) {
+  width: 100% !important;
+}
+
+:deep(.n-tree-node-content) {
+  width: 100% !important;
+}
+
+.step-node-card {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-sizing: border-box;
+  background: var(--color-bg-1);
+}
+
+.step-node-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.step-node-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-1);
+}
+
+.step-node-status {
   flex-shrink: 0;
-}
-
-.detail-card :deep(.arco-tabs-content) {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  width: 24px;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
 }
-
-.detail-card :deep(.arco-tabs-content-list) {
-  flex: 1;
-  min-height: 0;
-}
-
-.detail-card :deep(.arco-tabs-content-item) {
-  height: 100%;
-}
-
-.detail-card :deep(.arco-tabs-pane) {
-  height: 100%;
-  overflow: hidden;
-}
-
-:deep(.arco-tree-node) {
-  width: 100% !important;
-}
-
-:deep(.arco-tree-node-title) {
-  width: 100% !important;
-  flex: 1 !important;
-}
-
-:deep(.arco-tree-node-title-text) {
-  width: 100% !important;
-  flex: 1 !important;
-}
-
-:deep(.arco-card) {
-  width: 100% !important;
-  margin: 0 !important;
-}
-
-:deep(.arco-card-body) {
-  padding: 12px !important;
-}
-
-.active {
-  border: 1px solid #409EFF;
-  background-color: #ecf5ff;
-}
-
-.success {
-  border: 1px solid #67c23a;
-  background-color: #f0f9ff;
-}
-
-.failure {
-  border: 1px solid #F56C6C;
-  background-color: #fef0f0;
-}
-
-.skipped {
-  border: 1px solid #E6A23C;
-  background-color: #fdf6ec;
-}
-
 
 </style>
