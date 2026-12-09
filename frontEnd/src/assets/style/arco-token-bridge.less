@@ -1,0 +1,59 @@
+// Arco token 桥接：值逐条取自 @arco-design/web-vue/dist/arco.css（2.58.0）。
+// 共存期 Arco 自身会注入同名变量且值相同，本文件不产生视觉差异；
+// 移除 Arco 后由本文件接住全部 var(--xxx) / rgb(var(--xxx)) 引用，naive 主题使用同一套色值。
+// 品牌色保持 Arco 的 rgb 三元组格式，与 rgb(var(--primary-6)) 用法兼容。
+:root {
+  --primary-5: 64, 128, 255;
+  --primary-6: 22, 93, 255;
+  --primary-7: 14, 66, 210;
+  --arcoblue-6: 22, 93, 255;
+  --red-6: 245, 63, 63;
+  --green-6: 0, 180, 42;
+  --orange-6: 255, 125, 0;
+  --success-6: 0, 180, 42;
+  --warning-6: 255, 125, 0;
+  --danger-6: 245, 63, 63;
+
+  --color-text-1: #1d2129;
+  --color-text-2: #4e5969;
+  --color-text-3: #86909c;
+  --color-border-1: #f2f3f5;
+  --color-border-2: #e5e6eb;
+  --color-border-3: #c9cdd4;
+  --color-fill-1: #f7f8fa;
+  --color-fill-2: #f2f3f5;
+  --color-fill-3: #e5e6eb;
+  --color-bg-1: #ffffff;
+  --color-bg-2: #ffffff;
+  --color-bg-3: #ffffff;
+
+  --border-radius-none: 0;
+  --border-radius-small: 2px;
+  --border-radius-medium: 4px;
+  --border-radius-large: 8px;
+  --border-radius-circle: 50%;
+}
+
+body[arco-theme='dark'] {
+  --primary-5: 48, 111, 255;
+  --primary-6: 60, 126, 255;
+  --primary-7: 104, 159, 255;
+  --arcoblue-6: 60, 126, 255;
+  --red-6: 247, 105, 101;
+  --green-6: 39, 195, 70;
+  --orange-6: 255, 150, 38;
+  --success-6: 39, 195, 70;
+  --warning-6: 255, 150, 38;
+  --danger-6: 247, 105, 101;
+
+  --color-text-1: rgba(255, 255, 255, 0.9);
+  --color-text-2: rgba(255, 255, 255, 0.7);
+  --color-text-3: rgba(255, 255, 255, 0.5);
+  --color-bg-1: #17171a;
+  --color-bg-2: #232324;
+  --color-bg-3: #2a2a2b;
+  --color-fill-1: rgba(255, 255, 255, 0.04);
+  --color-fill-2: rgba(255, 255, 255, 0.08);
+  --color-fill-3: rgba(255, 255, 255, 0.12);
+  --color-border: #333335;
+}

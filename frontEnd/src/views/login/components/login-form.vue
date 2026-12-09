@@ -2,77 +2,83 @@
   <div class="login-form-wrapper">
     <div class="login-form-title">{{ $t('login.form.title') }}</div>
     <div class="login-form-sub-title">{{ $t('login.form.subTitle') }}</div>
-    <a-form
-        ref="loginForm"
+    <n-form
+        ref="loginFormRef"
         :model="userInfo"
         class="login-form"
-        layout="vertical"
-        @submit="handleSubmit"
+        label-placement="top"
     >
-      <a-form-item
-          field="username"
-          :rules="[{ required: true, message: $t('login.form.userName.errMsg') }]"
-          :validate-trigger="['change', 'blur']"
-          hide-label
+      <n-form-item
+          path="username"
+          :rule="[{ required: true, message: $t('login.form.userName.errMsg'), trigger: ['input', 'blur'] }]"
       >
-        <a-input
-            v-model="userInfo.username"
+        <n-input
+            v-model:value="userInfo.username"
             :placeholder="$t('login.form.userName.placeholder')"
+            @keydown.enter="handleSubmit"
         >
           <template #prefix>
-            <icon-user/>
+            <n-icon :component="PersonOutline"/>
           </template>
-        </a-input>
-      </a-form-item>
-      <a-form-item
-          field="password"
-          :rules="[{ required: true, message: $t('login.form.password.errMsg') }]"
-          :validate-trigger="['change', 'blur']"
-          hide-label
+        </n-input>
+      </n-form-item>
+      <n-form-item
+          path="password"
+          :rule="[{ required: true, message: $t('login.form.password.errMsg'), trigger: ['input', 'blur'] }]"
       >
-        <a-input-password
-            v-model="userInfo.password"
+        <n-input
+            v-model:value="userInfo.password"
+            type="password"
+            show-password-on="click"
+            clearable
             :placeholder="$t('login.form.password.placeholder')"
-            allow-clear
+            @keydown.enter="handleSubmit"
         >
           <template #prefix>
-            <icon-lock/>
+            <n-icon :component="LockClosedOutline"/>
           </template>
-        </a-input-password>
-      </a-form-item>
-      <a-space :size="16" direction="vertical">
+        </n-input>
+      </n-form-item>
+      <n-space :size="16" vertical>
         <div class="login-form-password-actions">
-          <a-checkbox
-              :model-value="loginConfig.rememberPassword"
-              @change="setRememberPassword as any"
-          >
+          <n-checkbox v-model:checked="loginConfig.rememberPassword">
             {{ $t('login.form.rememberPassword') }}
-          </a-checkbox>
-          <a-link @click="handleForgetPassword">{{ $t('login.form.forgetPassword') }}</a-link>
+          </n-checkbox>
+          <n-button text type="primary" @click="handleForgetPassword">
+            {{ $t('login.form.forgetPassword') }}
+          </n-button>
         </div>
-        <a-button type="primary" html-type="submit" long :loading="loading">
+        <n-button
+            class="login-submit-btn"
+            type="primary"
+            block
+            :loading="loading"
+            @click="handleSubmit"
+        >
           {{ $t('login.form.login') }}
-        </a-button>
-      </a-space>
-    </a-form>
+        </n-button>
+      </n-space>
+    </n-form>
   </div>
 </template>
 
 <script lang="ts" setup>
-import {reactive} from 'vue';
+import {reactive, ref} from 'vue';
 import {useRouter} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
-import {ValidatedError} from '@arco-design/web-vue/es/form/interface';
+import type {FormInst} from 'naive-ui';
+import {LockClosedOutline, PersonOutline} from '@vicons/ionicons5';
 import {useI18n} from 'vue-i18n';
 import {useStorage} from '@vueuse/core';
 import {useUserStore} from '@/store';
 import useLoading from '@/hooks/loading';
 import type {LoginData} from '@/api/MyApi/user';
+import {Message} from '@/ui/compat/message';
 
 const router = useRouter();
 const {t} = useI18n();
 const {loading, setLoading} = useLoading();
 const userStore = useUserStore();
+const loginFormRef = ref<FormInst | null>(null);
 
 const loginConfig = useStorage('login-config', {
   rememberPassword: true,
@@ -84,43 +90,39 @@ const userInfo = reactive({
   password: loginConfig.value.password,
 });
 
-const handleSubmit = async ({
-                              errors,
-                              values,
-                            }: {
-  errors: Record<string, ValidatedError> | undefined;
-  values: Record<string, any>;
-}) => {
+const handleSubmit = async () => {
   if (loading.value) return;
-  if (!errors) {
-    setLoading(true);
-    try {
-      await userStore.login(values as LoginData);
-      // 拉取当前登录用户信息（role 等），供后续 isSuperAdmin 等判断使用
-      await userStore.info();
-      const {rememberPassword} = loginConfig.value;
-      const {username, password} = values;
-      // 实际生产环境需要进行加密存储。
-      // The actual production environment requires encrypted storage.
-      loginConfig.value.username = rememberPassword ? username : '';
-      loginConfig.value.password = rememberPassword ? password : '';
-
-      // 登录成功后根据角色进入不同首页
-      if (userStore.role === 'super_admin') {
-        await router.push({ name: 'AdminOverview' });
-      } else {
-        await router.push({ name: 'TeamWorkspace' });
-      }
-      Message.success(t('login.form.login.success'));
-    } finally {
-      setLoading(false);
-    }
+  try {
+    await loginFormRef.value?.validate();
+  } catch {
+    // 校验失败，错误信息已渲染在表单项下方
+    return;
   }
-};
+  setLoading(true);
+  try {
+    const values: LoginData = {
+      username: userInfo.username,
+      password: userInfo.password,
+    };
+    await userStore.login(values);
+    // 拉取当前登录用户信息（role 等），供后续 isSuperAdmin 等判断使用
+    await userStore.info();
+    const {rememberPassword} = loginConfig.value;
+    // 实际生产环境需要进行加密存储。
+    // The actual production environment requires encrypted storage.
+    loginConfig.value.username = rememberPassword ? values.username : '';
+    loginConfig.value.password = rememberPassword ? values.password : '';
 
-
-const setRememberPassword = (value: boolean) => {
-  loginConfig.value.rememberPassword = value;
+    // 登录成功后根据角色进入不同首页
+    if (userStore.role === 'super_admin') {
+      await router.push({ name: 'AdminOverview' });
+    } else {
+      await router.push({ name: 'TeamWorkspace' });
+    }
+    Message.success(t('login.form.login.success'));
+  } finally {
+    setLoading(false);
+  }
 };
 
 const handleForgetPassword = () => {
@@ -169,19 +171,18 @@ const handleForgetPassword = () => {
   }
 
   // 控件节奏统一：输入框与按钮同高 44px、同圆角
-  :deep(.arco-input-wrapper),
-  :deep(.arco-input-password) {
+  :deep(.n-input) {
     height: 44px;
     border-radius: 8px;
   }
 
-  :deep(.arco-btn) {
+  :deep(.login-submit-btn) {
     height: 44px;
     font-size: 16px;
     border-radius: 8px;
   }
 
-  :deep(.arco-link) {
+  :deep(.n-button--text-type) {
     &:focus-visible {
       outline: 2px solid rgb(var(--primary-6));
       outline-offset: 2px;
