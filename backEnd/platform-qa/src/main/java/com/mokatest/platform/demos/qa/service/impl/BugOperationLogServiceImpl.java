@@ -2,7 +2,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.domain.BugOperationLog;
 import com.mokatest.platform.demos.qa.mapper.BugOperationLogMapper;
 import com.mokatest.platform.demos.qa.service.BugOperationLogService;
@@ -12,7 +12,7 @@ import java.util.Date;
 import java.util.List;
 
 @Service
-public class BugOperationLogServiceImpl extends ServiceImpl<BugOperationLogMapper, BugOperationLog> implements BugOperationLogService {
+public class BugOperationLogServiceImpl extends CrudRepository<BugOperationLogMapper, BugOperationLog> implements BugOperationLogService {
 
     @Override
     public SaResult listByBug(Integer bugId) {

@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.domain.TestPlan;
 import com.mokatest.platform.demos.qa.domain.TestPlanReport;
 import com.mokatest.platform.demos.qa.mapper.TestPlanMapper;
@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class TestPlanReportServiceImpl extends ServiceImpl<TestPlanReportMapper, TestPlanReport> implements TestPlanReportService {
+public class TestPlanReportServiceImpl extends CrudRepository<TestPlanReportMapper, TestPlanReport> implements TestPlanReportService {
 
     private final TestPlanMapper testPlanMapper;
     private final com.mokatest.platform.demos.mapper.UserMapper userMapper;
@@ -42,13 +42,13 @@ public class TestPlanReportServiceImpl extends ServiceImpl<TestPlanReportMapper,
         // 补充计划名称/创建人；通过率/执行结果读生成时的快照列
         Set<Integer> planIds = records.stream().map(TestPlanReport::getPlanId).collect(Collectors.toSet());
         Map<Integer, TestPlan> planMap = new HashMap<>();
-        for (TestPlan p : testPlanMapper.selectBatchIds(planIds)) {
+        for (TestPlan p : testPlanMapper.selectByIds(planIds)) {
             planMap.put(p.getId(), p);
         }
         Set<Integer> userIds = records.stream().map(TestPlanReport::getCreateUserId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> userNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectBatchIds(userIds)) {
+            for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectByIds(userIds)) {
                 userNameMap.put(u.getId().intValue(), u.getUsername());
             }
         }

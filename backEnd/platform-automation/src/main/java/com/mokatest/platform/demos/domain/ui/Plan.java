@@ -56,7 +56,7 @@ public class Plan implements Serializable {
     /**
      * 场景状态提取
      */
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer sceneStatusExtract;
 
     /**

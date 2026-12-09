@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.uiEnum.task.TaskType;
 import com.mokatest.platform.demos.domain.ui.Report;
 import com.mokatest.platform.demos.domain.ui.dto.queryDto.ReportQueryDTO;
@@ -25,7 +25,7 @@ import java.util.List;
  * @createDate 2025-09-24 19:59:50
  */
 @Service
-public class ReportServiceImpl extends ServiceImpl<ReportMapper, Report> implements ReportService {
+public class ReportServiceImpl extends CrudRepository<ReportMapper, Report> implements ReportService {
 
 
     @Resource

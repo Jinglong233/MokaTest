@@ -1,14 +1,14 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.Bug;
 import com.mokatest.platform.demos.qa.domain.TestPlan;
 
 import java.util.List;
 import java.util.Map;
 
-public interface TestPlanService extends IService<TestPlan> {
+public interface TestPlanService extends IRepository<TestPlan> {
 
     SaResult listByProject(Integer projectId, String keyword, String status, Integer moduleId, Integer page, Integer pageSize);
 

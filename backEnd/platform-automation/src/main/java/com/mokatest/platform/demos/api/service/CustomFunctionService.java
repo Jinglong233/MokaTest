@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.api.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.api.domain.CustomFunction;
 
 import java.util.List;
@@ -12,7 +12,7 @@ import java.util.List;
  * @author JingLong
  * @since 2026-07-31
  */
-public interface CustomFunctionService extends IService<CustomFunction> {
+public interface CustomFunctionService extends IRepository<CustomFunction> {
 
     /**
      * 保存或更新自定义函数

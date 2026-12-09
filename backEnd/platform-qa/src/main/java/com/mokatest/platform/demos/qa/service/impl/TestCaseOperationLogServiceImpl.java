@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.mapper.UserMapper;
 import com.mokatest.platform.demos.qa.domain.TestCaseOperationLog;
@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
-public class TestCaseOperationLogServiceImpl extends ServiceImpl<TestCaseOperationLogMapper, TestCaseOperationLog> implements TestCaseOperationLogService {
+public class TestCaseOperationLogServiceImpl extends CrudRepository<TestCaseOperationLogMapper, TestCaseOperationLog> implements TestCaseOperationLogService {
 
     private final UserMapper userMapper;
 
@@ -43,7 +43,7 @@ public class TestCaseOperationLogServiceImpl extends ServiceImpl<TestCaseOperati
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         if (!userIds.isEmpty()) {
-            List<User> users = userMapper.selectBatchIds(userIds);
+            List<User> users = userMapper.selectByIds(userIds);
             Map<Integer, String> nameMap = users.stream()
                     .collect(Collectors.toMap(u -> u.getId().intValue(),
                             u -> u.getNickname() != null && !u.getNickname().isEmpty() ? u.getNickname() : u.getUsername(),

@@ -1,6 +1,6 @@
 package com.mokatest.platform.demos.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import cn.dev33.satoken.stp.StpUtil;
 import com.mokatest.platform.demos.domain.ui.PlanWebhook;
 import com.mokatest.platform.demos.mapper.PlanWebhookMapper;
@@ -25,7 +25,7 @@ import java.util.List;
  */
 @Slf4j
 @Service
-public class PlanWebhookServiceImpl extends ServiceImpl<PlanWebhookMapper, PlanWebhook> implements PlanWebhookService {
+public class PlanWebhookServiceImpl extends CrudRepository<PlanWebhookMapper, PlanWebhook> implements PlanWebhookService {
 
     @Resource
     private PlanWebhookMapper planWebhookMapper;

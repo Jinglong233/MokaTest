@@ -1,6 +1,6 @@
 package com.mokatest.platform.demos.qa.message.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.message.domain.Message;
 import com.mokatest.platform.demos.qa.message.mapper.MessageMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +17,7 @@ import java.util.List;
  */
 @Slf4j
 @Component
-public class MessageAsyncSender extends ServiceImpl<MessageMapper, Message> {
+public class MessageAsyncSender extends CrudRepository<MessageMapper, Message> {
 
     @Async
     public void saveMessages(List<Message> messages) {
@@ -25,7 +25,7 @@ public class MessageAsyncSender extends ServiceImpl<MessageMapper, Message> {
             if (messages == null || messages.isEmpty()) {
                 return;
             }
-            boolean success = saveBatch(messages);
+            boolean success = saveBatch(messages, DEFAULT_BATCH_SIZE);
             if (success) {
                 log.info("消息发送成功，数量={}，事件={}", messages.size(), messages.get(0).getEventType());
             } else {

@@ -1,6 +1,6 @@
 package com.mokatest.platform.demos.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.domain.ui.PlanWebhook;
 
 import java.util.List;
@@ -13,7 +13,7 @@ import java.util.List;
  *   本接口负责配置的 CRUD 管理
  *   WebhookNotifyService 负责执行完成后的实际发送
  */
-public interface PlanWebhookService extends IService<PlanWebhook> {
+public interface PlanWebhookService extends IRepository<PlanWebhook> {
 
     /**
      * 根据项目ID查询 Webhook 配置列表

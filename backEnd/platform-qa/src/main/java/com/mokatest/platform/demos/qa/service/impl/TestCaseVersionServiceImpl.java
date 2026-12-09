@@ -4,7 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.domain.TestCase;
 import com.mokatest.platform.demos.qa.domain.TestCaseVersion;
 import com.mokatest.platform.demos.qa.mapper.TestCaseMapper;
@@ -23,7 +23,7 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
-public class TestCaseVersionServiceImpl extends ServiceImpl<TestCaseVersionMapper, TestCaseVersion> implements TestCaseVersionService {
+public class TestCaseVersionServiceImpl extends CrudRepository<TestCaseVersionMapper, TestCaseVersion> implements TestCaseVersionService {
 
     private final TestCaseMapper testCaseMapper;
     private final TestCaseOperationLogService testCaseOperationLogService;

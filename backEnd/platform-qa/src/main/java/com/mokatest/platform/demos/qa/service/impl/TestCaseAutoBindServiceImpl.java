@@ -2,7 +2,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.api.domain.ApiRequest;
 import com.mokatest.platform.demos.api.mapper.ApiRequestMapper;
 import com.mokatest.platform.demos.domain.ui.Scene;
@@ -22,7 +22,7 @@ import java.util.*;
  * 用例与自动化绑定关系 Service 实现
  */
 @Service
-public class TestCaseAutoBindServiceImpl extends ServiceImpl<TestCaseAutoBindMapper, TestCaseAutoBind> implements TestCaseAutoBindService {
+public class TestCaseAutoBindServiceImpl extends CrudRepository<TestCaseAutoBindMapper, TestCaseAutoBind> implements TestCaseAutoBindService {
 
     @Resource
     private SceneMapper sceneMapper;

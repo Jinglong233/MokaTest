@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.api.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.api.domain.DataTemplate;
 import com.mokatest.platform.demos.api.domain.apiEnum.DataTemplateNodeType;
 import com.mokatest.platform.demos.api.domain.requestModel.MockFieldRule;
@@ -31,7 +31,7 @@ import java.util.*;
  */
 @Service
 @RequiredArgsConstructor
-public class DataTemplateServiceImpl extends ServiceImpl<DataTemplateMapper, DataTemplate>
+public class DataTemplateServiceImpl extends CrudRepository<DataTemplateMapper, DataTemplate>
         implements DataTemplateService {
 
     @Resource

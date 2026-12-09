@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.config.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.config.domain.ProjectConfig;
 
 import java.util.List;
@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * 项目级统一配置 Service
  */
-public interface ProjectConfigService extends IService<ProjectConfig> {
+public interface ProjectConfigService extends IRepository<ProjectConfig> {
 
     /**
      * 查询项目全部配置（差量记录）

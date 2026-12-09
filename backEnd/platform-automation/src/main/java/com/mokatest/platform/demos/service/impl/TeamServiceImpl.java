@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.Project;
 import com.mokatest.platform.demos.domain.ui.Role;
 import com.mokatest.platform.demos.domain.ui.Team;
@@ -43,7 +43,7 @@ import java.util.Map;
  * @createDate 2026-03-21 14:10:23
  */
 @Service
-public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team>
+public class TeamServiceImpl extends CrudRepository<TeamMapper, Team>
         implements TeamService {
 
     @Resource
@@ -158,7 +158,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team>
             return;
         }
         Map<String, String> nameMap = new HashMap<>();
-        List<User> users = userMapper.selectBatchIds(creatorIds);
+        List<User> users = userMapper.selectByIds(creatorIds);
         for (User u : users) {
             if (u != null && u.getId() != null) {
                 String name = u.getNickname() != null && !u.getNickname().isEmpty()

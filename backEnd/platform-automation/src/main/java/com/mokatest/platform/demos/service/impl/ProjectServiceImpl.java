@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.*;
 import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.exception.ParamIsEmptyException;
@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  * @createDate 2025-09-13 11:42:28
  */
 @Service
-public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> implements ProjectService {
+public class ProjectServiceImpl extends CrudRepository<ProjectMapper, Project> implements ProjectService {
 
     @Resource
     private ProjectMapper projectMapper;

@@ -5,7 +5,7 @@ import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.mapper.ProjectMapper;
@@ -38,7 +38,7 @@ import java.util.Objects;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugService {
+public class BugServiceImpl extends CrudRepository<BugMapper, Bug> implements BugService {
 
     private final UserMapper userMapper;
     private final RequirementMapper requirementMapper;
@@ -147,7 +147,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
         });
         Map<Integer, String> userMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            List<User> users = userMapper.selectBatchIds(userIds);
+            List<User> users = userMapper.selectByIds(userIds);
             userMap = users.stream()
                     .collect(Collectors.toMap(u -> u.getId().intValue(), User::getUsername, (a, b) -> a));
         }
@@ -159,7 +159,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
                 .collect(Collectors.toSet());
         Map<Integer, String> reqMap = new HashMap<>();
         if (!reqIds.isEmpty()) {
-            List<Requirement> reqs = requirementMapper.selectBatchIds(reqIds);
+            List<Requirement> reqs = requirementMapper.selectByIds(reqIds);
             reqMap = reqs.stream()
                     .collect(Collectors.toMap(Requirement::getId, Requirement::getTitle, (a, b) -> a));
         }
@@ -171,7 +171,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
                 .collect(Collectors.toSet());
         Map<Integer, String> moduleMap = new HashMap<>();
         if (!moduleIds.isEmpty()) {
-            List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectBatchIds(moduleIds);
+            List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectByIds(moduleIds);
             moduleMap = modules.stream()
                     .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.QaModule::getId, com.mokatest.platform.demos.qa.domain.QaModule::getModuleName, (a, b) -> a));
         }
@@ -183,7 +183,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
                 .collect(Collectors.toSet());
         Map<Integer, String> planNameMap = new HashMap<>();
         if (!planCaseIds.isEmpty()) {
-            List<com.mokatest.platform.demos.qa.domain.TestPlanCase> planCases = testPlanCaseMapper.selectBatchIds(planCaseIds);
+            List<com.mokatest.platform.demos.qa.domain.TestPlanCase> planCases = testPlanCaseMapper.selectByIds(planCaseIds);
             Set<Integer> planIds = planCases.stream()
                     .map(com.mokatest.platform.demos.qa.domain.TestPlanCase::getPlanId)
                     .filter(Objects::nonNull)
@@ -191,7 +191,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
             Map<Integer, Integer> planCaseToPlanMap = planCases.stream()
                     .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.TestPlanCase::getId, com.mokatest.platform.demos.qa.domain.TestPlanCase::getPlanId, (a, b) -> a));
             if (!planIds.isEmpty()) {
-                List<com.mokatest.platform.demos.qa.domain.TestPlan> plans = testPlanMapper.selectBatchIds(planIds);
+                List<com.mokatest.platform.demos.qa.domain.TestPlan> plans = testPlanMapper.selectByIds(planIds);
                 Map<Integer, String> planIdToNameMap = plans.stream()
                         .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.TestPlan::getId, com.mokatest.platform.demos.qa.domain.TestPlan::getPlanName, (a, b) -> a));
                 for (Bug bug : records) {
@@ -416,7 +416,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
         }
         Integer loginId = StpUtil.getLoginIdAsInt();
         // 先查询 BUG 信息并逐条校验归属项目（IDOR）后发送删除通知
-        List<Bug> bugs = baseMapper.selectBatchIds(ids);
+        List<Bug> bugs = baseMapper.selectByIds(ids);
         if (bugs != null) {
             for (Bug bug : bugs) {
                 if (bug != null) {
@@ -970,7 +970,7 @@ public class BugServiceImpl extends ServiceImpl<BugMapper, Bug> implements BugSe
         List<Integer> caseIds = links.stream()
                 .map(com.mokatest.platform.demos.qa.domain.BugCase::getTestCaseId)
                 .collect(java.util.stream.Collectors.toList());
-        List<TestCase> cases = testCaseMapper.selectBatchIds(caseIds);
+        List<TestCase> cases = testCaseMapper.selectByIds(caseIds);
         return SaResult.ok().setData(cases);
     }
 }

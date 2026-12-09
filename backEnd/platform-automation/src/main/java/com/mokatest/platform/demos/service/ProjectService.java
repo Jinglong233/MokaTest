@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.domain.ui.Project;
 
 import java.util.List;
@@ -11,7 +11,7 @@ import java.util.List;
 * @description 针对表【project】的数据库操作Service
 * @createDate 2025-09-13 11:42:28
 */
-public interface ProjectService extends IService<Project> {
+public interface ProjectService extends IRepository<Project> {
 
     List<Project> allProject();
 

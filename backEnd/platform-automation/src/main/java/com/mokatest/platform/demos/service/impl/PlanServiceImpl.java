@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.uiEnum.plan.PlanCategory;
 import com.mokatest.platform.demos.domain.ui.uiEnum.task.TaskExecuteStatus;
 import com.mokatest.platform.demos.domain.ui.Plan;
@@ -37,7 +37,7 @@ import java.util.Map;
  * @createDate 2025-09-23 16:35:14
  */
 @Service
-public class PlanServiceImpl extends ServiceImpl<PlanMapper, Plan> implements PlanService {
+public class PlanServiceImpl extends CrudRepository<PlanMapper, Plan> implements PlanService {
     @Autowired
     private TaskManager taskManager;
 
@@ -266,7 +266,7 @@ public class PlanServiceImpl extends ServiceImpl<PlanMapper, Plan> implements Pl
         // 获取失败场景Id
         List<Integer> reTrySceneIds = (List<Integer>) reTryScenes.get("reTrySceneIds");
         // 优先查询数据库scene，判断是否存在
-        List<Scene> scenes = sceneMapper.selectBatchIds(reTrySceneIds);
+        List<Scene> scenes = sceneMapper.selectByIds(reTrySceneIds);
         if (scenes.size() != reTrySceneIds.size()) {
             throw new BusinessException("部分场景不存在！");
         }
@@ -341,7 +341,7 @@ public class PlanServiceImpl extends ServiceImpl<PlanMapper, Plan> implements Pl
         if (sceneIds.isEmpty()) {
             return;
         }
-        List<Scene> scenes = sceneMapper.selectBatchIds(sceneIds);
+        List<Scene> scenes = sceneMapper.selectByIds(sceneIds);
         for (Scene scene : scenes) {
             String sceneCat = scene.getSceneCategory() == null ? PlanCategory.UI.name() : scene.getSceneCategory();
             if (!sceneCat.equals(planCategory)) {

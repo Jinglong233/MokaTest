@@ -2,7 +2,7 @@ package com.mokatest.platform.demos.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.uiEnum.scene.SceneType;
 import com.mokatest.platform.demos.domain.ui.Element;
 import com.mokatest.platform.demos.domain.ui.ImportBatchRecord;
@@ -52,7 +52,7 @@ import static com.mokatest.platform.demos.listener.projectListener.Enum.UpdateDa
  */
 @Service
 @Slf4j
-public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements SceneService {
+public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> implements SceneService {
 
     @Resource
     private SceneMapper sceneMapper;
@@ -244,10 +244,10 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
 
         // 4. 物理删除测试步骤，逻辑删除场景
         if (!allTestStepIds.isEmpty()) {
-            testStepMapper.deleteBatchIds(allTestStepIds);
+            testStepMapper.deleteByIds(allTestStepIds);
         }
         if (!allSceneIds.isEmpty()) {
-            List<Scene> scenes = sceneMapper.selectBatchIds(allSceneIds);
+            List<Scene> scenes = sceneMapper.selectByIds(allSceneIds);
             Date now = new Date();
             for (Scene sceneItem : scenes) {
                 if (sceneItem != null) {
@@ -361,7 +361,7 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
             return new ArrayList<>();
         }
 
-        List<Scene> scenes = sceneMapper.selectBatchIds(sceneIdList);
+        List<Scene> scenes = sceneMapper.selectByIds(sceneIdList);
 
         // 使用LinkedHashMap保持插入顺序
         Map<Integer, Scene> sceneMap = new LinkedHashMap<>();

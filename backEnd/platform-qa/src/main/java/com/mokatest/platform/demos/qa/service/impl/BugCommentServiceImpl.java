@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.TeamMember;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.domain.ui.UserRole;
@@ -36,7 +36,7 @@ import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
-public class BugCommentServiceImpl extends ServiceImpl<BugCommentMapper, BugComment> implements BugCommentService {
+public class BugCommentServiceImpl extends CrudRepository<BugCommentMapper, BugComment> implements BugCommentService {
 
     private final MessageService messageService;
     private final BugMapper bugMapper;
@@ -63,7 +63,7 @@ public class BugCommentServiceImpl extends ServiceImpl<BugCommentMapper, BugComm
         if (!userIds.isEmpty()) {
             Map<Integer, String> avatarMap = new HashMap<>();
             Map<Integer, String> nameMap = new HashMap<>();
-            for (User u : userMapper.selectBatchIds(userIds)) {
+            for (User u : userMapper.selectByIds(userIds)) {
                 if (u.getId() != null) {
                     if (u.getAvatar() != null && !u.getAvatar().isEmpty()) {
                         avatarMap.put(u.getId().intValue(), u.getAvatar());

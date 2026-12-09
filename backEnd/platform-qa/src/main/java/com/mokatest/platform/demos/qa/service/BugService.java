@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.Bug;
 
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * BUG池 Service
  */
-public interface BugService extends IService<Bug> {
+public interface BugService extends IRepository<Bug> {
 
     // requirementScopeId：需求合并口径（直接挂需求 ∪ 需求下用例关联），与 requirementId 精确筛选互斥，传了它忽略 requirementId
     SaResult listByProject(Integer projectId, String keyword, String status, String severity, String priority, Integer requirementId, Integer testCaseId, Integer moduleId, String environment, String reproduceRate, String closeReason, Integer requirementScopeId, Integer page, Integer pageSize);

@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.message.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.message.domain.Message;
 import com.mokatest.platform.demos.qa.message.dto.MessageContext;
 
@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 消息 Service
  */
-public interface MessageService extends IService<Message> {
+public interface MessageService extends IRepository<Message> {
 
     /**
      * 发送单条消息（异步）

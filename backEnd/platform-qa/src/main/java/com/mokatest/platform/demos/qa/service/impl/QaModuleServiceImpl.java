@@ -4,7 +4,7 @@ import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.domain.QaModule;
 import com.mokatest.platform.demos.qa.domain.TestCase;
 import com.mokatest.platform.demos.qa.domain.TestPlan;
@@ -26,7 +26,7 @@ import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
-public class QaModuleServiceImpl extends ServiceImpl<QaModuleMapper, QaModule> implements QaModuleService {
+public class QaModuleServiceImpl extends CrudRepository<QaModuleMapper, QaModule> implements QaModuleService {
 
     private final QaModuleMapper qaModuleMapper;
     private final RequirementMapper requirementMapper;

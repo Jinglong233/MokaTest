@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.mapper.ProjectMapper;
@@ -39,7 +39,7 @@ import java.util.Objects;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class RequirementServiceImpl extends ServiceImpl<RequirementMapper, Requirement> implements RequirementService {
+public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Requirement> implements RequirementService {
 
     private final UserMapper userMapper;
     private final TestCaseMapper testCaseMapper;
@@ -95,7 +95,7 @@ public class RequirementServiceImpl extends ServiceImpl<RequirementMapper, Requi
                 .collect(Collectors.toSet());
         Map<Integer, String> userMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            List<User> users = userMapper.selectBatchIds(userIds);
+            List<User> users = userMapper.selectByIds(userIds);
             userMap = users.stream()
                     .collect(Collectors.toMap(u -> u.getId().intValue(), User::getUsername, (a, b) -> a));
         }
@@ -107,7 +107,7 @@ public class RequirementServiceImpl extends ServiceImpl<RequirementMapper, Requi
                 .collect(Collectors.toSet());
         Map<Integer, String> moduleMap = new HashMap<>();
         if (!moduleIds.isEmpty()) {
-            List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectBatchIds(moduleIds);
+            List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectByIds(moduleIds);
             moduleMap = modules.stream()
                     .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.QaModule::getId, com.mokatest.platform.demos.qa.domain.QaModule::getModuleName, (a, b) -> a));
         }
@@ -508,7 +508,7 @@ public class RequirementServiceImpl extends ServiceImpl<RequirementMapper, Requi
         }
         Integer loginId = StpUtil.getLoginIdAsInt();
         // 先查询需求信息并逐条校验归属项目（IDOR）后发送删除通知
-        List<Requirement> requirements = baseMapper.selectBatchIds(ids);
+        List<Requirement> requirements = baseMapper.selectByIds(ids);
         if (requirements != null) {
             for (Requirement req : requirements) {
                 if (req != null) {
@@ -946,7 +946,7 @@ public class RequirementServiceImpl extends ServiceImpl<RequirementMapper, Requi
                 allBugIds.add(bc.getBugId());
             }
             if (!allBugIds.isEmpty()) {
-                List<com.mokatest.platform.demos.qa.domain.Bug> bugs = bugMapper.selectBatchIds(allBugIds);
+                List<com.mokatest.platform.demos.qa.domain.Bug> bugs = bugMapper.selectByIds(allBugIds);
                 Map<Integer, com.mokatest.platform.demos.qa.domain.Bug> bugMapById = bugs.stream()
                         .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.Bug::getId, b -> b, (a, b) -> a));
                 for (Map.Entry<Integer, List<Integer>> entry : bugIdsByCase.entrySet()) {

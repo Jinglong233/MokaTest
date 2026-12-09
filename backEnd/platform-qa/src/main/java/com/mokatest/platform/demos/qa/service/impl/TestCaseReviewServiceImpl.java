@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.mapper.ProjectMapper;
 import com.mokatest.platform.demos.mapper.UserMapper;
@@ -52,7 +52,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
-public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper, TestCaseReview> implements TestCaseReviewService {
+public class TestCaseReviewServiceImpl extends CrudRepository<TestCaseReviewMapper, TestCaseReview> implements TestCaseReviewService {
 
     private final TestCaseReviewCaseMapper reviewCaseMapper;
     private final TestCaseReviewItemMapper reviewItemMapper;
@@ -210,7 +210,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
         List<Integer> caseIds = dto.getCaseIds() == null
                 ? new ArrayList<>()
                 : new ArrayList<>(new LinkedHashSet<>(dto.getCaseIds()));
-        List<TestCase> cases = caseIds.isEmpty() ? new ArrayList<>() : testCaseMapper.selectBatchIds(caseIds);
+        List<TestCase> cases = caseIds.isEmpty() ? new ArrayList<>() : testCaseMapper.selectByIds(caseIds);
         if (cases.size() != caseIds.size()) {
             return SaResult.error("存在无效的用例ID");
         }
@@ -311,7 +311,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
         List<Integer> caseIds = reviewCases.stream().map(TestCaseReviewCase::getTestCaseId).collect(Collectors.toList());
         Map<Integer, TestCase> caseMap = new HashMap<>();
         if (!caseIds.isEmpty()) {
-            List<TestCase> cases = testCaseMapper.selectBatchIds(caseIds);
+            List<TestCase> cases = testCaseMapper.selectByIds(caseIds);
             caseMap = cases.stream().collect(Collectors.toMap(TestCase::getId, c -> c, (a, b) -> a));
         }
 
@@ -641,7 +641,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
         }
         Integer loginId = StpUtil.getLoginIdAsInt();
         // 一次性查出所有评审单
-        List<TestCaseReview> reviews = baseMapper.selectBatchIds(ids);
+        List<TestCaseReview> reviews = baseMapper.selectByIds(ids);
         // 过滤：仅创建人可删
         List<TestCaseReview> deletable = reviews.stream()
                 .filter(r -> r.getCreatorId() != null && r.getCreatorId().equals(loginId))
@@ -667,7 +667,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
             review.setDeletedAt(now);
         }
         // MyBatis-Plus 批量更新
-        updateBatchById(deletable);
+        updateBatchById(deletable, DEFAULT_BATCH_SIZE);
         return SaResult.ok("批量删除完成，成功 " + deletable.size() + " 条");
     }
 
@@ -863,7 +863,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
         }
 
         // 加载用例并校验项目
-        List<TestCase> cases = testCaseMapper.selectBatchIds(newCaseIds);
+        List<TestCase> cases = testCaseMapper.selectByIds(newCaseIds);
         if (cases.size() != newCaseIds.size()) {
             return SaResult.error("存在无效的用例ID");
         }
@@ -1154,7 +1154,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
 
         if (!toAddCaseIds.isEmpty()) {
             // 校验新用例存在且属于该项目
-            List<TestCase> cases = testCaseMapper.selectBatchIds(toAddCaseIds);
+            List<TestCase> cases = testCaseMapper.selectByIds(toAddCaseIds);
             if (cases.size() != toAddCaseIds.size()) {
                 return SaResult.error("存在无效的用例ID");
             }
@@ -1237,7 +1237,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
             Set<Integer> reviewerIds = votes.stream().map(com.mokatest.platform.demos.qa.domain.TestCaseOperationLog::getOperatorId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             Map<Integer, User> userMap = reviewerIds.isEmpty() ? Collections.emptyMap()
-                    : userMapper.selectBatchIds(reviewerIds).stream().collect(Collectors.toMap(u -> u.getId().intValue(), u -> u, (a, b) -> a));
+                    : userMapper.selectByIds(reviewerIds).stream().collect(Collectors.toMap(u -> u.getId().intValue(), u -> u, (a, b) -> a));
 
             List<Map<String, Object>> historyList = new ArrayList<>();
             for (com.mokatest.platform.demos.qa.domain.TestCaseOperationLog vote : votes) {
@@ -1424,7 +1424,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
             notified.add(review.getCreatorId());
         }
         if (!rejectedCaseIds.isEmpty()) {
-            List<TestCase> rejectedCases = testCaseMapper.selectBatchIds(rejectedCaseIds);
+            List<TestCase> rejectedCases = testCaseMapper.selectByIds(rejectedCaseIds);
             Set<Integer> caseCreatorIds = rejectedCases.stream()
                     .map(TestCase::getCreateUserId)
                     .filter(Objects::nonNull)
@@ -1589,7 +1589,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
         if (userIds == null || userIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        List<User> users = userMapper.selectBatchIds(userIds);
+        List<User> users = userMapper.selectByIds(userIds);
         return users.stream().collect(Collectors.toMap(u -> u.getId().intValue(),
                 u -> u.getNickname() != null && !u.getNickname().isEmpty() ? u.getNickname() : u.getUsername(),
                 (a, b) -> a));
@@ -1599,7 +1599,7 @@ public class TestCaseReviewServiceImpl extends ServiceImpl<TestCaseReviewMapper,
         if (moduleIds == null || moduleIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        List<QaModule> modules = qaModuleMapper.selectBatchIds(moduleIds);
+        List<QaModule> modules = qaModuleMapper.selectByIds(moduleIds);
         return modules.stream().collect(Collectors.toMap(QaModule::getId, QaModule::getModuleName, (a, b) -> a));
     }
 

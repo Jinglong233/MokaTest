@@ -5,7 +5,7 @@ import cn.dev33.satoken.util.SaResult;
 import cn.hutool.core.bean.BeanUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.api.domain.ApiRequest;
 import com.mokatest.platform.demos.api.domain.Environment;
 import com.mokatest.platform.demos.api.domain.apiEnum.ApiNodeType;
@@ -97,7 +97,7 @@ import java.util.stream.Collectors;
  * @since 2026-04-03
  */
 @Service
-public class ApiRequestServiceImpl extends ServiceImpl<ApiRequestMapper, ApiRequest>
+public class ApiRequestServiceImpl extends CrudRepository<ApiRequestMapper, ApiRequest>
         implements ApiRequestService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiRequestServiceImpl.class);
@@ -246,7 +246,7 @@ public class ApiRequestServiceImpl extends ServiceImpl<ApiRequestMapper, ApiRequ
             }
 
             // 逻辑删除当前文件夹及所有子节点
-            List<ApiRequest> deleteNodes = apiRequestMapper.selectBatchIds(deleteIds);
+            List<ApiRequest> deleteNodes = apiRequestMapper.selectByIds(deleteIds);
             Date now = new Date();
             for (ApiRequest node : deleteNodes) {
                 if (node != null) {

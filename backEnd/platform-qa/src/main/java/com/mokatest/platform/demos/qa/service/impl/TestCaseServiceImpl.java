@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.mapper.ProjectMapper;
@@ -33,7 +33,7 @@ import java.util.Objects;
  */
 @Service
 @RequiredArgsConstructor
-public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> implements TestCaseService {
+public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase> implements TestCaseService {
 
     private final UserMapper userMapper;
     private final com.mokatest.platform.demos.qa.mapper.QaModuleMapper qaModuleMapper;
@@ -124,7 +124,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                     .collect(Collectors.toSet());
             Map<Integer, String> userMap = new HashMap<>();
             if (!userIds.isEmpty()) {
-                List<User> users = userMapper.selectBatchIds(userIds);
+                List<User> users = userMapper.selectByIds(userIds);
                 userMap = users.stream()
                         .collect(Collectors.toMap(u -> u.getId().intValue(), User::getUsername, (a, b) -> a));
             }
@@ -135,7 +135,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                     .collect(Collectors.toSet());
             Map<Integer, String> moduleMap = new HashMap<>();
             if (!moduleIds.isEmpty()) {
-                List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectBatchIds(moduleIds);
+                List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectByIds(moduleIds);
                 moduleMap = modules.stream()
                         .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.QaModule::getId, com.mokatest.platform.demos.qa.domain.QaModule::getModuleName, (a, b) -> a));
             }
@@ -150,7 +150,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
             }
             final Map<Integer, String> reqMap;
             if (!reqIds.isEmpty()) {
-                List<com.mokatest.platform.demos.qa.domain.Requirement> reqs = requirementMapper.selectBatchIds(reqIds);
+                List<com.mokatest.platform.demos.qa.domain.Requirement> reqs = requirementMapper.selectByIds(reqIds);
                 reqMap = reqs.stream()
                         .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.Requirement::getId, com.mokatest.platform.demos.qa.domain.Requirement::getTitle, (a, b) -> a));
             } else {
@@ -541,7 +541,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
             return SaResult.error("未选择要删除的用例");
         }
         // 数据边界：逐条校验归属项目（IDOR），全部通过后再执行后续清理
-        List<TestCase> cases = baseMapper.selectBatchIds(ids);
+        List<TestCase> cases = baseMapper.selectByIds(ids);
         for (TestCase tc : cases) {
             ProjectEntityGuard.requireInProject(tc);
         }
@@ -663,7 +663,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
         if (testCase.getCreateUserId() != null) userIds.add(testCase.getCreateUserId());
         if (testCase.getUpdateUserId() != null) userIds.add(testCase.getUpdateUserId());
         if (!userIds.isEmpty()) {
-            Map<Integer, String> userMap = userMapper.selectBatchIds(userIds).stream()
+            Map<Integer, String> userMap = userMapper.selectByIds(userIds).stream()
                     .collect(Collectors.toMap(u -> u.getId().intValue(), User::getUsername, (a, b) -> a));
             testCase.setCreateUserName(userMap.getOrDefault(testCase.getCreateUserId(), ""));
             testCase.setUpdateUserName(userMap.getOrDefault(testCase.getUpdateUserId(), ""));

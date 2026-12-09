@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.api.service.impl;
 import cn.dev33.satoken.util.SaResult;
 import cn.hutool.core.bean.BeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.api.domain.GlobalVar;
 import com.mokatest.platform.demos.api.domain.dto.AddGlobalVarDTO;
 import com.mokatest.platform.demos.api.mapper.GlobalVarMapper;
@@ -20,7 +20,7 @@ import java.util.Date;
  * @createDate 2026-04-03 11:16:56
  */
 @Service
-public class GlobalVarServiceImpl extends ServiceImpl<GlobalVarMapper, GlobalVar>
+public class GlobalVarServiceImpl extends CrudRepository<GlobalVarMapper, GlobalVar>
         implements GlobalVarService {
 
     @Resource

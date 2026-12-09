@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.api.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.api.domain.CustomFunction;
 import com.mokatest.platform.demos.api.mapper.CustomFunctionMapper;
 import com.mokatest.platform.demos.api.service.CustomFunctionService;
@@ -24,7 +24,7 @@ import java.util.Map;
  * @since 2026-07-31
  */
 @Service
-public class CustomFunctionServiceImpl extends ServiceImpl<CustomFunctionMapper, CustomFunction>
+public class CustomFunctionServiceImpl extends CrudRepository<CustomFunctionMapper, CustomFunction>
         implements CustomFunctionService {
 
     @Resource

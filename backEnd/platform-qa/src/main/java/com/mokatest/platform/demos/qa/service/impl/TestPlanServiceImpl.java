@@ -4,7 +4,7 @@ import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.qa.common.ProjectEntityGuard;
 import com.mokatest.platform.demos.qa.domain.*;
@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> implements TestPlanService {
+public class TestPlanServiceImpl extends CrudRepository<TestPlanMapper, TestPlan> implements TestPlanService {
 
     private final TestPlanMapper testPlanMapper;
     private final TestPlanCaseMapper testPlanCaseMapper;
@@ -69,14 +69,14 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         Set<Integer> userIds = records.stream().map(TestPlan::getCreateUserId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> userNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectBatchIds(userIds)) {
+            for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectByIds(userIds)) {
                 userNameMap.put(u.getId().intValue(), u.getUsername());
             }
         }
         Set<Integer> modIds = records.stream().map(TestPlan::getModuleId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> modNameMap = new HashMap<>();
         if (!modIds.isEmpty()) {
-            for (QaModule m : qaModuleMapper.selectBatchIds(modIds)) {
+            for (QaModule m : qaModuleMapper.selectByIds(modIds)) {
                 modNameMap.put(m.getId(), m.getModuleName());
             }
         }
@@ -216,7 +216,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         List<TestPlanCase> planCases = testPlanCaseMapper.selectList(wrapper);
         // 查询用例详情
         List<Integer> caseIds = planCases.stream().map(TestPlanCase::getTestCaseId).collect(Collectors.toList());
-        List<TestCase> cases = caseIds.isEmpty() ? List.of() : testCaseMapper.selectBatchIds(caseIds);
+        List<TestCase> cases = caseIds.isEmpty() ? List.of() : testCaseMapper.selectByIds(caseIds);
         // 查询所有计划用例关联的BUG（一对多）
         List<Integer> planCaseIds = planCases.stream().map(TestPlanCase::getId).collect(Collectors.toList());
         Map<Integer, List<BugMiniVO>> bugMap = new HashMap<>();
@@ -232,7 +232,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
             }
             Map<Integer, String> bugUserNameMap = new HashMap<>();
             if (!bugUserIds.isEmpty()) {
-                for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectBatchIds(bugUserIds)) {
+                for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectByIds(bugUserIds)) {
                     bugUserNameMap.put(u.getId().intValue(), u.getUsername());
                 }
             }
@@ -258,7 +258,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         Set<Integer> tpIds = planCases.stream().map(TestPlanCase::getTestPointId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> tpNameMap = new HashMap<>();
         if (!tpIds.isEmpty()) {
-            for (PlanTestPoint tp : planTestPointMapper.selectBatchIds(tpIds)) {
+            for (PlanTestPoint tp : planTestPointMapper.selectByIds(tpIds)) {
                 tpNameMap.put(tp.getId(), tp.getName());
             }
         }
@@ -266,7 +266,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         Set<Integer> modIds = cases.stream().map(TestCase::getModuleId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> modNameMap = new HashMap<>();
         if (!modIds.isEmpty()) {
-            for (QaModule m : qaModuleMapper.selectBatchIds(modIds)) {
+            for (QaModule m : qaModuleMapper.selectByIds(modIds)) {
                 modNameMap.put(m.getId(), m.getModuleName());
             }
         }
@@ -276,7 +276,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         for (TestPlanCase p0 : planCases) { if (p0.getExecuteUserId() != null) userIds.add(p0.getExecuteUserId()); }
         Map<Integer, String> userNameMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectBatchIds(userIds)) {
+            for (com.mokatest.platform.demos.domain.ui.User u : userMapper.selectByIds(userIds)) {
                 userNameMap.put(u.getId().intValue(), u.getUsername());
             }
         }
@@ -509,14 +509,14 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         Set<Integer> planIds = list.stream().map(TestCaseExecution::getPlanId).filter(Objects::nonNull).collect(Collectors.toSet());
         final Map<Integer, String> planMap = new HashMap<>();
         if (!planIds.isEmpty()) {
-            List<TestPlan> plans = testPlanMapper.selectBatchIds(planIds);
+            List<TestPlan> plans = testPlanMapper.selectByIds(planIds);
             planMap.putAll(plans.stream().collect(Collectors.toMap(TestPlan::getId, TestPlan::getPlanName, (a, b) -> a)));
         }
         // 补充执行人名称
         Set<Integer> userIds = list.stream().map(TestCaseExecution::getExecuteUserId).filter(Objects::nonNull).collect(Collectors.toSet());
         final Map<Integer, String> userMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            List<com.mokatest.platform.demos.domain.ui.User> users = userMapper.selectBatchIds(userIds);
+            List<com.mokatest.platform.demos.domain.ui.User> users = userMapper.selectByIds(userIds);
             for (com.mokatest.platform.demos.domain.ui.User u : users) {
                 userMap.put(u.getId().intValue(), u.getUsername());
             }
@@ -564,14 +564,14 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         List<Integer> caseIds = planCases.stream().map(TestPlanCase::getTestCaseId).collect(Collectors.toList());
 
         // 2. 查询用例详情
-        List<TestCase> cases = caseIds.isEmpty() ? List.of() : testCaseMapper.selectBatchIds(caseIds);
+        List<TestCase> cases = caseIds.isEmpty() ? List.of() : testCaseMapper.selectByIds(caseIds);
         Map<Integer, TestCase> caseMap = cases.stream().collect(Collectors.toMap(TestCase::getId, c -> c, (a, b) -> a));
 
         // 3. 查询模块信息
         Set<Integer> moduleIds = cases.stream().map(TestCase::getModuleId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> moduleMap = new HashMap<>();
         if (!moduleIds.isEmpty() && qaModuleMapper != null) {
-            List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectBatchIds(moduleIds);
+            List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectByIds(moduleIds);
             moduleMap = modules.stream().collect(Collectors.toMap(
                     com.mokatest.platform.demos.qa.domain.QaModule::getId,
                     com.mokatest.platform.demos.qa.domain.QaModule::getModuleName,
@@ -663,7 +663,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         Set<Integer> reqIds = cases.stream().map(TestCase::getRequirementId).filter(Objects::nonNull).collect(Collectors.toSet());
         List<Map<String, Object>> reqList = new ArrayList<>();
         if (!reqIds.isEmpty() && requirementMapper != null) {
-            List<Requirement> reqs = requirementMapper.selectBatchIds(reqIds);
+            List<Requirement> reqs = requirementMapper.selectByIds(reqIds);
             for (Requirement r : reqs) {
                 Map<String, Object> m = new HashMap<>();
                 m.put("reqCode", r.getReqCode());
@@ -681,7 +681,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         }
         Map<Integer, String> userNameMap = new HashMap<>();
         if (!userExecCount.isEmpty()) {
-            List<com.mokatest.platform.demos.domain.ui.User> users = userMapper.selectBatchIds(userExecCount.keySet());
+            List<com.mokatest.platform.demos.domain.ui.User> users = userMapper.selectByIds(userExecCount.keySet());
             for (com.mokatest.platform.demos.domain.ui.User u : users) {
                 userNameMap.put(u.getId().intValue(), u.getUsername());
             }
@@ -728,7 +728,7 @@ public class TestPlanServiceImpl extends ServiceImpl<TestPlanMapper, TestPlan> i
         // 缺陷列表快照：编号/名称/状态/处理人/用例数（bug_case 直接关联 + plan_case_id 计划关联去重计数）
         Set<Integer> bugAssigneeIds = bugs.stream().map(Bug::getAssigneeId).filter(Objects::nonNull).collect(Collectors.toSet());
         if (!bugAssigneeIds.isEmpty()) {
-            List<com.mokatest.platform.demos.domain.ui.User> assignees = userMapper.selectBatchIds(bugAssigneeIds);
+            List<com.mokatest.platform.demos.domain.ui.User> assignees = userMapper.selectByIds(bugAssigneeIds);
             for (com.mokatest.platform.demos.domain.ui.User u : assignees) {
                 userNameMap.put(u.getId().intValue(), u.getUsername());
             }
