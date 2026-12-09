@@ -10,7 +10,7 @@ import { operationLogMockRoutes } from './operationLog';
 import { messageMockRoutes } from './message';
 import { qaAutoMockRoutes } from './qaAuto';
 import { aiKnowledgeMockRoutes } from './aiKnowledge';
-import { planMockRoutes } from './plan';
+import { planMockRoutes, planDetailMockRoutes } from './plan';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -32,6 +32,7 @@ const routes: MockRoute[] = [
   ...qaAutoMockRoutes,
   ...aiKnowledgeMockRoutes,
   ...planMockRoutes,
+  ...planDetailMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {

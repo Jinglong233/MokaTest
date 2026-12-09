@@ -3,364 +3,302 @@
     <Breadcrumb
         :items="['menu.plan', 'menu.plan.planDetail']"
     />
-    <a-space direction="vertical" :size="12" fill>
-      <a-space direction="vertical" :size="16" fill>
-        <a-card :title="$t('menu.plan.planDetail')">
-          <template #extra>
-            <a-space align="center">
-              <a-button v-permission="'auto:plan:update'" v-if="plan.planCategory !== PlanCategory.API" type="primary" @click="editPlanConfig()">
-                <template #icon>
-                  <icon-settings/>
-                </template>
-                任务配置
-              </a-button>
-              <a-button type="primary" @click="refresh()">
-                <template #icon>
-                  <icon-refresh/>
-                </template>
-                刷新
-              </a-button>
-              <a-button v-permission="'auto:plan:execute'" type="primary" status="success" @click="execution()">
-                执行
-              </a-button>
-            </a-space>
+    <n-space vertical :size="16" style="width: 100%">
+      <n-card>
+        <template #header>
+          <n-space align="center">
+            <n-button quaternary @click="router.back()">
+              <template #icon>
+                <n-icon :component="ArrowUndoOutline"/>
+              </template>
+              返回
+            </n-button>
+            <n-icon :component="PersonOutline" style="color: #3cc071"/>
+            创建者：
+            <n-avatar :size="32" round>
+              <img
+                  alt="avatar"
+                  src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
+              />
+            </n-avatar>
+            「{{ plan.createUserId }}」
+            任务名称：[{{ plan.planName }}]
+            <n-tag :type="plan.planCategory === PlanCategory.API ? 'info' : 'success'" size="small">{{ PlanCategoryDesc[plan.planCategory || PlanCategory.UI] }}</n-tag>
+            <n-icon :component="CalendarClearOutline" style="color: #0960bd"/>
+            创建时间：【{{ plan.createdAt }}】
+            更新时间：【{{ plan.updatedAt }}】
+          </n-space>
+        </template>
+        <template #header-extra>
+          <n-space align="center">
+            <n-button v-permission="'auto:plan:update'" v-if="plan.planCategory !== PlanCategory.API" type="primary" @click="editPlanConfig()">
+              <template #icon>
+                <n-icon :component="SettingsOutline"/>
+              </template>
+              任务配置
+            </n-button>
+            <n-button type="primary" @click="refresh()">
+              <template #icon>
+                <n-icon :component="RefreshOutline"/>
+              </template>
+              刷新
+            </n-button>
+            <n-button v-permission="'auto:plan:execute'" type="primary" secondary @click="execution()">
+              执行
+            </n-button>
+          </n-space>
+        </template>
+      </n-card>
+    </n-space>
+    <n-grid cols="1 l:3" responsive="screen" :x-gap="12" style="margin-top: 12px; height: calc(100% - 120px); min-height: 0;">
+      <n-grid-item style="height: 100%; min-height: 0;">
+        <n-card title="任务配置" style="height: 100%; display: flex; flex-direction: column;">
+          <template #header-extra>
+            <n-button v-permission="'auto:plan:update'" type="primary" @click="update()">保存</n-button>
           </template>
-          <template #title>
-            <a-space align="center">
-              <a-button type="text" @click="router.back()">
-                <template #icon>
-                  <icon-undo/>
-                </template>
-                返回
-              </a-button>
-              <icon-user style="color: #3cc071"/>
-              创建者：
-              <a-avatar :size="32">
-                <img
-                    alt="avatar"
-                    src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
-                />
-              </a-avatar>
-              「{{ plan.createUserId }}」
-              任务名称：[{{ plan.planName }}]
-              <a-tag :color="plan.planCategory === PlanCategory.API ? 'arcoblue' : 'green'">{{ PlanCategoryDesc[plan.planCategory || PlanCategory.UI] }}</a-tag>
-              <icon-calendar-clock style="color: #0960bd"/>
-              创建时间：【{{ plan.createdAt }}】
-              更新时间：【{{ plan.updatedAt }}】
-            </a-space>
-          </template>
-        </a-card>
-      </a-space>
-    </a-space>
-    <a-row style="margin-bottom: 16px;height: 100%">
-      <a-col :flex="3" style="height: 100%">
-        <a-card title="任务配置" style="height: 100%">
-          <template #extra>
-            <a-button v-permission="'auto:plan:update'" type="primary" @click="update()">保存</a-button>
-          </template>
-          <a-form ref="planFormRef" :model="planForm" layout="vertical" :rules="rules">
-            <a-form-item field="planName" label="任务名称">
-              <a-input v-model="planForm.planName"/>
-            </a-form-item>
-            <a-form-item field="description" label="任务描述">
-              <a-textarea v-model="planForm.description"/>
-            </a-form-item>
-            <a-form-item field="taskType" label="任务类型">
-              <a-radio-group v-model="planForm.taskType">
-                <a-radio value="NORMAL">普通任务</a-radio>
-                <a-radio value="TIMING">定时任务</a-radio>
-              </a-radio-group>
-            </a-form-item>
-            <a-form-item v-if="planForm.taskType === TaskType.TIMING" field="cronExpression" label="参数">
+          <n-form ref="planFormRef" :model="planForm" label-placement="top" :rules="rules" style="overflow-y: auto;">
+            <n-form-item path="planName" label="任务名称">
+              <n-input v-model:value="planForm.planName"/>
+            </n-form-item>
+            <n-form-item path="description" label="任务描述">
+              <n-input v-model:value="planForm.description" type="textarea"/>
+            </n-form-item>
+            <n-form-item path="taskType" label="任务类型">
+              <n-radio-group v-model:value="planForm.taskType">
+                <n-radio value="NORMAL">普通任务</n-radio>
+                <n-radio value="TIMING">定时任务</n-radio>
+              </n-radio-group>
+            </n-form-item>
+            <n-form-item v-if="planForm.taskType === TaskType.TIMING" path="cronExpression" label="参数">
               <CronConfig v-model="planForm.cronExpression"/>
-            </a-form-item>
-            <a-form-item field="executionType" label="执行类型">
-              <a-radio-group v-model="planForm.executionType">
-                <a-radio value="ORDER">顺序执行</a-radio>
-                <a-radio value="PARALLEL">并发执行</a-radio>
-              </a-radio-group>
-            </a-form-item>
-            <a-form-item v-if="plan.planCategory !== PlanCategory.API" field="sceneStatusExtract" label="场景状态提取">
-              <a-tree-select
-                  :data="sceneTreeData"
+            </n-form-item>
+            <n-form-item path="executionType" label="执行类型">
+              <n-radio-group v-model:value="planForm.executionType">
+                <n-radio value="ORDER">顺序执行</n-radio>
+                <n-radio value="PARALLEL">并发执行</n-radio>
+              </n-radio-group>
+            </n-form-item>
+            <n-form-item v-if="plan.planCategory !== PlanCategory.API" path="sceneStatusExtract" label="场景状态提取">
+              <n-tree-select
+                  :options="sceneTreeOptions"
+                  key-field="id"
+                  label-field="name"
+                  children-field="children"
                   placeholder="请选择需要状态的场景"
                   style="width: 300px"
-                  v-model="planForm.sceneStatusExtract"
-                  :selectable="isDisabled"
-                  :fieldNames="{
-                    key: 'id',
-                    title: 'name',
-                  }"
-                  :allow-clear="true"
-              >
-                <template #tree-slot-icon="{node}">
-                  <icon-folder v-if="node.sceneType==='FOLDER'" style="font-size: 16px;"/>
-                  <icon-drive-file v-if="node.sceneType==='SCENE'" style="font-size: 16px;"/>
-                </template>
-              </a-tree-select>
-            </a-form-item>
-            <a-form-item field="webhookEnabled" label="执行后通知">
-              <a-switch
-                  v-model="planForm.webhookEnabled"
+                  v-model:value="planForm.sceneStatusExtract"
+                  clearable
+                  :node-props="treeNodeProps"
+              />
+            </n-form-item>
+            <n-form-item path="webhookEnabled" label="执行后通知">
+              <n-switch
+                  v-model:value="planForm.webhookEnabled"
                   :checked-value="1"
                   :unchecked-value="0"
-                  checked-text="开启"
-                  unchecked-text="关闭"
-              />
-            </a-form-item>
-            <a-form-item
+              >
+                <template #checked>开启</template>
+                <template #unchecked>关闭</template>
+              </n-switch>
+            </n-form-item>
+            <n-form-item
                 v-if="planForm.webhookEnabled === 1"
-                field="webhookIds"
+                path="webhookIds"
                 label="通知配置"
             >
-              <a-select
-                  v-model="webhookIdsArray"
+              <n-select
+                  v-model:value="webhookIdsArray"
                   placeholder="请选择要通知的 Webhook 配置（多选）"
                   multiple
-                  allow-clear
+                  clearable
                   :max-tag-count="3"
-              >
-                <a-option
-                    v-for="item in webhookOptions"
-                    :key="item.value"
-                    :value="item.value"
-                    :disabled="!item.enabled"
-                >
-                  <span :style="{ color: item.enabled ? undefined : '#86909c' }"
-                  >{{ item.label }}
-                  </span>
-                  <a-tag
-                      v-if="!item.enabled"
-                      size="small"
-                      color="gray"
-                      style="margin-left: 8px"
-                  >已禁用</a-tag>
-                </a-option>
-              </a-select>
-            </a-form-item>
-          </a-form>
-        </a-card>
-      </a-col>
-      <a-col :flex="9" style="height: 100%">
-        <a-card style="height: 100%" title="场景步骤">
-          <template #title>
-            <a-space>
-              <a-button v-permission="'auto:plan:update'" type="primary" @click="openAddScene()">
-                添加场景
-                <template #icon>
-                  <icon-plus/>
-                </template>
-              </a-button>
-            </a-space>
+                  :options="webhookSelectOptions"
+              />
+            </n-form-item>
+          </n-form>
+        </n-card>
+      </n-grid-item>
+      <n-grid-item span="2" style="height: 100%; min-height: 0;">
+        <n-card style="height: 100%; display: flex; flex-direction: column;">
+          <template #header>
+            <n-button v-permission="'auto:plan:update'" type="primary" @click="openAddScene()">
+              添加场景
+              <template #icon>
+                <n-icon :component="AddOutline"/>
+              </template>
+            </n-button>
           </template>
-          <a-table row-key="id" :columns="sceneColumns" :data="selectedSceneList"
-                   :draggable="{ type: 'handle', width: 40 }"
-                   @change="handleChange"
-                   :scrollbar="true"
-                   :scroll="{x:'100%',y:'100%'}"
-                   :hide-expand-button-on-empty="true" :pagination="false">
-            <template #options="{ record }">
-              <a-space align="center">
-                <a-button v-permission="'auto:plan:update'" type="primary" @click="handleEditScene(record)">
-                  编辑
-                </a-button>
-                <a-button v-permission="'auto:plan:update'" type="primary" status="danger" @click="handleRemoveScene(record)">
-                  移除
-                </a-button>
-              </a-space>
-            </template>
-          </a-table>
-        </a-card>
-      </a-col>
-    </a-row>
-    <a-modal :visible="addSceneVisible" @cancel="addSceneVisible= false" :width="1000" title="添加场景"
-             @ok="handleAddSceneOk">
-      <a-table row-key="id" :columns="columns" :data="sceneList" :row-selection="rowSelection"
-               :hide-expand-button-on-empty="true"
-               v-model:selectedKeys="selectedKeys"/>
-    </a-modal>
+          <n-data-table
+              row-key="id"
+              ref="sceneTableRef"
+              :columns="sceneColumns"
+              :data="selectedSceneList"
+              :flex-height="true"
+              style="height: 100%"
+              :pagination="false"
+          />
+        </n-card>
+      </n-grid-item>
+    </n-grid>
+    <n-modal :show="addSceneVisible" preset="dialog" title="添加场景" style="width: 1000px"
+             positive-text="确定" negative-text="取消"
+             @positive-click="handleAddSceneOk"
+             @negative-click="addSceneVisible = false"
+             @update:show="(v: boolean) => { if (!v) addSceneVisible = false; }">
+      <n-data-table row-key="id" :columns="addSceneColumns" :data="sceneList"
+                    v-model:checked-row-keys="selectedKeys"
+                    :max-height="480"/>
+    </n-modal>
 
 
     <!--    计划运行配置-->
-    <a-modal v-model:visible="planRunningConfigVisible" title="任务运行配置"
-             width="auto"
-             @before-ok="handlePlanConfigBeforeOk">
-      <a-form
-          style="width: 670px;"
-          label-align="left"
+    <n-modal v-model:show="planRunningConfigVisible" preset="dialog" title="任务运行配置"
+             style="width: 700px"
+             positive-text="确定" negative-text="取消"
+             @positive-click="handlePlanConfigBeforeOk">
+      <n-form
+          label-placement="left"
           ref="updatePlanRunningConfigFormRef" :model="updatePlanRunningConfigForm"
-          :rules="updatePlanRunningConfigFormRules">
-        <a-tabs :default-active-key="1">
-          <a-tab-pane :key="1" title=运行配置>
-            <a-form-item field="sceneBrowserConfig.browserType" label="浏览器类型" required>
-              <a-select v-model="updatePlanRunningConfigForm.sceneBrowserConfig.browserType">
-                <a-option value="CHROME">谷歌</a-option>
-                <a-option value="EDGE">微软Edge</a-option>
-                <a-option value="FIREFOX">火狐</a-option>
-                <a-option value="SAFARI">safari</a-option>
-                <a-option value="IE">IE浏览器</a-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item field="sceneBrowserConfig.runningType" label="运行模式" required>
-              <a-select v-model="updatePlanRunningConfigForm.sceneBrowserConfig.runningType">
-                <a-option value="NORMAL">正常模式</a-option>
-                <a-option value="HEADLESS">无头模式</a-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item field="sceneBrowserConfig.windowMode" label="窗口模式" required>
-              <a-select v-model="updatePlanRunningConfigForm.sceneBrowserConfig.windowMode">
-                <a-option value="MAXIMIZE">窗口最大化</a-option>
-                <a-option value="CUSTOMSIZE">自定义尺寸</a-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item field="sceneBrowserConfig.deviceType" label="设备类型" required>
-              <a-select v-model="updatePlanRunningConfigForm.sceneBrowserConfig.deviceType">
-                <a-option value="MOBILE">移动端</a-option>
-                <a-option value="PC">PC端</a-option>
-              </a-select>
-            </a-form-item>
+          :rules="updatePlanRunningConfigFormRules"
+          label-width="120"
+      >
+        <n-tabs default-value="run">
+          <n-tab-pane name="run" tab="运行配置">
+            <n-form-item path="sceneBrowserConfig.browserType" label="浏览器类型" required>
+              <n-select v-model:value="updatePlanRunningConfigForm.sceneBrowserConfig.browserType" :options="browserTypeOptions"/>
+            </n-form-item>
+            <n-form-item path="sceneBrowserConfig.runningType" label="运行模式" required>
+              <n-select v-model:value="updatePlanRunningConfigForm.sceneBrowserConfig.runningType" :options="runningTypeOptions"/>
+            </n-form-item>
+            <n-form-item path="sceneBrowserConfig.windowMode" label="窗口模式" required>
+              <n-select v-model:value="updatePlanRunningConfigForm.sceneBrowserConfig.windowMode" :options="windowModeOptions"/>
+            </n-form-item>
+            <n-form-item path="sceneBrowserConfig.deviceType" label="设备类型" required>
+              <n-select v-model:value="updatePlanRunningConfigForm.sceneBrowserConfig.deviceType" :options="deviceTypeOptions"/>
+            </n-form-item>
 
-            <a-form-item v-if="updatePlanRunningConfigForm.sceneBrowserConfig.windowMode === 'CUSTOMSIZE'"
-                         field="sceneBrowserConfig.windowSize" label="窗口大小"
+            <n-form-item v-if="updatePlanRunningConfigForm.sceneBrowserConfig.windowMode === 'CUSTOMSIZE'"
+                         path="sceneBrowserConfig.windowSize" label="窗口大小"
                          required>
-              <a-input v-model="updatePlanRunningConfigForm.sceneBrowserConfig.windowSize"/>
-            </a-form-item>
-          </a-tab-pane>
-          <a-tab-pane :key="2" title="步骤通用配置">
-            <a-form-item field="setting.timeout" label="超时时间" required>
-              <a-input-number :precision="0" hide-button="hide-button" :min="0"
-                              v-model="updatePlanRunningConfigForm.setting.timeout">
+              <n-input v-model:value="updatePlanRunningConfigForm.sceneBrowserConfig.windowSize"/>
+            </n-form-item>
+          </n-tab-pane>
+          <n-tab-pane name="step" tab="步骤通用配置">
+            <n-form-item path="setting.timeout" label="超时时间" required>
+              <n-input-number :precision="0" :min="0"
+                              v-model:value="updatePlanRunningConfigForm.setting.timeout">
                 <template #suffix>
                   秒
                 </template>
-              </a-input-number>
-            </a-form-item>
-            <a-form-item field="setting.preExecuteWaitingTime" label="执行前等待时间" required>
-              <a-input-number :precision="0" hide-button="hide-button" :min="0"
-                              v-model="updatePlanRunningConfigForm.setting.preExecuteWaitingTime">
+              </n-input-number>
+            </n-form-item>
+            <n-form-item path="setting.preExecuteWaitingTime" label="执行前等待时间" required>
+              <n-input-number :precision="0" :min="0"
+                              v-model:value="updatePlanRunningConfigForm.setting.preExecuteWaitingTime">
                 <template #suffix>
                   秒
                 </template>
-              </a-input-number>
-            </a-form-item>
-            <a-form-item field="setting.waitingTimeAfterExecution" label="执行后等待时间" required>
-              <a-input-number :precision="0" hide-button="hide-button" :min="0"
-                              v-model="updatePlanRunningConfigForm.setting.waitingTimeAfterExecution">
+              </n-input-number>
+            </n-form-item>
+            <n-form-item path="setting.waitingTimeAfterExecution" label="执行后等待时间" required>
+              <n-input-number :precision="0" :min="0"
+                              v-model:value="updatePlanRunningConfigForm.setting.waitingTimeAfterExecution">
                 <template #suffix>
                   秒
                 </template>
-              </a-input-number>
-            </a-form-item>
-            <a-form-item field="setting.screenshotConfiguration" label="截图策略" required>
-              <a-select v-model="updatePlanRunningConfigForm.setting.screenshotConfiguration">
-                <a-option value="NOT_SCREENSHOT">不截图</a-option>
-                <a-option value="SCREENSHOT">当前步骤截图</a-option>
-                <a-option value="SCREENSHOT_EXCEPTION">出现异常截图</a-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item field="setting.errorHandlingStrategy" label="错误处理策略" required>
-              <a-select v-model="updatePlanRunningConfigForm.setting.errorHandlingStrategy">
-                <a-option value="IGNORE">忽略</a-option>
-                <a-option value="STOP">终止</a-option>
-                <a-option value="RETRY" disabled>重试（暂时搁置）</a-option>
-              </a-select>
-            </a-form-item>
-          </a-tab-pane>
-        </a-tabs>
-      </a-form>
-    </a-modal>
+              </n-input-number>
+            </n-form-item>
+            <n-form-item path="setting.screenshotConfiguration" label="截图策略" required>
+              <n-select v-model:value="updatePlanRunningConfigForm.setting.screenshotConfiguration" :options="screenshotOptions"/>
+            </n-form-item>
+            <n-form-item path="setting.errorHandlingStrategy" label="错误处理策略" required>
+              <n-select v-model:value="updatePlanRunningConfigForm.setting.errorHandlingStrategy" :options="errorHandlingOptions"/>
+            </n-form-item>
+          </n-tab-pane>
+        </n-tabs>
+      </n-form>
+    </n-modal>
 
     <!-- 执行面板 -->
-    <a-drawer
-      :width="600"
-      :visible="executionPanelVisible"
-      @cancel="closeExecutionPanel"
-      :footer="false"
-
-      :title="executionReport.status === 1 ? (executionSummary.failure > 0 ? `执行完成（${executionSummary.failure} 个步骤失败）` : '执行完成') : '执行中'"
-      :mask-closable="false"
+    <n-drawer
+        :width="600"
+        v-model:show="executionPanelVisible"
+        :mask-closable="false"
     >
-      <div v-if="executionReport.status === 0" class="execution-running">
-        <a-spin dot />
-        <span style="margin-left: 8px">任务执行中...</span>
-      </div>
-      <div v-else-if="executionReport.status === 1" class="execution-complete">
-        <!-- 完成态按步骤结果分三支：全过/有失败/全部失败，绝不把失败渲染成成功 -->
-        <a-result v-if="executionSummary.verdict === 'success'" status="success" title="执行完成，全部通过">
-          <template #extra>
-            <a-button type="primary" @click="viewReportDetail">查看完整报告</a-button>
-          </template>
-        </a-result>
-        <a-result v-else-if="executionSummary.verdict === 'warning'" status="warning" :title="`执行完成，${executionSummary.failure} 个步骤失败`">
-          <template #subtitle>
-            通过 {{ executionSummary.success }} / 失败 {{ executionSummary.failure }} / 跳过 {{ executionSummary.skipped }}，共 {{ executionSummary.total }} 步
-          </template>
-          <template #extra>
-            <a-button type="primary" @click="viewReportDetail">查看失败详情</a-button>
-          </template>
-        </a-result>
-        <a-result v-else status="error" :title="`执行完成，全部 ${executionSummary.failure} 个步骤失败`">
-          <template #extra>
-            <a-button type="primary" @click="viewReportDetail">查看失败详情</a-button>
-          </template>
-        </a-result>
-      </div>
+      <n-drawer-content closable
+          :title="executionReport.status === 1 ? (executionSummary.failure > 0 ? `执行完成（${executionSummary.failure} 个步骤失败）` : '执行完成') : '执行中'"
+      >
+        <div v-if="executionReport.status === 0" class="execution-running">
+          <n-spin size="small"/>
+          <span style="margin-left: 8px">任务执行中...</span>
+        </div>
+        <div v-else-if="executionReport.status === 1" class="execution-complete">
+          <!-- 完成态按步骤结果分三支：全过/有失败/全部失败，绝不把失败渲染成成功 -->
+          <n-result v-if="executionSummary.verdict === 'success'" status="success" title="执行完成，全部通过">
+            <template #footer>
+              <n-button type="primary" @click="viewReportDetail">查看完整报告</n-button>
+            </template>
+          </n-result>
+          <n-result v-else-if="executionSummary.verdict === 'warning'" status="warning" :title="`执行完成，${executionSummary.failure} 个步骤失败`">
+            <template #description>
+              通过 {{ executionSummary.success }} / 失败 {{ executionSummary.failure }} / 跳过 {{ executionSummary.skipped }}，共 {{ executionSummary.total }} 步
+            </template>
+            <template #footer>
+              <n-button type="primary" @click="viewReportDetail">查看失败详情</n-button>
+            </template>
+          </n-result>
+          <n-result v-else status="error" :title="`执行完成，全部 ${executionSummary.failure} 个步骤失败`">
+            <template #footer>
+              <n-button type="primary" @click="viewReportDetail">查看失败详情</n-button>
+            </template>
+          </n-result>
+        </div>
 
-      <!-- 场景列表 -->
-      <div class="scene-list" style="margin-top: 16px">
-        <div
-          v-for="(scene, sceneIndex) in executionSceneList"
-          :key="scene.sceneId"
-          class="scene-item"
-          style="margin-bottom: 16px; border: 1px solid #e5e6eb; border-radius: 4px; padding: 12px"
-        >
-          <div class="scene-header" style="font-weight: bold; margin-bottom: 8px">
-            <icon-code-sandbox style="margin-right: 4px" />
-            {{ scene.sceneName }}
-          </div>
-          <div v-if="scene.steps.length === 0" class="scene-empty" style="color: #86909c">
-            等待执行...
-          </div>
-          <div v-else class="step-list">
-            <div
-              v-for="(step, stepIndex) in scene.steps"
-              :key="step.id || stepIndex"
-              class="step-item"
-              style="display: flex; align-items: center; padding: 4px 0"
-            >
-              <div class="step-status" style="width: 24px; text-align: center">
-                <icon-check-circle
-                  v-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'SUCCESS'"
-                  style="color: #00b42a; font-size: 16px"
-                />
-                <icon-close-circle
-                  v-else-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'FAILURE'"
-                  style="color: #f53f3f; font-size: 16px"
-                />
-                <icon-minus-circle
-                  v-else-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'SKIPPED'"
-                  style="color: #86909c; font-size: 16px"
-                />
-                <icon-loading
-                  v-else-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'RUNNING'"
-                  style="color: #165dff; font-size: 16px"
-                />
-                <icon-clock-circle
-                  v-else
-                  style="color: #c9cdd4; font-size: 16px"
-                />
-              </div>
-              <div class="step-name" style="flex: 1; margin-left: 8px; font-size: 13px">
-                {{ step.step?.stepName || step.stepName || '未知步骤' }}
-              </div>
-              <div class="step-time" style="color: #86909c; font-size: 12px">
-                <span v-if="step.result?.timeConsuming">{{ step.result.timeConsuming }}ms</span>
+        <!-- 场景列表 -->
+        <div class="scene-list" style="margin-top: 16px">
+          <div
+              v-for="(scene, sceneIndex) in executionSceneList"
+              :key="scene.sceneId"
+              class="scene-item"
+              style="margin-bottom: 16px; border: 1px solid #e5e6eb; border-radius: 4px; padding: 12px"
+          >
+            <div class="scene-header" style="font-weight: bold; margin-bottom: 8px; display: flex; align-items: center; gap: 4px">
+              <n-icon :component="CodeSlashOutline"/>
+              {{ scene.sceneName }}
+            </div>
+            <div v-if="scene.steps.length === 0" class="scene-empty" style="color: #86909c">
+              等待执行...
+            </div>
+            <div v-else class="step-list">
+              <div
+                  v-for="(step, stepIndex) in scene.steps"
+                  :key="step.id || stepIndex"
+                  class="step-item"
+                  style="display: flex; align-items: center; padding: 4px 0"
+              >
+                <div class="step-status" style="width: 24px; text-align: center">
+                  <n-icon v-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'SUCCESS'"
+                          :component="CheckmarkCircleOutline" style="color: #18a058"/>
+                  <n-icon v-else-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'FAILURE'"
+                          :component="CloseCircleOutline" style="color: #d03050"/>
+                  <n-icon v-else-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'SKIPPED'"
+                          :component="RemoveCircleOutline" style="color: #86909c"/>
+                  <n-icon v-else-if="getStepRunStatus(step, sceneIndex, stepIndex) === 'RUNNING'"
+                          :component="SyncOutline" style="color: #2080f0" class="spin-icon"/>
+                  <n-icon v-else :component="TimeOutline" style="color: #c9cdd4"/>
+                </div>
+                <div class="step-name" style="flex: 1; margin-left: 8px; font-size: 13px">
+                  {{ step.step?.stepName || step.stepName || '未知步骤' }}
+                </div>
+                <div class="step-time" style="color: #86909c; font-size: 12px">
+                  <span v-if="step.result?.timeConsuming">{{ step.result.timeConsuming }}ms</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </a-drawer>
+      </n-drawer-content>
+    </n-drawer>
   </div>
 
 </template>
@@ -372,14 +310,31 @@
 
 <script lang="ts" setup>
 
-import {computed, onMounted, ref} from "vue";
+import {computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
+import {
+  AddOutline,
+  ArrowUndoOutline,
+  CalendarClearOutline,
+  CheckmarkCircleOutline,
+  CloseCircleOutline,
+  CodeSlashOutline,
+  PersonOutline,
+  RefreshOutline,
+  RemoveCircleOutline,
+  SettingsOutline,
+  SyncOutline,
+  TimeOutline,
+} from '@vicons/ionicons5';
+import {NButton, NSpace} from 'naive-ui';
+import type {DataTableColumns, FormInst} from 'naive-ui';
+import Sortable from 'sortablejs';
 import {getPlanById, updatePlan, updatePlanRunningConfig} from "@/api/MyApi/plan";
 import {listPlanWebhooks} from "@/api/MyApi/planWebhook";
 import {Plan} from "@/types/domain/Plan";
 import {SceneVO} from "@/types/vo/SceneVO";
 import {getAllSceneList, getSceneListByIds, updateSceneSetting} from "@/api/MyApi/scene";
-import {Message} from "@arco-design/web-vue";
+import {Message} from "@/ui/compat/message";
 import {executionTask} from "@/api/MyApi/task";
 import {getReportDetail} from "@/api/MyApi/report";
 import CronConfig from "@/views/plan/components/CronConfig.vue";
@@ -392,17 +347,49 @@ import {SceneSetting} from "@/types/domain/SceneSetting";
 
 const planRunningConfigVisible = ref(false);
 const updatePlanRunningConfigForm = ref<any>({setting: {}, sceneBrowserConfig: {}});
-const updatePlanRunningConfigFormRef = ref()
+const updatePlanRunningConfigFormRef = ref<FormInst | null>(null)
 
 const sceneTreeData = ref([]);
+const sceneTableRef = ref<any>(null);
+
+const browserTypeOptions = [
+  { label: '谷歌', value: 'CHROME' },
+  { label: '微软Edge', value: 'EDGE' },
+  { label: '火狐', value: 'FIREFOX' },
+  { label: 'safari', value: 'SAFARI' },
+  { label: 'IE浏览器', value: 'IE' },
+];
+const runningTypeOptions = [
+  { label: '正常模式', value: 'NORMAL' },
+  { label: '无头模式', value: 'HEADLESS' },
+];
+const windowModeOptions = [
+  { label: '窗口最大化', value: 'MAXIMIZE' },
+  { label: '自定义尺寸', value: 'CUSTOMSIZE' },
+];
+const deviceTypeOptions = [
+  { label: '移动端', value: 'MOBILE' },
+  { label: 'PC端', value: 'PC' },
+];
+const screenshotOptions = [
+  { label: '不截图', value: 'NOT_SCREENSHOT' },
+  { label: '当前步骤截图', value: 'SCREENSHOT' },
+  { label: '出现异常截图', value: 'SCREENSHOT_EXCEPTION' },
+];
+const errorHandlingOptions = [
+  { label: '忽略', value: 'IGNORE' },
+  { label: '终止', value: 'STOP' },
+];
+
+// 树选择仅叶子可选（文件夹不可选）；icon 按节点类型渲染
+const sceneTreeOptions = computed(() => sceneTreeData.value as any[]);
+const treeNodeProps = ({ option }: { option: any }) => ({
+  'data-scene-type': option.sceneType,
+});
 
 const projectStore = useProjectStore();
-const selectedKeys = ref([]);
-const planFormRef = ref('');
-const rowSelection = ref({
-  type: 'checkbox',
-  onlyCurrent: false,
-});
+const selectedKeys = ref<number[]>([]);
+const planFormRef = ref<FormInst | null>(null);
 
 // ========== 执行面板相关 ==========
 const executionPanelVisible = ref(false);
@@ -509,22 +496,10 @@ const getStepRunStatus = (step: any, sceneIndex: number, stepIndex: number) => {
   if (step.result && step.result.status) {
     return step.result.status;  // SUCCESS / FAILURE / SKIPPED
   }
-  // 判断是否是当前正在执行的步骤
+  const running = currentRunningIndex.value;
+  if (running.sceneIdx === sceneIndex && running.stepIdx === stepIndex) return 'RUNNING';
   const reportStatus = executionReport.value.status;
   if (reportStatus !== 0) return 'PENDING';  // 非执行中状态，未执行的显示等待
-  // 找到第一个没有 result 的步骤，标记为执行中
-  for (let s = 0; s < executionSceneList.value.length; s++) {
-    const scene = executionSceneList.value[s];
-    for (let i = 0; i < scene.steps.length; i++) {
-      const st = scene.steps[i];
-      if (!st.result) {
-        // 当前步骤就是正在执行的
-        if (s === sceneIndex && i === stepIndex) return 'RUNNING';
-        // 之后的步骤显示等待
-        if (s > sceneIndex || (s === sceneIndex && i > stepIndex)) return 'PENDING';
-      }
-    }
-  }
   return 'PENDING';
 };
 
@@ -553,40 +528,73 @@ const viewReportDetail = () => {
   }
 };
 
-const columns = [
-  {
-    title: '场景名称',
-    dataIndex: 'name',
-  },
-  {
-    title: '场景描述',
-    dataIndex: 'description',
-  },
-  {
-    title: '目录',
-    dataIndex: 'parentFolder',
-  }
-]
+const addSceneColumns: DataTableColumns<any> = [
+  { title: '场景名称', key: 'name' },
+  { title: '场景描述', key: 'description' },
+  { title: '目录', key: 'parentFolder' },
+];
 
-const sceneColumns = [
+const sceneColumns: DataTableColumns<any> = [
+  { title: '场景名称', key: 'name', minWidth: 160 },
+  { title: '场景描述', key: 'description' },
+  { title: '创建时间', key: 'createAt' },
   {
-    title: '场景名称',
-    dataIndex: 'name',
+    title: '操作', key: 'options', width: 180,
+    render(row) {
+      return h(NSpace, { size: 8 }, {
+        default: () => [
+          h(NButton, { size: 'small', type: 'primary', onClick: () => handleEditScene(row) }, { default: () => '编辑' }),
+          h(NButton, { size: 'small', type: 'error', secondary: true, onClick: () => handleRemoveScene(row) }, { default: () => '移除' }),
+        ],
+      });
+    },
   },
-  {
-    title: '场景描述',
-    dataIndex: 'description',
-  },
-  {
-    title: '创建时间',
-    dataIndex: 'createAt'
-  },
-  {
-    title: '操作',
-    slotName: 'options',
-  }
-]
+];
 
+// naive 表格无内置拖拽，用 sortablejs 挂在表体上做行排序
+let sceneSortable: Sortable | null = null;
+const initSceneSortable = async () => {
+  await nextTick();
+  const tableEl = sceneTableRef.value?.$el as HTMLElement | undefined;
+  const tbody = tableEl?.querySelector('.n-data-table-tbody');
+  if (!tbody) return;
+  if (sceneSortable) {
+    sceneSortable.destroy();
+    sceneSortable = null;
+  }
+  if (!selectedSceneList.value.length) return;
+  sceneSortable = Sortable.create(tbody as HTMLElement, {
+    animation: 150,
+    handle: '.n-data-table-tr',
+    onEnd: ({ oldIndex, newIndex }: { oldIndex: number; newIndex: number }) => {
+      if (oldIndex == null || newIndex == null || oldIndex === newIndex) return;
+      const list = [...selectedSceneList.value];
+      const [moved] = list.splice(oldIndex, 1);
+      list.splice(newIndex, 0, moved);
+      selectedSceneList.value = list;
+      handleRowDragEnd(list);
+    },
+  });
+};
+
+// 行拖拽落点：与原 a-table @change 等价（长度>1 才持久化排序）
+const handleRowDragEnd = async (newData: any[]) => {
+  if (newData.length > 1) {
+    const ids = newData.map((item: any) => item.id);
+    plan.value.params = JSON.stringify(ids);
+    const result = await updatePlan(plan.value);
+    if (result.data) {
+      Message.success({ content: '更新成功', duration: 1000 });
+      await reloadSelectScenes();
+    } else {
+      Message.error({ content: result.msg, duration: 1000 });
+    }
+  }
+};
+
+watch(() => selectedSceneList.value.length, () => {
+  initSceneSortable();
+});
 
 const reloadSceneTree = async () => {
   const projectId = projectStore.getProjectId;
@@ -628,6 +636,15 @@ const planForm = ref<Plan>(new Plan());
 const webhookOptions = ref<Array<{ label: string; value: number; enabled: boolean }>>([]);
 // Webhook 多选值（数组，提交时转为逗号分隔字符串）
 const webhookIdsArray = ref<number[]>([]);
+
+// naive select options 形态（禁用项转 disabled）
+const webhookSelectOptions = computed(() =>
+    webhookOptions.value.map((o) => ({
+      label: o.enabled ? o.label : `${o.label}（已禁用）`,
+      value: o.value,
+      disabled: !o.enabled,
+    }))
+);
 
 /**
  * 加载项目下的 Webhook 配置选项（包含禁用的，用于展示）
@@ -682,7 +699,6 @@ onMounted(async () => {
     const result = await getSceneListByIds(selectedSceneList.value);
     if (result.data) {
       selectedSceneList.value = result.data;
-      console.log("selectedSceneList.value", selectedSceneList.value)
     }
   }
 
@@ -701,8 +717,16 @@ onMounted(async () => {
       sessionStorage.removeItem('planExecution_' + plan.value.id);
     }
   }
+  await initSceneSortable();
 })
 
+onBeforeUnmount(() => {
+  closeExecutionPanel();
+  if (sceneSortable) {
+    sceneSortable.destroy();
+    sceneSortable = null;
+  }
+});
 
 // 添加场景弹窗
 const addSceneVisible = ref(false);
@@ -763,7 +787,7 @@ const handleAddSceneOk = async () => {
       content: '所选场景类型与计划类型不一致',
       duration: 1000
     });
-    return;
+    return false;
   }
 
   // 更新plan数据
@@ -774,40 +798,14 @@ const handleAddSceneOk = async () => {
       content: '更新成功',
       duration: 1000
     })
-    addSceneVisible.value = false;
     await reloadSelectScenes();
-  } else {
-    Message.error({
-      content: result.msg,
-      duration: 1000
-    })
+    return true;
   }
-
-}
-
-// 拖拽场景变化的时候
-const handleChange = async (newData: any) => {
-  // 判断如果newData长度大于1，则对其进行排序
-  if (newData.length > 1) {
-    // 抽取newData数组里边的id，组成一个新的id数组
-    const ids = newData.map((item: any) => item.id);
-    // 更新plan
-    plan.value.params = JSON.stringify(ids);
-    const result = await updatePlan(plan.value);
-    if (result.data) {
-      Message.success({
-        content: '更新成功',
-        duration: 1000
-      })
-      await reloadPlan();
-      await reloadSelectScenes();
-    } else {
-      Message.error({
-        content: result.msg,
-        duration: 1000
-      })
-    }
-  }
+  Message.error({
+    content: result.msg,
+    duration: 1000
+  })
+  return false;
 }
 
 const handleEditScene = (record: SceneVO) => {
@@ -843,30 +841,35 @@ const rules = {
     {
       required: true,
       message: '任务名称不能为空',
+      trigger: ['input', 'blur'],
     },
   ],
   description: [
     {
       max: 100,
       message: '任务描述不能超过100个字符',
+      trigger: ['input', 'blur'],
     }
   ],
   cronExpression: [
     {
       required: true,
       message: '任务执行表达式不能为空',
+      trigger: ['input', 'blur'],
     },
   ],
   taskType: [
     {
       required: true,
       message: '任务执行类型不能为空',
+      trigger: ['change', 'blur'],
     },
   ],
   executionType: [
     {
       required: true,
       message: '任务执行类型不能为空',
+      trigger: ['change', 'blur'],
     },
   ],
 }
@@ -874,10 +877,10 @@ const rules = {
 
 // 更新计划信息
 const update = async () => {
-  // 这里更新的是否，更新的是所有的信息包括 plan.params，所以得重新同步一遍已修改的plan.params
-  const res = await planFormRef.value?.validate();
-  if (res) {
-    return false;
+  try {
+    await planFormRef.value?.validate();
+  } catch {
+    return;
   }
   planForm.value.params = plan.value.params;
   planForm.value.webhookIds = buildWebhookIds();
@@ -952,121 +955,77 @@ const execution = async () => {
   }
 }
 
-// 判断是否可选
-const isDisabled = (node: any) => {
-  if (node.sceneType != null && node.sceneType === 'SCENE') {
-    return true;
-  }
-  return false;
-}
-
 // 计划配置
 const editPlanConfig = () => {
   planRunningConfigVisible.value = true;
-  updatePlanRunningConfigFormRef.value.clearValidate();
+  updatePlanRunningConfigFormRef.value?.restoreValidation?.();
   updatePlanRunningConfigForm.value = JSON.parse(plan.value.planRunningSetting as string);
 }
 
+// 返回 false 阻止弹窗关闭
 const handlePlanConfigBeforeOk = async () => {
-  const error = await updatePlanRunningConfigFormRef.value?.validate();
-  if (error) {
-    Message.error({
-      content: '检验失败',
-      duration: 1000
-    })
+  try {
+    await updatePlanRunningConfigFormRef.value?.validate();
+  } catch {
+    Message.error({ content: '检验失败', duration: 1000 });
     return false;
   }
   const result = await updatePlanRunningConfig(plan.value.id, JSON.stringify(updatePlanRunningConfigForm.value));
   if (result.data === true) {
-    Message.success({
-      content: '保存成功',
-      duration: 1000
-    })
+    Message.success({ content: '保存成功', duration: 1000 });
     // 重置当前计划
     await reloadPlan();
-  } else {
-    Message.error({
-      content: '保存失败',
-      duration: 1000
-    })
-
+    return true;
   }
+  Message.error({ content: '保存失败', duration: 1000 });
+  return false;
 }
 
 // 编辑计划运行配置表单 提交检验规则
 const updatePlanRunningConfigFormRules = {
   'sceneBrowserConfig.browserType': [
-    {
-      required: true,
-      message: '请选择浏览器类型',
-    },
+    { required: true, message: '请选择浏览器类型', trigger: ['change', 'blur'] },
   ],
   'sceneBrowserConfig.runningType': [
-    {
-      required: true,
-      message: '请选择运行类型',
-    },
+    { required: true, message: '请选择运行类型', trigger: ['change', 'blur'] },
   ],
   'sceneBrowserConfig.windowMode': [
-    {
-      required: true,
-      message: '请选择窗口模式',
-    },
+    { required: true, message: '请选择窗口模式', trigger: ['change', 'blur'] },
   ],
   'sceneBrowserConfig.windowSize': [
     {
       required: true,
-      validator: (value: any, callback: any) => {
-        // 如果设置了跳过验证，则直接通过
+      validator: (_rule: any, value: string) => {
         if (updatePlanRunningConfigForm.value.sceneBrowserConfig?.windowMode === 'MAXIMIZE') {
-          return callback();
+          return true;
         }
-        // 否则检查是否为空
         if (!value || value.trim() === '') {
-          return callback('请输入尺寸');
+          return new Error('请输入尺寸');
         }
-
-
         if (!/^(?!0)\d{1,4}x(?!0)\d{1,4}$/.test(value)) {
-          return callback('请输入合法的屏幕尺寸');
+          return new Error('请输入合法的屏幕尺寸');
         }
-        callback();
-        callback();
-      }
+        return true;
+      },
+      trigger: ['input', 'blur'],
     }
   ],
   'setting.timeout': [
-    {
-      required: true,
-      message: '请输入超时时间',
-    },
+    { required: true, message: '请输入超时时间', trigger: ['input', 'blur'] },
   ],
   'setting.preExecuteWaitingTime': [
-    {
-      required: true,
-      message: '请输入执行前等待时间',
-    },
+    { required: true, message: '请输入执行前等待时间', trigger: ['input', 'blur'] },
   ],
   'setting.waitingTimeAfterExecution': [
-    {
-      required: true,
-      message: '请输入执行后等待时间',
-    },
+    { required: true, message: '请输入执行后等待时间', trigger: ['input', 'blur'] },
   ],
   'setting.screenshotConfiguration': [
-    {
-      required: true,
-      message: '请选择截图策略',
-    },
+    { required: true, message: '请选择截图策略', trigger: ['change', 'blur'] },
   ],
   'setting.errorHandlingStrategy': [
-    {
-      required: true,
-      message: '请选择异常处理策略',
-    },
+    { required: true, message: '请选择异常处理策略', trigger: ['change', 'blur'] },
   ],
 };
-
 
 </script>
 
@@ -1077,7 +1036,7 @@ const updatePlanRunningConfigFormRules = {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  color: #165dff;
+  color: #2080f0;
   font-size: 14px;
 }
 
@@ -1090,7 +1049,7 @@ const updatePlanRunningConfigFormRules = {
 }
 
 .scene-item:hover {
-  border-color: #165dff;
+  border-color: #18a058;
 }
 
 .step-item {
@@ -1099,6 +1058,15 @@ const updatePlanRunningConfigFormRules = {
 
 .step-item:hover {
   background-color: #f2f3f5;
+}
+
+.spin-icon {
+  animation: plan-spin 1s linear infinite;
+}
+
+@keyframes plan-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 </style>

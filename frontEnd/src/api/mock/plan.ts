@@ -131,17 +131,114 @@ export const planMockRoutes: MockRoute[] = [
   },
   {
     method: 'post',
-    url: /^\/api\/task\/execute\/\d+$/,
-    response: () => true,
-  },
-  {
-    method: 'post',
     url: /^\/api\/task\/active\/\d+$/,
     response: (_config: AxiosRequestConfig, path: string) => {
       const id = Number(path.split('/').pop());
       const target = plans.find((p) => p.id === id);
       if (target) target.isActive = 1;
       return true;
+    },
+  },
+];
+
+// ===== 计划详情依赖：场景列表 / Webhook 列表 / 报告详情 =====
+export const planSceneTree = [
+  {
+    id: 2001, name: '登录模块', sceneType: 'FOLDER', children: [
+      { id: 2101, name: '登录-密码错误提示', sceneType: 'SCENE', sceneCategory: 'UI' },
+      { id: 2102, name: '登录-记住密码', sceneType: 'SCENE', sceneCategory: 'UI' },
+    ],
+  },
+  {
+    id: 2002, name: '支付链路', sceneType: 'FOLDER', children: [
+      { id: 2201, name: '下单-正向流程', sceneType: 'SCENE', sceneCategory: 'API' },
+      { id: 2202, name: '回调-签名校验', sceneType: 'SCENE', sceneCategory: 'API' },
+    ],
+  },
+  { id: 2301, name: '巡检-公开接口', sceneType: 'SCENE', sceneCategory: 'API' },
+];
+
+const sceneMeta: Record<number, { name: string; description: string; createAt: string }> = {
+  2101: { name: '登录-密码错误提示', description: '错误密码登录的提示与不跳转', createAt: '2026-12-01 10:00:00' },
+  2102: { name: '登录-记住密码', description: '记住密码勾选持久化', createAt: '2026-12-02 14:00:00' },
+  2201: { name: '下单-正向流程', description: '下单主链路正向校验', createAt: '2026-11-25 09:30:00' },
+  2202: { name: '回调-签名校验', description: '支付回调签名正确性', createAt: '2026-11-28 16:00:00' },
+  2301: { name: '巡检-公开接口', description: '公开接口可用性巡检', createAt: '2026-12-03 11:00:00' },
+};
+
+const reportStore: Record<number, any> = {};
+
+export const planDetailMockRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    url: '/api/scene/allSceneList',
+    response: (config: AxiosRequestConfig) => {
+      const category = (config.params || {}).sceneCategory;
+      if (!category) return planSceneTree;
+      const filterTree = (nodes: any[]): any[] =>
+          nodes
+              .map((n: any) => {
+                  if (n.sceneType === 'FOLDER') {
+                      return { ...n, children: filterTree(n.children || []) };
+                  }
+                  return (n.sceneCategory || 'UI') === category ? n : null;
+              })
+              .filter(Boolean);
+      return filterTree(planSceneTree);
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/scene/getSceneListByIds',
+    response: (config: AxiosRequestConfig) => {
+      const ids: number[] = JSON.parse(config.data || '[]');
+      return ids
+          .filter((id) => sceneMeta[id])
+          .map((id) => ({ id, ...sceneMeta[id], sceneType: 'SCENE' }));
+    },
+  },
+  {
+    method: 'get',
+    url: '/api/planWebhook/list',
+    response: () => [
+      { id: 1, name: '企业微信群机器人', type: 'WECOM', enabled: true },
+      { id: 2, name: '钉钉群机器人', type: 'DINGTALK', enabled: true },
+      { id: 3, name: '飞书机器人（停用）', type: 'FEISHU', enabled: false },
+    ],
+  },
+  {
+    method: 'post',
+    url: /^\/api\/task\/execute\/\d+$/,
+    response: (config: AxiosRequestConfig) => {
+      // 生成一份逐步推进的报告，供执行面板轮询验证
+      const reportId = Date.now();
+      reportStore[reportId] = { tick: 0 };
+      return reportId;
+    },
+  },
+  {
+    method: 'get',
+    url: '/api/report/reportDetail',
+    response: (config: AxiosRequestConfig) => {
+      const reportId = Number((config.params || {}).reportId);
+      const store = reportStore[reportId];
+      if (!store) {
+          return { id: reportId, reportName: '未知报告', status: 1, scenes: null };
+      }
+      store.tick += 1;
+      const done = store.tick >= 4;
+      const steps = [
+          { id: 1, stepName: '打开登录页', result: { status: 'SUCCESS', timeConsuming: 320 } },
+          { id: 2, stepName: '输入用户名密码', result: { status: 'SUCCESS', timeConsuming: 180 } },
+          { id: 3, stepName: '点击登录', result: store.tick >= 3 ? { status: store.tick === 4 ? 'FAILURE' : 'SUCCESS', timeConsuming: 260 } : undefined },
+          { id: 4, stepName: '断言跳转', result: done ? { status: 'SKIPPED', timeConsuming: 0 } : undefined },
+      ];
+      return {
+          id: reportId,
+          reportName: 'mock 执行报告',
+          status: done ? 1 : 0,
+          scenes: JSON.stringify({ '2101_0': steps }),
+      };
     },
   },
 ];
