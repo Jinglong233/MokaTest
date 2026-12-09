@@ -1,9 +1,9 @@
 <template>
   <div class="message-list-page">
-    <Breadcrumb :items="['menu.user', 'menu.user.message']" />
+    <Breadcrumb :items="['menu.user', 'menu.user.message']"/>
 
     <div class="message-layout">
-      <a-card class="sidebar-card" :bordered="false">
+      <n-card class="sidebar-card" :bordered="false">
         <div
           v-for="g in sidebarGroups"
           :key="g.key"
@@ -11,87 +11,44 @@
           :class="{ active: activeGroup === g.key }"
           @click="selectCategory(g.key)"
         >{{ g.title }}</div>
-      </a-card>
-    <a-card class="general-card" :bordered="false">
-      <template #title>
-        我的消息
-      </template>
-      <template #extra>
-        <a-space>
-          <a-button shape="circle" @click="loadData()"><icon-refresh /></a-button>
-          <a-popconfirm content="确认删除选中的消息吗？" type="warning" @ok="handleBatchDelete">
-            <a-button status="danger" :disabled="!selectedKeys.length">批量删除</a-button>
-          </a-popconfirm>
-          <a-button type="primary" @click="handleAllRead">全部已读</a-button>
-        </a-space>
-      </template>
-
-      <a-tabs v-model:active-key="activeTab" @change="onTabChange" type="line">
-        <a-tab-pane key="all" title="全部" />
-        <a-tab-pane key="mention" title="@我的" />
-        <a-tab-pane key="unread" title="未读" />
-        <a-tab-pane key="read" title="已读" />
-      </a-tabs>
-      <a-table
-          :data="messageList"
-          :loading="loading"
-          :pagination="pagination"
-          row-key="id"
-          :row-selection="{ type: 'checkbox', showCheckedAll: true }"
-          v-model:selected-keys="selectedKeys"
-          @page-change="handlePageChange"
-          @page-size-change="handlePageSizeChange"
-      >
-        <template #columns>
-          <a-table-column title="状态" data-index="isRead" :width="90">
-            <template #cell="{ record }">
-              <a-tag v-if="!record.isRead" color="red">未读</a-tag>
-              <a-tag v-else color="gray">已读</a-tag>
-            </template>
-          </a-table-column>
-
-          <a-table-column title="标题" data-index="title">
-            <template #cell="{ record }">
-              <a-link :style="{ fontWeight: record.isRead ? 'normal' : 'bold' }" @click="navigate(record)">
-                {{ record.title }}
-              </a-link>
-            </template>
-          </a-table-column>
-
-          <a-table-column title="内容" data-index="content">
-            <template #cell="{ record }">
-              <a-typography-paragraph :ellipsis="{ rows: 1 }" :style="{ marginBottom: 0 }">
-                {{ record.content }}
-              </a-typography-paragraph>
-            </template>
-          </a-table-column>
-
-          <a-table-column title="业务类型" data-index="bizType" :width="110">
-            <template #cell="{ record }">
-              <a-tag v-if="record.bizType === 'bug'" color="red">BUG</a-tag>
-              <a-tag v-else-if="record.bizType === 'requirement'" color="arcoblue">需求</a-tag>
-              <span v-else style="color: #86909c;">-</span>
-            </template>
-          </a-table-column>
-
-          <a-table-column title="时间" data-index="createTime" :width="170" />
-
-          <a-table-column title="操作" :width="160" fixed="right">
-            <template #cell="{ record }">
-              <a-space>
-                <a-button v-if="!record.isRead" type="text" size="small" @click="handleRead(record)"
-                >标为已读
-                </a-button>
-                <a-popconfirm content="确认删除该消息吗？" type="warning" @ok="handleDelete(record.id)"
-                >
-                  <a-button type="text" size="small" status="danger">删除</a-button>
-                </a-popconfirm>
-              </a-space>
-            </template>
-          </a-table-column>
+      </n-card>
+      <n-card class="general-card">
+        <template #header>
+          我的消息
         </template>
-      </a-table>
-    </a-card>
+        <template #header-extra>
+          <n-space :size="8">
+            <n-button quaternary circle @click="loadData()">
+              <n-icon :component="RefreshOutline"/>
+            </n-button>
+            <n-popconfirm @positive-click="handleBatchDelete">
+              <template #trigger>
+                <n-button type="error" secondary :disabled="!selectedKeys.length">批量删除</n-button>
+              </template>
+              确认删除选中的消息吗？
+            </n-popconfirm>
+            <n-button type="primary" @click="handleAllRead">全部已读</n-button>
+          </n-space>
+        </template>
+
+        <n-tabs v-model:value="activeTab" @update:value="onTabChange">
+          <n-tab-pane name="all" tab="全部"/>
+          <n-tab-pane name="mention" tab="@我的"/>
+          <n-tab-pane name="unread" tab="未读"/>
+          <n-tab-pane name="read" tab="已读"/>
+        </n-tabs>
+        <n-data-table
+            v-model:checked-row-keys="selectedKeys"
+            remote
+            :columns="columns"
+            :data="messageList"
+            :loading="loading"
+            :pagination="pagination"
+            :row-key="rowKey"
+            @update:page="handlePageChange"
+            @update:page-size="handlePageSizeChange"
+        />
+      </n-card>
     </div>
   </div>
 </template>
@@ -102,11 +59,14 @@
 </script>
 
 <script lang="ts" setup>
-import {ref, reactive, onMounted, watch} from 'vue';
+import {ref, reactive, onMounted, h} from 'vue';
+import type {VNodeChild} from 'vue';
+import {NButton, NPopconfirm, NSpace, NTag} from 'naive-ui';
+import type {DataTableColumns, PaginationInfo} from 'naive-ui';
+import {RefreshOutline} from '@vicons/ionicons5';
 import {useRouter} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
+import {Message} from '@/ui/compat/message';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
-import { IconRefresh } from '@arco-design/web-vue/es/icon';
 import {
   queryMessageList,
   markMessageRead,
@@ -132,16 +92,74 @@ const activeGroup = ref('all');
 const activeTab = ref('all');
 const selectedKeys = ref<number[]>([]);
 
+const rowKey = (row: MessageRecord) => row.id;
+
+const columns: DataTableColumns<MessageRecord> = [
+  {
+    title: '状态', key: 'isRead', width: 90,
+    render(row) {
+      return row.isRead
+          ? h(NTag, { size: 'small' }, { default: () => '已读' })
+          : h(NTag, { size: 'small', type: 'error' }, { default: () => '未读' });
+    },
+  },
+  {
+    title: '标题', key: 'title',
+    render(row) {
+      return h(
+          NButton,
+          { text: true, type: 'primary', style: { fontWeight: row.isRead ? 'normal' : 'bold' }, onClick: () => navigate(row) },
+          { default: () => row.title }
+      );
+    },
+  },
+  {
+    title: '内容', key: 'content',
+    render(row) {
+      return h('span', { class: 'msg-content', title: row.content }, row.content);
+    },
+  },
+  {
+    title: '业务类型', key: 'bizType', width: 110,
+    render(row) {
+      if (row.bizType === 'bug') return h(NTag, { size: 'small', type: 'error' }, { default: () => 'BUG' });
+      if (row.bizType === 'requirement') return h(NTag, { size: 'small', type: 'info' }, { default: () => '需求' });
+      return h('span', { style: 'color: #86909c' }, '-');
+    },
+  },
+  { title: '时间', key: 'createTime', width: 170 },
+  {
+    title: '操作', key: 'operations', width: 180, fixed: 'right',
+    render(row) {
+      const children: VNodeChild[] = [];
+      if (!row.isRead) {
+        children.push(
+            h(NButton, { size: 'small', quaternary: true, onClick: () => handleRead(row) },
+                { default: () => '标为已读' })
+        );
+      }
+      children.push(
+          h(NPopconfirm, { onPositiveClick: () => handleDelete(row.id) }, {
+            trigger: () =>
+                h(NButton, { size: 'small', quaternary: true, type: 'error' }, { default: () => '删除' }),
+            default: () => '确认删除该消息吗？',
+          })
+      );
+      return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+    },
+  },
+];
+
 function selectCategory(group: string) {
   activeGroup.value = group;
   selectedKeys.value = [];
-  pagination.current = 1;
+  pagination.page = 1;
   loadData();
 }
 
 function onTabChange() {
   selectedKeys.value = [];
-  pagination.current = 1;
+  pagination.page = 1;
   loadData();
 }
 
@@ -155,21 +173,22 @@ function getParams() {
 }
 
 const pagination = reactive({
-  current: 1,
+  page: 1,
   pageSize: 10,
-  total: 0,
-  showTotal: true,
-  showPageSize: true,
+  itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [10, 20, 30],
+  prefix: ({ itemCount }: PaginationInfo) => `共 ${itemCount} 条`,
 });
 
 const handlePageChange = (page: number) => {
-  pagination.current = page;
+  pagination.page = page;
   loadData();
 };
 
 const handlePageSizeChange = (pageSize: number) => {
   pagination.pageSize = pageSize;
-  pagination.current = 1;
+  pagination.page = 1;
   loadData();
 };
 
@@ -177,14 +196,12 @@ const loadData = async () => {
   loading.value = true;
   try {
     const p = getParams();
-    const res: any = await queryMessageList(pagination.current, pagination.pageSize, p.isRead, p.bizType, p.isMention);
+    const res: any = await queryMessageList(pagination.page, pagination.pageSize, p.isRead, p.bizType, p.isMention);
     if (res.data) {
       messageList.value = (res.data.records || []).map((item: MessageRecord) => ({
         ...item,
       }));
-      pagination.total = res.data.total || 0;
-      pagination.current = res.data.current || 1;
-      pagination.pageSize = res.data.size || 10;
+      pagination.itemCount = res.data.total || 0;
     }
   } catch (e) {
     Message.error('加载消息列表失败');
@@ -261,7 +278,7 @@ onMounted(() => {
   width: 140px;
   flex-shrink: 0;
 
-  :deep(.arco-card-body) {
+  :deep(.n-card-content) {
     padding: 8px 0;
     height: 100%;
     border-right: 1px solid var(--color-neutral-3);
@@ -276,7 +293,7 @@ onMounted(() => {
       background: var(--color-fill-2);
     }
     &.active {
-      background: rgb(var(--primary-1));
+      background: var(--color-primary-light-1);
       color: rgb(var(--primary-6));
       font-weight: 500;
     }
@@ -286,6 +303,14 @@ onMounted(() => {
 .general-card {
   flex: 1;
   border-radius: 4px;
+}
+
+:deep(.msg-content) {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 </style>

@@ -1,7 +1,19 @@
 import dayjs from 'dayjs';
+import type { AxiosRequestConfig } from 'axios';
 import type { MockRoute } from './index';
 
-const messages = Array.from({ length: 6 }, (_, i) => ({
+interface MockMessage {
+  id: number;
+  title: string;
+  content: string;
+  bizType: string;
+  isRead: number;
+  isMention: boolean;
+  bizId: number;
+  createTime: string;
+}
+
+let messages: MockMessage[] = Array.from({ length: 6 }, (_, i) => ({
   id: 7000 + i,
   title: [
     'BUG 指派提醒',
@@ -19,7 +31,10 @@ const messages = Array.from({ length: 6 }, (_, i) => ({
     '李四 在「登录-密码错误提示」用例下回复了你',
     '平台将于本周末进行例行维护，届时服务暂停 30 分钟',
   ][i],
-  isRead: i > 1,
+  bizType: ['bug', 'requirement', 'testPlan', 'requirement', 'testCase', ''][i],
+  isRead: i > 1 ? 1 : 0,
+  isMention: i === 1 || i === 4,
+  bizId: 8000 + i,
   createTime: dayjs(Date.now() - (i + 1) * 3 * 60 * 60 * 1000).format('YYYY-MM-DD HH:mm'),
 }));
 
@@ -27,14 +42,26 @@ export const messageMockRoutes: MockRoute[] = [
   {
     method: 'get',
     url: '/api/qa/message/list',
-    response: (config) => {
-      const params = (config.params || {}) as Record<string, number>;
+    response: (config: AxiosRequestConfig) => {
+      const params = (config.params || {}) as Record<string, number | string | boolean>;
+      let list = messages;
+      if (params.isRead !== undefined && params.isRead !== null && params.isRead !== '') {
+        list = list.filter((m) => m.isRead === Number(params.isRead));
+      }
+      if (params.bizType) {
+        list = list.filter((m) => m.bizType === params.bizType);
+      }
+      if (params.isMention) {
+        list = list.filter((m) => m.isMention);
+      }
       const pageSize = Number(params.pageSize) || 10;
       const pageNum = Number(params.page) || 1;
       const start = (pageNum - 1) * pageSize;
       return {
-        records: messages.slice(start, start + pageSize),
-        total: messages.length,
+        records: list.slice(start, start + pageSize),
+        total: list.length,
+        current: pageNum,
+        size: pageSize,
       };
     },
   },
@@ -42,5 +69,34 @@ export const messageMockRoutes: MockRoute[] = [
     method: 'get',
     url: '/api/qa/message/unreadCount',
     response: () => messages.filter((m) => !m.isRead).length,
+  },
+  {
+    method: 'post',
+    url: /^\/api\/qa\/message\/read\/\d+$/,
+    response: (_config: AxiosRequestConfig, path: string) => {
+      const id = Number(path.split('/').pop());
+      const target = messages.find((m) => m.id === id);
+      if (target) target.isRead = 1;
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/qa/message/readAll',
+    response: () => {
+      messages.forEach((m) => {
+        m.isRead = 1;
+      });
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: /^\/api\/qa\/message\/delete\/\d+$/,
+    response: (_config: AxiosRequestConfig, path: string) => {
+      const id = Number(path.split('/').pop());
+      messages = messages.filter((m) => m.id !== id);
+      return true;
+    },
   },
 ];

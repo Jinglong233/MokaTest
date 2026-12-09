@@ -1,7 +1,7 @@
 <template>
   <div class="env-config-page">
     <EnvConfig v-if="localTeamId" :team-id="localTeamId" inline />
-    <a-empty v-else description="请先选择团队" />
+    <n-empty v-else description="请先选择团队"/>
   </div>
 </template>
 

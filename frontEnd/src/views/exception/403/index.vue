@@ -2,14 +2,18 @@
   <div class="container">
     <Breadcrumb :items="['menu.exception', 'menu.exception.403']" />
     <div class="content">
-      <a-result
+      <n-result
         class="result"
-        status="403"
-        :subtitle="$t('exception.result.403.description')"
-      />
-      <a-button key="back" type="primary" @click="router.back()">
-        {{ $t('exception.result.403.back') }}
-      </a-button>
+        status="warning"
+        title="403"
+        :description="$t('exception.result.403.description')"
+      >
+        <template #footer>
+          <n-button key="back" type="primary" @click="router.back()">
+            {{ $t('exception.result.403.back') }}
+          </n-button>
+        </template>
+      </n-result>
     </div>
   </div>
 </template>

@@ -1,9 +1,12 @@
 <template>
   <div class="content">
-    <a-result class="result" status="404" subtitle="页面不存在或已被移除"> </a-result>
-    <div class="operation-row">
-      <a-button key="back" type="primary" @click="back">返回首页</a-button>
-    </div>
+    <n-result status="info" title="404" description="页面不存在或已被移除">
+      <template #footer>
+        <div class="operation-row">
+          <n-button type="primary" @click="back">返回首页</n-button>
+        </div>
+      </template>
+    </n-result>
   </div>
 </template>
 
@@ -18,12 +21,10 @@
 
 <style scoped lang="less">
   .content {
-    // padding-top: 100px;
     position: absolute;
     top: 50%;
     left: 50%;
-    margin-left: -95px;
-    margin-top: -121px;
+    transform: translate(-50%, -50%);
     text-align: center;
   }
 </style>

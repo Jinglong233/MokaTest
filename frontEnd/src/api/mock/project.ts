@@ -181,4 +181,44 @@ export const projectMockRoutes: MockRoute[] = [
       { id: 3, name: '普通成员', code: 'team_member', scopeType: 'TEAM' },
     ],
   },
+  {
+    method: 'get',
+    url: /^\/api\/project\/member\/list\/\d+$/,
+    response: (_config: AxiosRequestConfig, path: string) => {
+      const projectId = Number(path.split('/').pop());
+      // 项目 101（MokaTest 主站）有完整成员；其他项目复用两人
+      if (projectId === 101) {
+        return [
+          { userId: 1, username: 'admin', nickname: '超管演示账号', roleId: 3, roleCode: 'team_member', roleName: '普通成员', projectOwner: false, teamAdmin: false, teamCreator: true, projectCreator: true, status: 1 },
+          { userId: 1001, username: 'zhangsan', nickname: '张三', roleId: 101, roleCode: 'tpl_api', roleName: '接口测试模板', projectOwner: true, teamAdmin: false, teamCreator: false, projectCreator: false, status: 1 },
+          { userId: 1002, username: 'lisi', nickname: '李四', roleId: 102, roleCode: 'tpl_ui', roleName: 'UI 测试模板', projectOwner: false, teamAdmin: false, teamCreator: false, projectCreator: false, status: 1 },
+          { userId: 1004, username: 'zhaoliu', nickname: '赵六', roleId: 3, roleCode: 'team_member', roleName: '普通成员', projectOwner: false, teamAdmin: false, teamCreator: false, projectCreator: false, status: 1 },
+        ];
+      }
+      return [
+        { userId: 1, username: 'admin', nickname: '超管演示账号', roleId: 3, roleCode: 'team_member', roleName: '普通成员', projectOwner: true, teamAdmin: false, teamCreator: true, projectCreator: true, status: 1 },
+      ];
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/project/member/assign',
+    response: (config: AxiosRequestConfig) => {
+      const data = JSON.parse(config.data || '{}');
+      if (Number(data.projectId) === 101) {
+        // mock 静态成员表，assign 后成员列表不会变，真实反馈靠接口成功提示
+      }
+      return true;
+    },
+  },
+  {
+    method: 'post',
+    url: '/api/project/member/remove',
+    response: () => true,
+  },
+  {
+    method: 'get',
+    url: /^\/api\/project\/member\/isAdmin\/\d+$/,
+    response: () => true,
+  },
 ];
