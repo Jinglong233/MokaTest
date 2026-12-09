@@ -50,10 +50,6 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
     private final ProjectMapper projectMapper;
     private final MessageService messageService;
     private final NotifyDispatchService notifyDispatchService;
-    // §9.1 覆盖度联动：@Lazy 避免与 AiCaseService 的循环依赖
-    @org.springframework.context.annotation.Lazy
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.mokatest.platform.demos.qa.ai.service.AiCaseService aiCaseService;
 
     @Override
     public SaResult listByProject(Integer projectId, Integer moduleId, Integer setId, Integer requirementId, String keyword, String lastResult, Integer page, Integer pageSize, Integer excludePlanId, String status) {
@@ -527,10 +523,6 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
         // 6. 逻辑删除用例本身
         testCase.setDeletedAt(new Date());
         boolean success = baseMapper.deleteById(testCase) > 0;
-        // §9.1 覆盖度联动：入库用例删除 → 标记 AI 会话审查结论 stale
-        if (success && testCase.getRequirementId() != null) {
-            try { aiCaseService.markAuditStale(testCase.getRequirementId().longValue(), testCase.getProjectId()); } catch (Exception ignored) {}
-        }
         return success ? SaResult.ok("删除成功") : SaResult.error("删除失败");
     }
 
@@ -582,20 +574,6 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
                 sendCaseDeletedMessage(testCase, loginId);
                 testCase.setDeletedAt(now);
                 baseMapper.deleteById(testCase);
-            }
-        }
-        // §9.1 覆盖度联动：批量删除 → 标记关联需求的 AI 会话审查结论 stale
-        java.util.Set<Long> affectedReqs = new java.util.HashSet<>();
-        Integer affectedProjectId = null;
-        for (TestCase tc : cases) {
-            if (tc != null && tc.getRequirementId() != null) {
-                affectedReqs.add(tc.getRequirementId().longValue());
-                affectedProjectId = tc.getProjectId();
-            }
-        }
-        if (affectedProjectId != null) {
-            for (Long reqId : affectedReqs) {
-                try { aiCaseService.markAuditStale(reqId, affectedProjectId); } catch (Exception ignored) {}
             }
         }
         return SaResult.ok("批量删除成功");

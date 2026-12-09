@@ -50,10 +50,6 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
     private final com.mokatest.platform.demos.qa.mapper.BugCaseMapper bugCaseMapper;
     private final MessageService messageService;
     private final com.mokatest.platform.demos.qa.message.service.impl.NotifyDispatchService notifyDispatchService;
-    // §10.2-3：需求变更→归档审查 stale，@Lazy 避免循环依赖
-    @org.springframework.context.annotation.Lazy
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.mokatest.platform.demos.qa.ai.service.AiCaseService aiCaseService;
 
     private static final Set<String> VALID_STATUSES = new HashSet<>(Arrays.asList(
             "DRAFT", "REVIEWING", "CONFIRMED", "DEVELOPING", "TESTING", "RELEASED", "CLOSED"
@@ -212,9 +208,6 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
             vo.setParticipants(req.getParticipants());
             vo.setExpectReleaseTime(req.getExpectReleaseTime());
             vo.setTags(req.getTags());
-            vo.setAiReviewStatus(req.getAiReviewStatus());
-            vo.setAiReviewScore(req.getAiReviewScore());
-            vo.setAiReviewTime(req.getAiReviewTime());
             vo.setCreateUserId(req.getCreateUserId());
             vo.setCreateTime(req.getCreateTime());
             vo.setUpdateTime(req.getUpdateTime());
@@ -290,8 +283,6 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
             // 编辑保存时发送更新通知（与指派场景独立开关）
             if (oldRequirement != null) {
                 sendRequirementUpdatedMessage(requirement, loginId);
-                // §10.2-3：需求内容编辑→归档会话审查结论标 stale
-                try { aiCaseService.markAuditStale(requirement.getId().longValue(), requirement.getProjectId()); } catch (Exception ignored) {}
             }
         }
 
