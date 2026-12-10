@@ -1,14 +1,6 @@
 spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
-  # Spring AI：OpenAI 兼容端点（DeepSeek/Qwen/GLM/百炼等中转均可，改 base-url 即切换）
-  ai:
-    openai:
-      base-url: ${SPRING_AI_OPENAI_BASE_URL:https://api.openai.com}
-      api-key: ${SPRING_AI_OPENAI_API_KEY:sk-not-configured}
-      chat:
-        options:
-          model: ${SPRING_AI_OPENAI_MODEL:gpt-4o-mini}
   profiles:
     #    active: prod
     active: test

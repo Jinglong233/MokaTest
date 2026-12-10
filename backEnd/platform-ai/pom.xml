@@ -36,10 +36,28 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Spring AI OpenAI 兼容模型客户端（DeepSeek/Qwen/GLM 等中转端点均适用） -->
+        <!-- MyBatis-Plus（配置表的 BaseMapper/CrudRepository） -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-extension</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Spring AI OpenAI 兼容模型客户端（模型实例由 ModelManager 按配置动态构造，不走自动配置） -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-model-openai</artifactId>
+            <artifactId>spring-ai-openai</artifactId>
+        </dependency>
+        <!-- OpenAI 官方 SDK 的 OkHttp 客户端实现（版本与 spring-ai-openai 解析的 openai-java-core 对齐） -->
+        <dependency>
+            <groupId>com.openai</groupId>
+            <artifactId>openai-java-client-okhttp</artifactId>
+            <version>4.101.0</version>
         </dependency>
 
         <!-- Lombok -->
