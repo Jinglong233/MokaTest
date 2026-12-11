@@ -664,11 +664,12 @@ public class TaskManager {
             if (scene != null) {
                 sceneNumber++;
                 // 获取步骤的数量
+                // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
                 stepNumber += Integer.valueOf(testStepMapper.selectCount(new QueryWrapper<TestStep>().eq("scenario_id"
-                        , sceneId)).toString()).intValue();
+                        , String.valueOf(sceneId))).toString()).intValue();
                 // 获取断言步骤的数量
                 QueryWrapper<TestStep> testStepQueryWrapper = new QueryWrapper<>();
-                testStepQueryWrapper.eq("scenario_id", sceneId);
+                testStepQueryWrapper.eq("scenario_id", String.valueOf(sceneId));
                 List<TestStep> testSteps = testStepMapper.selectList(testStepQueryWrapper);
                 for (TestStep testStep : testSteps) {
                     if (StepType.ASSERT.equals(StepType.valueOf(testStep.getStepType()))) {

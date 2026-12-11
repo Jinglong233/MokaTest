@@ -82,7 +82,8 @@ public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep
 
         // 获取场景列表
         QueryWrapper<TestStep> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("scenario_id", sceneId);
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("scenario_id", String.valueOf(sceneId));
         List<TestStep> testSteps = testStepMapper.selectList(queryWrapper);
         if (testSteps.isEmpty()) return new ArrayList<>();
         // 获取所有的父节点
@@ -163,7 +164,8 @@ public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep
             throw new RuntimeException("缺少场景id");
         }
         QueryWrapper<TestStep> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("scenario_id", sceneId);
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("scenario_id", String.valueOf(sceneId));
         List<TestStep> testSteps = testStepMapper.selectList(queryWrapper);
         if (testSteps.isEmpty()) {
             return new ArrayList<>();
@@ -555,7 +557,7 @@ public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep
 
         // 获取目标场景当前步骤数量，用于给顶层步骤分配 orderIndex
         int currentSceneStepCount = testStepMapper.selectCount(
-                new QueryWrapper<TestStep>().eq("scenario_id", targetSceneId)).intValue();
+                new QueryWrapper<TestStep>().eq("scenario_id", String.valueOf(targetSceneId))).intValue();
 
         // 构建旧ID -> 新实体的映射
         Map<Integer, TestStep> idMapping = new HashMap<>();
@@ -622,12 +624,13 @@ public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep
 
         // 获取当前场景的步骤数量
         int currentSceneStepCount = testStepMapper.selectCount(new QueryWrapper<TestStep>().eq("scenario_id",
-                targetSceneId)).intValue();
+                String.valueOf(targetSceneId))).intValue();
         // 2. 第一遍：创建所有新对象（无parentId）
         for (Scene scene : sourceScenes) {
             QueryWrapper<TestStep> queryWrapper
                     = new QueryWrapper<>();
-            queryWrapper.eq("scenario_id", scene.getId());
+            // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+            queryWrapper.eq("scenario_id", String.valueOf(scene.getId()));
             queryWrapper.eq("project_id", scene.getProjectId());
             // 获取scene下的所有步骤
             List<TestStep> steps = testStepMapper

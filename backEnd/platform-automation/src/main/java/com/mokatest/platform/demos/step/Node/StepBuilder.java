@@ -24,7 +24,8 @@ public class StepBuilder {
     // 构建场景的步骤树
     public List<StepTreeNode> buildScenarioSteps(Integer scenarioId) {
         QueryWrapper<TestStep> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("scenario_id", scenarioId);
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("scenario_id", String.valueOf(scenarioId));
         // 1. 获取场景下的所有步骤
         List<TestStep> steps = testStepMapper.selectList(queryWrapper);
         // 排序

@@ -240,8 +240,9 @@ public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> impleme
         List<Integer> allSceneIds = sceneMapper.findAllChildrenIds(sceneId);
         allSceneIds.add(sceneId);  // 包含自身
 
-        // 3. 查询这些场景下的所有测试步骤
-        List<Integer> allTestStepIds = testStepMapper.findBySceneIds(allSceneIds);
+        // 3. 查询这些场景下的所有测试步骤（scenario_id 为 varchar 列，按字符串绑定）
+        List<String> sceneIdParams = allSceneIds.stream().map(String::valueOf).toList();
+        List<Integer> allTestStepIds = testStepMapper.findBySceneIds(sceneIdParams);
 
         // 4. 物理删除测试步骤，逻辑删除场景
         if (!allTestStepIds.isEmpty()) {
@@ -401,8 +402,9 @@ public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> impleme
             throw new RuntimeException("场景复制失败");
         }
 
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
         List<TestStep> copyStepList = testStepMapper.selectList(new QueryWrapper<TestStep>().eq("scenario_id",
-                sourceSceneId));
+                String.valueOf(sourceSceneId)));
         if (copyStepList != null && !copyStepList.isEmpty()) {
             // 创建映射关系，记录原ID到新ID的对应关系
             Map<Integer, Integer> idMapping = new HashMap<>();
@@ -520,9 +522,10 @@ public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> impleme
             throw new RuntimeException("场景不存在");
         }
 
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
         List<TestStep> steps = testStepMapper.selectList(
                 new QueryWrapper<TestStep>()
-                        .eq("scenario_id", sceneId)
+                        .eq("scenario_id", String.valueOf(sceneId))
                         .orderByAsc("order_index")
         );
 
