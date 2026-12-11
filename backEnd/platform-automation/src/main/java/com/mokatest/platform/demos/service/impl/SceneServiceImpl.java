@@ -86,7 +86,8 @@ public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> impleme
         }
         // 根据场景id获取所有的场景列表
         QueryWrapper<Scene> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("project_id", projectId);
+        // scene.project_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("project_id", String.valueOf(projectId));
         if (sceneCategory != null && !sceneCategory.isEmpty()) {
             queryWrapper.eq("scene_category", sceneCategory);
         }

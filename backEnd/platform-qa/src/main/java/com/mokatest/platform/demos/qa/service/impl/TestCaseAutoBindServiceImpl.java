@@ -127,7 +127,8 @@ public class TestCaseAutoBindServiceImpl extends CrudRepository<TestCaseAutoBind
         if ("UI_SCENE".equals(autoType)) {
             // 查询场景列表（按当前项目隔离）
             QueryWrapper<Scene> wrapper = new QueryWrapper<>();
-            wrapper.eq("project_id", ctxProjectId);
+            // scene.project_id 为 varchar 列，PG 不做隐式类型转换
+            wrapper.eq("project_id", String.valueOf(ctxProjectId));
             wrapper.orderByDesc("create_at");
             List<Scene> scenes = sceneMapper.selectList(wrapper);
             for (Scene scene : scenes) {

@@ -48,7 +48,8 @@ public class AutoOverviewServiceImpl implements AutoOverviewService {
 
         // 1. UI 场景数
         QueryWrapper<Scene> uiSceneWrapper = new QueryWrapper<>();
-        uiSceneWrapper.eq("project_id", projectId);
+        // scene.project_id 为 varchar 列，PG 不做隐式类型转换
+        uiSceneWrapper.eq("project_id", String.valueOf(projectId));
         uiSceneWrapper.eq("scene_type", "SCENE");
         uiSceneWrapper.eq("scene_category", "UI");
         long uiSceneCount = sceneMapper.selectCount(uiSceneWrapper);
@@ -56,7 +57,7 @@ public class AutoOverviewServiceImpl implements AutoOverviewService {
 
         // 2. API 场景数
         QueryWrapper<Scene> apiSceneWrapper = new QueryWrapper<>();
-        apiSceneWrapper.eq("project_id", projectId);
+        apiSceneWrapper.eq("project_id", String.valueOf(projectId));
         apiSceneWrapper.eq("scene_type", "SCENE");
         apiSceneWrapper.eq("scene_category", "API");
         long apiSceneCount = sceneMapper.selectCount(apiSceneWrapper);
