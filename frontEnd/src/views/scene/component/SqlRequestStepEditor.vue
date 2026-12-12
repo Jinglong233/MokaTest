@@ -1,41 +1,41 @@
 <template>
   <div class="sql-request-step-editor" :style="{ height: editorHeight }">
     <!-- 步骤名称 -->
-    <a-form :model="localData" layout="vertical" auto-label-width>
-      <a-form-item
+    <Form :model="localData" layout="vertical">
+      <FormItem
           label="步骤名称"
-          field="stepName"
+          name="stepName"
           :rules="[{ required: true, message: '步骤名称不能为空' }]"
           :validate-trigger="['change', 'input']"
       >
-        <a-input
-            v-model="localData.stepName"
+        <Input
+            v-model:value="localData.stepName"
             placeholder="请输入步骤名称"
             allow-clear
             :disabled="disabled"
-            @input="formDirty = true"
+            @change="formDirty = true"
         />
-      </a-form-item>
+      </FormItem>
 
       <!-- 来源信息 -->
-      <a-form-item label="SQL来源">
-        <a-space>
-          <a-tag v-if="localData.apiRequestId && sourceDeleted" color="gray">
+      <FormItem label="SQL来源">
+        <Space>
+          <Tag v-if="localData.apiRequestId && sourceDeleted" color="default">
             来源: {{ localData.apiName || '未命名' }}（已删除）
-          </a-tag>
-          <a-tag v-else-if="localData.apiRequestId" color="arcoblue">
+          </Tag>
+          <Tag v-else-if="localData.apiRequestId" color="blue">
             来源: {{ localData.apiName || '未命名' }}
-          </a-tag>
-          <a-tag v-else-if="localData.apiConfig" color="green">新建SQL接口</a-tag>
-          <a-tag v-else color="gray">未配置</a-tag>
+          </Tag>
+          <Tag v-else-if="localData.apiConfig" color="green">新建SQL接口</Tag>
+          <Tag v-else color="default">未配置</Tag>
           <!-- 仅绑定了来源的步骤才显示「更换来源」；新建的空白接口没有来源，不显示 -->
-          <a-button v-if="localData.apiRequestId || !localData.apiConfig" :disabled="disabled" type="text" size="small" @click="showSelectDrawer = true">
+          <Button v-if="localData.apiRequestId || !localData.apiConfig" :disabled="disabled" type="text" size="small" @click="showSelectDrawer = true">
             <template #icon>
               <icon-swap/>
             </template>
             更换来源
-          </a-button>
-          <a-button
+          </Button>
+          <Button
               v-if="localData.apiRequestId"
               :disabled="disabled || sourceDeleted"
               :loading="syncLoading"
@@ -47,14 +47,14 @@
               <icon-refresh/>
             </template>
             同步来源
-          </a-button>
-        </a-space>
-      </a-form-item>
-    </a-form>
+          </Button>
+        </Space>
+      </FormItem>
+    </Form>
 
     <!-- SQL配置编辑器 + 单步调试结果：固定上下各半 -->
     <div class="sql-config-editor" v-if="localData.apiConfig">
-      <a-divider style="margin: 8px 0"/>
+      <Divider style="margin: 8px 0"/>
       <div class="editor-pane">
         <ApiDebugForm
             ref="apiDebugFormRef"
@@ -67,15 +67,15 @@
         />
       </div>
       <div class="result-pane-fixed">
-        <a-spin :loading="debugLoading" tip="正在调试..." class="step-debug-spin">
+        <Spin :spinning="debugLoading" tip="正在调试..." class="step-debug-spin">
           <div class="step-debug-result-wrapper">
             <!-- SQL 结果用 SQL 执行结果面板渲染，与 HTTP 面板区分；无调试结果时也展示各 tab（内部为空状态） -->
             <ApiDebugResult :debug-result="debugResult" api-type="SQL"/>
           </div>
-        </a-spin>
+        </Spin>
       </div>
     </div>
-    <a-empty v-else description="请点击上方「更换来源」选择已有SQL接口"/>
+    <Empty v-else description="请点击上方「更换来源」选择已有SQL接口"/>
 
     <!-- 引入已有SQL接口选择器 -->
     <ApiSourcePickerModal
@@ -88,7 +88,7 @@
 
 <script setup lang="ts">
 import {reactive, ref, watch, onMounted} from 'vue';
-import {Message, Modal} from '@arco-design/web-vue';
+import {App, Button, Divider, Empty, Form, FormItem, Input, Space, Spin, Tag} from 'antdv-next';
 import ApiDebugForm from '@/views/apiManager/component/ApiDebugForm.vue';
 import ApiDebugResult from '@/views/apiManager/component/ApiDebugResult.vue';
 import ApiSourcePickerModal from '@/views/scene/component/ApiSourcePickerModal.vue';
@@ -130,6 +130,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: SqlRequestStepData): void;
 }>();
 
+const { message, modal } = App.useApp();
 const apiDebugFormRef = ref();
 
 // 本地数据
@@ -182,11 +183,11 @@ const handleSend = async (data: any) => {
       debugResult.value = res.data;
     } else {
       debugResult.value = null;
-      Message.error({content: res.msg || '调试失败', duration: 2000});
+      message.error({content: res.msg || '调试失败', duration: 2});
     }
   } catch (e: any) {
     debugResult.value = null;
-    Message.error({content: '调试异常：' + (e.message || '未知错误'), duration: 2000});
+    message.error({content: '调试异常：' + (e.message || '未知错误'), duration: 2});
   } finally {
     debugLoading.value = false;
   }
@@ -196,7 +197,7 @@ const handleSend = async (data: any) => {
 const handleChangeSource = (data: any) => {
   if (props.disabled) return;
   if (localData.apiRequestId) {
-    Modal.confirm({
+    modal.confirm({
       title: '更换来源',
       content: '当前步骤配置将被新来源的副本覆盖，步骤内已做的修改将丢失，是否继续？',
       okText: '更换',
@@ -220,7 +221,7 @@ const applySelectedApi = (data: any) => {
   }
   formDirty.value = true;
   emit('update:modelValue', {...props.modelValue, ...localData});
-  Message.success({content: `已选择接口【${sourceData.apiName}】`, duration: 2000});
+  message.success({content: `已选择接口【${sourceData.apiName}】`, duration: 2});
 };
 
 // 来源接口是否已被删除（步骤副本不受影响，仅提示）
@@ -231,7 +232,7 @@ const projectStore = useProjectStore();
 // 同步来源：拉取来源最新配置覆盖当前副本（会丢失步骤内的修改，需确认）
 const handleSyncSource = () => {
   if (props.disabled || !localData.apiRequestId) return;
-  Modal.confirm({
+  modal.confirm({
     title: '同步来源',
     content: '将用来源接口的最新配置覆盖当前步骤配置，步骤内已做的修改将丢失，是否继续？',
     okText: '同步',
@@ -241,14 +242,14 @@ const handleSyncSource = () => {
       try {
         const {data} = await getApiById(localData.apiRequestId!);
         applySelectedApi(data);
-        Message.success({content: '已同步来源最新配置', duration: 2000});
+        message.success({content: '已同步来源最新配置', duration: 2});
       } catch (e: any) {
         if (e?.msg?.includes('不存在')) {
           // 来源已删除：全局拦截器已弹出「接口不存在」，这里只标灰，不再重复提示
           sourceDeleted.value = true;
         } else if (!e?.code) {
           // 业务错误码的全局拦截器已提示；仅网络级异常才补充提示
-          Message.error({content: '同步失败：' + (e.message || '未知错误'), duration: 2000});
+          message.error({content: '同步失败：' + (e.message || '未知错误'), duration: 2});
         }
       } finally {
         syncLoading.value = false;
@@ -383,7 +384,7 @@ onMounted(() => {
   min-width: 0;
   height: 100%;
 }
-.step-debug-spin :deep(.arco-spin-children) {
+.step-debug-spin :deep(.ant-spin-container) {
   width: 100%;
   min-width: 0;
   height: 100%;
@@ -401,7 +402,7 @@ onMounted(() => {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  border-top: 1px solid var(--color-border-2);
+  border-top: 1px solid #f0f0f0;
   padding-top: 8px;
 }
 </style>

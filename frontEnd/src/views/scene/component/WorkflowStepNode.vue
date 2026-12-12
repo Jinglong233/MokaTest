@@ -23,30 +23,30 @@
       <div class="node-icon">
         <component :is="stepIcon" :style="{ fontSize: '16px' }"/>
       </div>
-      <a-tag :color="stepTagColor" size="small" class="node-type-tag">
+      <Tag :color="stepTagColor" class="node-type-tag">
         {{ stepTypeChinese }}
-      </a-tag>
+      </Tag>
       <span class="node-order">#{{ data.orderIndex }}</span>
 
       <div class="node-header-right">
         <!-- 调试状态 -->
         <span class="node-status" v-if="hasDebugResult || isRunning" @click.stop="handleViewResult">
-          <a-spin v-if="isRunning" :size="14"/>
+          <Spin v-if="isRunning" size="small"/>
           <icon-check-circle-fill v-else-if="debugStatus === 'SUCCESS'" style="color: #3cc071; font-size: 16px;"/>
           <icon-close-circle-fill v-else-if="debugStatus === 'FAILURE'" style="color: #f53f3f; font-size: 16px;"/>
           <icon-minus-circle v-else-if="debugStatus === 'SKIPPED'" style="color: #86909c; font-size: 16px;"/>
         </span>
         <!-- 打开抽屉：编辑「设置 / 关联提取 / 断言」等节点上不展示的内容 -->
-        <a-tooltip :content="$t('scene.node.moreSettings')">
+        <Tooltip :title="$t('scene.node.moreSettings')">
           <icon-settings class="node-setting-btn" @click.stop="handleClick"/>
-        </a-tooltip>
+        </Tooltip>
       </div>
     </div>
 
     <!-- 步骤名称（仅当主表单无字段，如 API 请求步骤时展示，其余由内联表单的「步骤名称」字段承载） -->
-    <a-typography-text v-if="!hasInlineFields" class="node-name" :ellipsis="{rows: 1}">
+    <TypographyText v-if="!hasInlineFields" class="node-name" :ellipsis="{rows: 1}">
       {{ data.stepName || $t('scene.node.unnamedStep') }}
-    </a-typography-text>
+    </TypographyText>
 
     <!-- 内联必填项编辑：复用抽屉的字段与交互逻辑 -->
     <InlineStepEditor
@@ -60,19 +60,19 @@
     />
 
     <div class="node-meta-row">
-      <a-tooltip v-if="extractVars.length > 0" :content="$t('scene.step.extractVars') + extractVars.map(v => '${' + v + '}').join(' ')">
-        <a-tag color="arcoblue" size="small" class="meta-tag">
+      <Tooltip v-if="extractVars.length > 0" :title="$t('scene.step.extractVars') + extractVars.map(v => '${' + v + '}').join(' ')">
+        <Tag color="blue" class="meta-tag">
           <template #icon><icon-export/></template>
           {{ extractVars.length }}
-        </a-tag>
-      </a-tooltip>
-      <a-tag v-if="isDisabled" color="gray" size="small" class="meta-tag">{{ $t('scene.step.disabled') }}</a-tag>
-      <a-tag v-if="isDirty" color="orange" size="small" class="meta-tag">{{ $t('scene.node.unsaved') }}</a-tag>
+        </Tag>
+      </Tooltip>
+      <Tag v-if="isDisabled" color="default" class="meta-tag">{{ $t('scene.step.disabled') }}</Tag>
+      <Tag v-if="isDirty" color="orange" class="meta-tag">{{ $t('scene.node.unsaved') }}</Tag>
 
       <!-- 显式保存 / 撤销 -->
       <div v-if="isEditable && isDirty" class="node-actions" @click.stop @mousedown.stop>
-        <a-button size="mini" type="primary" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</a-button>
-        <a-button size="mini" :disabled="saving" @click="handleRevert">{{ $t('scene.node.revert') }}</a-button>
+        <Button size="small" type="primary" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</Button>
+        <Button size="small" :disabled="saving" @click="handleRevert">{{ $t('scene.node.revert') }}</Button>
       </div>
     </div>
 
@@ -103,7 +103,7 @@ import {
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import {updateStep} from "@/api/MyApi/step";
 import {TestStep} from "@/types/domain/TestStep";
-import {Message} from "@arco-design/web-vue";
+import {App, Button, Spin, Tag, Tooltip, TypographyText} from 'antdv-next';
 import InlineStepEditor from "./InlineStepEditor.vue";
 import {STEP_REGISTRY} from "@/schema/stepFormConfig/FormConfig";
 import type {StepVO} from "@/types/vo/StepVO";
@@ -124,6 +124,7 @@ interface Props {
 
 const props = defineProps<Props>();
 const { t } = useI18n();
+const { message } = App.useApp();
 const emits = defineEmits<{
   (e: 'nodeClick', step: StepVO): void;
   (e: 'viewResult', step: StepVO): void;
@@ -156,7 +157,7 @@ const stepTagColor = computed(() => {
     case 'SQL':
       return 'blue';
     case 'SCRIPT':
-      return 'orangered';
+      return 'volcano';
     case 'IF':
       return 'orange';
     case 'FOR':
@@ -165,7 +166,7 @@ const stepTagColor = computed(() => {
     case 'ASSERT':
       return 'red';
     case 'EXTRACT':
-      return 'arcoblue';
+      return 'blue';
     default:
       return 'cyan';
   }
@@ -262,7 +263,7 @@ const handleSave = async () => {
   try {
     const result = await updateStep(testStep);
     if (result.data) {
-      Message.success({content: t('scene.common.saveSuccess'), duration: 1000});
+      message.success({content: t('scene.common.saveSuccess'), duration: 1});
       draftDetail.value = null;
       detailDirty.value = false;
       emits('change', {
@@ -272,7 +273,7 @@ const handleSave = async () => {
       } as StepVO);
     }
   } catch (e) {
-    Message.error(t('scene.common.saveFailed'));
+    message.error(t('scene.common.saveFailed'));
   } finally {
     saving.value = false;
   }

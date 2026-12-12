@@ -1,72 +1,72 @@
 <template>
-  <a-card size="small" class="record-step-list-card">
+  <Card size="small" class="record-step-list-card">
     <template #title>
       <span>{{ $t('scene.record.stepListTitle', { count: innerSteps.length }) }}</span>
     </template>
     <template #extra>
-      <a-button type="text" size="mini" @click="toggleLastFive">
+      <Button type="text" size="small" @click="toggleLastFive">
         {{ isLastFiveAllExpanded ? $t('scene.record.collapseLast5') : $t('scene.record.expandLast5') }}
-      </a-button>
+      </Button>
     </template>
 
-    <a-alert v-if="warningList.length > 0" type="warning" style="margin-bottom: 12px"
+    <Alert v-if="warningList.length > 0" type="warning" style="margin-bottom: 12px"
     >
       <div v-for="(w, i) in warningList" :key="i">{{ w }}</div>
-    </a-alert>
+    </Alert>
 
-    <a-scrollbar style="height: 380px; overflow: auto">
-      <a-collapse
+    <div style="height: 380px; overflow: auto">
+      <Collapse
         v-if="displayedSteps.length > 0"
         :bordered="false"
         v-model:active-key="expandedKeys"
       >
-        <a-collapse-item v-for="(item, idx) in displayedSteps" :key="idx" :value="idx">
+        <CollapsePanel v-for="(item, idx) in displayedSteps" :key="idx">
           <template #header>
-            <a-space size="small">
+            <Space size="small">
               <span class="record-step-index">{{ idx + 1 }}</span>
-              <a-tag size="small">{{ item.stepType }}</a-tag>
-              <a-typography-text
+              <Tag>{{ item.stepType }}</Tag>
+              <TypographyText
                 class="record-step-name"
-                :ellipsis="{ rows: 1, showTooltip: true }"
+                :ellipsis="{ rows: 1 }"
               >
                 {{ item.stepName }}
-              </a-typography-text>
-            </a-space>
+              </TypographyText>
+            </Space>
           </template>
 
           <template #extra>
-            <a-space size="mini">
-              <a-button
+            <Space size="small">
+              <Button
                 type="text"
-                size="mini"
+                size="small"
                 @click.stop="moveUp(idx)"
                 :disabled="idx === 0"
               >
                 <template #icon>
                   <icon-up />
                 </template>
-              </a-button>
-              <a-button
+              </Button>
+              <Button
                 type="text"
-                size="mini"
+                size="small"
                 @click.stop="moveDown(idx)"
                 :disabled="idx === displayedSteps.length - 1"
               >
                 <template #icon>
                   <icon-down />
                 </template>
-              </a-button>
-              <a-button
+              </Button>
+              <Button
                 type="text"
-                size="mini"
-                status="danger"
+                size="small"
+                danger
                 @click.stop="removeStep(idx)"
               >
                 <template #icon>
                   <icon-delete />
                 </template>
-              </a-button>
-            </a-space>
+              </Button>
+            </Space>
           </template>
 
           <div class="record-step-detail">
@@ -84,12 +84,12 @@
               <span class="record-step-detail-value">{{ value }}</span>
             </div>
           </div>
-        </a-collapse-item>
-      </a-collapse>
+        </CollapsePanel>
+      </Collapse>
 
-      <a-empty v-else :description="$t('scene.step.empty')" />
-    </a-scrollbar>
-  </a-card>
+      <Empty v-else :description="$t('scene.step.empty')" />
+    </div>
+  </Card>
 </template>
 
 <script setup lang="ts">
@@ -100,6 +100,7 @@ import {
   IconDown,
   IconDelete,
 } from '@arco-design/web-vue/es/icon';
+import { Alert, Button, Card, Collapse, CollapsePanel, Empty, Space, Tag, TypographyText } from 'antdv-next';
 import type { RecordStepDraft } from '@/api/MyApi/record';
 
 interface DisplayStep extends RecordStepDraft {
@@ -273,7 +274,7 @@ function detailEntries(item: RecordStepDraft): Record<string, string> {
 </script>
 
 <style scoped>
-.record-step-list-card :deep(.arco-card-body) {
+.record-step-list-card :deep(.ant-card-body) {
   padding: 12px;
 }
 
@@ -281,7 +282,7 @@ function detailEntries(item: RecordStepDraft): Record<string, string> {
   display: inline-block;
   width: 20px;
   text-align: center;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .record-step-name {
@@ -290,7 +291,7 @@ function detailEntries(item: RecordStepDraft): Record<string, string> {
 
 .record-step-detail {
   padding: 8px 12px;
-  background: var(--color-fill-1);
+  background: #f2f3f5;
   border-radius: 4px;
 }
 
@@ -305,15 +306,15 @@ function detailEntries(item: RecordStepDraft): Record<string, string> {
 
 .record-step-detail-label {
   flex-shrink: 0;
-  color: var(--color-text-2);
+  color: #4e5969;
   font-weight: 500;
 }
 
 .record-step-detail-value {
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
-.record-step-list-card :deep(.arco-collapse-item-header-right) {
+.record-step-list-card :deep(.ant-collapse-extra) {
   align-items: center;
 }
 </style>

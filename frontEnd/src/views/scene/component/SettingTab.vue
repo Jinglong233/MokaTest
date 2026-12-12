@@ -1,8 +1,8 @@
 <template>
 
   <!--公共设置tab-->
-  <a-tabs type="line" size="mini">
-    <a-tab-pane key="1" :title="$t('scene.setting.tabSetting')">
+  <Tabs type="line" size="small">
+    <TabPane key="1" :tab="$t('scene.setting.tabSetting')">
       <DynamicForm
           :layout="'horizontal'"
           :label-align="'left'"
@@ -11,19 +11,18 @@
           :schemas="extractSchema"
           :model-value="localSetting"
           :disabled="disabled"/>
-    </a-tab-pane>
-    <a-tab-pane key="2" v-if="excludeAssertFields">
-      <template #title>
-        <a-badge
+    </TabPane>
+    <TabPane key="2" v-if="excludeAssertFields">
+      <template #tab>
+        <Badge
             :count="localAssertList.length"
             :offset="[10, -2]"
-            :dot-style="{ background: '#E5E6EB', color: '#86909C' }"
         >
           {{ $t('scene.setting.tabAssert') }}
-        </a-badge>
+        </Badge>
       </template>
-      <a-collapse>
-        <a-collapse-item
+      <Collapse>
+        <CollapsePanel
             v-for="(asse, index) in localAssertList"
             :key="`assert-${index}`"
             :class="{ 'error-item': assertErrors[index] }"
@@ -31,15 +30,14 @@
           <template #header>
             <span :class="{ 'error-text': assertErrors[index] }">
               {{ $t('scene.assert.itemTitle', { index: index + 1 }) }}
-              <a-tag v-if="assertErrors[index]===false" color="red"
-                     size="small">{{ $t('scene.assert.validateFail') }}</a-tag>
+              <Tag v-if="assertErrors[index]===false" color="red">{{ $t('scene.assert.validateFail') }}</Tag>
             </span>
           </template>
           <template #extra>
-            <a-space>
+            <Space>
               <icon-copy :style="{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }" @click.stop="!disabled && copyAssert(index)"/>
               <icon-delete :style="{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }" @click="!disabled && deleteAssert(index)"/>
-            </a-space>
+            </Space>
           </template>
           <DynamicForm
               ref="assertFormRefs"
@@ -49,22 +47,21 @@
               :model-value="asse"
               :disabled="disabled"
           />
-        </a-collapse-item>
-      </a-collapse>
-      <a-button :disabled="disabled" style="width: 100%" @click="addAssert">{{ $t('scene.assert.add') }}</a-button>
-    </a-tab-pane>
-    <a-tab-pane key="3" v-if="excludeExtractFields">
-      <template #title>
-        <a-badge
+        </CollapsePanel>
+      </Collapse>
+      <Button :disabled="disabled" style="width: 100%" @click="addAssert">{{ $t('scene.assert.add') }}</Button>
+    </TabPane>
+    <TabPane key="3" v-if="excludeExtractFields">
+      <template #tab>
+        <Badge
             :count="localExtractList.length"
             :offset="[10, -2]"
-            :dot-style="{ background: '#E5E6EB', color: '#86909C' }"
         >
           {{ $t('scene.setting.tabExtract') }}
-        </a-badge>
+        </Badge>
       </template>
-      <a-collapse>
-        <a-collapse-item
+      <Collapse>
+        <CollapsePanel
             v-for="(extr, index) in localExtractList"
             :key="`extract-${index}`"
             :class="{ 'error-item': extractErrors[index] }"
@@ -72,14 +69,14 @@
           <template #header>
             <span :class="{ 'error-text': extractErrors[index] }">
               {{ $t('scene.extract.itemTitle', { index: index + 1 }) }}
-              <a-tag v-if="extractErrors[index]===false" color="red" size="small">{{ $t('scene.assert.validateFail') }}</a-tag>
+              <Tag v-if="extractErrors[index]===false" color="red">{{ $t('scene.assert.validateFail') }}</Tag>
             </span>
           </template>
           <template #extra>
-            <a-space>
+            <Space>
               <icon-copy :style="{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }" @click.stop="!disabled && copyExtract(index)"/>
               <icon-delete :style="{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }" @click="!disabled && deleteExtract(index)"/>
-            </a-space>
+            </Space>
           </template>
           <DynamicForm
               ref="extractFormRefs"
@@ -89,11 +86,11 @@
               :model-value="extr"
               :disabled="disabled"
           />
-        </a-collapse-item>
-      </a-collapse>
-      <a-button :disabled="disabled" style="width: 100%" @click="addExtract">{{ $t('scene.extract.add') }}</a-button>
-    </a-tab-pane>
-  </a-tabs>
+        </CollapsePanel>
+      </Collapse>
+      <Button :disabled="disabled" style="width: 100%" @click="addExtract">{{ $t('scene.extract.add') }}</Button>
+    </TabPane>
+  </Tabs>
 </template>
 
 <script setup lang="ts">
@@ -104,7 +101,7 @@ import {AssertStepDTO} from "@/types/dto/stepDTO/AssertStepDTO";
 import {PostAssert, PostExtract, StepSetting} from "@/schema/stepFormConfig/FormConfig";
 import {extractSchema} from "@/schema/operationSchema/extractOperation/extractSchema";
 import DynamicForm from "@/views/scene/component/DynamicForm.vue";
-import {Message} from "@arco-design/web-vue";
+import {App, Badge, Button, Collapse, CollapsePanel, Space, TabPane, Tabs, Tag} from 'antdv-next';
 import {ExtractStepDTO} from "@/types/dto/stepDTO/ExtractStepDTO";
 import {Setting} from "@/types/dto/SettingDTO";
 
@@ -153,6 +150,7 @@ const emit = defineEmits([
 
 // 本地数据
 const { t } = useI18n();
+const { message } = App.useApp();
 const localAssertList = ref([...props.assertList]);
 const localExtractList = ref([...props.extractList]);
 const localSetting = ref<Setting>({...props.setting} as Setting);
@@ -244,7 +242,7 @@ const validate = async () => {
   assertErrors.value = assertResults;
 
   if (assertResults.find((val) => !val)) {
-    Message.error(t('scene.assert.invalidConfig'));
+    message.error(t('scene.assert.invalidConfig'));
     return;
   }
 
@@ -258,7 +256,7 @@ const validate = async () => {
   );
   extractErrors.value = extractResults;
   if (extractResults.find((val) => !val)) {
-    Message.error(t('scene.extract.invalidConfig'));
+    message.error(t('scene.extract.invalidConfig'));
     return;
   }
 

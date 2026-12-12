@@ -1,26 +1,24 @@
 <template>
-  <a-form
+  <Form
       ref="formRef"
       :model="formData"
       :layout="props.layout"
       :label-align="props.labelAlign"
-      auto-label-width
       :validate-trigger="['change', 'input']"
   >
     <!-- 动态渲染表单字段 -->
     <template v-for="field in visibleFields" :key="field.key">
-      <a-form-item
+      <FormItem
           :label="field.label"
-          :field="field.key"
+          :name="field.key"
           v-if="shouldShowField(field)"
           :required="field.type === 'elementSelect' || field.type === 'uploadFile' ? false : field.required"
           :rules="field.type === 'elementSelect' ? elementSelectRules : field.type === 'uploadFile' ? uploadFileRules : field.rules"
       >
         <!-- 文本输入（步骤名称除外的值字段支持 fn.名称() 自定义函数表达式，输入 @/fn. 弹出函数辅助下拉） -->
-        <a-input
+        <Input
             v-if="field.type === 'input' && field.key === 'stepName'"
-            v-model="formData[field.key]"
-            :default-value="field.default"
+            v-model:value="formData[field.key]"
             :placeholder="field.placeholder"
             :allow-clear="field.allowClear"
             :disabled="disabled"
@@ -37,82 +35,82 @@
         />
 
         <!-- 数字输入 -->
-        <a-input-number
+        <InputNumber
             v-else-if="field.type === 'number'"
-            v-model="formData[field.key]"
-            :default-value="field.default"
+            v-model:value="formData[field.key]"
             :placeholder="field.placeholder"
             :min="field.min"
             :max="field.max"
             :precision="field.precision || 0"
             :disabled="disabled"
+            style="width: 100%"
             @blur="handleFieldUpdate"
         />
 
         <!-- 下拉选择 -->
-        <a-select
+        <Select
             v-else-if="field.type === 'select'"
-            v-model="formData[field.key]"
-            :default-value="field.default"
+            v-model:value="formData[field.key]"
             :placeholder="field.placeholder"
             :options="field.options"
-            :multiple="field.multiple"
+            :mode="field.multiple ? 'multiple' : undefined"
             :allow-clear="field.allowClear"
             :disabled="disabled"
-            @change="(val) => {
+            style="width: 100%"
+            @change="() => {
               handleFieldChange(field);
               handleFieldUpdate();
             }"
         />
 
         <!-- 单选按钮 -->
-        <a-radio-group
+        <RadioGroup
             v-else-if="field.type === 'radio'"
-            v-model="formData[field.key]"
-            :default-value="field.default"
+            v-model:value="formData[field.key]"
             :options="field.options"
             :disabled="disabled"
             @change="handleFieldUpdate"
         />
 
         <!-- 多选框 -->
-        <a-checkbox-group
+        <CheckboxGroup
             v-else-if="field.type === 'checkbox'"
-            v-model="formData[field.key]"
-            :default-value="field.default"
+            v-model:value="formData[field.key]"
             :options="field.options"
             :disabled="disabled"
             @change="handleFieldUpdate"
         />
 
         <!-- 开关 -->
-        <a-switch
+        <Switch
             v-else-if="field.type === 'switch'"
-            v-model="formData[field.key]"
-            :default-value="field.default"
+            v-model:checked="formData[field.key]"
             :checked-value="field.checkedValue || 1"
-            :unchecked-value="field.uncheckedValue || 0"
+            :un-checked-value="field.uncheckedValue || 0"
             :disabled="disabled"
             @change="handleFieldUpdate"
         />
 
         <!-- 日期选择 -->
-        <a-date-picker
+        <DatePicker
             v-else-if="field.type === 'date'"
-            v-model="formData[field.key]"
+            v-model:value="formData[field.key]"
             :placeholder="field.placeholder"
             :show-time="field.showTime"
             :disabled="disabled"
+            style="width: 100%"
             @change="handleFieldUpdate"
         />
 
         <!-- 标签输入（字符串数组，如 CSS 类名列表） -->
-        <a-input-tag
+        <Select
             v-else-if="field.type === 'inputTag'"
-            v-model="formData[field.key]"
+            v-model:value="formData[field.key]"
+            mode="tags"
             :placeholder="field.placeholder"
             :disabled="disabled"
             allow-clear
+            style="width: 100%"
             @change="handleFieldUpdate"
         />
 
@@ -134,13 +132,13 @@
 
         <!--        文件上传组件-->
         <div v-else-if="field.type === 'uploadFile'" class="upload-file-field">
-          <a-upload
+          <Upload
               v-model:file-list="fileListMap[field.key]"
               :multiple="true"
               :disabled="disabled"
               draggable
               :custom-request="(option) => handleUpload(option, field)"
-              @change="(files) => handleUploadChange(files, field)"
+              @change="(info) => handleUploadChange(info.fileList, field)"
           />
           <div class="upload-size-hint">单个文件最大 10MB</div>
         </div>
@@ -167,9 +165,9 @@
             @change="handleFieldUpdate"
         />
 
-      </a-form-item>
+      </FormItem>
     </template>
-  </a-form>
+  </Form>
 </template>
 
 <script setup>
@@ -179,8 +177,9 @@ import InlineElementSelect from "@/views/scene/component/InlineElementSelect.vue
 import AssertList from "@/views/scene/component/AssertList.vue";
 import ExprSuggestInput from "@/views/apiManager/component/ExprSuggestInput.vue";
 import {uploadFile} from "@/api/MyApi/fileUpload";
-import {Message} from "@arco-design/web-vue";
+import {App, CheckboxGroup, DatePicker, Form, FormItem, Input, InputNumber, RadioGroup, Select, Switch, Upload} from 'antdv-next';
 
+const { message } = App.useApp();
 const formRef = ref(null);
 
 // 断言列表引用
@@ -424,31 +423,32 @@ const MAX_UPLOAD_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 // 上传文件
 const handleUpload = async (option, field) => {
+  const file = option.file;
   try {
     // 前端文件大小校验
-    if (option.fileItem.file.size > MAX_UPLOAD_FILE_SIZE) {
-      Message.error('文件大小不能超过 10MB');
-      option.onError(new Error('文件大小不能超过 10MB'));
+    if (file.size > MAX_UPLOAD_FILE_SIZE) {
+      message.error('文件大小不能超过 10MB');
+      option.onError?.(new Error('文件大小不能超过 10MB'));
       return;
     }
-    const res = await uploadFile(option.fileItem.file);
+    const res = await uploadFile(file);
     const fileId = res.data.fileId;
     // 直接给 fileListMap 中对应的 fileItem 写入 fileId，因为 onSuccess 不会自动合并自定义字段
     const list = fileListMap.value[field.key] || [];
-    const target = list.find(item => item.uid === option.fileItem.uid);
+    const target = list.find(item => item.uid === file.uid);
     if (target) {
       target.fileId = fileId;
-      target.name = res.data.fileName || option.fileItem.name;
+      target.name = res.data.fileName || file.name;
       target.status = 'done';
     }
-    option.onSuccess();
+    option.onSuccess?.();
     // 主动同步 fileIds
     handleUploadChange(list, field);
-    Message.success('上传成功');
+    message.success('上传成功');
   } catch (error) {
     console.error('上传失败:', error);
-    option.onError(error);
-    Message.error('上传失败');
+    option.onError?.(error);
+    message.error('上传失败');
   }
 };
 
@@ -473,13 +473,12 @@ const validate = async () => {
       }
     }
 
-    const errors = await formRef.value?.validate();
-    if (errors) return {valid: false, errors};
+    await formRef.value?.validate();
 
     return {valid: true, data: toRaw(formData.value)};
   } catch (error) {
     console.error('验证出错:', error);
-    return {valid: false, errors: {_: ['验证过程中发生错误']}};
+    return {valid: false, errors: error};
   }
 };
 // 表单校验方法
@@ -564,9 +563,9 @@ watch(() => props.modelValue, (newValue, oldValue) => {
 
 // 对元素选择器单独的校验规则
 const elementSelectRules = [{
-  validator: (value, cb) => {
+  validator: (_rule, value) => {
     if (!value) {
-      return cb('元素属性不能为空');
+      return Promise.reject(new Error('元素属性不能为空'));
     }
     const isCustomValid =
         value.customLocator &&
@@ -581,26 +580,26 @@ const elementSelectRules = [{
 
     // 按定位来源标记校验：来源指向的一侧必须有值
     if (value.locatorSource === 'CUSTOM') {
-      return isCustomValid ? cb() : cb('当前选择自定义元素，请填写定位方式和定位值');
+      return isCustomValid ? Promise.resolve() : Promise.reject(new Error('当前选择自定义元素，请填写定位方式和定位值'));
     }
     if (value.locatorSource === 'LIBRARY') {
-      return isRegularValid ? cb() : cb('当前选择库选元素，请选择元素');
+      return isRegularValid ? Promise.resolve() : Promise.reject(new Error('当前选择库选元素，请选择元素'));
     }
     // 历史数据无来源标记：任一侧有值即可
     if (isRegularValid || isCustomValid) {
-      return cb();
+      return Promise.resolve();
     }
-    return cb('必须提供有效的元素定位值或自定义元素定位值');
+    return Promise.reject(new Error('必须提供有效的元素定位值或自定义元素定位值'));
   }
 }];
 
 // 对上传文件字段的校验规则
 const uploadFileRules = [{
-  validator: (value, cb) => {
+  validator: (_rule, value) => {
     if (!value || !Array.isArray(value) || value.length === 0) {
-      return cb('请至少上传一个文件');
+      return Promise.reject(new Error('请至少上传一个文件'));
     }
-    return cb();
+    return Promise.resolve();
   }
 }];
 </script>
@@ -610,12 +609,12 @@ const uploadFileRules = [{
   display: block;
 }
 
-.upload-file-field :deep(.arco-upload-drag) {
+.upload-file-field :deep(.ant-upload-drag) {
   width: 360px;
   margin: 0 auto;
 }
 
-.upload-file-field :deep(.arco-upload-list) {
+.upload-file-field :deep(.ant-upload-list) {
   width: 90%;
   margin: 0 auto;
 }
@@ -623,7 +622,7 @@ const uploadFileRules = [{
 .upload-size-hint {
   text-align: center;
   font-size: 12px;
-  color: rgb(var(--gray-6));
+  color: #86909c;
   margin-top: 4px;
 }
 </style>

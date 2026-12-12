@@ -1,51 +1,56 @@
 <template>
-  <a-modal width="900px" v-model:visible="visible" :hide-cancel="true" :hide-title="true" :footer="false" @cancel="emit('closeDialog')">
-    <a-tabs position="left" :default-active-key="1">
-      <a-tab-pane :key="1" :title="$t('scene.func.tabCommon')">
-        <a-alert style="margin-bottom: 5px">{{ $t('scene.func.copyTip') }}</a-alert>
-        <a-table :columns="columns" :scroll="{x:0,y:800}" :data="data" :pagination="false">
-          <template #mark="{record}">
+  <Modal width="900px" v-model:open="visible" :footer="null" @cancel="emit('closeDialog')">
+    <Tabs tab-position="left" :default-active-key="1">
+      <TabPane :key="1" :tab="$t('scene.func.tabCommon')">
+        <Alert style="margin-bottom: 5px">{{ $t('scene.func.copyTip') }}</Alert>
+        <Table :columns="columns" :scroll="{x:0,y:800}" :data-source="data" :pagination="false">
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'mark'">
               <span style="color: #165dff; padding:2px 6px; border-radius:4px; cursor:pointer;"
                     @click="copyToClipboard(extractTemplateFunction(record.mark).function)"
               >
               {{ extractTemplateFunction(record.mark).function }}
               </span>
             {{ extractTemplateFunction(record.mark).content }}
+            </template>
           </template>
-        </a-table>
-      </a-tab-pane>
-      <a-tab-pane :key="2" :title="$t('scene.func.tabCustom')">
-        <a-alert style="margin-bottom: 5px">{{ $t('scene.func.customTip') }}</a-alert>
-        <a-table :columns="customColumns" :scroll="{x:0,y:800}" :data="customFunctionList" :pagination="false" :loading="customLoading">
-          <template #call="{record}">
-            <span style="color: #d46b08; background: #fff7e6; border: 1px solid #ffd591; padding:2px 6px; border-radius:4px; cursor:pointer; font-family: monospace;"
-                  @click="copyToClipboard(buildCustomDisplay(record))"
-            >
-              {{ buildCustomDisplay(record) }}
-            </span>
+        </Table>
+      </TabPane>
+      <TabPane :key="2" :tab="$t('scene.func.tabCustom')">
+        <Alert style="margin-bottom: 5px">{{ $t('scene.func.customTip') }}</Alert>
+        <Table :columns="customColumns" :scroll="{x:0,y:800}" :data-source="customFunctionList" :pagination="false" :loading="customLoading">
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'call'">
+              <span style="color: #d46b08; background: #fff7e6; border: 1px solid #ffd591; padding:2px 6px; border-radius:4px; cursor:pointer; font-family: monospace;"
+                    @click="copyToClipboard(buildCustomDisplay(record))"
+              >
+                {{ buildCustomDisplay(record) }}
+              </span>
+            </template>
           </template>
-          <template #empty>
-            <a-empty :description="$t('scene.func.customEmpty')"/>
+          <template #emptyText>
+            <Empty :description="$t('scene.func.customEmpty')"/>
           </template>
-        </a-table>
-      </a-tab-pane>
-      <a-tab-pane :key="3" :title="$t('scene.func.tabOther')" :disabled="true">
-      </a-tab-pane>
-    </a-tabs>
-  </a-modal>
+        </Table>
+      </TabPane>
+      <TabPane :key="3" :tab="$t('scene.func.tabOther')" :disabled="true">
+      </TabPane>
+    </Tabs>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 
 import {computed, ref, watch} from "vue";
 import {useI18n} from 'vue-i18n';
-import {Message} from "@arco-design/web-vue";
+import {Alert, App, Empty, Modal, TabPane, Table, Tabs} from 'antdv-next';
 import {getCustomFunctionList} from "@/api/MyApi/customFunction";
 import {CustomFunction} from "@/types/domain/api/CustomFunction";
 import useProjectStore from "@/store/modules/project";
 
 const projectStore = useProjectStore();
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = defineProps({
   visible: {
@@ -61,7 +66,7 @@ const visible = ref<Boolean>(<Boolean>props.visible);
 const customColumns = computed(() => [
   {
     title: t('scene.func.colCall'),
-    slotName: 'call',
+    key: 'call',
     width: 260
   },
   {
@@ -73,7 +78,6 @@ const customColumns = computed(() => [
     title: t('scene.func.colDesc'),
     dataIndex: 'description',
     ellipsis: true,
-    tooltip: {position: 'right'},
   },
 ]);
 
@@ -116,8 +120,7 @@ const columns = computed(() => [
     title: t('scene.func.colMark'),
     dataIndex: 'mark',
     ellipsis: true,
-    tooltip: {position: 'right'},
-    slotName: 'mark'
+    key: 'mark'
   },
 ]);
 
@@ -228,9 +231,9 @@ const copyToClipboard = (fun: string) => {
   document.body.removeChild(input);
 
   // 简单提示
-  Message.success({
+  message.success({
     content: t('scene.common.copySuccess'),
-    duration: 1000
+    duration: 1
   })
 
 }
