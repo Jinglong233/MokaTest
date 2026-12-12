@@ -6,98 +6,88 @@
           <div>
             <div class="page-title">项目配置</div>
             <div class="page-subtitle">
-              当前项目：<a-tag color="arcoblue">{{ projectStore.getProjectName || '未选择项目' }}</a-tag>
+              当前项目：<Tag color="blue">{{ projectStore.getProjectName || '未选择项目' }}</Tag>
               配置仅作用于本项目，新项目默认继承平台默认行为
             </div>
           </div>
-          <a-space>
-            <a-button v-permission="'project:config:update'" @click="resetAll">恢复默认</a-button>
-            <a-badge :dot="dirty">
-              <a-button v-permission="'project:config:update'" type="primary" :loading="saving" @click="saveConfig">保存配置</a-button>
-            </a-badge>
-          </a-space>
+          <Space>
+            <Button @click="resetAll">恢复默认</Button>
+            <Badge :dot="dirty">
+              <Button type="primary" :loading="saving" @click="saveConfig">保存配置</Button>
+            </Badge>
+          </Space>
         </div>
 
-        <a-alert v-if="dirty" type="warning" class="demo-alert" closable>
+        <Alert v-if="dirty" type="warning" class="demo-alert" closable>
           有未保存的修改，离开或切换项目后将丢失，请及时保存。
-        </a-alert>
+        </Alert>
 
-        <a-tabs v-model:active-key="activeTab" class="config-tabs">
+        <Tabs v-model:active-key="activeTab" class="config-tabs">
           <!-- ============ 通知配置 ============ -->
-          <a-tab-pane key="notify" title="通知配置">
+          <TabPane key="notify" tab="通知配置">
             <div class="tab-desc">
               通知场景由平台预定义，项目可控制：是否启用、通知哪些角色、自定义通知文案模板（支持变量占位）。
               未修改的场景保持平台默认。
             </div>
-            <a-tabs v-model:active-key="activeNotifyBiz" type="card-gutter" class="biz-tabs">
-              <a-tab-pane v-for="biz in bizList" :key="biz.key" :title="biz.label">
-                <a-table
-                  :data="rulesOf(biz.key)"
+            <Tabs v-model:active-key="activeNotifyBiz" type="card" class="biz-tabs">
+              <TabPane v-for="biz in bizList" :key="biz.key" :tab="biz.label">
+                <Table
+                  :data-source="rulesOf(biz.key)"
                   :pagination="false"
-                  :bordered="{ cell: true }"
+                  :bordered="true"
                   row-key="eventType"
+                  :columns="notifyColumns"
                 >
-                  <template #columns>
-                    <a-table-column title="场景" :width="140">
-                      <template #cell="{ record }">
-                        <div class="scene-name">{{ record.eventName }}</div>
-                      </template>
-                    </a-table-column>
-                    <a-table-column title="说明" data-index="description" />
-                    <a-table-column title="启用" :width="80" align="center">
-                      <template #cell="{ record }">
-                        <a-switch v-model="record.enabled" />
-                      </template>
-                    </a-table-column>
-                    <a-table-column title="通知角色" :width="260">
-                      <template #cell="{ record }">
-                        <a-checkbox-group v-model="record.receivers" :disabled="!record.enabled">
-                          <a-checkbox v-for="r in record.availableRoles" :key="r.value" :value="r.value">
-                            {{ r.label }}
-                          </a-checkbox>
-                        </a-checkbox-group>
-                        <div v-if="record.enabled && record.receivers.length === 0" class="receiver-warning">
-                          未选择通知角色，该场景不会产生通知
-                        </div>
-                      </template>
-                    </a-table-column>
-                    <a-table-column title="指定人员" :width="220">
-                      <template #cell="{ record }">
-                        <a-select v-model="record.specificUserIds" :options="memberOptions" :field-names="{ value: 'userId', label: 'nickname' }" multiple allow-clear placeholder="可选" :max-tag-count="2" :disabled="!record.enabled" />
-                      </template>
-                    </a-table-column>
-                    <a-table-column title="通知模板" :width="130" align="center">
-                      <template #cell="{ record }">
-                        <a-space :size="4">
-                          <a-button size="mini" :disabled="!record.enabled" @click="openTemplateEditor(record)">
-                            {{ record.customized ? '已自定义' : '默认模板' }}
-                          </a-button>
-                          <a-tooltip v-if="record.customized" content="恢复平台默认模板">
-                            <a-button size="mini" status="warning" @click="revertTemplate(record)">
-                              <template #icon><IconUndo /></template>
-                            </a-button>
-                          </a-tooltip>
-                        </a-space>
-                      </template>
-                    </a-table-column>
+                  <template #bodyCell="{ column, record }">
+                    <template v-if="column.key === 'scene'">
+                      <div class="scene-name">{{ record.eventName }}</div>
+                    </template>
+                    <template v-else-if="column.key === 'enabled'">
+                      <Switch v-model:checked="record.enabled" />
+                    </template>
+                    <template v-else-if="column.key === 'receivers'">
+                      <CheckboxGroup v-model:value="record.receivers" :disabled="!record.enabled">
+                        <Checkbox v-for="r in record.availableRoles" :key="r.value" :value="r.value">
+                          {{ r.label }}
+                        </Checkbox>
+                      </CheckboxGroup>
+                      <div v-if="record.enabled && record.receivers.length === 0" class="receiver-warning">
+                        未选择通知角色，该场景不会产生通知
+                      </div>
+                    </template>
+                    <template v-else-if="column.key === 'specificUsers'">
+                      <Select v-model:value="record.specificUserIds" :options="memberSelectOptions" mode="multiple" allow-clear placeholder="可选" :max-tag-count="2" :disabled="!record.enabled" />
+                    </template>
+                    <template v-else-if="column.key === 'template'">
+                      <Space :size="4">
+                        <Button size="small" :disabled="!record.enabled" @click="openTemplateEditor(record)">
+                          {{ record.customized ? '已自定义' : '默认模板' }}
+                        </Button>
+                        <Tooltip v-if="record.customized" title="恢复平台默认模板">
+                          <Button size="small" style="color: #ff7d00; border-color: #ff7d00" @click="revertTemplate(record)">
+                            <template #icon><IconUndo /></template>
+                          </Button>
+                        </Tooltip>
+                      </Space>
+                    </template>
                   </template>
-                </a-table>
+                </Table>
                 <div class="summary">
                   {{ biz.label }}：已启用 {{ rulesOf(biz.key).filter((r) => r.enabled).length }} /
                   {{ rulesOf(biz.key).length }} 个场景，
                   自定义模板 {{ rulesOf(biz.key).filter((r) => r.customized).length }} 个
                 </div>
-              </a-tab-pane>
-            </a-tabs>
-          </a-tab-pane>
-        </a-tabs>
+              </TabPane>
+            </Tabs>
+          </TabPane>
+        </Tabs>
 
         <!-- ============ 模板编辑弹窗 ============ -->
-        <a-modal
-          :visible="templateEditorVisible"
+        <Modal
+          :open="templateEditorVisible"
           :title="`自定义通知模板 — ${editingRule?.eventName || ''}`"
           :width="1080"
-          :body-style="{ height: '440px', overflow: 'hidden' }"
+          :styles="{ body: { height: '440px', overflow: 'hidden' } }"
           ok-text="应用"
           @ok="handleEditorOk"
           @cancel="handleEditorCancel"
@@ -109,29 +99,29 @@
                 <div class="var-pane-title">消息脚本</div>
                 <div class="var-pane-tip">点击插入到内容模板</div>
                 <div class="var-list">
-                  <a-tooltip
+                  <Tooltip
                     v-for="v in visibleVariables"
                     :key="v.key"
-                    :content="varTooltip(v)"
-                    position="right"
+                    :title="varTooltip(v)"
+                    placement="right"
                   >
                     <div class="var-item" role="button" tabindex="0" @click="insertVariable(v.key)" @keydown.enter="insertVariable(v.key)">
                       {{ v.label }}
                     </div>
-                  </a-tooltip>
+                  </Tooltip>
                 </div>
               </div>
 
               <!-- 中：编辑区 -->
               <div class="editor-pane">
-                <a-form layout="vertical" :model="{}">
-                  <a-form-item label="标题模板">
-                    <a-input v-model="editTitle" placeholder="通知标题" />
-                  </a-form-item>
-                  <a-form-item label="内容模板">
-                    <a-textarea v-model="editContent" :auto-size="{ minRows: 8, maxRows: 12 }" placeholder="通知内容" />
-                  </a-form-item>
-                </a-form>
+                <Form layout="vertical" :model="{}">
+                  <FormItem label="标题模板">
+                    <Input v-model:value="editTitle" placeholder="通知标题" />
+                  </FormItem>
+                  <FormItem label="内容模板">
+                    <TextArea v-model:value="editContent" :auto-size="{ minRows: 8, maxRows: 12 }" placeholder="通知内容" />
+                  </FormItem>
+                </Form>
               </div>
 
               <!-- 右：消息预览（模拟站内信真实呈现） -->
@@ -150,7 +140,7 @@
                     <div class="msg-card-heading">
                       <div class="msg-card-title">{{ renderPreview(editTitle, editingRule) || '（标题为空）' }}</div>
                       <div class="msg-card-meta">
-                        <a-tag size="small" :color="bizColor(editingRule.bizType)">{{ bizLabel(editingRule.bizType) }}</a-tag>
+                        <Tag :color="bizColor(editingRule.bizType)">{{ bizLabel(editingRule.bizType) }}</Tag>
                         <span class="msg-card-time">{{ previewTime }}</span>
                       </div>
                     </div>
@@ -158,14 +148,14 @@
                   </div>
                   <div class="msg-card-body">{{ renderPreview(editContent, editingRule) || '（内容为空）' }}</div>
                 </div>
-                <a-alert v-if="unknownVars.length" type="warning" class="unknown-var-alert">
+                <Alert v-if="unknownVars.length" type="warning" class="unknown-var-alert">
                   存在未识别变量：{{ unknownVarsText }}。
                   仅支持上方列出的变量，未识别变量发送时将替换为空。
-                </a-alert>
+                </Alert>
               </div>
             </div>
           </template>
-        </a-modal>
+        </Modal>
     </div>
   </div>
 </template>
@@ -177,12 +167,14 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { Message, Modal } from '@arco-design/web-vue';
+import { Alert, App, Badge, Button, Checkbox, CheckboxGroup, Form, FormItem, Input, Modal, Select, Space, Switch, Table, TabPane, Tabs, Tag, TextArea, Tooltip } from 'antdv-next';
 import { IconBookmark, IconBug, IconFile, IconUndo } from '@arco-design/web-vue/es/icon';
 import { useProjectStore } from '@/store';
 import useProjectConfigStore from '@/store/modules/projectConfig';
 import { getProjectConfigList, resetProjectConfig, saveProjectConfigAll } from '@/api/MyApi/projectConfig';
 import { getProjectMembers } from '@/api/MyApi/project';
+
+const { message, modal } = App.useApp();
 
 const projectStore = useProjectStore();
 const projectConfigStore = useProjectConfigStore();
@@ -422,6 +414,15 @@ const bizList = [
 const notifyRules = reactive<NotifyRule[]>(buildDefaultRules());
 
 const memberOptions = ref<{ userId: number; nickname: string }[]>([]);
+const memberSelectOptions = computed(() => memberOptions.value.map((m) => ({ label: m.nickname, value: m.userId })));
+const notifyColumns = [
+  { title: '场景', dataIndex: 'eventName', key: 'scene', width: 140 },
+  { title: '说明', dataIndex: 'description', key: 'description' },
+  { title: '启用', key: 'enabled', width: 80, align: 'center' as const },
+  { title: '通知角色', key: 'receivers', width: 260 },
+  { title: '指定人员', key: 'specificUsers', width: 220 },
+  { title: '通知模板', key: 'template', width: 130, align: 'center' as const },
+];
 async function loadMembers() {
   const projectId = projectStore.getProjectId;
   if (!projectId) return;
@@ -485,7 +486,7 @@ async function loadConfig() {
     }
   } catch {
     // 拉取失败按默认行为展示，但明确提示用户：此时保存会覆盖线上配置
-    Message.warning('项目配置加载失败，当前展示为平台默认值；为避免误覆盖，请刷新重试后再修改');
+    message.warning('项目配置加载失败，当前展示为平台默认值；为避免误覆盖，请刷新重试后再修改');
   } finally {
     nextTick(() => {
       configLoading = false;
@@ -537,14 +538,14 @@ async function persistTo(projectId: number | null) {
 
 async function saveConfig() {
   if (!projectStore.getProjectId) {
-    Message.warning('请先选择项目');
+    message.warning('请先选择项目');
     return;
   }
   saving.value = true;
   try {
     await persistTo(projectStore.getProjectId);
     dirty.value = false;
-    Message.success('配置已保存');
+    message.success('配置已保存');
   } catch {
     // 拦截器已提示
   } finally {
@@ -553,7 +554,7 @@ async function saveConfig() {
 }
 
 function resetAll() {
-  Modal.confirm({
+  modal.confirm({
     title: '恢复默认配置',
     content: '将清空本项目的全部自定义通知规则，恢复为平台默认行为。确定继续吗？',
     okButtonProps: { status: 'warning' },
@@ -563,7 +564,7 @@ function resetAll() {
         await resetProjectConfig(projectStore.getProjectId);
         await projectConfigStore.load(projectStore.getProjectId, true);
         await loadConfig();
-        Message.success('已恢复平台默认配置');
+        message.success('已恢复平台默认配置');
       } catch {
         // 拦截器已提示
       }
@@ -576,7 +577,7 @@ watch(
   (newId, oldId) => {
     // 有未保存修改时切换项目：提示保存到原项目或丢弃
     if (dirty.value && oldId && newId !== oldId) {
-      Modal.confirm({
+      modal.confirm({
         title: '未保存的修改',
         content: '当前项目的配置有未保存的修改，切换项目后将丢失。是否保存到原项目后再切换？',
         okText: '保存并切换',
@@ -676,7 +677,7 @@ function applyTemplate() {
   editingRule.value.customized =
     editTitle.value !== editingRule.value.defaultTitle ||
     editContent.value !== editingRule.value.defaultContent;
-  Message.success(editingRule.value.customized ? '已应用自定义模板（保存后生效）' : '与默认模板一致，按默认处理');
+  message.success(editingRule.value.customized ? '已应用自定义模板（保存后生效）' : '与默认模板一致，按默认处理');
 }
 
 function handleEditorOk() {
@@ -696,7 +697,7 @@ function handleEditorCancel() {
     templateEditorVisible.value = false;
     return;
   }
-  Modal.confirm({
+  modal.confirm({
     title: '关闭模板编辑',
     content: '模板内容已修改但尚未应用，关闭后将丢失本次修改。确定关闭吗？',
     okText: '丢弃并关闭',
@@ -711,7 +712,7 @@ function revertTemplate(r: NotifyRule) {
   r.title = r.defaultTitle;
   r.content = r.defaultContent;
   r.customized = false;
-  Message.info(`「${r.eventName}」已恢复默认模板`);
+  message.info(`「${r.eventName}」已恢复默认模板`);
 }
 
 </script>
