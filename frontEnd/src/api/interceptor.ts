@@ -1,6 +1,6 @@
 import axios from 'axios';
 import type {AxiosRequestConfig, AxiosResponse} from 'axios';
-import {Message} from '@arco-design/web-vue';
+import {message} from 'antdv-next';
 import {useUserStore, useTeamStore, useProjectStore} from '@/store';
 import {getToken} from '@/utils/auth';
 import router from "@/router";
@@ -33,9 +33,9 @@ function handleLogout(responseMsg?: string) {
     // 已在登录页时，不弹"登录状态失效"提示（例如刷新登录页时 token 过期）
     // router.currentRoute 在非组件作用域也能读取
     if (router.currentRoute.value.name !== 'login') {
-        Message.warning({
+        message.warning({
             content: responseMsg || '登录状态失效，请重新登录',
-            duration: 5 * 1000,
+            duration: 5,
         });
     }
 
@@ -113,17 +113,17 @@ axios.interceptors.response.use(
 
         // 403 无权操作：统一提示，不跳转登录页
         if (res.code === 403) {
-            Message.warning({
+            message.warning({
                 content: res.msg || '无权执行该操作',
-                duration: 5 * 1000,
+                duration: 5,
             });
             return Promise.reject(res);
         }
 
         if (res.code !== 200) {
-            Message.error({
+            message.error({
                 content: res.msg || 'Error',
-                duration: 5 * 1000,
+                duration: 5,
             });
             return Promise.reject(res);
         }
@@ -142,15 +142,15 @@ axios.interceptors.response.use(
         }
         // HTTP 403 无权限
         if (error.response && error.response.status === 403) {
-            Message.warning({
+            message.warning({
                 content: error.response.data?.msg || '无权执行该操作',
-                duration: 5 * 1000,
+                duration: 5,
             });
             return Promise.reject(error);
         }
-        Message.error({
+        message.error({
             content: error.msg || 'Request Error',
-            duration: 5 * 1000,
+            duration: 5,
         });
         return Promise.reject(error);
     }

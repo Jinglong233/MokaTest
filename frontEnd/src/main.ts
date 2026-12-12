@@ -1,7 +1,5 @@
 import {createApp} from 'vue';
-import ArcoVue from '@arco-design/web-vue';
 import ArcoVueIcon from '@arco-design/web-vue/es/icon';
-import naive from 'naive-ui';
 import globalComponents from '@/components';
 import router from './router';
 import store from './store';
@@ -18,9 +16,7 @@ setupMock();
 
 const app = createApp(App);
 
-app.use(ArcoVue);
 app.use(ArcoVueIcon);
-app.use(naive);
 
 app.use(router);
 app.use(store);

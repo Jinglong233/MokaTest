@@ -1,12 +1,12 @@
 import type { Router } from 'vue-router';
-import { Message } from '@arco-design/web-vue';
+import { message } from 'antdv-next';
 import { useProjectStore } from '@/store';
 
 export default function setupProjectGuard(router: Router) {
   router.beforeEach((to, from, next) => {
     const projectStore = useProjectStore();
     if (to.meta?.requiresProject && !projectStore.hasProjectSelected) {
-      Message.warning({
+      message.warning({
         content: '请先创建或选择一个项目',
         duration: 1500,
       });

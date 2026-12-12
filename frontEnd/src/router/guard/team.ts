@@ -1,5 +1,5 @@
 import type {Router} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
+import {message} from 'antdv-next';
 import {useTeamStore} from '@/store';
 import {getTeamList} from '@/api/MyApi/team';
 
@@ -42,7 +42,7 @@ export default function setupTeamGuard(router: Router) {
         }
 
         // 无团队可用，引导到团队工作台
-        Message.warning({
+        message.warning({
             content: '请先选择或创建一个团队',
             duration: 1500,
         });

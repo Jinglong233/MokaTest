@@ -1,5 +1,5 @@
 import {useRouter} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
+import {message as messageApi} from 'antdv-next';
 import {useWorkspaceStore, useProjectStore, useTeamStore} from '@/store';
 import usePermission from '@/hooks/permission';
 import useDataStore from '@/store/modules/nav';
@@ -77,21 +77,21 @@ export function useMessageNavigator() {
 
     // 1. 权限预检
     if (requiredPermission && !permission.hasPermission(requiredPermission)) {
-      Message.warning('您暂无权限查看该消息来源');
+      messageApi.warning('您暂无权限查看该消息来源');
       return;
     }
 
     // 2. 资源存在性校验（BUG/用例 + 评论）
     const validation = await validateSourceExists(message);
     if (!validation.valid) {
-      Message.warning(validation.reason || '该来源已被删除或不存在，仅展示消息快照');
+      messageApi.warning(validation.reason || '该来源已被删除或不存在，仅展示消息快照');
       return;
     }
 
     // 3. 构造目标路由
     const routeName = BIZ_ROUTE_MAP[bizType];
     if (!routeName) {
-      Message.warning('暂不支持该类型消息的跳转');
+      messageApi.warning('暂不支持该类型消息的跳转');
       return;
     }
     // 解析评论ID（后端在 extra_data JSON 中存 commentId）
@@ -115,7 +115,7 @@ export function useMessageNavigator() {
 
     // 4. 工作区上下文处理
     if (!teamId || !projectId) {
-      Message.warning('消息缺少团队或项目信息，无法跳转');
+      messageApi.warning('消息缺少团队或项目信息，无法跳转');
       return;
     }
 

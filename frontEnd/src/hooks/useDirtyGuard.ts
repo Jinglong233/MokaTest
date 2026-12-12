@@ -1,6 +1,6 @@
 import {onBeforeRouteLeave} from 'vue-router';
 import {onMounted, onUnmounted} from 'vue';
-import {Modal} from '@arco-design/web-vue';
+import {Modal} from 'antdv-next';
 
 /**
  * 未保存内容离开拦截

@@ -1,5 +1,5 @@
 import { useRouter } from 'vue-router';
-import { Message } from '@arco-design/web-vue';
+import { message } from 'antdv-next';
 
 import { useUserStore } from '@/store';
 
@@ -9,7 +9,7 @@ export default function useUser() {
   const logout = async (logoutTo?: string) => {
     await userStore.logout();
     const currentRoute = router.currentRoute.value;
-    Message.success('登出成功');
+    message.success('登出成功');
     router.push({
       name: logoutTo && typeof logoutTo === 'string' ? logoutTo : 'login',
       query: {
