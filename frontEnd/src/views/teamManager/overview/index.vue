@@ -7,36 +7,36 @@
         <p class="overview-subtitle">全平台运行状态与核心指标监控</p>
       </div>
       <div class="header-right">
-        <n-radio-group v-model:value="timeRange" size="small">
-          <n-radio-button :value="7">近 7 天</n-radio-button>
-          <n-radio-button :value="30">近 30 天</n-radio-button>
-          <n-radio-button :value="90">近 90 天</n-radio-button>
-        </n-radio-group>
-        <n-button size="small" @click="loadData">
+        <RadioGroup v-model:value="timeRange" size="small">
+          <RadioButton :value="7">近 7 天</RadioButton>
+          <RadioButton :value="30">近 30 天</RadioButton>
+          <RadioButton :value="90">近 90 天</RadioButton>
+        </RadioGroup>
+        <Button size="small" @click="loadData">
           <template #icon>
-            <n-icon :component="RefreshOutline" :class="{ 'spin-icon': loading }"/>
+            <RefreshOutline class="ov-icon" :class="{ 'spin-icon': loading }"/>
           </template>
           刷新
-        </n-button>
-        <n-button size="small" @click="handleExport">
+        </Button>
+        <Button size="small" @click="handleExport">
           <template #icon>
-            <n-icon :component="DownloadOutline"/>
+            <DownloadOutline class="ov-icon"/>
           </template>
           导出
-        </n-button>
+        </Button>
       </div>
     </div>
 
     <LoadError v-if="loadError" @retry="loadData"/>
 
     <!-- 核心指标区 -->
-    <n-grid v-show="!loadError" cols="2 m:4" responsive="screen" :x-gap="16" :y-gap="16" class="kpi-grid">
-      <n-grid-item v-for="item in kpiItems" :key="item.key">
-        <n-card class="kpi-card" :class="{ alert: item.key === 'disabled' && item.value > 0 }" :bordered="false">
+    <Row v-show="!loadError" :gutter="[16, 16]" class="kpi-grid">
+      <Col v-for="item in kpiItems" :key="item.key" :xs="12" :md="6">
+        <Card class="kpi-card" :class="{ alert: item.key === 'disabled' && item.value > 0 }">
           <div class="kpi-top">
             <span class="kpi-label">{{ item.label }}</span>
             <span class="kpi-icon" :style="{ background: item.iconBg, color: item.color }">
-              <n-icon :component="item.icon" :size="18"/>
+              <component :is="item.icon" class="ov-icon"/>
             </span>
           </div>
           <div class="kpi-bottom">
@@ -45,102 +45,102 @@
             </span>
             <!-- 禁用团队：风险哨兵 -->
             <span v-if="item.key === 'disabled'" class="kpi-badge" :class="item.value > 0 ? 'down' : 'up'">
-              <n-icon v-if="item.value > 0" :component="AlertCircleOutline" :size="12"/>
-              <n-icon v-else :component="CheckmarkCircleOutline" :size="12"/>
+              <AlertCircleOutline v-if="item.value > 0" class="ov-icon"/>
+              <CheckmarkCircleOutline v-else class="ov-icon"/>
               {{ item.value > 0 ? '需关注' : '无异常' }}
             </span>
             <!-- 环比徽标 -->
             <span v-else class="kpi-badge" :class="item.mom?.direction">
-              <n-icon v-if="item.mom?.direction === 'up'" :component="TrendingUpOutline" :size="12"/>
-              <n-icon v-else-if="item.mom?.direction === 'down'" :component="TrendingDownOutline" :size="12"/>
-              <n-icon v-else :component="RemoveOutline" :size="12"/>
+              <TrendingUpOutline v-if="item.mom?.direction === 'up'" class="ov-icon"/>
+              <TrendingDownOutline v-else-if="item.mom?.direction === 'down'" class="ov-icon"/>
+              <RemoveOutline v-else class="ov-icon"/>
               {{ item.mom?.direction === 'flat' ? '持平' : `${Math.abs(item.mom?.delta || 0)}` }}
             </span>
           </div>
-        </n-card>
-      </n-grid-item>
-    </n-grid>
+        </Card>
+      </Col>
+    </Row>
 
     <!-- 图文双栏 -->
-    <n-grid v-show="!loadError" cols="1 m:3" responsive="screen" :x-gap="16" :y-gap="16" class="trend-row">
-      <n-grid-item :span="2">
-        <n-card class="block-card" title="业务增长趋势（近 6 个月）">
-          <template #header-extra>
-            <n-radio-group v-model:value="trendMetric" size="tiny">
-              <n-radio-button value="project">项目</n-radio-button>
-              <n-radio-button value="user">用户</n-radio-button>
-              <n-radio-button value="team">团队</n-radio-button>
-            </n-radio-group>
+    <Row v-show="!loadError" :gutter="[16, 16]" class="trend-row">
+      <Col :xs="24" :md="16">
+        <Card class="block-card" title="业务增长趋势（近 6 个月）">
+          <template #extra>
+            <RadioGroup v-model:value="trendMetric" size="small">
+              <RadioButton value="project">项目</RadioButton>
+              <RadioButton value="user">用户</RadioButton>
+              <RadioButton value="team">团队</RadioButton>
+            </RadioGroup>
           </template>
           <Chart :options="trendOption" height="300px"/>
-        </n-card>
-      </n-grid-item>
-      <n-grid-item :span="1">
-        <n-card class="block-card activity-card" title="全平台最新动态">
-          <template #header-extra>
-            <n-button text type="primary" size="small" @click="goOperationLog">查看全部</n-button>
+        </Card>
+      </Col>
+      <Col :xs="24" :md="8">
+        <Card class="block-card activity-card" title="全平台最新动态">
+          <template #extra>
+            <Button type="link" size="small" @click="goOperationLog">查看全部</Button>
           </template>
-          <n-timeline v-if="activities.length > 0" class="activity-timeline">
-            <n-timeline-item v-for="(act, i) in activities" :key="i" :color="act.color">
+          <Timeline v-if="activities.length > 0" class="activity-timeline">
+            <TimelineItem v-for="(act, i) in activities" :key="i" :color="act.color">
               <div class="activity-item">
                 <span class="activity-icon" :style="{ background: act.iconBg, color: act.color }">
-                  <n-icon :component="act.icon" :size="14"/>
+                  <component :is="act.icon" class="ov-icon"/>
                 </span>
                 <div class="activity-content">
                   <div class="activity-text">
                     <strong>{{ act.subject }}</strong>
                     {{ act.action }}
                     <strong v-if="act.target">{{ act.target }}</strong>
-                    <n-tag v-if="act.isSuper" size="small" type="error">超管</n-tag>
+                    <Tag v-if="act.isSuper" color="error">超管</Tag>
                   </div>
                   <div class="activity-time">{{ formatDate(act.time) }}</div>
                 </div>
               </div>
-            </n-timeline-item>
-          </n-timeline>
-          <n-empty v-else description="所选时间范围内暂无动态"/>
-        </n-card>
-      </n-grid-item>
-    </n-grid>
+            </TimelineItem>
+          </Timeline>
+          <Empty v-else :image="Empty.PRESENTED_IMAGE_SIMPLE" description="所选时间范围内暂无动态"/>
+        </Card>
+      </Col>
+    </Row>
 
     <!-- 团队数据概览表 -->
-    <n-card v-show="!loadError" class="block-card">
+    <Card v-show="!loadError" class="block-card">
       <div class="table-toolbar">
         <div class="toolbar-left">
           <span class="table-title">团队数据概览</span>
-          <n-radio-group v-model:value="statusFilter" size="small">
-            <n-radio-button value="all">全部</n-radio-button>
-            <n-radio-button value="normal">正常</n-radio-button>
-            <n-radio-button value="disabled">已禁用</n-radio-button>
-          </n-radio-group>
+          <RadioGroup v-model:value="statusFilter" size="small">
+            <RadioButton value="all">全部</RadioButton>
+            <RadioButton value="normal">正常</RadioButton>
+            <RadioButton value="disabled">已禁用</RadioButton>
+          </RadioGroup>
         </div>
-        <n-space :size="8">
-          <n-input
+        <Space :size="8">
+          <Input
               v-model:value="teamKeyword"
               placeholder="搜索团队名称"
-              clearable
+              allow-clear
               style="width: 240px"
           />
-          <n-button v-if="isSuperAdmin" type="primary" size="small" @click="createTeamVisible = true">
+          <Button v-if="isSuperAdmin" type="primary" size="small" @click="createTeamVisible = true">
             <template #icon>
-              <n-icon :component="AddOutline"/>
+              <AddOutline class="ov-icon"/>
             </template>
             新建团队
-          </n-button>
-        </n-space>
+          </Button>
+        </Space>
       </div>
-      <n-data-table
+      <Table
         :columns="teamColumns"
-        :data="filteredTeams"
+        :data-source="filteredTeams"
         :loading="loading"
-        :pagination="{ pageSize: 8, prefix: ({ itemCount }: { itemCount: number }) => `共 ${itemCount} 条` }"
-        :row-key="(row: Team) => row.id"
+        :pagination="{ pageSize: 8, showTotal: (total: number) => `共 ${total} 条` }"
+        :row-key="(row: Team) => row.id ?? ''"
       >
-        <template #empty>
-          <n-empty description="没有匹配的团队数据"/>
+        <template #emptyText>
+          <Empty :image="Empty.PRESENTED_IMAGE_SIMPLE" description="没有匹配的团队数据"/>
         </template>
-      </n-data-table>
-    </n-card>
+      </Table>
+    </Card>
 
     <!-- 新建团队弹窗（仅超管入口可见） -->
     <CreateTeamModal v-model:visible="createTeamVisible" @success="loadData"/>
@@ -166,10 +166,25 @@ import {
   TrendingDownOutline,
   TrendingUpOutline,
 } from '@vicons/ionicons5';
-import { NButton, NIcon, NSpace, NTag } from 'naive-ui';
-import type { DataTableColumns } from 'naive-ui';
+import {
+  App,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Input,
+  RadioButton,
+  RadioGroup,
+  Row,
+  Space,
+  Table,
+  Tag,
+  Timeline,
+  TimelineItem,
+} from 'antdv-next';
+import type { TableColumnsType } from 'antdv-next';
 import * as echarts from 'echarts/core';
-import { Message } from '@/ui/compat/message';
 import Chart from '@/components/chart/index.vue';
 import { getTeamList } from '@/api/MyApi/team';
 import { getUserList, getUserInfo } from '@/api/MyApi/user';
@@ -183,6 +198,7 @@ import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
 import CreateTeamModal from '../components/CreateTeamModal.vue';
 
+const { message } = App.useApp();
 const router = useRouter();
 const teamStore = useTeamStore();
 const dataStore = useDataStore();
@@ -403,29 +419,29 @@ const filteredTeams = computed(() =>
   })
 );
 
-const teamColumns: DataTableColumns<Team> = [
+const teamColumns: TableColumnsType<Team> = [
   {
     title: '团队名称',
     key: 'teamName',
-    render(row) {
+    render(_value, row) {
       return h('div', { class: 'ov-team-cell' }, [
         h('span', { class: 'ov-team-avatar', style: { background: getTeamColor(row.teamName) } }, [
-          h(NIcon, { component: PeopleOutline }),
+          h(PeopleOutline, { class: 'ov-icon' }),
         ]),
         h('span', { class: 'ov-team-name-text', title: row.teamName }, row.teamName),
         row.isPersonal === 1
-          ? h(NTag, { size: 'small', type: 'default' }, { default: () => '个人' })
+          ? h(Tag, null, { default: () => '个人' })
           : null,
       ]);
     },
   },
-  { title: '成员数', key: 'teamNumber', width: 90, align: 'center' },
+  { title: '成员数', dataIndex: 'teamNumber', key: 'teamNumber', width: 90, align: 'center' },
   {
     title: '项目数',
     key: 'projectCount',
     width: 90,
     align: 'center',
-    render(row) {
+    render(_value, row) {
       return String(projectCountByTeam.value[String(row.id)] || 0);
     },
   },
@@ -434,25 +450,24 @@ const teamColumns: DataTableColumns<Team> = [
     key: 'status',
     width: 110,
     align: 'center',
-    render(row) {
-      return h(
-        NTag,
-        { dot: true, size: 'small', type: row.status === 1 ? 'success' : 'error' },
-        { default: () => (row.status === 1 ? '正常' : '已禁用') }
-      );
+    render(_value, row) {
+      return h(Badge, {
+        status: row.status === 1 ? 'success' : 'error',
+        text: row.status === 1 ? '正常' : '已禁用',
+      });
     },
   },
   {
     title: '创建人',
     key: 'createUser',
     width: 180,
-    render(row) {
-      const name = (row as any).createUserName || (row as any).createUserId || '-';
-      return h(NSpace, { size: 6, wrap: false }, {
+    render(_value, row) {
+      const name = row.createUserName || row.createUserId || '-';
+      return h(Space, { size: 6 }, {
         default: () => [
           h('span', null, String(name)),
-          superAdminIds.value.has(String((row as any).createUserId))
-            ? h(NTag, { size: 'small', type: 'error' }, { default: () => '超管' })
+          superAdminIds.value.has(String(row.createUserId))
+            ? h(Tag, { color: 'error' }, { default: () => '超管' })
             : null,
         ],
       });
@@ -462,7 +477,7 @@ const teamColumns: DataTableColumns<Team> = [
     title: '创建时间',
     key: 'createTime',
     width: 160,
-    render(row) {
+    render(_value, row) {
       return formatDate(row.createdAt);
     },
   },
@@ -471,11 +486,11 @@ const teamColumns: DataTableColumns<Team> = [
     key: 'operations',
     width: 100,
     align: 'center',
-    render(row) {
+    render(_value, row) {
       return h(
-        NButton,
-        { size: 'small', quaternary: true, disabled: row.status === 0, onClick: () => enterTeam(row) },
-        { icon: () => h(NIcon, { component: ChevronForwardOutline }), default: () => '进入' }
+        Button,
+        { size: 'small', type: 'link', disabled: row.status === 0, onClick: () => enterTeam(row) },
+        { icon: () => h(ChevronForwardOutline, { class: 'ov-icon' }), default: () => '进入' }
       );
     },
   },
@@ -510,7 +525,7 @@ const handleExport = () => {
   a.download = `团队数据概览_${dayjs().format('YYYYMMDD')}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  Message.success(`已导出 ${filteredTeams.value.length} 条团队数据`);
+  message.success(`已导出 ${filteredTeams.value.length} 条团队数据`);
 };
 
 // 进入团队 → 跳转全屏工作台（面包屑可返回总览，形成闭环）
@@ -542,6 +557,11 @@ onMounted(() => {
 
 <style lang="less">
 /* 表格单元格渲染函数元素不带 scoped 属性，样式挂全局（ov- 前缀防串页） */
+.ov-icon {
+  width: 1em;
+  height: 1em;
+}
+
 .ov-team-cell {
   display: flex;
   align-items: center;
@@ -633,7 +653,7 @@ onMounted(() => {
     background: linear-gradient(180deg, #fdf0f2 0%, #ffffff 60%);
   }
 
-  :deep(.n-card-content) {
+  :deep(.ant-card-body) {
     padding: 16px 20px;
   }
 }
@@ -691,6 +711,8 @@ onMounted(() => {
     background: #fce8ec;
   }
 
+  white-space: nowrap;
+
   &.flat {
     color: #86909c;
     background: #f2f3f5;
@@ -708,7 +730,7 @@ onMounted(() => {
 }
 
 .activity-card {
-  :deep(.n-card-content) {
+  :deep(.ant-card-body) {
     max-height: 344px;
     overflow-y: auto;
   }
@@ -751,7 +773,7 @@ onMounted(() => {
     font-weight: 600;
   }
 
-  .n-tag {
+  .ant-tag {
     margin-left: 4px;
   }
 }

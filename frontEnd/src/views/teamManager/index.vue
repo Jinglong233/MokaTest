@@ -1,219 +1,210 @@
 <template>
   <div class="navbar">
     <div class="left-side">
-      <a-space>
+      <Space align="center">
         <img
             alt="logo"
             src="@/assets/logo.png"
             :style="{ height: '32px' }"
         />
-        <a-typography-title
+        <TypographyTitle
+            :level="5"
             :style="{ margin: 0, fontSize: '18px' }"
-            :heading="5"
         >
           Moka Test
-        </a-typography-title>
-      </a-space>
+        </TypographyTitle>
+      </Space>
     </div>
     <ul class="right-side">
       <li>
-        <a-dropdown trigger="click" @select="changeLocale as any">
-          <a-tooltip content="语言">
-            <a-button
+        <Dropdown :trigger="['click']" :menu="localeMenu">
+          <Tooltip title="语言">
+            <Button
                 class="nav-btn"
-                type="outline"
-                :shape="'circle'"
+                shape="circle"
                 aria-label="切换语言"
             >
               <template #icon>
-                <icon-language/>
+                <LanguageOutline class="tm-icon"/>
               </template>
-            </a-button>
-          </a-tooltip>
-          <template #content>
-            <a-doption
-                v-for="item in locales"
-                :key="item.value"
-                :value="item.value"
-            >
-              <template #icon>
-                <icon-check v-show="item.value === currentLocale"/>
-              </template>
-              {{ item.label }}
-            </a-doption>
-          </template>
-        </a-dropdown>
+            </Button>
+          </Tooltip>
+        </Dropdown>
       </li>
       <li>
-        <a-tooltip
-            :content="
-            theme === 'light'
-              ? '点击切换为暗黑模式'
-              : '点击切换为亮色模式'
-          "
+        <Tooltip
+            :title="theme === 'light' ? '点击切换为暗黑模式' : '点击切换为亮色模式'"
         >
-          <a-button
+          <Button
               class="nav-btn"
-              type="outline"
-              :shape="'circle'"
+              shape="circle"
               @click="handleToggleTheme"
           >
             <template #icon>
-              <icon-moon-fill v-if="theme === 'dark'"/>
-              <icon-sun-fill v-else/>
+              <MoonOutline v-if="theme === 'dark'" class="tm-icon"/>
+              <SunnyOutline v-else class="tm-icon"/>
             </template>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </li>
       <li>
-        <a-tooltip
-            :content="
-            isFullscreen
-              ? '点击退出全屏模式'
-              : '点击切换全屏模式'
-          "
+        <Tooltip
+            :title="isFullscreen ? '点击退出全屏模式' : '点击切换全屏模式'"
         >
-          <a-button
+          <Button
               class="nav-btn"
-              type="outline"
-              :shape="'circle'"
+              shape="circle"
               @click="toggleFullScreen"
           >
             <template #icon>
-              <icon-fullscreen-exit v-if="isFullscreen"/>
-              <icon-fullscreen v-else/>
+              <ContractOutline v-if="isFullscreen" class="tm-icon"/>
+              <ExpandOutline v-else class="tm-icon"/>
             </template>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </li>
       <li>
-        <a-dropdown trigger="click">
+        <Dropdown :trigger="['click']" :menu="userMenu">
           <div class="user-trigger">
             <span class="user-name">{{ displayName }}</span>
-            <a-avatar
+            <Avatar
                 :size="32"
+                :src="avatar"
                 :style="{ cursor: 'pointer' }"
             >
-              <img alt="avatar" :src="avatar"/>
-            </a-avatar>
+              <template #icon>
+                <PersonOutline class="tm-icon"/>
+              </template>
+            </Avatar>
           </div>
-          <template #content>
-            <a-doption>
-              <a-space @click="$router.push('/team/userSetting')">
-                <icon-settings/>
-                <span>个人设置</span>
-              </a-space>
-            </a-doption>
-            <a-doption>
-              <a-space @click="handleLogout">
-                <icon-export/>
-                <span>退出登录</span>
-              </a-space>
-            </a-doption>
-          </template>
-        </a-dropdown>
+        </Dropdown>
       </li>
     </ul>
   </div>
-  <a-layout class="layout-demo">
-    <a-layout-sider
-        hide-trigger
-        collapsible
-    >
+  <Layout class="layout-demo">
+    <LayoutSider theme="light" :trigger="null" collapsible>
       <div class="logo"/>
-      <a-menu
-          :selected-keys="[selectedKey]"
-          :style="{ width: '100%' }"
-      >
-        <template v-if="isSuperAdmin"
-        >
-          <a-menu-item key="overview">
-            <router-link to="/team/overview">
-              <icon-dashboard/>
-              平台总览
-            </router-link>
-          </a-menu-item>
-          <a-menu-item key="userManager">
-            <router-link to="/team/userManager">
-              <icon-user/>
-              用户管理
-            </router-link>
-          </a-menu-item>
-          <a-menu-item key="roleManager">
-            <router-link to="/team/roleManager">
-              <icon-lock/>
-              权限模板
-            </router-link>
-          </a-menu-item>
-          <a-menu-item key="operationLog">
-            <router-link to="/team/operationLog">
-              <icon-history/>
-              操作日志
-            </router-link>
-          </a-menu-item>
-          <a-menu-item key="loginLog">
-            <router-link to="/team/loginLog">
-              <icon-safe/>
-              登录日志
-            </router-link>
-          </a-menu-item>
-          <a-menu-item key="divider" disabled aria-hidden="true" style="cursor: default; opacity: 0.3; font-size: 12px; padding: 0 24px; border-top: 1px solid var(--color-border-2); margin: 8px 0;" />
-          <a-sub-menu key="personal">
+      <Menu mode="inline" :selected-keys="[selectedKey]">
+        <template v-if="isSuperAdmin">
+          <MenuItem key="overview">
+            <template #icon>
+              <GridOutline class="tm-icon"/>
+            </template>
+            <router-link to="/team/overview">平台总览</router-link>
+          </MenuItem>
+          <MenuItem key="userManager">
+            <template #icon>
+              <PersonOutline class="tm-icon"/>
+            </template>
+            <router-link to="/team/userManager">用户管理</router-link>
+          </MenuItem>
+          <MenuItem key="roleManager">
+            <template #icon>
+              <LockClosedOutline class="tm-icon"/>
+            </template>
+            <router-link to="/team/roleManager">权限模板</router-link>
+          </MenuItem>
+          <MenuItem key="operationLog">
+            <template #icon>
+              <TimeOutline class="tm-icon"/>
+            </template>
+            <router-link to="/team/operationLog">操作日志</router-link>
+          </MenuItem>
+          <MenuItem key="loginLog">
+            <template #icon>
+              <ShieldCheckmarkOutline class="tm-icon"/>
+            </template>
+            <router-link to="/team/loginLog">登录日志</router-link>
+          </MenuItem>
+          <MenuDivider/>
+          <SubMenu key="personal">
+            <template #icon>
+              <PersonOutline class="tm-icon"/>
+            </template>
             <template #title>
-              <icon-user/>
               个人中心
             </template>
-            <a-menu-item key="userSetting">
+            <MenuItem key="userSetting">
               <router-link to="/team/userSetting">个人设置</router-link>
-            </a-menu-item>
-          </a-sub-menu>
+            </MenuItem>
+          </SubMenu>
         </template>
         <template v-else>
-          <a-menu-item key="workspace">
-            <router-link to="/team/workspace">
-              <IconApps/>
-              我的团队
-            </router-link>
-          </a-menu-item>
-          <a-menu-item key="divider" disabled aria-hidden="true" style="cursor: default; opacity: 0.3; font-size: 12px; padding: 0 24px; border-top: 1px solid var(--color-border-2); margin: 8px 0;" />
-          <a-sub-menu key="personal">
+          <MenuItem key="workspace">
+            <template #icon>
+              <AppsOutline class="tm-icon"/>
+            </template>
+            <router-link to="/team/workspace">我的团队</router-link>
+          </MenuItem>
+          <MenuDivider/>
+          <SubMenu key="personal">
+            <template #icon>
+              <PersonOutline class="tm-icon"/>
+            </template>
             <template #title>
-              <icon-user/>
               个人中心
             </template>
-            <a-menu-item key="userSetting">
+            <MenuItem key="userSetting">
               <router-link to="/team/userSetting">个人设置</router-link>
-            </a-menu-item>
-          </a-sub-menu>
+            </MenuItem>
+          </SubMenu>
         </template>
-      </a-menu>
-    </a-layout-sider>
-    <a-layout-content>
+      </Menu>
+    </LayoutSider>
+    <LayoutContent>
       <div style="padding-top: 20px">
         <router-view/>
       </div>
-    </a-layout-content>
-  </a-layout>
+    </LayoutContent>
+  </Layout>
 </template>
 
 <script setup lang="ts">
-
-import {computed, ref, watch} from 'vue';
-import {Message, Modal} from '@arco-design/web-vue';
-import {useDark, useFullscreen, useToggle} from '@vueuse/core';
-import {useAppStore, useUserStore} from '@/store';
-import {usePermissionStore} from '@/store/modules/permission';
-import {LOCALE_OPTIONS} from '@/locale';
+import { computed, h, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useDark, useFullscreen, useToggle } from '@vueuse/core';
+import {
+  App,
+  Avatar,
+  Button,
+  Dropdown,
+  Layout,
+  LayoutContent,
+  LayoutSider,
+  Menu,
+  MenuDivider,
+  MenuItem,
+  Space,
+  SubMenu,
+  Tooltip,
+  TypographyTitle,
+} from 'antdv-next';
+import {
+  AppsOutline,
+  CheckmarkOutline,
+  ContractOutline,
+  ExpandOutline,
+  GridOutline,
+  LanguageOutline,
+  LockClosedOutline,
+  LogOutOutline,
+  MoonOutline,
+  PersonOutline,
+  SettingsOutline,
+  ShieldCheckmarkOutline,
+  SunnyOutline,
+  TimeOutline,
+} from '@vicons/ionicons5';
+import { useAppStore, useUserStore } from '@/store';
+import { LOCALE_OPTIONS } from '@/locale';
 import useLocale from '@/hooks/locale';
 import useUser from '@/hooks/user';
-import {useRoute} from "vue-router";
 
 const appStore = useAppStore();
 const userStore = useUserStore();
-const permissionStore = usePermissionStore();
-const {logout} = useUser();
-const {changeLocale, currentLocale} = useLocale();
-const {isFullscreen, toggle: toggleFullScreen} = useFullscreen();
+const { logout } = useUser();
+const { changeLocale, currentLocale } = useLocale();
+const { isFullscreen, toggle: toggleFullScreen } = useFullscreen();
 const locales = [...LOCALE_OPTIONS];
 const avatar = computed(() => {
   return userStore.avatar;
@@ -239,8 +230,10 @@ const toggleTheme = useToggle(isDark);
 const handleToggleTheme = () => {
   toggleTheme();
 };
+
+const { modal } = App.useApp();
 const handleLogout = () => {
-  Modal.confirm({
+  modal.confirm({
     title: '退出登录',
     content: '确定要退出当前账号吗？',
     okText: '退出',
@@ -248,7 +241,50 @@ const handleLogout = () => {
     onOk: () => logout(),
   });
 };
-const selectedKey = ref('workspace')
+
+const router = useRouter();
+const handleUserMenuClick = ({ key }: { key: string | number }) => {
+  if (key === 'userSetting') {
+    router.push('/team/userSetting');
+  } else if (key === 'logout') {
+    handleLogout();
+  }
+};
+const handleLocaleClick = ({ key }: { key: string | number }) => {
+  changeLocale(String(key));
+};
+
+const localeMenu = computed(() => ({
+  selectedKeys: [currentLocale.value],
+  items: locales.map((item) => ({
+    key: item.value,
+    label: item.label,
+    icon:
+      item.value === currentLocale.value
+        ? h(CheckmarkOutline, { class: 'tm-icon', style: { width: '1em', height: '1em' } })
+        : undefined,
+  })),
+  onClick: handleLocaleClick,
+}));
+
+const userMenu = {
+  style: { minWidth: '150px' },
+  items: [
+    {
+      key: 'userSetting',
+      label: '个人设置',
+      icon: h(SettingsOutline, { class: 'tm-icon', style: { width: '1em', height: '1em' } }),
+    },
+    {
+      key: 'logout',
+      label: '退出登录',
+      icon: h(LogOutOutline, { class: 'tm-icon', style: { width: '1em', height: '1em' } }),
+    },
+  ],
+  onClick: handleUserMenuClick,
+};
+
+const selectedKey = ref('workspace');
 
 const route = useRoute();
 watch(() => route.path, (newPath) => {
@@ -260,12 +296,15 @@ watch(() => route.path, (newPath) => {
   else if (newPath.includes('operationLog')) selectedKey.value = 'operationLog'
   else if (newPath.includes('loginLog')) selectedKey.value = 'loginLog'
   else if (newPath.includes('/team/userSetting')) selectedKey.value = 'userSetting'
-}, {immediate: true})
-
-
+}, { immediate: true });
 </script>
 
 <style scoped lang="less">
+.tm-icon {
+  width: 1em;
+  height: 1em;
+}
+
 .navbar {
   display: flex;
   justify-content: space-between;
@@ -321,17 +360,14 @@ watch(() => route.path, (newPath) => {
   }
 
   .nav-btn {
-    border-color: rgb(var(--gray-2));
-    color: rgb(var(--gray-8));
     font-size: 16px;
   }
 }
-</style>
 
-<style lang="less">
-.message-popover {
-  .arco-popover-content {
-    margin-top: 0;
+.layout-demo {
+  :deep(.ant-menu-item a) {
+    color: inherit;
+    text-decoration: none;
   }
 }
 </style>
