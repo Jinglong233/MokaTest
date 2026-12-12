@@ -12,13 +12,13 @@
     <icon-edit v-if="!disabled" class="inline-element-edit"/>
   </div>
 
-  <a-modal
-      v-model:visible="visible"
+  <Modal
+      v-model:open="visible"
       :title="$t('scene.element.selectTitle')"
       :width="640"
       :mask-closable="true"
       :ok-text="$t('scene.element.done')"
-      hide-cancel
+      :cancel-button-props="{ style: { display: 'none' } }"
       @ok="visible = false"
   >
     <ElementSelect
@@ -27,13 +27,14 @@
         :disabled="disabled"
         @change="handleChange"
     />
-  </a-modal>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import {computed, ref} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {IconEdit} from '@arco-design/web-vue/es/icon';
+import {Modal} from 'antdv-next';
 import ElementSelect from './ElementSelect.vue';
 
 interface Props {

@@ -1,22 +1,22 @@
 <template>
   <div class="script-step-editor" :style="{ height: editorHeight }">
-    <a-form :model="localData" layout="vertical" auto-label-width>
-      <a-form-item
+    <Form :model="localData" layout="vertical">
+      <FormItem
           :label="$t('scene.script.stepName')"
-          field="stepName"
+          name="stepName"
           :rules="[{ required: true, message: $t('scene.script.stepNameRequired') }]"
           :validate-trigger="['change', 'input']"
       >
-        <a-input
-            v-model="localData.stepName"
+        <Input
+            v-model:value="localData.stepName"
             :placeholder="$t('scene.script.stepNamePlaceholder')"
             allow-clear
             :disabled="disabled"
-            @input="formDirty = true"
+            @change="formDirty = true"
         />
-      </a-form-item>
+      </FormItem>
 
-      <a-form-item :label="$t('scene.script.contentLabel')">
+      <FormItem :label="$t('scene.script.contentLabel')">
         <div class="script-editor-wrap">
           <div class="script-code-pane">
             <BodyCodeEditor
@@ -35,15 +35,15 @@
             </div>
           </div>
         </div>
-      </a-form-item>
-    </a-form>
+      </FormItem>
+    </Form>
   </div>
 </template>
 
 <script setup lang="ts">
 import {computed, reactive, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {App, Form, FormItem, Input} from 'antdv-next';
 import BodyCodeEditor from '@/views/apiManager/component/BodyCodeEditor.vue';
 
 interface ScriptStepData {
@@ -68,6 +68,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 // 本地数据
 const localData = reactive<ScriptStepData>({
@@ -111,7 +112,7 @@ const helpItems = computed(() => [
 const copyHelp = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text);
-    Message.success({content: t('scene.script.copied'), duration: 1000});
+    message.success({content: t('scene.script.copied'), duration: 1});
   } catch (e) {
     // 剪贴板不可用时静默
   }
@@ -151,13 +152,13 @@ defineExpose({
   overflow: hidden;
 }
 
-.script-step-editor :deep(.arco-form) {
+.script-step-editor :deep(.ant-form) {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.script-step-editor :deep(.arco-form-item:last-child) {
+.script-step-editor :deep(.ant-form-item:last-child) {
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -169,25 +170,24 @@ defineExpose({
    宽内容会撑破抽屉；钉 0 后由 Monaco 自身横向滚动接管。
    高度：wrapper-col 由 flex:1 提供确定高度后，逐级 100% 传下去，
    编辑器才能填满抽屉剩余空间 */
-.script-step-editor :deep(.arco-form-item:last-child .arco-form-item-wrapper-col) {
+.script-step-editor :deep(.ant-form-item:last-child .ant-form-item-control) {
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
 
-.script-step-editor :deep(.arco-form-item:last-child .arco-form-item-content-wrapper) {
+.script-step-editor :deep(.ant-form-item:last-child .ant-form-item-control-input) {
   height: 100%;
   min-width: 0;
 }
 
-.script-step-editor :deep(.arco-form-item:last-child .arco-form-item-content) {
+.script-step-editor :deep(.ant-form-item:last-child .ant-form-item-control-input-content) {
   height: 100%;
   min-width: 0;
 }
 
 .script-editor-wrap {
-  /* arco-form-item-content 默认带 content-flex（display:flex），
-     插槽内容是 flex 子项，不显式给宽度会按内容收缩 */
+  /* 表单项内容默认按内容收缩，显式撑满剩余空间 */
   width: 100%;
   height: 100%;
   min-height: 320px;

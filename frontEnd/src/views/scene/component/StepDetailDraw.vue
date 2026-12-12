@@ -1,20 +1,22 @@
 <template>
-  <a-drawer
+  <Drawer
       :width="drawerWidth"
-      :visible="visible"
-      @ok="handleOk"
-      @cancel="handleCancel"
-      :ok-text="okText || $t('scene.common.ok')"
-      :cancel-text="cancelText || $t('qa.common.cancel')"
+      :open="visible"
+      @close="handleCancel"
       :mask-closable="maskClosable"
-      :ok-button-props="{ disabled: submitDisabled }"
   >
     <template #title>
-      <a-badge v-if="formData.orderIndex" :count="formData.orderIndex"/>
+      <Badge v-if="formData.orderIndex" :count="formData.orderIndex"/>
       {{ title || $t('scene.drawer.defaultTitle') }}
     </template>
-    <a-space direction="vertical" fill>
-      <a-scrollbar :style="`height:${scrollHeight};overflow-y:auto;overflow-x:hidden`">
+    <template #footer>
+      <div style="display: flex; justify-content: flex-end; gap: 8px">
+        <Button @click="handleCancel">{{ cancelText || $t('qa.common.cancel') }}</Button>
+        <Button type="primary" :disabled="submitDisabled" @click="handleOk">{{ okText || $t('scene.common.ok') }}</Button>
+      </div>
+    </template>
+    <div class="step-detail-body">
+      <div :style="`height:${scrollHeight};overflow-y:auto;overflow-x:hidden`">
         <!-- API请求步骤使用专用编辑器 -->
         <ApiRequestStepEditor
             v-if="visible && isApiRequestStep"
@@ -66,16 +68,16 @@
               @update:extract-list="handleExtractListUpdate"
           />
         </template>
-      </a-scrollbar>
+      </div>
 
-    </a-space>
-  </a-drawer>
+    </div>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
 import {ref, watch, computed} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Modal} from '@arco-design/web-vue';
+import {App, Badge, Button, Drawer} from 'antdv-next';
 import DynamicForm from './DynamicForm.vue';
 import SettingTab from './SettingTab.vue';
 import ApiRequestStepEditor from './ApiRequestStepEditor.vue';
@@ -160,6 +162,7 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'submit', 'cancel', 'update:formData', 'validate']);
 
 const { t } = useI18n();
+const { modal } = App.useApp();
 
 // 本地数据副本
 const localStepDetail = ref<StepType>({...props.formData});
@@ -237,11 +240,11 @@ const handleOk = async () => {
 const handleCancel = () => {
   if (useDedicatedEditor.value) {
     if (currentEditorRef.value.value?.isDirty?.()) {
-      Modal.confirm({
+      modal.confirm({
         title: t('scene.drawer.unsavedTitle'),
         content: t('scene.drawer.unsavedContent'),
         okText: t('scene.drawer.unsavedOk'),
-        okButtonProps: {status: 'danger'},
+        okButtonProps: {danger: true},
         cancelText: t('scene.drawer.unsavedCancel'),
         onOk: () => {
           localStepDetail.value = {...props.formData};
@@ -332,7 +335,7 @@ watch(() => props.formData, (newVal) => {
 <style scoped>
 /* 横向截断：a-space 子项默认 min-width:auto，宽内容（多列 SQL 结果表格）会撑破抽屉，
    截断后由编辑器内部的 overflow + vxe-table scroll-x 接管 */
-:deep(.arco-space-item) {
+.step-detail-body {
   min-width: 0;
 }
 </style>

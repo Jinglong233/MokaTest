@@ -1,25 +1,21 @@
 <template>
-  <a-upload
-    drag
+  <UploadDragger
     accept=".json"
-    :auto-upload="false"
-    :show-file-list="false"
-    @change="handleFileChange"
+    :show-upload-list="false"
+    :before-upload="onBeforeUpload"
   >
-    <template #upload-button>
-      <div class="record-upload-area">
-        <icon-upload style="font-size: 32px; color: var(--color-text-3)" />
-        <div style="margin-top: 8px">{{ $t('scene.record.uploadTitle') }}</div>
-        <div style="font-size: 12px; color: var(--color-text-3)"
-          >{{ $t('scene.record.uploadDesc') }}</div
-        >
-      </div>
-    </template>
-  </a-upload>
+    <div class="record-upload-area">
+      <icon-upload style="font-size: 32px; color: var(--color-text-3)" />
+      <div style="margin-top: 8px">{{ $t('scene.record.uploadTitle') }}</div>
+      <div style="font-size: 12px; color: var(--color-text-3)"
+        >{{ $t('scene.record.uploadDesc') }}</div
+      >
+    </div>
+  </UploadDragger>
 </template>
 
 <script setup lang="ts">
-import { Message } from '@arco-design/web-vue';
+import { App, UploadDragger } from 'antdv-next';
 import { IconUpload } from '@arco-design/web-vue/es/icon';
 import { useI18n } from 'vue-i18n';
 import {
@@ -29,6 +25,7 @@ import {
 } from '@/api/MyApi/record';
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = defineProps<{
   projectId: string;
@@ -47,16 +44,17 @@ function reset() {
   emit('stepsChange', [], [], {});
 }
 
-async function handleFileChange(fileList: any[]) {
-  if (!fileList || fileList.length === 0) {
-    return;
-  }
-  const rawFile = fileList[0].file || fileList[0];
+function onBeforeUpload(file: File) {
+  handleFile(file);
+  return false;
+}
+
+async function handleFile(rawFile: File) {
   if (!rawFile) {
     return;
   }
   if (rawFile.size > 2 * 1024 * 1024) {
-    Message.error(t('scene.record.fileTooLarge'));
+    message.error(t('scene.record.fileTooLarge'));
     return;
   }
   try {
@@ -65,7 +63,7 @@ async function handleFileChange(fileList: any[]) {
     // warnings / skipped 一并上抛，供步骤列表顶部 alert 展示
     emit('stepsChange', data.steps || [], data.warnings || [], data.skipped || {});
   } catch (err: any) {
-    Message.error(err?.response?.data?.msg || err?.message || t('scene.record.parseFailed'));
+    message.error(err?.response?.data?.msg || err?.message || t('scene.record.parseFailed'));
   }
 }
 

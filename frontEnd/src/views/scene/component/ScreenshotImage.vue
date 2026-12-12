@@ -1,6 +1,6 @@
 <template>
-  <a-spin v-if="loading" :size="20"/>
-  <a-image
+  <Spin v-if="loading" size="small"/>
+  <Image
       v-else-if="previewUrl"
       :width="width"
       :height="height"
@@ -8,15 +8,16 @@
       :style="imageStyle"
       @click.stop
   >
-    <template #error>
-      <a-empty :description="$t('scene.image.loadFailed')"/>
+    <template #fallback>
+      <Empty :description="$t('scene.image.loadFailed')"/>
     </template>
-  </a-image>
-  <a-empty v-else :description="$t('scene.image.loadFailed')"/>
+  </Image>
+  <Empty v-else :description="$t('scene.image.loadFailed')"/>
 </template>
 
 <script setup lang="ts">
 import {ref, watch} from 'vue';
+import {Empty, Image, Spin} from 'antdv-next';
 import {getFilePreviewUrl} from "@/api/MyApi/fileStorage";
 
 interface Props {
