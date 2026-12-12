@@ -1,36 +1,36 @@
 <template>
-  <a-modal
-      :visible="visible"
+  <Modal
+      :open="visible"
       :title="apiType === 'SQL' ? $t('scene.action.importSql') : $t('scene.action.importApiCase')"
       :width="480"
-      unmount-on-close
+      destroy-on-close
       @cancel="handleCancel"
   >
-    <a-spin :loading="treeLoading" style="width: 100%">
-      <a-tree-select
-          v-model="selectedId"
-          :data="treeData"
-          :field-names="{ key: 'id', title: 'apiName', children: 'children' }"
+    <Spin :spinning="treeLoading" style="width: 100%">
+      <TreeSelect
+          v-model:value="selectedId"
+          :tree-data="treeData"
+          :field-names="{ value: 'id', label: 'apiName', children: 'children' }"
           :allow-clear="true"
-          :allow-search="true"
+          show-search
           :tree-check-strictly="apiType !== 'SQL'"
           :placeholder="apiType === 'SQL' ? $t('scene.picker.sqlOnly') : $t('scene.picker.selectCase')"
           style="width: 100%"
       />
-    </a-spin>
+    </Spin>
     <template #footer>
-      <a-button @click="handleCancel">{{ $t('qa.common.cancel') }}</a-button>
-      <a-button type="primary" :disabled="!selectedId" :loading="confirmLoading" @click="handleConfirm">
+      <Button @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>
+      <Button type="primary" :disabled="!selectedId" :loading="confirmLoading" @click="handleConfirm">
         {{ $t('scene.common.ok') }}
-      </a-button>
+      </Button>
     </template>
-  </a-modal>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import {ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {App, Button, Modal, Spin, TreeSelect} from 'antdv-next';
 import {getApiById, getApiTreeList, getInterfaceCaseTree} from '@/api/MyApi/apiInterface';
 import {useProjectStore} from '@/store';
 import {ApiFolderTreeVO} from '@/types/domain/api/vo/ApiFolderTreeVO';
@@ -52,6 +52,7 @@ const emit = defineEmits<{
 
 const projectStore = useProjectStore();
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const treeLoading = ref(false);
 const confirmLoading = ref(false);
@@ -112,7 +113,7 @@ const loadTree = async () => {
     }
   } catch (e) {
     console.error('加载接口列表失败', e);
-    Message.error({content: t('scene.picker.loadFail'), duration: 2000});
+    message.error({content: t('scene.picker.loadFail'), duration: 2});
   } finally {
     treeLoading.value = false;
   }
@@ -131,7 +132,7 @@ const handleCancel = () => {
 
 const handleConfirm = async () => {
   if (!selectedId.value) {
-    Message.warning({content: props.apiType === 'SQL' ? t('scene.picker.selectSqlFirst') : t('scene.picker.selectCaseFirst'), duration: 2000});
+    message.warning({content: props.apiType === 'SQL' ? t('scene.picker.selectSqlFirst') : t('scene.picker.selectCaseFirst'), duration: 2});
     return;
   }
   confirmLoading.value = true;
@@ -141,10 +142,10 @@ const handleConfirm = async () => {
       emit('select', data);
       emit('update:visible', false);
     } else {
-      Message.error({content: t('scene.picker.detailDeleted'), duration: 2000});
+      message.error({content: t('scene.picker.detailDeleted'), duration: 2});
     }
   } catch (e: any) {
-    Message.error({content: t('scene.picker.detailFail') + (e.message || t('scene.picker.unknownError')), duration: 2000});
+    message.error({content: t('scene.picker.detailFail') + (e.message || t('scene.picker.unknownError')), duration: 2});
   } finally {
     confirmLoading.value = false;
   }

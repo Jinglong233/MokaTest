@@ -1,32 +1,33 @@
 <template>
   <!--    导入步骤对话框-->
-  <a-drawer
+  <Drawer
     v-if="visible"
-    :visible="visible"
+    :open="visible"
     :title="$t('scene.action.importExistStep')"
     :width="520"
-    :hide-cancel="true"
-    @cancel="handleCancel"
-    @ok="handleOk"
+    @close="handleCancel"
   >
-    <a-input-search
+    <template #footer>
+      <div style="display: flex; justify-content: flex-end">
+        <Button type="primary" @click="handleOk">{{ $t('scene.common.ok') }}</Button>
+      </div>
+    </template>
+    <InputSearch
       :placeholder="$t('scene.tree.searchPlaceholder')"
       style="margin-bottom: 8px"
-      v-model="searchKey"
+      v-model:value="searchKey"
     />
-    <a-alert type="info" style="margin-bottom: 8px">
+    <Alert type="info" style="margin-bottom: 8px">
       {{ $t('scene.importStep.tip') }}
-    </a-alert>
-    <a-scrollbar style="height: calc(100vh - 260px); overflow: auto">
-      <a-tree
-        :data="displayTreeData"
+    </Alert>
+    <div style="height: calc(100vh - 260px); overflow: auto">
+      <Tree
+        :tree-data="displayTreeData"
         style="margin-top: 10px"
         v-model:checked-keys="checkedImportStepKeys"
-        ref="importSceneStepRef"
         checkable
         block-node
         :selectable="false"
-        checked-strategy="all"
         :fieldNames="{
           key: 'key',
           title: 'title',
@@ -34,7 +35,7 @@
         }"
         @check="checkedStep"
       >
-        <template #title="node">
+        <template #titleRender="node">
           <span class="import-tree-node-title">
             <icon-folder
               v-if="node.type === 'FOLDER'"
@@ -48,7 +49,7 @@
               v-else-if="node.stepType === 'API_REQUEST'"
               style="
                 font-size: 16px;
-                color: rgb(var(--green-6));
+                color: #00b42a;
                 flex-shrink: 0;
               "
             />
@@ -64,16 +65,16 @@
               v-else
               style="
                 font-size: 16px;
-                color: rgb(var(--arcoblue-6));
+                color: #1677ff;
                 flex-shrink: 0;
               "
             />
             <span class="import-tree-node-text">{{ node.title }}</span>
           </span>
         </template>
-      </a-tree>
-    </a-scrollbar>
-  </a-drawer>
+      </Tree>
+    </div>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
@@ -81,7 +82,7 @@
   import { useI18n } from 'vue-i18n';
   import { importExistSceneStep, getStepBySceneId } from '@/api/MyApi/step';
   import { ImportExistSceneStepDTO } from '@/types/dto/other/ImportExistSceneStepDTO';
-  import { Message } from '@arco-design/web-vue';
+  import { Alert, App, Button, Drawer, InputSearch, Tree } from 'antdv-next';
   import { TestStep } from '@/types/domain/TestStep';
   import {
     IconFolder,
@@ -111,6 +112,7 @@
   const emit = defineEmits(['update:visible', 'reloadStepList']);
 
   const { t } = useI18n();
+  const { message } = App.useApp();
 
   // 已选择导入的步骤key（带 step- 前缀）
   const checkedImportStepKeys = ref<string[]>([]);
@@ -234,7 +236,7 @@
       const steps: TestStep[] = res.data || [];
       sceneStepMap.value.set(sceneId, buildStepTree(steps));
     } catch (e) {
-      Message.error(t('scene.importStep.loadFail'));
+      message.error(t('scene.importStep.loadFail'));
     } finally {
       loadingSceneIds.value.delete(sceneId);
     }
@@ -265,7 +267,7 @@
   // 确认添加
   const handleOk = async () => {
     if (importStepIds.value.length === 0) {
-      Message.warning(t('scene.importStep.selectFirst'));
+      message.warning(t('scene.importStep.selectFirst'));
       return;
     }
     const importExistSceneStepDTO = new ImportExistSceneStepDTO();
@@ -274,9 +276,9 @@
     importExistSceneStepDTO.sourceSceneIds = [];
     const result = await importExistSceneStep(importExistSceneStepDTO);
     if (result.data == true) {
-      Message.success(t('scene.import.success'));
+      message.success(t('scene.import.success'));
     } else {
-      Message.error(t('scene.import.failed'));
+      message.error(t('scene.import.failed'));
     }
     // 关闭弹窗
     handleCancel();
@@ -322,12 +324,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--color-text-1);
+    color: #1d2129;
   }
 
   .import-tree-node-title
-    :deep(.arco-tree-node-disabled)
+    :deep(.ant-tree-treenode-disabled)
     .import-tree-node-text {
-    color: var(--color-text-4);
+    color: #c9cdd4;
   }
 </style>

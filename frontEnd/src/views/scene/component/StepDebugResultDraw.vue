@@ -1,25 +1,25 @@
 <template>
-  <a-drawer v-if="visible" :width="drawerWidth" :visible="visible" @cancel="handleCancel" :footer="false" unmountOnClose>
+  <Drawer v-if="visible" :width="drawerWidth" :open="visible" @close="handleCancel" destroy-on-close>
     <template #title>
-      <a-space align="center">
-        <a-badge :count="stepResult.step.orderIndex" :dotStyle="{ background: '#E5E6EB', color: '#86909C' }"/>
+      <Space align="center">
+        <Badge :count="stepResult.step.orderIndex" color="#E5E6EB"/>
         {{ getStepTypeChinese(stepResult.step.stepType) }}
-      </a-space>
+      </Space>
     </template>
     <div>
       <!-- 循环步骤：按每次执行展示 -->
       <div v-if="hasIterations">
-        <a-tabs>
-          <a-tab-pane v-for="(value,key) in stepResult.iterations" :key="key" :title="$t('scene.debugResult.iterationTitle', { index: key })">
+        <Tabs>
+          <TabPane v-for="(value,key) in stepResult.iterations" :key="key" :tab="$t('scene.debugResult.iterationTitle', { index: key })">
             <!-- API 请求步骤：复用 API 调试结果组件 -->
             <template v-if="isApiRequestStep">
               <ApiDebugResult v-if="getApiResponse(value)" :debug-result="getApiResponse(value)" :api-type="resultApiType"/>
-              <a-empty v-else :description="$t('scene.debugResult.noIterationResponse')"/>
+              <Empty v-else :description="$t('scene.debugResult.noIterationResponse')"/>
             </template>
             <!-- 非 API 步骤：通用展示（基本信息 + 截图 + 断言/提取 tab） -->
             <CommonStepResult v-else :value="value" :step-type="stepResult.step.stepType"/>
-          </a-tab-pane>
-        </a-tabs>
+          </TabPane>
+        </Tabs>
       </div>
 
       <!-- 非循环步骤 -->
@@ -27,17 +27,18 @@
         <!-- API 请求步骤：复用 API 调试结果组件，与 API 测试页/场景实时调试保持一致 -->
         <template v-if="isApiRequestStep">
           <ApiDebugResult v-if="apiResponse" :debug-result="apiResponse" :api-type="resultApiType"/>
-          <a-empty v-else :description="$t('scene.debugResult.empty')"/>
+          <Empty v-else :description="$t('scene.debugResult.empty')"/>
         </template>
         <!-- 非 API 步骤：通用展示（基本信息 + 截图 + 断言/提取 tab） -->
         <CommonStepResult v-else :value="stepResult.result" :step-type="stepResult.step.stepType"/>
       </div>
     </div>
-  </a-drawer>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
 import {computed, onMounted, ref, watch} from "vue";
+import {Badge, Drawer, Empty, Space, TabPane, Tabs} from 'antdv-next';
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import ApiDebugResult from "@/views/apiManager/component/ApiDebugResult.vue";
 import CommonStepResult from "./CommonStepResult.vue";
@@ -104,7 +105,7 @@ watch(() => props.stepResult, (val) => {
 </script>
 
 <style scoped>
-:deep(.arco-drawer-body) {
+:deep(.ant-drawer-body) {
   overflow-y: auto;
 }
 </style>

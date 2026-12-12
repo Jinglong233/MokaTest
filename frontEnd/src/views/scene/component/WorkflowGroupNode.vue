@@ -27,26 +27,26 @@
       <div class="group-icon">
         <component :is="stepIcon" :style="{ fontSize: '16px' }"/>
       </div>
-      <a-tag :color="stepTagColor" size="small" class="group-type-tag">{{ stepTypeChinese }}</a-tag>
-      <a-typography-text class="group-name" :ellipsis="{rows: 1}">
+      <Tag :color="stepTagColor" class="group-type-tag">{{ stepTypeChinese }}</Tag>
+      <TypographyText class="group-name" :ellipsis="{rows: 1}">
         {{ data.stepName || $t('scene.node.unnamed') }}
-      </a-typography-text>
-      <a-tag color="gray" size="small" class="group-summary">{{ summary }}</a-tag>
-      <a-tag v-if="isCollapsed && childCount > 0" color="arcoblue" size="small" class="group-collapsed-count">
+      </TypographyText>
+      <Tag color="default" class="group-summary">{{ summary }}</Tag>
+      <Tag v-if="isCollapsed && childCount > 0" color="blue" class="group-collapsed-count">
         {{ $t('scene.node.childSteps', { count: childCount }) }}
-      </a-tag>
+      </Tag>
 
       <div class="group-header-right">
         <span class="group-status" v-if="hasDebugResult || isRunning" @click.stop="handleViewResult">
-          <a-spin v-if="isRunning" :size="14"/>
+          <Spin v-if="isRunning" size="small"/>
           <icon-check-circle-fill v-else-if="debugStatus === 'SUCCESS'" style="color: #3cc071; font-size: 16px;"/>
           <icon-close-circle-fill v-else-if="debugStatus === 'FAILURE'" style="color: #f53f3f; font-size: 16px;"/>
           <icon-minus-circle v-else-if="debugStatus === 'SKIPPED'" style="color: #86909c; font-size: 16px;"/>
         </span>
-        <a-tag v-if="isDisabled" color="gray" size="small">{{ $t('scene.step.disabled') }}</a-tag>
-        <a-tooltip :content="$t('scene.node.editCondition')">
+        <Tag v-if="isDisabled" color="default">{{ $t('scene.step.disabled') }}</Tag>
+        <Tooltip :title="$t('scene.node.editCondition')">
           <icon-settings class="group-setting-btn" @click.stop="handleClick"/>
-        </a-tooltip>
+        </Tooltip>
       </div>
     </div>
 
@@ -68,6 +68,7 @@ import {computed, inject} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Handle, Position} from '@vue-flow/core';
 import {IconDragArrow, IconRefresh, IconSwap, IconSettings, IconRight, IconDown} from '@arco-design/web-vue/es/icon';
+import {Spin, Tag, Tooltip, TypographyText} from 'antdv-next';
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import type {StepVO} from "@/types/vo/StepVO";
 import type {Ref} from 'vue';

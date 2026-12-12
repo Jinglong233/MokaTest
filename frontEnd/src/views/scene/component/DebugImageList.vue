@@ -1,8 +1,8 @@
 <template>
-  <a-modal :visible="vis" @cancel="handleCancel" width="auto">
-    <a-tabs style="width: 1050px" :justify="true">
-      <a-tab-pane key="1" :title="$t('scene.debugImage.tabScreenshot')">
-        <a-image-preview-group infinite v-if="props.imageList && props.imageList.length > 0">
+  <Modal :open="vis" @cancel="handleCancel" width="auto">
+    <Tabs style="width: 1050px" centered>
+      <TabPane key="1" :tab="$t('scene.debugImage.tabScreenshot')">
+        <ImagePreviewGroup v-if="props.imageList && props.imageList.length > 0">
           <div style="display: flex; flex-wrap: wrap; gap: 8px;">
             <template v-for="(image,index) in props.imageList" :key="image.id">
               <ScreenshotImage
@@ -19,18 +19,19 @@
               />
             </template>
           </div>
-        </a-image-preview-group>
-      </a-tab-pane>
-      <a-tab-pane key="2" :title="$t('scene.debugImage.tabVideo')">
-      </a-tab-pane>
-    </a-tabs>
+        </ImagePreviewGroup>
+      </TabPane>
+      <TabPane key="2" :tab="$t('scene.debugImage.tabVideo')">
+      </TabPane>
+    </Tabs>
 
-  </a-modal>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 
 import {ref, watch} from "vue";
+import {ImagePreviewGroup, Modal, TabPane, Tabs} from 'antdv-next';
 import ScreenshotImage from "@/views/scene/component/ScreenshotImage.vue";
 
 const props = defineProps({

@@ -1,7 +1,7 @@
 <template>
   <div class="assert-list">
-    <a-collapse>
-      <a-collapse-item
+    <Collapse>
+      <CollapsePanel
           v-for="(item, index) in modelValue"
           :key="`assert-${index}`"
           :class="{ 'error-item': assertErrors[index] }"
@@ -9,14 +9,14 @@
         <template #header>
             <span :class="{ 'error-text': assertErrors[index] }">
               {{ $t('scene.assert.itemTitle', { index: index + 1 }) }}
-              <a-tag v-if="assertErrors[index] === false" color="red" size="small">{{ $t('scene.assert.validateFail') }}</a-tag>
+              <Tag v-if="assertErrors[index] === false" color="red">{{ $t('scene.assert.validateFail') }}</Tag>
             </span>
         </template>
         <template #extra>
-          <a-space>
+          <Space>
             <icon-copy :style="{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }" @click.stop="!disabled && copyItem(index)"/>
             <icon-delete :style="{ cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1 }" @click.stop="!disabled && deleteItem(index)"/>
-          </a-space>
+          </Space>
         </template>
         <DynamicForm
             ref="assertListFormRefs"
@@ -25,19 +25,20 @@
             :disabled="disabled"
             @update:modelValue="(val) => updateItem(index, val)"
         />
-      </a-collapse-item>
-    </a-collapse>
-    <a-button :disabled="disabled" style="width: 100%" @click="addItem">
+      </CollapsePanel>
+    </Collapse>
+    <Button :disabled="disabled" style="width: 100%" @click="addItem">
       <template #icon>
         <icon-plus/>
       </template>
       {{ $t('scene.assert.add') }}
-    </a-button>
+    </Button>
   </div>
 </template>
 
 <script setup lang="ts">
 import {ref} from 'vue';
+import {Button, Collapse, CollapsePanel, Space, Tag} from 'antdv-next';
 import DynamicForm from "@/views/scene/component/DynamicForm.vue";
 import {PostAssert} from "@/schema/stepFormConfig/FormConfig";
 import {AssertStepDTO} from "@/types/dto/stepDTO/AssertStepDTO";
@@ -135,10 +136,10 @@ defineExpose({
 }
 
 .error-item {
-  border-left: 2px solid var(--color-danger);
+  border-left: 2px solid #f53f3f;
 }
 
 .error-text {
-  color: var(--color-danger);
+  color: #f53f3f;
 }
 </style>
