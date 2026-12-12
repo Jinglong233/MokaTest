@@ -159,7 +159,7 @@ import {getEnvList} from '@/api/MyApi/environment';
 import {Environment} from '@/types/domain/api/Environment';
 import {debug, getApiById} from '@/api/MyApi/apiInterface';
 import {saveApi, saveCase} from '../../api/MyApi/apiInterface';
-import {IconRight, IconCode, IconStorage} from '@arco-design/web-vue/es/icon';
+import {IconRight, IconCode, IconStorage} from '@/ui/icons';
 import ApiDebugResult from "@/views/apiManager/component/ApiDebugResult.vue";
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';

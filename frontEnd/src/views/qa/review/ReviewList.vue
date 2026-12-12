@@ -207,7 +207,7 @@ import {
   Tooltip,
   TreeSelect,
 } from 'antdv-next';
-import { IconSearch, IconMore, IconToRight, IconDelete, IconRight } from '@arco-design/web-vue/es/icon';
+import { IconSearch, IconMore, IconToRight, IconDelete, IconRight } from '@/ui/icons';
 import { useProjectStore } from '@/store';
 import useReviewTodoStore from '@/store/modules/review-todo';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';

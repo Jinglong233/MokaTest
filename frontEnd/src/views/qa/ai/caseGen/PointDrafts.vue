@@ -51,7 +51,7 @@ export default { name: 'PointDrafts' };
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { IconCheckCircle } from '@arco-design/web-vue/es/icon';
+import { IconCheckCircle } from '@/ui/icons';
 import CaseDraftCard from '../cards/CaseDraftCard.vue';
 
 const props = withDefaults(defineProps<{

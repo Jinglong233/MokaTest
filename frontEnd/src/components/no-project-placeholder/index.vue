@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { Inbox } from 'lucide-vue-next';
-import { IconApps, IconArrowLeft } from '@arco-design/web-vue/es/icon';
+import { IconApps, IconArrowLeft } from '@/ui/icons';
 import { useRouter } from 'vue-router';
 import { Button } from 'antdv-next';
 

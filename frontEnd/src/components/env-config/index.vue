@@ -562,7 +562,7 @@
     IconMore,
     IconPlus,
     IconSettings,
-  } from '@arco-design/web-vue/es/icon';
+  } from '@/ui/icons';
   import GlobalParameterTable from '@/components/env-config/components/GlobalParameterTable.vue';
   import EnvironmentParameterTable from '@/components/env-config/components/EnvironmentParameterTable.vue';
   import { GlobalVar } from '@/types/domain/api/GlobalVar';

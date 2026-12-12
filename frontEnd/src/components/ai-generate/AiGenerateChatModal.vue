@@ -26,7 +26,7 @@
                   @click="loadSession(s)"
               >
                 <div class="session-title-row">
-                  <icon-loading v-if="sessionGenerating(s)" class="session-spin"/>
+                  <icon-loading v-if="sessionGenerating(s)" spin class="session-spin"/>
                   <span class="session-title">{{ sessionTitle(s) }}</span>
                   <Popconfirm :title="$t('components.aiGenerate.deleteSessionConfirm')" @confirm="handleDeleteSession(s)">
                     <icon-delete class="session-delete" @click.stop/>

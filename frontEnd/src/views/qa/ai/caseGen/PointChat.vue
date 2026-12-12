@@ -2,7 +2,7 @@
   <div class="point-chat">
     <div v-if="collapsible" class="pc-log-bar" :class="{ collapsed }" @click="$emit('toggle-collapse')">
       <template v-if="collapsed">
-        <IconLoading v-if="generating" class="pc-ticker-spin" />
+        <IconLoading v-if="generating" spin class="pc-ticker-spin" />
         <span class="pc-ticker-text">{{ ticker || lastSummary }}</span>
         <span class="pc-ticker-toggle">{{ $t('qa.ai.common.expand') }}</span>
       </template>
@@ -61,7 +61,7 @@ export default { name: 'PointChat' };
 import { ref, nextTick, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Button, TextArea } from 'antdv-next';
-import { IconLoading } from '@arco-design/web-vue/es/icon';
+import { IconLoading } from '@/ui/icons';
 import MarkdownRender from 'markstream-vue';
 import 'markstream-vue/index.css';
 

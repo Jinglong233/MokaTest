@@ -344,7 +344,7 @@ import {
   TimelineItem,
   TypographyLink,
 } from 'antdv-next';
-import { IconLink, IconEdit, IconDown, IconUp } from '@arco-design/web-vue/es/icon';
+import { IconLink, IconEdit, IconDown, IconUp } from '@/ui/icons';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {
   getBugDetail,

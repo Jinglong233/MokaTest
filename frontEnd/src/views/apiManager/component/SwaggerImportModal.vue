@@ -102,7 +102,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { Alert, App, Button, Form, FormItem, Input, Modal, Spin, Switch, Table, TabPane, Tabs, TreeSelect, Upload } from 'antdv-next';
-import { IconUpload } from '@arco-design/web-vue/es/icon';
+import { IconUpload } from '@/ui/icons';
 import { importSwagger } from '@/api/MyApi/apiInterface';
 import { ApiFolderTreeVO } from '@/types/domain/api/vo/ApiFolderTreeVO';
 import { SwaggerImportResultVO } from '@/types/domain/api/vo/SwaggerImportResultVO';

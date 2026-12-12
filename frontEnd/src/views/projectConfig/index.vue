@@ -168,7 +168,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { Alert, App, Badge, Button, Checkbox, CheckboxGroup, Form, FormItem, Input, Modal, Select, Space, Switch, Table, TabPane, Tabs, Tag, TextArea, Tooltip } from 'antdv-next';
-import { IconBookmark, IconBug, IconFile, IconUndo } from '@arco-design/web-vue/es/icon';
+import { IconBookmark, IconBug, IconFile, IconUndo } from '@/ui/icons';
 import { useProjectStore } from '@/store';
 import useProjectConfigStore from '@/store/modules/projectConfig';
 import { getProjectConfigList, resetProjectConfig, saveProjectConfigAll } from '@/api/MyApi/projectConfig';

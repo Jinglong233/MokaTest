@@ -344,7 +344,7 @@ import {
   IconPlayArrow,
   IconPlus,
   IconRight,
-} from '@arco-design/web-vue/es/icon';
+} from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import MockFieldTreeNode from '@/views/apiManager/component/MockFieldTreeNode.vue';

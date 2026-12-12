@@ -140,7 +140,7 @@ import {
   TextArea,
   TreeSelect,
 } from 'antdv-next';
-import { IconLink } from '@arco-design/web-vue/es/icon';
+import { IconLink } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { useProjectStore } from '@/store';
 import {

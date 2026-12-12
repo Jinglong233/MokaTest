@@ -72,7 +72,7 @@
 import { ref, reactive, computed } from 'vue';
 import { Button, Card, Popconfirm, Progress, Spin, Tag } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
-import { IconExclamation } from '@arco-design/web-vue/es/icon';
+import { IconExclamation } from '@/ui/icons';
 
 const { t } = useI18n();
 

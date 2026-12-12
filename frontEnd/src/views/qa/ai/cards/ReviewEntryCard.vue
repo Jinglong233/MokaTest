@@ -28,7 +28,7 @@ export default { name: 'ReviewEntryCard' };
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
 import { Button, Tag } from 'antdv-next';
-import { IconCheckCircle } from '@arco-design/web-vue/es/icon';
+import { IconCheckCircle } from '@/ui/icons';
 
 const props = defineProps<{
   data: any;

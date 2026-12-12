@@ -301,7 +301,7 @@ import {
   Tooltip,
   Tree,
 } from 'antdv-next';
-import { IconLeft, IconLink, IconPlus, IconEdit, IconMore, IconDelete, IconRight } from '@arco-design/web-vue/es/icon';
+import { IconLeft, IconLink, IconPlus, IconEdit, IconMore, IconDelete, IconRight } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { useUserStore } from '@/store';
 import { confirmIfDirty } from '@/hooks/useDirtyGuard';

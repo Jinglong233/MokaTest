@@ -21,7 +21,7 @@ import { computed, h, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Dropdown, Tag } from 'antdv-next';
-import { IconCheck } from '@arco-design/web-vue/es/icon';
+import { IconCheck } from '@/ui/icons';
 import { useUserStore, useTeamStore } from '@/store';
 import useDataStore from '@/store/modules/nav';
 import { getTeamList } from '@/api/MyApi/team';

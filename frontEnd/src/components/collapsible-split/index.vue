@@ -29,7 +29,7 @@
  * - 两栏内容 100% 自适应
  */
 import { ref, watch } from 'vue';
-import { IconRight } from '@arco-design/web-vue/es/icon';
+import { IconRight } from '@/ui/icons';
 import { Button, Splitter, SplitterPanel, Tooltip } from 'antdv-next';
 
 const props = withDefaults(defineProps<{

@@ -113,7 +113,7 @@ export default { name: 'AiChatPanel' };
 import { ref, nextTick, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Avatar, Button, Tooltip } from 'antdv-next';
-import { IconBook, IconCheckCircle, IconCloseCircle, IconLoading, IconCaretDown, IconArrowDown, IconRefresh, IconExclamationCircle, IconRobot, IconUser } from '@arco-design/web-vue/es/icon';
+import { IconBook, IconCheckCircle, IconCloseCircle, IconLoading, IconCaretDown, IconArrowDown, IconRefresh, IconExclamationCircle, IconRobot, IconUser } from '@/ui/icons';
 import MarkdownRender, { setCustomComponents } from 'markstream-vue';
 import 'markstream-vue/index.css';
 import CasegenEntryCard from './cards/CasegenEntryCard.vue';

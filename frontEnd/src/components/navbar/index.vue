@@ -150,7 +150,7 @@
 <script lang="ts" setup>
 import {computed, h, inject, onMounted, onUnmounted, ref, watch} from 'vue';
 import {App, Avatar, Badge, Button, Dropdown, Popover, Space, Tooltip, TypographyTitle} from 'antdv-next';
-import {IconCheck, IconExport, IconUser} from '@arco-design/web-vue/es/icon';
+import {IconCheck, IconExport, IconUser} from '@/ui/icons';
 import {useDark, useFullscreen, useToggle} from '@vueuse/core';
 import {useAppStore, usePermissionStore, useProjectStore, useUserStore, useWorkspaceStore} from '@/store';
 import {LOCALE_OPTIONS} from '@/locale';

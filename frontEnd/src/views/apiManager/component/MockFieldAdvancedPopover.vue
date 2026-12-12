@@ -343,7 +343,7 @@
 <script setup lang="ts">
   import { computed, reactive, watch } from 'vue';
   import { AutoComplete, Button, Col, Input, InputNumber, Popover, Row, Select, Switch } from 'antdv-next';
-  import { IconSettings } from '@arco-design/web-vue/es/icon';
+  import { IconSettings } from '@/ui/icons';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { useI18n } from 'vue-i18n';
 

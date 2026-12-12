@@ -95,7 +95,7 @@
 
 <script setup lang="ts">
   import { ref, computed } from 'vue';
-  import { IconPlus, IconDelete } from '@arco-design/web-vue/es/icon';
+  import { IconPlus, IconDelete } from '@/ui/icons';
   import { App, Button, Form, FormItem, Input, Modal, Space, Switch, Table } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import { RequestParameter } from '@/types/domain/api/requestModel/RequestParameter';

@@ -77,7 +77,7 @@
 
 <script setup lang="ts">
 import {ref, reactive, watch, computed} from 'vue'
-import {IconPlus, IconEdit, IconDelete} from '@arco-design/web-vue/es/icon'
+import {IconPlus, IconEdit, IconDelete} from '@/ui/icons'
 import {App, Button, Form, FormItem, Input, Modal, Space, Switch, Table} from 'antdv-next'
 import {useI18n} from 'vue-i18n'
 import {GlobalRequestVarType} from "@/types/domain/api/apiEnum/GlobalRequestVarType";

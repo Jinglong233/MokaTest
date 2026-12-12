@@ -115,7 +115,7 @@
     IconArrowLeft,
     IconArrowRight,
     IconDelete,
-  } from '@arco-design/web-vue/es/icon';
+  } from '@/ui/icons';
   import { ApiRequest } from '@/types/domain/api/ApiRequest';
   import usePermission from '@/hooks/permission';
   import { useI18n } from 'vue-i18n';

@@ -89,7 +89,7 @@
     <template v-else-if="phase === 'generating'">
       <div class="derive-generating">
         <Space>
-          <icon-loading/>
+          <icon-loading spin/>
           <span>{{ $t('scene.derive.generating') }}</span>
         </Space>
         <div ref="deltaScrollRef" class="derive-delta-log">
@@ -149,7 +149,7 @@
 import {computed, h, nextTick, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Alert, App, Button, Checkbox, CheckboxGroup, Col, Collapse, CollapsePanel, Empty, Form, FormItem, Input, Modal, Row, Space, TextArea, Tree} from 'antdv-next';
-import {IconFolder, IconLoading} from '@arco-design/web-vue/es/icon';
+import {IconFolder, IconLoading} from '@/ui/icons';
 import RecordStepList from '@/views/scene/component/RecordStepList.vue';
 import {getFolderList as getElementFolderList, getAllElementByProjectId} from '@/api/MyApi/element';
 import {

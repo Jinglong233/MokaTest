@@ -90,7 +90,7 @@
     IconCode,
     IconDesktop,
     IconStorage,
-  } from '@arco-design/web-vue/es/icon';
+  } from '@/ui/icons';
 
   interface TreeNode {
     key: string;

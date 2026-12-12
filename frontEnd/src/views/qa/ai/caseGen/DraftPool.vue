@@ -86,7 +86,7 @@ export default { name: 'DraftPool' };
 import { ref, computed } from 'vue';
 import { Alert, Button, Checkbox, Input } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
-import { IconBook, IconDown, IconUp, IconCheckCircle } from '@arco-design/web-vue/es/icon';
+import { IconBook, IconDown, IconUp, IconCheckCircle } from '@/ui/icons';
 import CaseDraftCard from '../cards/CaseDraftCard.vue';
 
 const { t } = useI18n();

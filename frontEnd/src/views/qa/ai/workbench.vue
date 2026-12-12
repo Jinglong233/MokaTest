@@ -105,7 +105,7 @@ import { ref, reactive, computed, nextTick, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Empty, Popconfirm, Select, Spin, Tag, TextArea, Tooltip } from 'antdv-next';
-import { IconPlus, IconDelete, IconSend, IconStop, IconSettings } from '@arco-design/web-vue/es/icon';
+import { IconPlus, IconDelete, IconSend, IconStop, IconSettings } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';

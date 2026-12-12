@@ -150,7 +150,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { AutoComplete, Button, Empty, FormItem, Input, InputNumber, TabPane, Tabs } from 'antdv-next';
-import { IconPlus, IconDelete } from '@arco-design/web-vue/es/icon';
+import { IconPlus, IconDelete } from '@/ui/icons';
 import { ApiResponseExample } from '@/types/domain/api/requestModel/ApiResponseExample';
 import { RequestParameter } from '@/types/domain/api/requestModel/RequestParameter';
 import BodyCodeEditor from './BodyCodeEditor.vue';

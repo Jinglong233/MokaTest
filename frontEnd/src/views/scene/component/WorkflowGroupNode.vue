@@ -67,7 +67,7 @@
 import {computed, inject} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Handle, Position} from '@vue-flow/core';
-import {IconDragArrow, IconRefresh, IconSwap, IconSettings, IconRight, IconDown} from '@arco-design/web-vue/es/icon';
+import {IconDragArrow, IconRefresh, IconSwap, IconSettings, IconRight, IconDown} from '@/ui/icons';
 import {Spin, Tag, Tooltip, TypographyText} from 'antdv-next';
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import type {StepVO} from "@/types/vo/StepVO";

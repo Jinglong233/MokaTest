@@ -101,7 +101,7 @@ export default { name: 'ChatPanel' };
 import { ref, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Avatar, Button, TextArea } from 'antdv-next';
-import { IconArrowDown } from '@arco-design/web-vue/es/icon';
+import { IconArrowDown } from '@/ui/icons';
 import MarkdownRender, { setCustomComponents } from 'markstream-vue';
 import 'markstream-vue/index.css';
 import ToolStatusNode from '../ToolStatusNode.vue';

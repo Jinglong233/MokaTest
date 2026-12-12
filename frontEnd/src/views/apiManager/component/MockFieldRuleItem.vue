@@ -187,7 +187,7 @@
     IconMinusCircle,
     IconPlus,
     IconDragDotVertical,
-  } from '@arco-design/web-vue/es/icon';
+  } from '@/ui/icons';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { DataTemplate } from '@/types/domain/api/DataTemplate';
   import { ParameterType } from '@/types/domain/api/apiEnum/ParameterType';

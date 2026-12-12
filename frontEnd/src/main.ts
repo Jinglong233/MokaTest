@@ -1,5 +1,5 @@
 import {createApp} from 'vue';
-import ArcoVueIcon from '@arco-design/web-vue/es/icon';
+import antdIcons from '@/ui/icons';
 import globalComponents from '@/components';
 import router from './router';
 import store from './store';
@@ -16,7 +16,7 @@ setupMock();
 
 const app = createApp(App);
 
-app.use(ArcoVueIcon);
+app.use(antdIcons);
 
 app.use(router);
 app.use(store);

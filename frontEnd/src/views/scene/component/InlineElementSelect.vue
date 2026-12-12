@@ -33,7 +33,7 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {IconEdit} from '@arco-design/web-vue/es/icon';
+import {IconEdit} from '@/ui/icons';
 import {Modal} from 'antdv-next';
 import ElementSelect from './ElementSelect.vue';
 

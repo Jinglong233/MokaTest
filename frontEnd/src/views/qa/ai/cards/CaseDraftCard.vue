@@ -78,7 +78,7 @@ export default { name: 'CaseDraftCard', inheritAttrs: false };
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button, Checkbox, Input, Spin, Tag, TextArea } from 'antdv-next';
-import { IconCheckCircle, IconCloseCircle } from '@arco-design/web-vue/es/icon';
+import { IconCheckCircle, IconCloseCircle } from '@/ui/icons';
 
 const { t } = useI18n();
 

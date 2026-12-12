@@ -141,7 +141,7 @@
   />
 </template>
 <script setup lang="ts">
-  import { IconFolder, IconUpload } from '@arco-design/web-vue/es/icon';
+  import { IconFolder, IconUpload } from '@/ui/icons';
   import { computed, onMounted, reactive, ref, watch } from 'vue';
   import { App, Button, Card, Dropdown, Form, FormItem, Input, InputSearch, Modal, SpaceCompact, Tooltip, Tree, TreeSelect } from 'antdv-next';
   import { ApiRequest } from '@/types/domain/api/ApiRequest';

@@ -87,7 +87,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Empty, Modal, Popconfirm, Progress, Space, Spin, Tag, TextArea } from 'antdv-next';
-import { IconLeft, IconDownload, IconFile } from '@arco-design/web-vue/es/icon';
+import { IconLeft, IconDownload, IconFile } from '@/ui/icons';
 import { checklistText, getDims, dimOfId, answerText, levelText } from './review/constants';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import { useProjectStore } from '@/store';

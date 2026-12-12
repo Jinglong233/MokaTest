@@ -553,7 +553,7 @@
 
 <script setup lang="ts">
 import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue';
-import {IconSettings} from '@arco-design/web-vue/es/icon';
+import {IconSettings} from '@/ui/icons';
 import {Alert, App, Button, Empty, Form, FormItem, Input, InputPassword, Modal, Radio, RadioButton, RadioGroup, Select, Tabs, TabPane, Tag, TextArea, Tooltip} from 'antdv-next';
 import ParameterTable from './ParameterTable.vue';
 import ExtractionTable from './ExtractionTable.vue';

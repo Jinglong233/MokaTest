@@ -99,7 +99,7 @@ import {
   IconStorage,
   IconSwap,
   IconTool,
-} from '@arco-design/web-vue/es/icon';
+} from '@/ui/icons';
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import {updateStep} from "@/api/MyApi/step";
 import {TestStep} from "@/types/domain/TestStep";

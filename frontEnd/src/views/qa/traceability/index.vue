@@ -107,7 +107,7 @@
 import {ref, computed, onMounted} from 'vue';
 import {useI18n} from 'vue-i18n';
 import { Button, Card, Col, Descriptions, DescriptionsItem, Divider, Empty, Row, Select, Space, Statistic, Tag } from 'antdv-next';
-import {IconSearch, IconFile, IconBug, IconExclamationCircle} from '@arco-design/web-vue/es/icon';
+import {IconSearch, IconFile, IconBug, IconExclamationCircle} from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import {useProjectStore} from '@/store';

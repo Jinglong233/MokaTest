@@ -385,7 +385,7 @@
     IconRight,
     IconToRight,
     IconMore,
-  } from '@arco-design/web-vue/es/icon';
+  } from '@/ui/icons';
   import Breadcrumb from '@/components/breadcrumb/index.vue';
   import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
   import CaseDetailDrawer from './components/CaseDetailDrawer.vue';

@@ -36,7 +36,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Button, Tag } from 'antdv-next';
-import { IconFile } from '@arco-design/web-vue/es/icon';
+import { IconFile } from '@/ui/icons';
 import { listAiCaseRecords, getRecordState } from '@/api/MyApi/aiCase';
 
 const { t } = useI18n();

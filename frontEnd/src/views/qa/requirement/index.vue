@@ -528,7 +528,7 @@ import {
   Tag,
   Tooltip,
 } from 'antdv-next';
-import {IconSearch, IconPlus, IconDelete, IconRight, IconDown, IconBug} from '@arco-design/web-vue/es/icon';
+import {IconSearch, IconPlus, IconDelete, IconRight, IconDown, IconBug} from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import RequirementForm from './components/RequirementForm.vue';

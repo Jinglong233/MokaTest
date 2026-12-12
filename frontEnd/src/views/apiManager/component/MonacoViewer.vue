@@ -25,7 +25,7 @@
   import {ref, onMounted, onBeforeUnmount, watch, computed} from 'vue';
   import {App, Button, Spin} from 'antdv-next';
   import {useI18n} from 'vue-i18n';
-  import {IconBrush} from '@arco-design/web-vue/es/icon';
+  import {IconBrush} from '@/ui/icons';
   import beautify from 'js-beautify';
   import {loadMonaco} from '@/utils/monacoLoader';
 

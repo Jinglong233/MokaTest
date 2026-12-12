@@ -134,7 +134,7 @@ import {
   IconMenuUnfold,
   IconMore,
   IconPlus,
-} from '@arco-design/web-vue/es/icon';
+} from '@/ui/icons';
 import { usePermissionStore, useProjectStore } from '@/store';
 import {
   getQaModuleList,

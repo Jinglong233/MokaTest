@@ -43,7 +43,7 @@
 
 <script setup lang="ts">
 import {ref, onMounted, onBeforeUnmount, watch, computed} from 'vue'
-import {IconPlus, IconBrush, IconShrink} from '@arco-design/web-vue/es/icon'
+import {IconPlus, IconBrush, IconShrink} from '@/ui/icons'
 import {App, Button, Space, Spin} from 'antdv-next'
 import beautify from 'js-beautify'
 import MockDataSelector from './MockDataSelector.vue'

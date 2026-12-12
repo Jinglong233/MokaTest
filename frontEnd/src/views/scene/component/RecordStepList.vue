@@ -99,7 +99,7 @@ import {
   IconUp,
   IconDown,
   IconDelete,
-} from '@arco-design/web-vue/es/icon';
+} from '@/ui/icons';
 import { Alert, Button, Card, Collapse, CollapsePanel, Empty, Space, Tag, TypographyText } from 'antdv-next';
 import type { RecordStepDraft } from '@/api/MyApi/record';
 

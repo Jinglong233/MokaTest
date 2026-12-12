@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {Button, Empty, RadioButton, RadioGroup} from 'antdv-next'
-import {IconDownload, IconBrush} from '@arco-design/web-vue/es/icon'
+import {IconDownload, IconBrush} from '@/ui/icons'
 import MonacoViewer from './MonacoViewer.vue'
 
 const props = defineProps<{

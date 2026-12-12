@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import {computed, onMounted, ref, watch} from 'vue';
 import {App, Input, Tooltip} from 'antdv-next';
-import {IconThunderbolt} from '@arco-design/web-vue/es/icon';
+import {IconThunderbolt} from '@/ui/icons';
 import {toDisplayText, toStorageText} from './customFunctionExpr';
 import {getCustomFunctionList} from '@/api/MyApi/customFunction';
 import {getDataTemplateList} from '@/api/MyApi/dataTemplate';

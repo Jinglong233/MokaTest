@@ -915,7 +915,7 @@
 </template>
 
 <script lang="ts" setup>
-import {IconComputer, IconCopy, IconCode, IconDesktop, IconFile, IconFolder, IconMore, IconRight} from '@arco-design/web-vue/es/icon';
+import {IconComputer, IconCopy, IconCode, IconDesktop, IconFile, IconFolder, IconMore, IconRight} from '@/ui/icons';
 import {computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
@@ -4723,7 +4723,7 @@ watch(
   gap: 8px;
 }
 
-.ant-dropdown-open .arco-icon-down {
+.ant-dropdown-open .anticon-down {
   transform: rotate(180deg);
 }
 

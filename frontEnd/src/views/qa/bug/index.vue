@@ -342,7 +342,7 @@
     IconLink,
     IconMore,
     IconDown,
-  } from '@arco-design/web-vue/es/icon';
+  } from '@/ui/icons';
   import Breadcrumb from '@/components/breadcrumb/index.vue';
   import RichEditor from '@/components/rich-editor/index.vue';
   import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';

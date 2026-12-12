@@ -160,7 +160,7 @@ import {
   IconDragDotVertical,
   IconDelete,
   IconCopy
-} from '@arco-design/web-vue/es/icon';
+} from '@/ui/icons';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {useProjectStore} from '@/store';
 import useProjectConfigStore from '@/store/modules/projectConfig';

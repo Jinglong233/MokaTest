@@ -77,7 +77,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { Button, Empty, Input, Switch } from 'antdv-next'
-import { IconPlus, IconDelete, IconDown, IconRight } from '@arco-design/web-vue/es/icon'
+import { IconPlus, IconDelete, IconDown, IconRight } from '@/ui/icons'
 import ScriptEditor from './ScriptEditor.vue'
 import { useI18n } from 'vue-i18n'
 import { ScriptItem } from '@/types/domain/api/requestModel/ScriptItem'

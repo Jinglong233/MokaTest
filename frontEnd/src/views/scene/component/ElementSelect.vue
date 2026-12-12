@@ -146,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import {IconFolder} from '@arco-design/web-vue/es/icon';
+import {IconFolder} from '@/ui/icons';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {App, Button, Card, Form, FormItem, Input, Modal, Radio, RadioGroup, Select, Tag, TextArea, Tooltip, Tree, TreeSelect} from 'antdv-next';

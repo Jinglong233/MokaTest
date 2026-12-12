@@ -76,7 +76,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Space } from 'antdv-next';
-import { IconLeft } from '@arco-design/web-vue/es/icon';
+import { IconLeft } from '@/ui/icons';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import { useProjectStore } from '@/store';
 import TestPointSidebar from './caseGen/TestPointSidebar.vue';

@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
 import { useI18n } from 'vue-i18n';
-import { IconLink, IconStorage, IconWifi, IconMessage, IconCloud } from '@arco-design/web-vue/es/icon'
+import { IconLink, IconStorage, IconWifi, IconMessage, IconCloud } from '@/ui/icons'
 
 interface ProtocolCard {
   id: string

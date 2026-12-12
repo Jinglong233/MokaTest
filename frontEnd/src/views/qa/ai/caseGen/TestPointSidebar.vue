@@ -16,7 +16,7 @@
         >
           <span class="tp-icon">
             <IconCheckCircle v-if="dim.status === 'COVERED'" style="color: rgb(var(--success-6))" />
-            <IconLoading v-else-if="dim.status === 'GENERATING'" style="color: rgb(var(--primary-6))" />
+            <IconLoading v-else-if="dim.status === 'GENERATING'" spin style="color: rgb(var(--primary-6))" />
             <IconExclamationCircle v-else-if="dim.status === 'ISSUE'" style="color: rgb(var(--warning-6))" />
             <IconCloseCircle v-else-if="dim.status === 'FAILED'" style="color: rgb(var(--danger-6))" />
             <IconMinus v-else style="color: var(--color-text-4)" />
@@ -49,7 +49,7 @@ export default { name: 'TestPointSidebar' };
 import { ref, computed, watch, nextTick } from 'vue';
 import { Button } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
-import { IconCheckCircle, IconExclamationCircle, IconCloseCircle, IconLoading, IconMinus } from '@arco-design/web-vue/es/icon';
+import { IconCheckCircle, IconExclamationCircle, IconCloseCircle, IconLoading, IconMinus } from '@/ui/icons';
 
 const { t } = useI18n();
 

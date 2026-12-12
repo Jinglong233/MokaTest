@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import { App, UploadDragger } from 'antdv-next';
-import { IconUpload } from '@arco-design/web-vue/es/icon';
+import { IconUpload } from '@/ui/icons';
 import { useI18n } from 'vue-i18n';
 import {
   importRecord,

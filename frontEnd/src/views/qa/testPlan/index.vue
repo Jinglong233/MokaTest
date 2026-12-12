@@ -285,7 +285,7 @@ import {
   Tooltip,
   TreeSelect,
 } from 'antdv-next';
-import {IconDelete, IconDownload, IconRight} from '@arco-design/web-vue/es/icon';
+import {IconDelete, IconDownload, IconRight} from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';

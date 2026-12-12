@@ -30,6 +30,7 @@
     ]
   },
   "dependencies": {
+    "@ant-design/icons-vue": "^7.0.1",
     "@antv/x6": "^2.18.1",
     "@antv/x6-plugin-selection": "^2.2.2",
     "@antv/x6-vue-shape": "^2.1.2",

@@ -261,7 +261,7 @@
 </script>
 
 <script lang="ts" setup>
-import {IconFolder, IconRight} from '@arco-design/web-vue/es/icon';
+import {IconFolder, IconRight} from '@/ui/icons';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import { App, Button, Card, Col, Divider, Dropdown, Form, FormItem, Input, InputSearch, Modal, Pagination, Popover, Row, Select, Table, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';

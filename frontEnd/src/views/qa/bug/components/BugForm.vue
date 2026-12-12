@@ -116,7 +116,7 @@
 import {ref, watch, onMounted, onBeforeUnmount, computed} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {App, Card, Col, Form, FormItem, Input, Row, Select} from 'antdv-next';
-import { IconBug, IconBulb, IconUser } from '@arco-design/web-vue/es/icon';
+import { IconBug, IconBulb, IconUser } from '@/ui/icons';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {useProjectStore} from '@/store';
 import {deleteRichTextImages} from '@/api/MyApi/fileUpload';

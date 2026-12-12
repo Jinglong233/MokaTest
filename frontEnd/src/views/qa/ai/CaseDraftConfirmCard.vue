@@ -67,7 +67,7 @@ export default { name: 'CaseDraftConfirmCard' };
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Form, FormItem, Input, Select, Tag, TextArea } from 'antdv-next';
-import { IconDelete, IconPlus } from '@arco-design/web-vue/es/icon';
+import { IconDelete, IconPlus } from '@/ui/icons';
 import { saveTestCase } from '@/api/MyApi/qa';
 
 /**

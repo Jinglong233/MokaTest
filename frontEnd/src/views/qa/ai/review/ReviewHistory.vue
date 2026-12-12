@@ -39,7 +39,7 @@
 
 <script setup lang="ts">
 import { Button, Card, Popconfirm, Tag, Timeline, TimelineItem } from 'antdv-next';
-import { IconDelete } from '@arco-design/web-vue/es/icon';
+import { IconDelete } from '@/ui/icons';
 
 defineProps<{
   history: any[];

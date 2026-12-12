@@ -106,7 +106,7 @@ export default { name: 'AdoptWorkspaceCard' };
 import { ref, computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Checkbox, Input, Popconfirm, Progress, Select, Spin, TextArea } from 'antdv-next';
-import { IconCheckCircle, IconCloseCircle } from '@arco-design/web-vue/es/icon';
+import { IconCheckCircle, IconCloseCircle } from '@/ui/icons';
 import { adoptAiCases } from '@/api/MyApi/aiCase';
 
 const { t } = useI18n();

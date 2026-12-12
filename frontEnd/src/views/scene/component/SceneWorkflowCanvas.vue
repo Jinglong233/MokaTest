@@ -138,7 +138,7 @@ import '@vue-flow/core/dist/theme-default.css';
 import '@vue-flow/controls/dist/style.css';
 import '@vue-flow/minimap/dist/style.css';
 import {App, Button, Dropdown, Space} from 'antdv-next';
-import {IconExpand, IconRefresh, IconPlus} from '@arco-design/web-vue/es/icon';
+import {IconExpand, IconRefresh, IconPlus} from '@/ui/icons';
 import WorkflowStepNode from './WorkflowStepNode.vue';
 import WorkflowGroupNode from './WorkflowGroupNode.vue';
 import StepDetailDraw from './StepDetailDraw.vue';

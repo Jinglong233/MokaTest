@@ -20,7 +20,7 @@
   import { PropType, computed, h } from 'vue';
   import { useRouter, useRoute } from 'vue-router';
   import { Dropdown, Tag } from 'antdv-next';
-  import { IconClose, IconFolderDelete, IconRefresh, IconSwap, IconToLeft, IconToRight } from '@arco-design/web-vue/es/icon';
+  import { IconClose, IconFolderDelete, IconRefresh, IconSwap, IconToLeft, IconToRight } from '@/ui/icons';
   import { useI18n } from 'vue-i18n';
   import { useTabBarStore } from '@/store';
   import type { TagProps } from '@/store/modules/tab-bar/types';

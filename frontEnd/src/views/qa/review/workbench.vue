@@ -304,7 +304,7 @@ import {
 import {
   IconLeft,
   IconEdit,
-} from '@arco-design/web-vue/es/icon';
+} from '@/ui/icons';
 import CaseDetailDrawer from '@/views/qa/testCase/components/CaseDetailDrawer.vue';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { useUserStore } from '@/store';
