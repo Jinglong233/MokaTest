@@ -2092,23 +2092,27 @@ defineExpose({
 }
 
 .url-input-bar:hover {
-  border-color: var(--color-primary-light-3);
+  border-color: #4096ff;
 }
 
 .url-input-bar:focus-within {
-  border-color: rgb(var(--primary-6));
-  box-shadow: 0 0 0 2px var(--color-primary-light-2);
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1);
 }
 
+/* 内部控件去掉自带边框与聚焦光圈，统一由外层组合框表达（与 antd 主色一致） */
+.url-input-bar :deep(.ant-select),
 .url-input-bar :deep(.ant-select-selector),
+.url-input-bar :deep(.ant-input),
 .url-input-bar :deep(.ant-input-affix-wrapper) {
   border: none;
   border-radius: 0;
   background: transparent;
 }
 
+.url-input-bar :deep(.ant-select),
 .url-input-bar :deep(.ant-input) {
-  background: transparent;
+  box-shadow: none !important;
 }
 
 .url-input-bar .method-select {
