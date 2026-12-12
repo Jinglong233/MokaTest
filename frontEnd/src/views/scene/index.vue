@@ -81,10 +81,13 @@
               </template>
               <template #titleRender="node">
                 <div class="scene-node-title-wrap">
+                  <!-- 场景节点没有展开槽，图标用绝对定位放进缩进槽，与目录节点图标对齐 -->
                   <icon-desktop v-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'"
-                                style="font-size: 16px; color: #1677ff; flex-shrink: 0;"/>
+                                class="scene-node-leaf-icon"
+                                style="color: #1677ff;"/>
                   <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'"
-                             style="font-size: 16px; color: #00b42a; flex-shrink: 0;"/>
+                             class="scene-node-leaf-icon"
+                             style="color: #00b42a;"/>
                   <Tooltip
                       :title="node.name"
                       placement="bottomRight"
@@ -4337,13 +4340,22 @@ watch(
 }
 
 .scene-node-title-wrap {
+  position: relative;
   display: flex;
   align-items: center;
   flex: 1;
   max-width: 100%;
   min-width: 0;
-  overflow: hidden;
   padding-right: 24px;
+}
+
+.scene-node-leaf-icon {
+  position: absolute;
+  right: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
 .scene-node-title {
