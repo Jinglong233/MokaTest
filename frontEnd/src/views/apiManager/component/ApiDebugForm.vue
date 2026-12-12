@@ -46,13 +46,13 @@
         </Tooltip>
       </template>
       <div class="toolbar-actions" v-if="mode !== 'scene'">
-        <Button v-permission="'auto:api:update'" type="primary" size="small" @click="saveData">{{ $t('qa.common.save') }}</Button>
+        <Button v-permission="'auto:api:update'" type="primary" @click="saveData">{{ $t('qa.common.save') }}</Button>
         <template v-if="mode === 'case'">
-          <Button v-permission="'auto:api:execute'" type="primary" :danger="isDdlStatement" size="small" @click="sendData">{{ $t('api.form.send') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
+          <Button v-permission="'auto:api:execute'" type="primary" :danger="isDdlStatement" @click="sendData">{{ $t('api.form.send') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
         </template>
         <template v-else-if="mode !== 'scene'">
-          <Button v-if="hasApiUpdatePermission && hasApiExecutePermission" type="primary" :danger="isDdlStatement" size="small" @click="saveAndDebugApi">{{ isSqlMode ? $t('api.form.saveAndExecute') : $t('api.form.saveAndDebug') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
-          <Button v-if="!isSqlMode" v-permission="'auto:api:create'" ghost size="small" @click="saveAsCase">{{ $t('api.form.saveAsCase') }}</Button>
+          <Button v-if="hasApiUpdatePermission && hasApiExecutePermission" type="primary" :danger="isDdlStatement" @click="saveAndDebugApi">{{ isSqlMode ? $t('api.form.saveAndExecute') : $t('api.form.saveAndDebug') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
+          <Button v-if="!isSqlMode" v-permission="'auto:api:create'" ghost @click="saveAsCase">{{ $t('api.form.saveAsCase') }}</Button>
         </template>
       </div>
       <!-- 场景模式：服务地址下拉 + 单步调试入口合并为一行（紧凑布局，不保存，直接按当前表单配置发送） -->
