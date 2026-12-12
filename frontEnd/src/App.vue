@@ -1,5 +1,5 @@
 <template>
-  <a-watermark :content="['MokaTest']" :alpha="1" :grayscale="true">
+  <Watermark :content="['MokaTest']">
     <n-config-provider
         abstract
         :theme="isDark ? darkTheme : null"
@@ -16,7 +16,7 @@
         </AdConfigProvider>
       </a-config-provider>
     </n-config-provider>
-  </a-watermark>
+  </Watermark>
 </template>
 
 <script lang="ts" setup>
@@ -26,6 +26,7 @@
   import {
     App as AdApp,
     ConfigProvider as AdConfigProvider,
+    Watermark,
   } from 'antdv-next';
   import antdvEnUS from 'antdv-next/dist/locale/en_US';
   import antdvZhCN from 'antdv-next/dist/locale/zh_CN';

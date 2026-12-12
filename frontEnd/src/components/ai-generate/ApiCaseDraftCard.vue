@@ -1,77 +1,66 @@
 <template>
   <div class="draft-card">
-    <a-table
-        :data="drafts"
+    <Table
+        :columns="columns"
+        :data-source="drafts"
         :pagination="false"
         size="small"
         :scroll="{ y: 260 }"
     >
-      <template #columns>
-        <a-table-column v-if="editable" :width="40" title="">
-          <template #cell="{ record }">
-            <a-checkbox v-model="record._checked" :disabled="record._adopted"/>
-          </template>
-        </a-table-column>
-        <a-table-column :title="$t('components.aiGenerate.colName')" :width="200">
-          <template #cell="{ record }">
-            <a-input v-if="editable && !record._adopted" v-model="record.caseName" size="mini"/>
-            <span v-else>{{ record.caseName }}</span>
-            <a-tag v-if="record._adopted" size="small" color="green" style="margin-left: 4px">{{ $t('components.aiGenerate.adoptedTag') }}</a-tag>
-          </template>
-        </a-table-column>
-        <template v-if="scene === 'case'">
-          <a-table-column :title="$t('components.aiGenerate.colType')" :width="90">
-            <template #cell="{ record }">
-              <a-tag size="small" :color="record.enumFallback ? 'orange' : undefined">{{ record.caseType }}</a-tag>
-            </template>
-          </a-table-column>
-          <a-table-column :title="$t('components.aiGenerate.colPriority')" :width="70">
-            <template #cell="{ record }">
-              <a-tag size="small" :color="record.enumFallback ? 'orange' : undefined">{{ record.priority }}</a-tag>
-            </template>
-          </a-table-column>
-          <a-table-column :title="$t('components.aiGenerate.colSteps')" :width="70">
-            <template #cell="{ record }">{{ record.testSteps?.length || 0 }}</template>
-          </a-table-column>
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'check'">
+          <Checkbox v-model:checked="record._checked" :disabled="record._adopted"/>
         </template>
-        <template v-else>
-          <a-table-column :title="$t('components.aiGenerate.colDescription')" :width="200">
-            <template #cell="{ record }">{{ record.description || '-' }}</template>
-          </a-table-column>
-          <a-table-column :title="$t('components.aiGenerate.colAssert')" :width="60">
-            <template #cell="{ record }">{{ record.assertions?.length || 0 }}</template>
-          </a-table-column>
-          <a-table-column title="Body" :width="70">
-            <template #cell="{ record }">
-              <a-tag v-if="record.bodyJson" size="small" color="blue">{{ $t('components.aiGenerate.bodyOverride') }}</a-tag>
-              <span v-else style="color: var(--color-text-3)">{{ $t('components.aiGenerate.bodyInherit') }}</span>
-            </template>
-          </a-table-column>
+        <template v-else-if="column.key === 'name'">
+          <Input v-if="editable && !record._adopted" v-model:value="record.caseName" size="small"/>
+          <span v-else>{{ record.caseName }}</span>
+          <Tag v-if="record._adopted" color="green" style="margin-left: 4px">{{ $t('components.aiGenerate.adoptedTag') }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'type'">
+          <Tag :color="record.enumFallback ? 'orange' : undefined">{{ record.caseType }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'priority'">
+          <Tag :color="record.enumFallback ? 'orange' : undefined">{{ record.priority }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'steps'">
+          {{ record.testSteps?.length || 0 }}
+        </template>
+        <template v-else-if="column.key === 'description'">
+          {{ record.description || '-' }}
+        </template>
+        <template v-else-if="column.key === 'assert'">
+          {{ record.assertions?.length || 0 }}
+        </template>
+        <template v-else-if="column.key === 'body'">
+          <Tag v-if="record.bodyJson" color="blue">{{ $t('components.aiGenerate.bodyOverride') }}</Tag>
+          <span v-else style="color: #86909c">{{ $t('components.aiGenerate.bodyInherit') }}</span>
         </template>
       </template>
-    </a-table>
+    </Table>
     <!-- 采纳操作条：仅最新一轮且未过期可编辑时出现 -->
     <div v-if="editable" class="draft-actions">
-      <a-button size="mini" :disabled="adoptableCount === 0" @click="toggleAll">
+      <Button size="small" :disabled="adoptableCount === 0" @click="toggleAll">
         {{ allChecked ? $t('components.aiGenerate.deselectAll') : $t('components.aiGenerate.selectAll') }}
-      </a-button>
-      <a-button
+      </Button>
+      <Button
           v-if="adoptableCount > 0"
           type="primary"
-          size="mini"
+          size="small"
           :loading="adopting"
           :disabled="checkedCount === 0"
           @click="handleAdopt"
       >
         {{ $t('components.aiGenerate.adoptSelected', { count: checkedCount }) }}
-      </a-button>
-      <a-tag v-else color="green">{{ $t('components.aiGenerate.allAdopted') }}</a-tag>
+      </Button>
+      <Tag v-else color="green">{{ $t('components.aiGenerate.allAdopted') }}</Tag>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import {computed} from 'vue';
+import {useI18n} from 'vue-i18n';
+import {Button, Checkbox, Input, Table, Tag} from 'antdv-next';
 
 /**
  * AI 生成草稿表格卡片（scene='case' 与 scene='apiCase' 两套列）
@@ -90,6 +79,30 @@ const props = defineProps<{
 const emit = defineEmits<{
     (e: 'adopt', items: any[]): void;
 }>();
+
+const {t} = useI18n();
+
+const columns = computed(() => {
+    const cols: any[] = [];
+    if (props.editable) {
+        cols.push({title: '', key: 'check', width: 40});
+    }
+    cols.push({title: t('components.aiGenerate.colName'), key: 'name', width: 200});
+    if (props.scene === 'case') {
+        cols.push(
+            {title: t('components.aiGenerate.colType'), key: 'type', width: 90},
+            {title: t('components.aiGenerate.colPriority'), key: 'priority', width: 70},
+            {title: t('components.aiGenerate.colSteps'), key: 'steps', width: 70},
+        );
+    } else {
+        cols.push(
+            {title: t('components.aiGenerate.colDescription'), key: 'description', width: 200},
+            {title: t('components.aiGenerate.colAssert'), key: 'assert', width: 60},
+            {title: 'Body', key: 'body', width: 70},
+        );
+    }
+    return cols;
+});
 
 const checkedCount = computed(() =>
     props.drafts.filter((d: any) => d._checked && !d._adopted).length);

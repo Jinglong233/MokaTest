@@ -1,20 +1,20 @@
 <template>
-  <a-modal
-      v-model:visible="visible"
+  <Modal
+      v-model:open="visible"
       :title="sceneConfig.title"
       width="1080px"
       :mask-closable="false"
       :footer="false"
-      @close="handleClose"
+      @cancel="handleClose"
   >
     <div class="chat-layout">
       <!-- 左侧：会话历史（ChatGPT 侧栏风格） -->
       <div class="session-panel">
-        <a-button type="primary" long size="small" @click="startNewSession">
+        <Button type="primary" block size="small" @click="startNewSession">
           <template #icon><icon-plus/></template>
           {{ $t('components.aiGenerate.newSession') }}
-        </a-button>
-        <a-spin :loading="sessionsLoading" style="width: 100%">
+        </Button>
+        <Spin :spinning="sessionsLoading" style="width: 100%">
           <div class="session-list">
             <template v-for="group in groupedSessions" :key="group.label">
               <div v-if="group.items.length" class="session-group-label">{{ group.label }}</div>
@@ -28,20 +28,20 @@
                 <div class="session-title-row">
                   <icon-loading v-if="sessionGenerating(s)" class="session-spin"/>
                   <span class="session-title">{{ sessionTitle(s) }}</span>
-                  <a-popconfirm :content="$t('components.aiGenerate.deleteSessionConfirm')" @ok="handleDeleteSession(s)">
+                  <Popconfirm :title="$t('components.aiGenerate.deleteSessionConfirm')" @confirm="handleDeleteSession(s)">
                     <icon-delete class="session-delete" @click.stop/>
-                  </a-popconfirm>
+                  </Popconfirm>
                 </div>
                 <div class="session-meta">
                   <span>{{ formatTime(s.createTime) }}</span>
                   <span v-if="adoptCount(s) > 0" class="adopted">{{ $t('components.aiGenerate.adoptedCount', { count: adoptCount(s) }) }}</span>
-                  <a-tag v-if="isExpired(s)" size="small">{{ $t('components.aiGenerate.expired') }}</a-tag>
+                  <Tag v-if="isExpired(s)">{{ $t('components.aiGenerate.expired') }}</Tag>
                 </div>
               </div>
             </template>
-            <a-empty v-if="!sessions.length" :description="$t('components.aiGenerate.emptySessions')" :image-size="60"/>
+            <Empty v-if="!sessions.length" :description="$t('components.aiGenerate.emptySessions')" :styles="{ image: { height: '60px' } }"/>
           </div>
-        </a-spin>
+        </Spin>
       </div>
 
       <!-- 右侧：对话区（消息列表复用 AI 工作台聊天面板，卡片经 #card 插槽注入） -->
@@ -54,7 +54,7 @@
             @scroll="onScrollChange"
         >
           <template #empty>
-            <a-empty :description="$t('components.aiGenerate.emptyHint', { entity: sceneConfig.entityName })"/>
+            <Empty :description="$t('components.aiGenerate.emptyHint', { entity: sceneConfig.entityName })"/>
           </template>
           <template #card="{ msg }">
             <!-- 需求不确定点提示：模型主动暴露的需求缺陷，引导补充后重新生成 -->
@@ -66,14 +66,14 @@
               <ul class="unc-list">
                 <li v-for="(u, i) in msg.data.items" :key="i">{{ u }}</li>
               </ul>
-              <a-button
+              <Button
                   v-if="msg.data.actionable"
-                  size="mini"
-                  type="outline"
+                  size="small"
+                  variant="outlined"
                   @click="fillSupplement"
               >
                 {{ $t('components.aiGenerate.supplementRegenerate') }}
-              </a-button>
+              </Button>
             </div>
             <!-- 草稿表格卡片 -->
             <ApiCaseDraftCard
@@ -88,16 +88,16 @@
             <div v-else-if="msg.cardType === 'round-footer'" class="round-footer">
               <div v-if="msg.data.stopped" class="round-tag stopped-tag">{{ $t('components.aiGenerate.stoppedTag') }}</div>
               <div v-if="msg.data.showActions" class="round-actions">
-                <a-tooltip :content="$t('components.aiGenerate.regenerateTip')">
-                  <a-button size="mini" :loading="generating" :disabled="!recordNo" @click="handleRegenerate">
+                <Tooltip :title="$t('components.aiGenerate.regenerateTip')">
+                  <Button size="small" :loading="generating" :disabled="!recordNo" @click="handleRegenerate">
                     <template #icon><icon-refresh/></template>
                     {{ $t('components.aiGenerate.regenerate') }}
-                  </a-button>
-                </a-tooltip>
-                <a-button v-if="msg.data.failed || msg.data.stopped" size="mini" type="primary"
+                  </Button>
+                </Tooltip>
+                <Button v-if="msg.data.failed || msg.data.stopped" size="small" type="primary"
                           @click="handleRetry(msg.data.round)">
                   {{ msg.data.stopped ? $t('components.aiGenerate.continueGenerate') : $t('components.aiGenerate.retry') }}
-                </a-button>
+                </Button>
               </div>
             </div>
           </template>
@@ -105,23 +105,23 @@
 
         <!-- 输入区 -->
         <div class="chat-input">
-          <a-alert v-if="currentExpired" type="info" style="margin-bottom: 8px">
-            {{ $t('components.aiGenerate.expiredAlert') }}
-          </a-alert>
+          <Alert v-if="currentExpired" type="info" show-icon style="margin-bottom: 8px"
+                 :title="$t('components.aiGenerate.expiredAlert')"/>
           <div class="input-row">
-            <a-textarea
-                v-model="form.instruction"
+            <TextArea
+                class="chat-input-area"
+                v-model:value="form.instruction"
                 :placeholder="recordNo && !currentExpired ? $t('components.aiGenerate.appendPlaceholder') : $t('components.aiGenerate.generatePlaceholder')"
                 :auto-size="{ minRows: 2, maxRows: 4 }"
                 :disabled="generating || currentExpired"
                 @keydown.enter.ctrl.exact="handleSend"
             />
             <div class="send-btns">
-              <a-button v-if="generating" status="danger" @click="handleStop">
+              <Button v-if="generating" danger @click="handleStop">
                 <template #icon><icon-stop/></template>
                 {{ $t('components.aiGenerate.stop') }}
-              </a-button>
-              <a-button
+              </Button>
+              <Button
                   v-else
                   type="primary"
                   :disabled="currentExpired || !form.instruction.trim()"
@@ -129,18 +129,18 @@
               >
                 <template #icon><icon-send/></template>
                 {{ recordNo ? $t('components.aiGenerate.append') : $t('components.aiGenerate.generate') }}
-              </a-button>
+              </Button>
             </div>
           </div>
         </div>
       </div>
     </div>
-  </a-modal>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import {computed, nextTick, reactive, ref} from 'vue';
-import {Message} from '@arco-design/web-vue';
+import {App, Alert, Button, Empty, Modal, Popconfirm, Spin, Tag, TextArea, Tooltip} from 'antdv-next';
 import {useI18n} from 'vue-i18n';
 import AiChatPanel from '@/views/qa/ai/AiChatPanel.vue';
 import ApiCaseDraftCard from '@/components/ai-generate/ApiCaseDraftCard.vue';
@@ -181,6 +181,7 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 /** 场景 API 选择器 */
 const api = computed(() => props.scene === 'case' ? {
@@ -399,7 +400,7 @@ async function handleDeleteSession(s: any) {
         startNewSession();
     }
     loadSessions();
-    Message.success(t('components.aiGenerate.sessionDeleted'));
+    message.success(t('components.aiGenerate.sessionDeleted'));
 }
 
 // ==================== 会话列表展示 ====================
@@ -516,7 +517,7 @@ function makeCallbacks(instruction: string, targetRound?: any) {
                 // 以服务端为准刷新整个会话（rawText/draftId 完整）
                 refreshCurrentSession(no);
                 loadSessions();
-                Message.success(t('components.aiGenerate.draftsGenerated', {count: drafts.length}));
+                message.success(t('components.aiGenerate.draftsGenerated', {count: drafts.length}));
             },
             onError: (msg: string) => {
                 if (stale()) return;
@@ -524,7 +525,7 @@ function makeCallbacks(instruction: string, targetRound?: any) {
                 if (msg === '__STOPPED__') {
                     if (targetRound) targetRound.status = 'STOPPED';
                     if (recordNo.value) refreshCurrentSession(recordNo.value);
-                    Message.info(t('components.aiGenerate.stoppedInfo'));
+                    message.info(t('components.aiGenerate.stoppedInfo'));
                 } else {
                     // 本地轮次标记失败，首轮失败也能就地看到失败卡片并重试，
                     // 不必关弹窗重进后再从会话列表找回
@@ -534,7 +535,7 @@ function makeCallbacks(instruction: string, targetRound?: any) {
                     }
                     if (recordNo.value) refreshCurrentSession(recordNo.value);
                     loadSessions();
-                    Message.error(msg || t('components.aiGenerate.generateFailed'));
+                    message.error(msg || t('components.aiGenerate.generateFailed'));
                 }
             },
         },
@@ -570,7 +571,7 @@ async function handleStop() {
             refreshCurrentSession(no);
         }
     }
-    Message.info(t('components.aiGenerate.stoppedInfo'));
+    message.info(t('components.aiGenerate.stoppedInfo'));
 }
 
 /** 重新生成：删除最后一轮，按同一指令重跑 */
@@ -618,7 +619,7 @@ async function handleAdopt(round: any, items: any[]) {
         if (data.duplicateNames?.length) {
             msg += t('components.aiGenerate.duplicateNote', {count: data.duplicateNames.length});
         }
-        Message.success(msg);
+        message.success(msg);
         emit('adopted', data.savedIds || []);
         loadSessions();
     } finally {
@@ -679,17 +680,17 @@ defineExpose({open});
   width: 6px;
 }
 .session-list::-webkit-scrollbar-thumb {
-  background: var(--color-fill-4);
+  background: #e5e6eb;
   border-radius: 3px;
 }
 .session-list::-webkit-scrollbar-track {
-  background: var(--color-fill-1);
+  background: #f7f8fa;
   border-radius: 3px;
 }
 
 .session-group-label {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   padding: 6px 4px 2px;
 }
 
@@ -702,12 +703,12 @@ defineExpose({open});
 }
 
 .session-item:hover {
-  background: var(--color-fill-2);
+  background: #f2f3f5;
 }
 
 .session-item.active {
-  background: rgb(var(--primary-1));
-  border-color: rgb(var(--primary-5));
+  background: #e8f3ff;
+  border-color: #4080ff;
 }
 
 .session-title-row {
@@ -717,7 +718,7 @@ defineExpose({open});
 }
 
 .session-spin {
-  color: rgb(var(--primary-6));
+  color: #1677ff;
   flex-shrink: 0;
 }
 
@@ -730,7 +731,7 @@ defineExpose({open});
 }
 
 .session-delete {
-  color: var(--color-text-3);
+  color: #86909c;
   visibility: hidden;
   flex-shrink: 0;
 }
@@ -740,20 +741,20 @@ defineExpose({open});
 }
 
 .session-delete:hover {
-  color: rgb(var(--red-6));
+  color: #f53f3f;
 }
 
 .session-meta {
   display: flex;
   gap: 8px;
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   margin-top: 2px;
   align-items: center;
 }
 
 .session-meta .adopted {
-  color: rgb(var(--green-6));
+  color: #00b42a;
 }
 
 .chat-panel {
@@ -765,12 +766,12 @@ defineExpose({open});
 
 .round-tag {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   margin-bottom: 6px;
 }
 
 .stopped-tag {
-  color: rgb(var(--orange-6));
+  color: #ff7d00;
 }
 
 .round-footer {
@@ -787,14 +788,14 @@ defineExpose({open});
 
 .unc-banner {
   padding: 8px 10px;
-  border: 1px solid rgb(var(--orange-3));
-  background: rgb(var(--orange-1));
+  border: 1px solid #ffd591;
+  background: #fff7e8;
   border-radius: 6px;
   font-size: 12px;
 }
 
 .unc-title {
-  color: rgb(var(--orange-7));
+  color: #d25f00;
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -804,16 +805,16 @@ defineExpose({open});
 .unc-list {
   margin: 6px 0;
   padding-left: 18px;
-  color: var(--color-text-2);
+  color: #4e5969;
   line-height: 1.7;
 }
 
-.unc-banner .arco-btn {
+.unc-banner :deep(.ant-btn) {
   margin-top: 2px;
 }
 
 .chat-input {
-  border-top: 1px solid var(--color-border-2);
+  border-top: 1px solid #e5e6eb;
   padding-top: 8px;
 }
 
@@ -823,7 +824,7 @@ defineExpose({open});
   align-items: flex-end;
 }
 
-.input-row :deep(.arco-textarea-wrapper) {
+.input-row .chat-input-area {
   flex: 1;
 }
 
