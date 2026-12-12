@@ -2,34 +2,33 @@
   <div class="knowledge-edit-page">
     <Breadcrumb :items="['menu.ai', 'menu.knowledge', docId ? '编辑文档' : '新建文档']"/>
 
-    <n-card class="general-card" :bordered="false" :loading="loading">
+    <Card class="general-card" :bordered="false" :loading="loading">
       <!-- 标题 + 操作 -->
       <div class="header-row" style="margin-top: 15px">
-        <n-input
+        <Input
             v-model:value="form.title"
             placeholder="文档标题，如：支付系统设计说明"
             :maxlength="200"
             show-count
             class="title-input"
         />
-        <n-space :size="8">
-          <n-button @click="goBack">返回</n-button>
-          <n-button type="primary" :loading="saving" :disabled="!form.title.trim()" @click="handleSave">
+        <Space :size="8">
+          <Button @click="goBack">返回</Button>
+          <Button type="primary" :loading="saving" :disabled="!form.title.trim()" @click="handleSave">
             保存并索引
-          </n-button>
-        </n-space>
+          </Button>
+        </Space>
       </div>
 
-      <n-alert v-if="!docId" type="info" style="margin-bottom: 10px">
-        保存后自动分块并建立索引；AI 生成用例时将检索最相关的片段作为参考依据。
-      </n-alert>
+      <Alert v-if="!docId" type="info" show-icon style="margin-bottom: 10px"
+             title="保存后自动分块并建立索引；AI 生成用例时将检索最相关的片段作为参考依据。"/>
 
       <RichEditor
           v-model="form.content"
           placeholder="编写文档内容（设计说明、业务规则、接口约定等）"
           height="calc(100vh - 320px)"
       />
-    </n-card>
+    </Card>
   </div>
 </template>
 
@@ -41,13 +40,14 @@
 <script setup lang="ts">
 import {onMounted, ref} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
-import {Message} from '@/ui/compat/message';
+import {App, Alert, Button, Card, Input, Space} from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {getKnowledgeDoc, saveKnowledgeDoc} from '@/api/MyApi/knowledge';
 
 const route = useRoute();
 const router = useRouter();
+const {message} = App.useApp();
 
 const docId = ref<number | null>(route.query.id ? Number(route.query.id) : null);
 const loading = ref(false);
@@ -75,7 +75,7 @@ async function handleSave() {
             docType: 'MD',
             content: form.value.content,
         });
-        Message.success('已保存，索引构建中');
+        message.success('已保存，索引构建中');
         if (!docId.value && res.data?.id) {
             docId.value = res.data.id;
             router.replace({query: {id: String(docId.value)}});
@@ -109,7 +109,7 @@ onMounted(loadDetail);
   flex-direction: column;
 }
 
-.knowledge-edit-page :deep(.general-card .n-card-content) {
+.knowledge-edit-page :deep(.general-card .ant-card-body) {
   display: flex;
   flex-direction: column;
   flex: 1;

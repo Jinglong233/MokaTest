@@ -2,83 +2,131 @@
   <div class="knowledge-page" v-if="projectStore.getProjectId">
     <Breadcrumb :items="['menu.ai', 'menu.knowledge']"/>
 
-    <n-card class="general-card">
+    <Card class="general-card">
       <!-- 顶部操作区 -->
       <div class="toolbar" style="margin-top: 15px">
-        <n-input
+        <Input
             v-model:value="keyword"
             placeholder="搜索文档标题"
             style="width: 260px"
-            clearable
+            allow-clear
             @keydown.enter="loadData"
             @clear="loadData"
         />
-        <n-space :size="8">
-          <n-button v-permission="'knowledge:create'" type="primary" @click="openEditor()">
+        <Space :size="8">
+          <Button v-permission="'knowledge:create'" type="primary" @click="openEditor()">
             <template #icon>
-              <n-icon :component="AddOutline"/>
+              <AddOutline/>
             </template>
             新建文档
-          </n-button>
-          <n-upload
+          </Button>
+          <Upload
               v-permission="'knowledge:create'"
               :custom-request="handleUpload"
-              :show-file-list="false"
+              :show-upload-list="false"
               accept=".md,.markdown,.txt"
           >
-            <n-button>
+            <Button>
               <template #icon>
-                <n-icon :component="CloudUploadOutline"/>
+                <CloudUploadOutline/>
               </template>
               上传文档
-            </n-button>
-          </n-upload>
-          <n-popconfirm @positive-click="handleRebuildAll">
-            <template #trigger>
-              <n-button type="warning" secondary>
-                <template #icon>
-                  <n-icon :component="RefreshOutline"/>
-                </template>
-                全量重建
-              </n-button>
-            </template>
-            全量重建所有项目的知识库索引？耗时较长。
-          </n-popconfirm>
-        </n-space>
+            </Button>
+          </Upload>
+          <Popconfirm title="全量重建所有项目的知识库索引？耗时较长。" @confirm="handleRebuildAll">
+            <Button style="color: #ff7d00; border-color: #ffd591; background: #fff7e8">
+              <template #icon>
+                <RefreshOutline/>
+              </template>
+              全量重建
+            </Button>
+          </Popconfirm>
+        </Space>
       </div>
 
       <!-- 文档表格 -->
-      <n-data-table
+      <Table
           :columns="columns"
-          :data="list"
+          :data-source="list"
           :loading="loading"
           :pagination="false"
           style="margin-top: 12px"
-      />
-      <n-empty v-if="!loading && !list.length" description="暂无文档，新建或上传后 AI 生成用例时将自动检索参考"/>
-    </n-card>
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'title'">
+            <Button type="link" style="padding: 0" @click="openEditor(record)">{{ record.title }}</Button>
+          </template>
+          <template v-else-if="column.key === 'docType'">
+            <Tag>{{ record.docType }}</Tag>
+          </template>
+          <template v-else-if="column.key === 'indexStatus'">
+            <Tag :color="statusTagColor(record.indexStatus)">{{ statusText(record.indexStatus) }}</Tag>
+          </template>
+          <template v-else-if="column.key === 'citeCount'">
+            <Tag v-if="record.citeCount > 0" color="blue">{{ record.citeCount }} 次</Tag>
+            <span v-else style="color: #86909c">-</span>
+          </template>
+          <template v-else-if="column.key === 'updateTime'">
+            {{ formatTime(record.updateTime) }}
+          </template>
+          <template v-else-if="column.key === 'operations'">
+            <Space :size="4">
+              <Tooltip title="分块预览">
+                <Button type="text" size="small" @click="openChunks(record)">
+                  <template #icon>
+                    <ListOutline/>
+                  </template>
+                </Button>
+              </Tooltip>
+              <Tooltip v-if="record.indexStatus === 'FAILED'" title="重建索引">
+                <Button v-permission="'knowledge:update'" type="text" size="small" @click="handleRebuild(record)">
+                  <template #icon>
+                    <RefreshOutline style="color: #f0a020"/>
+                  </template>
+                </Button>
+              </Tooltip>
+              <Tooltip title="编辑">
+                <Button v-permission="'knowledge:update'" type="text" size="small" @click="openEditor(record)">
+                  <template #icon>
+                    <CreateOutline/>
+                  </template>
+                </Button>
+              </Tooltip>
+              <Tooltip title="删除">
+                <Popconfirm title="删除该文档及其全部分块？（不影响已生成的用例）" @confirm="handleDelete(record)">
+                  <Button v-permission="'knowledge:delete'" type="text" size="small" danger>
+                    <template #icon>
+                      <TrashOutline/>
+                    </template>
+                  </Button>
+                </Popconfirm>
+              </Tooltip>
+            </Space>
+          </template>
+        </template>
+      </Table>
+      <Empty v-if="!loading && !list.length" description="暂无文档，新建或上传后 AI 生成用例时将自动检索参考"/>
+    </Card>
 
     <!-- 分块预览抽屉 -->
-    <n-drawer v-model:show="chunksVisible" :width="640">
-      <n-drawer-content closable :title="`分块预览 - ${chunksDoc?.title || ''}`">
-        <n-spin :show="chunksLoading" style="width: 100%">
-          <div v-for="chunk in chunks" :key="chunk.id" class="chunk-card">
-            <div class="chunk-meta">
-              <n-tag size="small">#{{ chunk.chunkIndex + 1 }}</n-tag>
-              <span>约 {{ chunk.tokenCount }} tokens</span>
-              <n-tag size="small" :type="chunk.hasEmbedding ? 'success' : 'default'">
-                {{ chunk.hasEmbedding ? '已向量化' : '关键词检索' }}
-              </n-tag>
-            </div>
-            <pre class="chunk-text">{{ chunk.chunkText }}</pre>
+    <Drawer v-model:open="chunksVisible" :width="640" :title="`分块预览 - ${chunksDoc?.title || ''}`">
+      <Spin :spinning="chunksLoading" style="width: 100%">
+        <div v-for="chunk in chunks" :key="chunk.id" class="chunk-card">
+          <div class="chunk-meta">
+            <Tag>#{{ chunk.chunkIndex + 1 }}</Tag>
+            <span>约 {{ chunk.tokenCount }} tokens</span>
+            <Tag :color="chunk.hasEmbedding ? 'green' : undefined">
+              {{ chunk.hasEmbedding ? '已向量化' : '关键词检索' }}
+            </Tag>
           </div>
-          <n-empty v-if="!chunksLoading && !chunks.length" description="暂无分块（索引可能未完成）"/>
-        </n-spin>
-      </n-drawer-content>
-    </n-drawer>
+          <pre class="chunk-text">{{ chunk.chunkText }}</pre>
+        </div>
+        <Empty v-if="!chunksLoading && !chunks.length" description="暂无分块（索引可能未完成）"/>
+      </Spin>
+    </Drawer>
   </div>
 
-  <n-result v-else status="warning" title="请先选择项目"/>
+  <Result v-else status="warning" title="请先选择项目"/>
 </template>
 
 <script lang="ts">
@@ -87,10 +135,7 @@
 </script>
 
 <script setup lang="ts">
-import {h, onBeforeUnmount, onMounted, ref, resolveDirective, withDirectives} from 'vue';
-import type {VNodeChild} from 'vue';
-import {NButton, NIcon, NPopconfirm, NSpace, NTag, NTooltip} from 'naive-ui';
-import type {DataTableColumns} from 'naive-ui';
+import {onBeforeUnmount, onMounted, ref} from 'vue';
 import {
   AddOutline,
   CloudUploadOutline,
@@ -99,8 +144,23 @@ import {
   RefreshOutline,
   TrashOutline,
 } from '@vicons/ionicons5';
+import {
+  App,
+  Button,
+  Card,
+  Drawer,
+  Empty,
+  Input,
+  Popconfirm,
+  Result,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Tooltip,
+  Upload,
+} from 'antdv-next';
 import {useRouter} from 'vue-router';
-import {Message} from '@/ui/compat/message';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import useProjectStore from '@/store/modules/project';
 import {
@@ -112,18 +172,17 @@ import {
   uploadKnowledgeDoc,
 } from '@/api/MyApi/knowledge';
 
-const vPermission = resolveDirective('permission');
-
 const projectStore = useProjectStore();
 const router = useRouter();
+const {message} = App.useApp();
 
 async function handleRebuildAll() {
     try {
         const res: any = await rebuildAllKnowledge();
-        Message.success(res.msg || '已触发全量重建');
+        message.success(res.msg || '已触发全量重建');
         loadData();
     } catch (e: any) {
-        Message.error(e.response?.data?.msg || '重建失败');
+        message.error(e.response?.data?.msg || '重建失败');
     }
 }
 
@@ -137,10 +196,9 @@ const chunksLoading = ref(false);
 const chunks = ref<any[]>([]);
 const chunksDoc = ref<any>(null);
 
-type TagType = 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error';
-const STATUS_TAG_TYPE: Record<string, TagType> = {PENDING: 'default', INDEXING: 'info', READY: 'success', FAILED: 'error'};
-function statusTagType(status: string): TagType {
-    return STATUS_TAG_TYPE[status] || 'default';
+const STATUS_TAG_COLOR: Record<string, string | undefined> = {PENDING: undefined, INDEXING: 'blue', READY: 'green', FAILED: 'red'};
+function statusTagColor(status: string): string | undefined {
+    return STATUS_TAG_COLOR[status];
 }
 
 function statusText(status: string) {
@@ -154,82 +212,14 @@ function formatTime(t: any) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const columns: DataTableColumns<any> = [
-  {
-    title: '标题', key: 'title', minWidth: 220,
-    render(row) {
-      return h(NButton, { text: true, type: 'primary', onClick: () => openEditor(row) }, { default: () => row.title });
-    },
-  },
-  {
-    title: '类型', key: 'docType', width: 80,
-    render(row) { return h(NTag, { size: 'small' }, { default: () => row.docType }); },
-  },
-  {
-    title: '索引状态', key: 'indexStatus', width: 120,
-    render(row) {
-      return h(NTag, { size: 'small', type: statusTagType(row.indexStatus) }, { default: () => statusText(row.indexStatus) });
-    },
-  },
-  { title: '分块数', key: 'chunkCount', width: 80, align: 'center' },
-  {
-    title: 'AI 引用', key: 'citeCount', width: 90, align: 'center',
-    render(row) {
-      return row.citeCount > 0
-          ? h(NTag, { size: 'small', type: 'info' }, { default: () => `${row.citeCount} 次` })
-          : h('span', { style: 'color: var(--color-text-3)' }, '-');
-    },
-  },
-  {
-    title: '更新时间', key: 'updateTime', width: 160,
-    render(row) { return formatTime(row.updateTime); },
-  },
-  {
-    title: '操作', key: 'operations', width: 200, align: 'center',
-    render(row) {
-      const children: VNodeChild[] = [
-        h(NTooltip, null, {
-          trigger: () => h(NButton, { size: 'tiny', quaternary: true, onClick: () => openChunks(row) },
-              { icon: () => h(NIcon, { component: ListOutline }) }),
-          default: () => '分块预览',
-        }),
-      ];
-      if (row.indexStatus === 'FAILED') {
-        children.push(h(NTooltip, null, {
-          trigger: () => withDirectives(
-              h(NButton, { size: 'tiny', quaternary: true, type: 'warning', onClick: () => handleRebuild(row) },
-                  { icon: () => h(NIcon, { component: RefreshOutline }) }),
-              [[vPermission, 'knowledge:update']]
-          ),
-          default: () => '重建索引',
-        }));
-      }
-      children.push(h(NTooltip, null, {
-        trigger: () => withDirectives(
-            h(NButton, { size: 'tiny', quaternary: true, onClick: () => openEditor(row) },
-                { icon: () => h(NIcon, { component: CreateOutline }) }),
-            [[vPermission, 'knowledge:update']]
-        ),
-        default: () => '编辑',
-      }));
-      children.push(
-          h(NPopconfirm, { onPositiveClick: () => handleDelete(row) }, {
-            trigger: () =>
-                withDirectives(
-                    h(NTooltip, null, {
-                      trigger: () =>
-                          h(NButton, { size: 'tiny', quaternary: true, type: 'error' },
-                              { icon: () => h(NIcon, { component: TrashOutline }) }),
-                      default: () => '删除',
-                    }),
-                    [[vPermission, 'knowledge:delete']]
-                ),
-            default: () => '删除该文档及其全部分块？（不影响已生成的用例）',
-          })
-      );
-      return h(NSpace, { size: 4, wrap: false }, { default: () => children });
-    },
-  },
+const columns = [
+  { title: '标题', key: 'title', width: 220 },
+  { title: '类型', key: 'docType', width: 80 },
+  { title: '索引状态', key: 'indexStatus', width: 120 },
+  { title: '分块数', key: 'chunkCount', dataIndex: 'chunkCount', width: 80, align: 'center' },
+  { title: 'AI 引用', key: 'citeCount', width: 90, align: 'center' },
+  { title: '更新时间', key: 'updateTime', width: 160 },
+  { title: '操作', key: 'operations', width: 200, align: 'center' },
 ];
 
 async function loadData() {
@@ -265,7 +255,7 @@ async function handleUpload({ file, onSuccess, onError }: any) {
     formData.append('file', raw);
     try {
         await uploadKnowledgeDoc(formData);
-        Message.success('上传成功，索引构建中');
+        message.success('上传成功，索引构建中');
         onSuccess();
         loadData();
     } catch (e) {
@@ -275,13 +265,13 @@ async function handleUpload({ file, onSuccess, onError }: any) {
 
 async function handleDelete(record: any) {
     await deleteKnowledgeDoc(record.id);
-    Message.success('已删除');
+    message.success('已删除');
     loadData();
 }
 
 async function handleRebuild(record: any) {
     await rebuildKnowledgeIndex(record.id);
-    Message.success('已触发重建');
+    message.success('已触发重建');
     loadData();
 }
 
@@ -320,7 +310,7 @@ onBeforeUnmount(() => {
 }
 
 .chunk-card {
-  border: 1px solid var(--color-border-2);
+  border: 1px solid #e5e6eb;
   border-radius: 6px;
   padding: 8px 10px;
   margin-bottom: 10px;
@@ -331,7 +321,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   align-items: center;
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   margin-bottom: 6px;
 }
 
@@ -342,6 +332,6 @@ onBeforeUnmount(() => {
   word-break: break-all;
   max-height: 200px;
   overflow-y: auto;
-  color: var(--color-text-2);
+  color: #4e5969;
 }
 </style>
