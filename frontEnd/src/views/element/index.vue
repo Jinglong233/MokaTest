@@ -4,98 +4,83 @@
     <div class="element-main-row">
       <!--    左侧目录树-->
       <div class="element-col element-side-col" :style="sideColStyle">
-        <a-card class="element-card element-folder-card">
+        <Card class="element-card element-folder-card">
           <div class="element-tree-search-wrap">
-            <a-input-search
+            <InputSearch
                 class="element-tree-search"
-                v-model="searchKey"
+                v-model:value="searchKey"
             />
           </div>
-          <a-button-group class="element-tree-actions">
-            <a-popover title="新建目录" style="flex: 1;">
-              <a-button v-permission="'auto:element:create'" @click="userAddOrUpdateFolder('新建')" style="width: 100%;">
+          <div class="element-tree-actions">
+            <Popover title="新建目录" style="flex: 1;">
+              <Button @click="userAddOrUpdateFolder('新建')" style="width: 100%;">
                 <template #icon>
                   <icon-folder-add/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover title="新建元素" style="flex: 1;">
-              <a-button v-permission="'auto:element:create'" @click="userAddOrUpdateElement('新建')" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover title="新建元素" style="flex: 1;">
+              <Button @click="userAddOrUpdateElement('新建')" style="width: 100%;">
                 <template #icon>
                   <icon-file/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover title="显示全部元素" style="flex: 1;">
-              <a-button @click="allElement()" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover title="显示全部元素" style="flex: 1;">
+              <Button @click="allElement()" style="width: 100%;">
                 <template #icon>
                   <icon-select-all/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover :title="isExpandAll ? '展开全部目录' : '折叠全部目录'" style="flex: 1;">
-              <a-button @click="handleFolderTreeExpand" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover :title="isExpandAll ? '展开全部目录' : '折叠全部目录'" style="flex: 1;">
+              <Button @click="handleFolderTreeExpand" style="width: 100%;">
                 <template #icon>
                   <icon-menu-fold v-if="isExpandAll"/>
                   <icon-menu-unfold v-if="!isExpandAll"/>
                 </template>
-              </a-button>
-            </a-popover>
-          </a-button-group>
+              </Button>
+            </Popover>
+          </div>
           <div class="element-tree-scroll-wrapper">
-            <a-scrollbar
-                :disable-horizontal="true"
-                :outer-style="{ height: '100%' }"
-                style="height: 100%; overflow-x: hidden; overflow-y: auto;"
-            >
-              <a-tree :data="treeData"
+            <div class="element-tree-scroll-inner">
+              <Tree :tree-data="treeData"
                       style="margin-top: 4px"
                       :selected-keys="[selectedFolder]"
+                      :expanded-keys="expandedKeys"
                       block-node
-                      ref="folderTreeRef"
-                      draggable
+                      :draggable="true"
                       @drop="onDrop"
                       @select="selectFolder"
+                      @update:expanded-keys="(keys) => (expandedKeys = keys)"
                       :fieldNames="{
                 key: 'id',
                 title: 'elementName',
                 }"
               >
-                <template #drag-icon></template>
-                <template #switcher-icon="node, { isLeaf }">
+                <template #switcherIcon>
                   <icon-folder style="font-size: 16px;"/>
                 </template>
-                <template #title="node">
-                  <a-tooltip :content="node.elementName" position="top">
+                <template #titleRender="node">
+                  <Tooltip :title="node.elementName" placement="top">
                     <div class="element-node-title-wrap">
                       <span class="element-node-title">{{ node.elementName }}</span>
                     </div>
-                  </a-tooltip>
-                </template>
-                <template #extra="node">
+                  </Tooltip>
                   <span class="node-extra-actions" v-if="node.id !== '0'">
-                    <a-dropdown position="bottom">
-                      <a-button type="text" size="mini" class="node-extra-btn" @click.stop>
+                    <Dropdown trigger="click" placement="bottomLeft" :menu="{ items: folderMenuItems(node) }" @menu-click="(info) => handleFolderMenuClick(info.key, node)">
+                      <Button type="text" size="small" class="node-extra-btn" @click.stop>
                         <template #icon>
                           <icon-more class="node-extra-icon"/>
                         </template>
-                      </a-button>
-                      <template #content>
-                        <a-doption v-permission="'auto:element:create'" @click="userAddSubFolder(node.id)">新建子目录</a-doption>
-                        <a-doption v-permission="'auto:element:create'" @click="userAddSubElement(node.id)">新建元素</a-doption>
-                        <a-doption v-permission="'auto:element:update'" @click="userAddOrUpdateFolder('编辑',node)"
-                        >编辑目录</a-doption>
-                        <a-doption v-permission="'auto:element:delete'" v-if="node.id !=null && node.id!=0"
-                                    @click="handleFolderDelete(node.id)">删除目录
-                        </a-doption>
-                      </template>
-                    </a-dropdown>
+                      </Button>
+                    </Dropdown>
                   </span>
                 </template>
-              </a-tree>
-            </a-scrollbar>
+              </Tree>
+            </div>
           </div>
-        </a-card>
+        </Card>
       </div>
       <div
           class="element-main-resizer"
@@ -109,172 +94,164 @@
       </div>
       <!--    中间元素列表-->
       <div class="element-col element-right-col">
-        <a-card class="element-card element-list-card">
+        <Card class="element-card element-list-card">
           <!--        顶部元素操作-->
-          <a-row>
-            <a-col :span="14">
-              <a-form :model="searchElementForm" layout="inline">
-                <a-form-item field="elementName">
-                  <a-input v-model="searchElementForm.elementName" placeholder="输入元素名称"/>
-                </a-form-item>
-                <a-form-item field="locatorType">
-                  <a-select v-model="searchElementForm.locatorType" placeholder="输入定位类型" allow-clear>
-                    <a-option v-for="opt in locatorTypeOptions" :key="opt.value" :value="opt.value">{{ $t(opt.labelKey) }}</a-option>
-                  </a-select>
-                </a-form-item>
-                <a-form-item>
-                  <a-button type="primary" @click="searchElementList">搜索</a-button>
-                </a-form-item>
-                <a-form-item>
-                  <a-button type="dashed" @click="resetElementList">重置</a-button>
-                </a-form-item>
-              </a-form>
-            </a-col>
+          <Row>
+            <Col :span="14">
+              <Form :model="searchElementForm" layout="inline">
+                <FormItem name="elementName">
+                  <Input v-model:value="searchElementForm.elementName" placeholder="输入元素名称"/>
+                </FormItem>
+                <FormItem name="locatorType">
+                  <Select v-model:value="searchElementForm.locatorType" placeholder="输入定位类型" allow-clear :options="locatorTypeSelectOptions">
+                  </Select>
+                </FormItem>
+                <FormItem>
+                  <Button type="primary" @click="searchElementList">搜索</Button>
+                </FormItem>
+                <FormItem>
+                  <Button type="dashed" @click="resetElementList">重置</Button>
+                </FormItem>
+              </Form>
+            </Col>
 
-            <a-col :offset="6" :span="2">
-              <a-button v-permission="'auto:element:create'" type="primary" @click="userAddOrUpdateElement('新建')">
+            <Col :offset="6" :span="2">
+              <Button type="primary" @click="userAddOrUpdateElement('新建')">
                 <template #icon>
                   <icon-plus/>
                 </template>
                 新建元素
-              </a-button>
-            </a-col>
-            <a-col :span="2">
-              <a-dropdown>
-                <a-button v-permission="'auto:element:delete'" type="primary"> 批量操作</a-button>
-                <template #content>
-                  <a-doption @click="handleBatchDelete()">批量删除</a-doption>
-                  <a-doption disabled>批量移动(待做...)</a-doption>
-                </template>
-              </a-dropdown>
-            </a-col>
-          </a-row>
-          <a-table row-key="id" :columns="elementColumns" :data="elementList"
-                   :row-selection="{
-                    type: 'checkbox',
-                    showCheckedAll: true,
-                    onlyCurrent: false,
-                  }"
-                   :bordered="{cell:true}"
-                   :showCheckedAll="true"
-                   v-model:selectedKeys="selectRowSelection"
+              </Button>
+            </Col>
+            <Col :span="2">
+              <Dropdown trigger="click" :menu="{ items: batchMenuItems }" @menu-click="(info) => info.key === 'batchDelete' && handleBatchDelete()">
+                <Button type="primary"> 批量操作</Button>
+              </Dropdown>
+            </Col>
+          </Row>
+          <Table row-key="id" :columns="elementColumns" :data-source="elementList"
+                   :row-selection="elementRowSelection"
+                   :bordered="true"
                    :pagination="false">
-            <template #operation="{ record }">
-              <a-button v-permission="'auto:element:update'" status="success" @click="userAddOrUpdateElement('编辑',record)">
-                <template #icon>
-                  <IconEdit/>
-                </template>
-              </a-button>
-              <a-divider direction="vertical"/>
-              <a-button v-permission="'auto:element:delete'" status="danger" @click="handleElementDelete(record.id)">
-                <template #icon>
-                  <IconDelete/>
-                </template>
-              </a-button>
-
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'operation'">
+                <Button style="color: #00b42a; border-color: #00b42a" @click="userAddOrUpdateElement('编辑',record)">
+                  <template #icon>
+                    <IconEdit/>
+                  </template>
+                </Button>
+                <Divider type="vertical"/>
+                <Button danger @click="handleElementDelete(record.id)">
+                  <template #icon>
+                    <IconDelete/>
+                  </template>
+                </Button>
+              </template>
             </template>
-          </a-table>
+          </Table>
 
-          <a-pagination class="element-pagination" :total="pagination.total"
+          <Pagination class="element-pagination" :total="pagination.total"
                         size="small"
-                        show-total
-                        show-page-size
-                        @page-size-change="pageSizeChange"
+                        :show-total="showTotalText"
+                        show-size-changer
+                        @show-size-change="(_, size) => pageSizeChange(size)"
                         @change="pageNumberChange"/>
-        </a-card>
+        </Card>
       </div>
     </div>
 
     <!--添加/编辑 目录对话框-->
-    <a-modal v-model:visible="addFolderVisible" :title="`${modalMode}目录`" @cancel="handleCancel"
-             @before-ok="handleFolderBeforeOk">
-      <a-form ref="addFormRef" :model="addOrUpdateFolderForm" :rules="addFormRules">
-        <a-form-item field="parentId" label="父目录" required>
-          <a-tree-select
-              :data="selectableTreeNode"
-              v-model="addOrUpdateFolderForm.parentId"
+    <Modal v-model:open="addFolderVisible" :title="`${modalMode}目录`" @cancel="handleCancel"
+             @ok="handleFolderBeforeOk">
+      <Form ref="addFormRef" :model="addOrUpdateFolderForm" :rules="addFormRules">
+        <FormItem name="parentId" label="父目录" required>
+          <TreeSelect
+              :tree-data="selectableTreeNode"
+              v-model:value="addOrUpdateFolderForm.parentId"
               placeholder="选择父目录"
               :fieldNames="{
-                key: 'id',
-                title: 'elementName',
+                value: 'id',
+                label: 'elementName',
+                children: 'children',
             }"
           >
-            <template #tree-slot-icon>
-              <icon-folder/>
+            <template #treeTitleRender="node">
+              <icon-folder style="margin-right: 4px"/>{{ node.elementName }}
             </template>
-          </a-tree-select>
-        </a-form-item>
-        <a-form-item field="elementName" label="目录名称" required>
-          <a-input v-model="addOrUpdateFolderForm.elementName"/>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </TreeSelect>
+        </FormItem>
+        <FormItem name="elementName" label="目录名称" required>
+          <Input v-model:value="addOrUpdateFolderForm.elementName"/>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!--添加元素对话框-->
-    <a-modal v-model:visible="addOrUpdateElementVisible" title="新建元素" @cancel="handleElementCancel"
-             @before-ok="handleElementBeforeOk">
-      <a-form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules">
-        <a-form-item field="parentId" label="所属目录" required>
-          <a-tree-select
-              :data="folderTree"
+    <Modal v-model:open="addOrUpdateElementVisible" title="新建元素" @cancel="handleElementCancel"
+             @ok="handleElementBeforeOk">
+      <Form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules">
+        <FormItem name="parentId" label="所属目录" required>
+          <TreeSelect
+              :tree-data="folderTree"
               placeholder="元素所属目录"
               :fieldNames="{
-                key: 'id',
-                title: 'elementName',
+                value: 'id',
+                label: 'elementName',
+                children: 'children',
             }"
-              v-model="addOrUpdateElementForm.parentId"
+              v-model:value="addOrUpdateElementForm.parentId"
           >
-            <template #tree-slot-icon>
-              <icon-folder/>
+            <template #treeTitleRender="node">
+              <icon-folder style="margin-right: 4px"/>{{ node.elementName }}
             </template>
-          </a-tree-select>
-        </a-form-item>
-        <a-form-item field="elementName" label="元素名称" required>
-          <a-input v-model="addOrUpdateElementForm.elementName"/>
-        </a-form-item>
-        <a-form-item :label="$t('element.form.locatorChain')">
+          </TreeSelect>
+        </FormItem>
+        <FormItem name="elementName" label="元素名称" required>
+          <Input v-model:value="addOrUpdateElementForm.elementName"/>
+        </FormItem>
+        <FormItem :label="$t('element.form.locatorChain')">
           <div class="locator-chain-editor">
             <div class="locator-chain-tip">{{ $t('element.form.chainTip') }}</div>
             <div v-for="(item, idx) in locatorChainDraft" :key="idx" class="locator-chain-item">
               <span class="locator-chain-index">{{ idx + 1 }}</span>
-              <a-select v-model="item.type" class="locator-chain-type"
-                        :placeholder="$t('element.form.locatorTypePlaceholder')">
-                <a-option v-for="opt in locatorTypeOptions" :key="opt.value" :value="opt.value">{{ $t(opt.labelKey) }}</a-option>
-              </a-select>
-              <a-input v-model="item.value" class="locator-chain-value"
+              <Select v-model:value="item.type" class="locator-chain-type"
+                        :placeholder="$t('element.form.locatorTypePlaceholder')"
+                        :options="locatorTypeSelectOptions">
+              </Select>
+              <Input v-model:value="item.value" class="locator-chain-value"
                        :placeholder="item.type === 'ROLE' ? $t('element.form.roleValuePlaceholder') : $t('element.form.locatorValuePlaceholder')"/>
-              <a-button type="text" size="mini" :disabled="idx === 0" @click="moveChainItem(idx, -1)">
+              <Button type="text" size="small" :disabled="idx === 0" @click="moveChainItem(idx, -1)">
                 <template #icon>
                   <icon-up/>
                 </template>
-              </a-button>
-              <a-button type="text" size="mini" :disabled="idx === locatorChainDraft.length - 1"
+              </Button>
+              <Button type="text" size="small" :disabled="idx === locatorChainDraft.length - 1"
                         @click="moveChainItem(idx, 1)">
                 <template #icon>
                   <icon-down/>
                 </template>
-              </a-button>
-              <a-button type="text" size="mini" status="danger" :disabled="locatorChainDraft.length <= 1"
+              </Button>
+              <Button type="text" size="small" danger :disabled="locatorChainDraft.length <= 1"
                         @click="removeChainItem(idx)">
                 <template #icon>
                   <icon-delete/>
                 </template>
-              </a-button>
+              </Button>
             </div>
-            <a-button long type="dashed" @click="addChainItem">
+            <Button block type="dashed" @click="addChainItem">
               <template #icon>
                 <icon-plus/>
               </template>
               {{ $t('element.form.addCandidate') }}
-            </a-button>
+            </Button>
           </div>
-        </a-form-item>
-        <a-form-item field="description" label="元素描述">
-          <a-textarea v-model="addOrUpdateElementForm.description" allow-clear :max-length="50" show-word-limit
+        </FormItem>
+        <FormItem name="description" label="元素描述">
+          <TextArea v-model:value="addOrUpdateElementForm.description" allow-clear :maxlength="50" show-count
                       :auto-size="true"/>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
@@ -287,7 +264,8 @@
 import {IconFolder, IconRight} from '@arco-design/web-vue/es/icon';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message, Modal, TreeNodeData} from "@arco-design/web-vue";
+import { App, Button, Card, Col, Divider, Dropdown, Form, FormItem, Input, InputSearch, Modal, Pagination, Popover, Row, Select, Table, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
+import type { FormInstance } from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import {ElementVO} from "@/types/vo/ElementVO";
 import {Element, LocatorChainItem} from "@/types/domain/Element";
@@ -310,8 +288,10 @@ import {updateSort} from "@/api/MyApi/scene";
 // 当前是否全部展开
 const isExpandAll = ref(true);
 
-// 目录树引用
-const folderTreeRef = ref();
+// 目录树展开的节点
+const expandedKeys = ref<(string | number)[]>([]);
+const collectFolderKeys = (nodes: any[]): (string | number)[] =>
+    nodes.flatMap((n) => (n?.id == null ? [] : [n.id, ...(n.children?.length ? collectFolderKeys(n.children) : [])]));
 
 // 弹窗模式
 const modalMode = ref('新建');
@@ -336,7 +316,7 @@ const addOrUpdateFolderForm = ref<Element>(new Element());
 const addOrUpdateElementVisible = ref(false);
 
 // 添加元素表单引用
-const addElementFormRef = ref();
+const addElementFormRef = ref<FormInstance>();
 
 // 添加元素表单
 const addOrUpdateElementForm = ref<Element>(new Element());
@@ -345,6 +325,7 @@ const addOrUpdateElementForm = ref<Element>(new Element());
 const folderTree = ref<ElementVO[]>([]);
 
 const projectStore = useProjectStore();
+const { message, modal } = App.useApp();
 
 // ===== 左侧目录树：可拖拽伸缩 + 拖拽隐藏（与场景库共用 composable）=====
 const {sidebarWidth, isSidebarCollapsed, sideColStyle, startResizeSidebar} = useResizableSidebar();
@@ -353,6 +334,9 @@ const {t} = useI18n();
 
 // 定位类型下拉选项（含 TEXT_CONTAINS）
 const locatorTypeOptions = LOCATOR_TYPE_OPTIONS;
+const locatorTypeSelectOptions = computed(() =>
+    locatorTypeOptions.map((o) => ({ label: t(o.labelKey), value: o.value }))
+);
 
 // 定位链编辑草稿（元素表单）
 const locatorChainDraft = ref<LocatorChainItem[]>([]);
@@ -446,7 +430,7 @@ const elementColumns = [
   {
     title: '操作',
     width: 150,
-    slotName: 'operation',
+    key: 'operation',
   },
 ]
 
@@ -457,19 +441,48 @@ const elementList = ref<Element[]>([]);
 
 // 当前勾选的元素行
 const selectRowSelection = ref<string[]>([]);
+const onSelectRowChange = (keys: (string | number)[]) => {
+  selectRowSelection.value = keys as string[];
+};
+const elementRowSelection = computed(() => ({
+  selectedRowKeys: selectRowSelection.value,
+  onChange: onSelectRowChange,
+}));
+const showTotalText = (total: number) => `共 ${total} 条`;
+const batchMenuItems = [
+  { key: 'batchDelete', label: '批量删除' },
+  { key: 'batchMove', label: '批量移动(待做...)', disabled: true },
+];
+const folderMenuItems = (node: any) => {
+  const items: any[] = [
+    { key: 'addFolder', label: '新建子目录' },
+    { key: 'addElement', label: '新建元素' },
+    { key: 'editFolder', label: '编辑目录' },
+  ];
+  if (node && node.id != null && node.id != 0) {
+    items.push({ key: 'deleteFolder', label: '删除目录' });
+  }
+  return items;
+};
+const handleFolderMenuClick = (key: string, node: any) => {
+  if (key === 'addFolder') return userAddSubFolder(node.id);
+  if (key === 'addElement') return userAddSubElement(node.id);
+  if (key === 'editFolder') return userAddOrUpdateFolder('编辑', node);
+  if (key === 'deleteFolder') return handleFolderDelete(node.id);
+};
 
 // 元素列表拖拽
 const onDrop = async ({
                         dragNode,
                         dropNode,
                         dropPosition
-                      }: { dragNode: TreeNodeData, dropNode: TreeNodeData, dropPosition: number }) => {
+                      }: { dragNode: any, dropNode: any, dropPosition: number }) => {
 
   const data: any[] = treeData.value;
 
   // 如果拖拽节点id是0 or null 就直接返回
   if (!dragNode.id || dragNode.id === 0) {
-    Message.warning('根节点无法拖拽');
+    message.warning('根节点无法拖拽');
     return;
   }
 
@@ -529,18 +542,18 @@ const onDrop = async ({
 
   const result = await updateElementSort(data[0].children);
   if (result.data === true) {
-    Message.success("更新成功");
+    message.success("更新成功");
   } else {
-    Message.error({
+    message.error({
       content: "更新失败",
-      duration: 1000
+      duration: 1
     })
   }
   await reloadFolderTree(projectStore.getProjectId);
   return;
 }
 
-const addFormRef = ref('');
+const addFormRef = ref<FormInstance>();
 
 // 添加目录表单校验规则
 const addFormRules = {
@@ -600,9 +613,10 @@ const handleCancel = () => {
 
 // 确认添加目录
 const handleFolderBeforeOk = async () => {
-  const error = await addFormRef.value?.validate();
-  if (error) {
-    return false;
+  try {
+    await addFormRef.value?.validate();
+  } catch {
+    return;
   }
 
   let result;
@@ -616,20 +630,20 @@ const handleFolderBeforeOk = async () => {
   }
 
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: `'${modalMode.value}成功'`,
-      duration: 1000
+      duration: 1
     })
     // 清空添加表单
     addOrUpdateFolderForm.value = {};
     await reloadFolderTree();
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
-  return true;
+  addFolderVisible.value = false;
 };
 
 
@@ -675,9 +689,10 @@ const addElementFormRules = {
 
 // 确认添加元素
 const handleElementBeforeOk = async () => {
-  const error = await addElementFormRef.value?.validate();
-  if (error) {
-    return false;
+  try {
+    await addElementFormRef.value?.validate();
+  } catch {
+    return;
   }
 
   // 过滤空候选，要求至少保留一个完整的定位（类型 + 值）
@@ -685,9 +700,9 @@ const handleElementBeforeOk = async () => {
       .map((c) => ({...c, type: (c.type || '').trim(), value: (c.value || '').trim()}))
       .filter((c) => c.type && c.value);
   if (validChain.length === 0) {
-    Message.error({
+    message.error({
       content: t('element.form.chainRequired'),
-      duration: 2000
+      duration: 2
     });
     return false;
   }
@@ -705,19 +720,19 @@ const handleElementBeforeOk = async () => {
     result = await add(addOrUpdateElementForm.value);
   }
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: `${modalMode.value}成功`,
-      duration: 1000
+      duration: 1
     })
     // 保存成功后刷新列表（「全部元素」视图下 selectedFolder 为 null 也要刷新）
     await reloadElementList();
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
-  return true;
+  addOrUpdateElementVisible.value = false;
 }
 
 // 点击选择目录
@@ -806,29 +821,28 @@ const filterNodeAndSubNode = (nodeId: string) => {
 const deleteFolderOrElement = async (id: string) => {
   const result = await deleteElementOrFolder(id);
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: '删除成功',
-      duration: 1000
+      duration: 1
     })
     // 重新加载目录和元素
     await reloadFolderTree();
     await reloadElementList(selectedFolder.value[0]);
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
 }
 
 // 删除目录的确认框
 const handleFolderDelete = async (deleteId: string) => {
-  Modal.warning({
+  modal.warning({
     title: '确认删除？',
-    content: () => '删除后，该目录及子目录、元素将不再可见。',
+    content: '删除后，该目录及子目录、元素将不再可见。',
     cancelText: '取消',
     okText: '确认',
-    hideCancel: false,
     onOk: async () => {
       await deleteFolderOrElement(deleteId);
     }
@@ -838,12 +852,11 @@ const handleFolderDelete = async (deleteId: string) => {
 
 // 删除元素的确认框
 const handleElementDelete = async (deleteId: string) => {
-  Modal.warning({
+  modal.warning({
     title: '确认删除？',
-    content: () => '确认删除该元素吗？',
+    content: '确认删除该元素吗？',
     cancelText: '取消',
     okText: '确认',
-    hideCancel: false,
     onOk: async () => {
       await deleteFolderOrElement(deleteId);
     }
@@ -870,18 +883,17 @@ const resetElementList = async () => {
 // 确认批量删除弹窗
 const handleBatchDelete = async () => {
   if (selectRowSelection.value.length <= 0) {
-    Message.error({
+    message.error({
       content: '请选择要删除的元素',
-      duration: 1000
+      duration: 1
     });
     return;
   }
-  Modal.warning({
+  modal.warning({
     title: '确认删除？',
-    content: () => '确认删除选中的元素吗？',
+    content: '确认删除选中的元素吗？',
     cancelText: '取消',
     okText: '确认',
-    hideCancel: false,
     onOk: async () => {
       await deleteBatchElement();
     }
@@ -896,9 +908,9 @@ const deleteBatchElement = async () => {
   const result = await deleteElementBatch(selectRowSelection.value);
 
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: '删除成功',
-      duration: 1000
+      duration: 1
     })
     // 清空勾选
     selectRowSelection.value = [];
@@ -906,9 +918,9 @@ const deleteBatchElement = async () => {
     await reloadFolderTree();
     await reloadElementList(selectedFolder.value[0]);
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
 
@@ -930,7 +942,7 @@ const pageNumberChange = async (pageNum: number) => {
 // 目录树的展开
 const handleFolderTreeExpand = () => {
   isExpandAll.value = !isExpandAll.value
-  folderTreeRef.value.expandAll(!isExpandAll.value);
+  expandedKeys.value = !isExpandAll.value ? collectFolderKeys(folderTree.value) : [];
 }
 
 watch(() => selectedFolder.value, (newVal) => {
@@ -995,7 +1007,7 @@ watch(
   overflow: hidden;
 }
 
-.element-card :deep(.arco-card-body) {
+.element-card :deep(.ant-card-body) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1004,7 +1016,7 @@ watch(
   overflow: hidden;
 }
 
-.element-folder-card :deep(.arco-card-body) {
+.element-folder-card :deep(.ant-card-body) {
   padding: 12px 0;
 }
 
@@ -1030,42 +1042,28 @@ watch(
   margin-top: 8px;
 }
 
-.element-tree-scroll-wrapper :deep(.arco-scrollbar-container) {
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
+.element-tree-scroll-inner {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0 12px;
 }
 
-.element-tree-scroll-wrapper :deep(.arco-tree-node) {
+.element-tree-scroll-wrapper :deep(.ant-tree-treenode) {
   border-radius: 4px;
 }
 
-.element-tree-scroll-wrapper :deep(.arco-tree-node-selected) {
-  background-color: var(--color-primary-light-1);
+.element-tree-scroll-wrapper :deep(.ant-tree-node-content-wrapper) {
+  overflow: hidden;
+  min-width: 0;
 }
 
-.element-tree-scroll-wrapper :deep(.arco-tree-node-selected .arco-tree-node-title) {
-  background-color: transparent;
-}
-
-.element-tree-scroll-wrapper :deep(.arco-tree-node:hover:not(.arco-tree-node-selected)) {
-  background-color: var(--color-fill-1);
-}
-
-/* 隐藏 Arco Tree 默认拖拽手柄 */
-.element-tree-scroll-wrapper :deep(.arco-tree-node-drag-icon) {
-  display: none;
-}
-
-.element-tree-scroll-wrapper :deep(.arco-tree-node-title) {
-  overflow: hidden !important;
-}
-
-.element-tree-scroll-wrapper :deep(.arco-tree-node-title-text) {
-  display: flex !important;
+.element-tree-scroll-wrapper :deep(.ant-tree-title) {
+  display: flex;
   align-items: center;
-  flex: 1 !important;
-  min-width: 0 !important;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
 .element-node-title-wrap {
@@ -1087,7 +1085,7 @@ watch(
 }
 
 /* 更多操作默认隐藏，悬浮时绝对定位到节点标题右侧 */
-.element-tree-scroll-wrapper :deep(.arco-tree-node) .node-extra-actions {
+.element-tree-scroll-wrapper :deep(.ant-tree-treenode) .node-extra-actions {
   position: absolute;
   right: 4px;
   top: 50%;
@@ -1096,7 +1094,7 @@ watch(
   z-index: 1;
 }
 
-.element-tree-scroll-wrapper :deep(.arco-tree-node:hover) .node-extra-actions {
+.element-tree-scroll-wrapper :deep(.ant-tree-treenode:hover) .node-extra-actions {
   visibility: visible;
 }
 
@@ -1176,7 +1174,7 @@ watch(
   flex: 1;
 }
 
-.element-list-card :deep(.arco-card-body) {
+.element-list-card :deep(.ant-card-body) {
   padding: 12px;
 }
 
