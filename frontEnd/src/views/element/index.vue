@@ -280,7 +280,7 @@ import {
 } from "@/api/MyApi/element";
 import {ElementQueryDTO} from "@/types/dto/queryDTO/ElementQueryDTO";
 import {BasePageQueryDTO} from "@/types/dto/queryDTO/BasePageQueryDTO";
-import {Pagination} from "@/types/global";
+import {Pagination as PaginationState} from "@/types/global";
 import {useProjectStore} from "@/store";
 import {useResizableSidebar} from "@/hooks/useResizableSidebar";
 import {updateSort} from "@/api/MyApi/scene";
@@ -379,7 +379,7 @@ const reloadFolderTree = async () => {
   folderTree.value = folderList.data;
 }
 
-const pagination = ref<Pagination>({current: 0, total: 0, ...new BasePageQueryDTO()});
+const pagination = ref<PaginationState>({current: 0, total: 0, ...new BasePageQueryDTO()});
 
 // 加载元素列表
 const reloadElementList = async () => {
