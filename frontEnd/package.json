@@ -34,8 +34,6 @@
     "@antv/x6": "^2.18.1",
     "@antv/x6-plugin-selection": "^2.2.2",
     "@antv/x6-vue-shape": "^2.1.2",
-    "@arco-design/web-vue": "^2.44.7",
-    "@arco-themes/vue-digitforce": "^0.1.23",
     "@codemirror/autocomplete": "^6.20.2",
     "@codemirror/lang-html": "^6.4.11",
     "@codemirror/lang-javascript": "^6.2.5",
@@ -55,7 +53,6 @@
     "ant-design-vue": "4.2.6",
     "ant-design-x-vue": "2.10.0",
     "antdv-next": "1.8.5",
-    "arco-design-pro-vue": "^2.7.3",
     "axios": "^0.24.0",
     "codemirror": "^6.0.2",
     "dayjs": "^1.11.20",
@@ -89,7 +86,6 @@
     "zod": "^4.0.15"
   },
   "devDependencies": {
-    "@arco-plugins/vite-vue": "^1.4.5",
     "@commitlint/cli": "^17.1.2",
     "@commitlint/config-conventional": "^17.1.0",
     "@types/js-beautify": "^1.14.3",

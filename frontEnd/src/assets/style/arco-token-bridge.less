@@ -1,9 +1,7 @@
-// Arco token 桥接：应用基线已切 naive 原生色板（2026-12-09 拍板）。
-// 本文件把全库 1400+ 处 var(--xxx) / rgb(var(--xxx)) 引用所依赖的 Arco 命名变量，
-// 重定义为 naive 的亮暗两套色值（取自 naive-ui es/_styles/common/light|dark.mjs 实测值，
-// 1..10 色阶按 naive 的 hover/pressed 锚点向白/黑插值生成）。
-// 选择器用 html:root / html body[arco-theme] 提高优先级，压过 arco.css 的 :root 定义，
-// 使未迁移的 Arco 页面也同步换成 naive 色板（迁移期全局一套色）；移除 Arco 后本文件是唯一供值方。
+// Arco 命名 token 桥接：Arco 依赖已移除，本文件是这些变量的唯一供值方。
+// 全库 1400+ 处 var(--xxx) / rgb(var(--xxx)) 引用依赖这里定义的 Arco 命名变量，
+// 因此保留原变量名（--primary-* / --arcoblue-*）以免改动存量样式。
+// 色值沿用 naive 亮暗两套基线，1..10 色阶按 hover/pressed 锚点向白/黑插值生成。
 // 品牌色保持 rgb 三元组格式，与 rgb(var(--primary-6)) 用法兼容。
 html:root {
   --primary-1: var(--arcoblue-1);

@@ -51,12 +51,12 @@
 <script setup lang="ts">
   import { ref, watch, computed } from 'vue';
   import { Tree } from 'antdv-next';
-  import type { TreeNodeData } from '@arco-design/web-vue/es/tree/interface';
+  import type { TreeDataNode } from 'antdv-next';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { DataTemplate } from '@/types/domain/api/DataTemplate';
   import MockFieldRuleItem from './MockFieldRuleItem.vue';
 
-  interface TreeNode extends TreeNodeData {
+  interface TreeNode extends TreeDataNode {
     key: string;
     title: string;
     rule: MockFieldRule;
@@ -398,8 +398,8 @@
     dropPosition,
   }: {
     e: DragEvent;
-    dragNode: TreeNodeData;
-    dropNode: TreeNodeData;
+    dragNode: TreeDataNode;
+    dropNode: TreeDataNode;
     dropPosition: number;
   }) {
     const dragTreeNode = dragNode as TreeNode;
@@ -467,11 +467,11 @@
     dropNode,
     dropPosition,
   }: {
-    dropNode: TreeNodeData;
+    dropNode: TreeDataNode;
     dropPosition: -1 | 0 | 1;
   }): boolean {
     const dropTreeNode = dropNode as TreeNode;
-    // Arco Tree 自身会拦截拖到自己/拖到后代，allowDrop 只需判断目标节点是否可放入
+    // antdv-next Tree 自身会拦截拖到自己/拖到后代，allowDrop 只需判断目标节点是否可放入
     if (dropPosition === 0) {
       // 只允许拖入 Object / Array 容器，且不能拖入根节点
       return !dropTreeNode.isRoot && isContainerNode(dropTreeNode);
@@ -508,7 +508,7 @@
     }
   }
 
-  function onDragStart(e: DragEvent, node: TreeNodeData) {
+  function onDragStart(e: DragEvent, node: TreeDataNode) {
     const treeNode = node as TreeNode;
     if (treeNode.isRoot) {
       e.preventDefault();
