@@ -623,6 +623,7 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   display: flex;
   flex-direction: column;
   height: var(--page-container-height, calc(100vh - 60px));
+  background-color: var(--color-bg-2);
 }
 
 .page-header {
