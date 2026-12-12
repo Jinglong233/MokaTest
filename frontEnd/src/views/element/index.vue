@@ -1059,6 +1059,7 @@ watch(
 .element-tree-scroll-wrapper :deep(.ant-tree-node-content-wrapper) {
   overflow: hidden;
   min-width: 0;
+  margin: 1px 0;
 }
 
 .element-tree-scroll-wrapper :deep(.ant-tree-title) {
