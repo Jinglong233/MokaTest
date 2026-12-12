@@ -4,115 +4,117 @@
     <div class="main-row">
       <!-- 左侧函数列表 -->
       <div class="side-col">
-        <n-card class="list-card" size="small">
-          <template #header>
+        <Card class="list-card" size="small">
+          <template #title>
             <span>函数列表</span>
           </template>
           <div class="list-search-wrap">
-            <n-input v-model:value="searchKeyword" placeholder="搜索函数" clearable/>
+            <Input v-model:value="searchKeyword" placeholder="搜索函数" allow-clear/>
           </div>
           <div class="list-actions">
-            <n-button v-permission="'auto:function:create'" type="primary" block @click="handleAdd">
+            <Button v-permission="'auto:function:create'" type="primary" block @click="handleAdd">
               <template #icon>
-                <n-icon :component="AddOutline"/>
+                <AddOutline/>
               </template>
               新建函数
-            </n-button>
+            </Button>
           </div>
           <div class="list-scroll-wrapper">
-            <n-scrollbar style="height: 100%; overflow-y: auto;">
-              <n-empty v-if="filteredList.length === 0" description="暂无函数"/>
-              <div
-                  v-for="item in filteredList"
-                  :key="item.id"
-                  class="func-item"
-                  :class="{ 'is-active': selectedId === item.id }"
-                  @click="handleSelect(item)"
-              >
-                <div class="func-item-main">
-                  <span class="func-item-name">{{ item.funcName }}</span>
-                  <span class="func-item-signature">{{ buildSignature(item) }}</span>
-                </div>
-                <n-dropdown
-                    trigger="click"
-                    :options="itemMenuOptions"
-                    @select="(key: string) => handleItemMenu(key, item)"
-                >
-                  <n-button quaternary size="tiny" class="func-item-more" @click.stop>
-                    <n-icon :component="EllipsisHorizontalOutline"/>
-                  </n-button>
-                </n-dropdown>
+            <Empty v-if="filteredList.length === 0" description="暂无函数"/>
+            <div
+                v-for="item in filteredList"
+                :key="item.id"
+                class="func-item"
+                :class="{ 'is-active': selectedId === item.id }"
+                @click="handleSelect(item)"
+            >
+              <div class="func-item-main">
+                <span class="func-item-name">{{ item.funcName }}</span>
+                <span class="func-item-signature">{{ buildSignature(item) }}</span>
               </div>
-            </n-scrollbar>
+              <Dropdown
+                  :trigger="['click']"
+                  :menu="{ items: itemMenuOptions }"
+                  @menu-click="(info: any) => handleItemMenu(info.key, item)"
+              >
+                <Button type="text" size="small" class="func-item-more" @click.stop>
+                  <template #icon>
+                    <EllipsisHorizontalOutline/>
+                  </template>
+                </Button>
+              </Dropdown>
+            </div>
           </div>
-        </n-card>
+        </Card>
       </div>
 
       <!-- 右侧编辑区 -->
       <div class="content-col">
-        <n-card class="editor-card" :title="editorTitle">
-          <template #header-extra>
-            <n-space v-if="editing" :size="8">
-              <n-button type="primary" :loading="saving" @click="handleSave()">保存</n-button>
-              <n-button @click="handleCancel">取消</n-button>
-            </n-space>
+        <Card class="editor-card" :title="editorTitle">
+          <template #extra>
+            <Space v-if="editing" :size="8">
+              <Button type="primary" :loading="saving" @click="handleSave()">保存</Button>
+              <Button @click="handleCancel">取消</Button>
+            </Space>
           </template>
 
-          <n-empty v-if="!editing" description="从左侧选择函数，或点击「新建函数」"/>
+          <Empty v-if="!editing" description="从左侧选择函数，或点击「新建函数」"/>
           <div v-else class="editor-body">
-            <n-form :model="form" label-placement="top" size="small">
-              <n-grid cols="1 m:2" responsive="screen" :x-gap="16">
-                <n-grid-item>
-                  <n-form-item label="函数名称" required>
-                    <n-input v-model:value="form.funcName" placeholder="如：请求签名" :maxlength="100"/>
-                  </n-form-item>
-                </n-grid-item>
-                <n-grid-item>
-                  <n-form-item label="参数定义（逗号分隔，可为空）">
-                    <n-input v-model:value="form.funcParams" placeholder="如：text,key"/>
-                  </n-form-item>
-                </n-grid-item>
-              </n-grid>
-              <n-form-item label="描述">
-                <n-input v-model:value="form.description" placeholder="函数用途说明（可选）" :maxlength="500"/>
-              </n-form-item>
-              <n-form-item label="函数体（JavaScript，用 return 返回结果）">
+            <Form :model="form" layout="vertical" size="small">
+              <Row :gutter="16">
+                <Col :xs="24" :md="12">
+                  <FormItem label="函数名称" required>
+                    <Input v-model:value="form.funcName" placeholder="如：请求签名" :maxlength="100"/>
+                  </FormItem>
+                </Col>
+                <Col :xs="24" :md="12">
+                  <FormItem label="参数定义（逗号分隔，可为空）">
+                    <Input v-model:value="form.funcParams" placeholder="如：text,key"/>
+                  </FormItem>
+                </Col>
+              </Row>
+              <FormItem label="描述">
+                <Input v-model:value="form.description" placeholder="函数用途说明（可选）" :maxlength="500"/>
+              </FormItem>
+              <FormItem label="函数体（JavaScript，用 return 返回结果）">
                 <div class="code-editor-wrap">
                   <BodyCodeEditor v-model="form.funcCode" lang="javascript" :show-mock-actions="false"/>
                 </div>
-              </n-form-item>
-            </n-form>
+              </FormItem>
+            </Form>
 
             <!-- 试运行 -->
-            <n-divider title-placement="left">试运行</n-divider>
+            <Divider orientation="left">试运行</Divider>
             <div class="test-run-panel">
               <div class="test-run-input-row">
-                <n-input
+                <Input
                     v-model:value="testArgsInput"
                     placeholder='示例参数（JSON 数组），如 ["hello", 123]'
                     class="test-args-input"
                 />
-                <n-button :loading="testRunning" @click="handleTestRun">运行</n-button>
+                <Button :loading="testRunning" @click="handleTestRun">运行</Button>
               </div>
-              <n-alert v-if="arityMismatchTip" type="warning" class="arity-tip">{{ arityMismatchTip }}</n-alert>
+              <Alert v-if="arityMismatchTip" type="warning" class="arity-tip" :title="arityMismatchTip"/>
               <div v-if="testResult" class="test-run-result">
-                <n-alert :type="testResult.success ? 'success' : 'error'" class="test-result-alert">
-                  <template #header>
+                <Alert :type="testResult.success ? 'success' : 'error'" class="test-result-alert">
+                  <template #title>
                     {{ testResult.success ? '执行成功' : '执行失败' }}
                     <span v-if="testResult.executionTimeMs != null" class="test-cost">
                       （{{ testResult.executionTimeMs }}ms）
                     </span>
                   </template>
-                  <div v-if="testResult.success" class="test-result-value">{{ testResult.value }}</div>
-                  <div v-else class="test-result-error">{{ testResult.errorMessage }}</div>
-                </n-alert>
+                  <template #description>
+                    <div v-if="testResult.success" class="test-result-value">{{ testResult.value }}</div>
+                    <div v-else class="test-result-error">{{ testResult.errorMessage }}</div>
+                  </template>
+                </Alert>
                 <pre v-if="testResult.consoleLogs?.length" class="test-logs">{{
                     testResult.consoleLogs.join('\n')
                   }}</pre>
               </div>
             </div>
           </div>
-        </n-card>
+        </Card>
       </div>
     </div>
   </div>
@@ -125,11 +127,9 @@
 </script>
 
 <script setup lang="ts">
-import {computed, h, reactive, ref, watch} from 'vue';
-import {NIcon} from 'naive-ui';
+import {computed, reactive, ref, watch} from 'vue';
 import {AddOutline, EllipsisHorizontalOutline} from '@vicons/ionicons5';
-import {Message} from '@/ui/compat/message';
-import {Modal} from '@/ui/compat/modal';
+import {Alert, App, Button, Card, Col, Divider, Dropdown, Empty, Form, FormItem, Input, Row, Space} from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import BodyCodeEditor from '@/views/apiManager/component/BodyCodeEditor.vue';
@@ -146,6 +146,7 @@ import useTeamStore from '@/store/modules/team';
 
 const projectStore = useProjectStore();
 const teamStore = useTeamStore();
+const {message, modal} = App.useApp();
 
 const functionList = ref<CustomFunction[]>([]);
 const searchKeyword = ref('');
@@ -199,8 +200,8 @@ const buildSignature = (item: CustomFunction) =>
     `fn.${item.funcName}(${item.funcParams || ''})`;
 
 const itemMenuOptions = [
-  { label: '复制调用表达式', key: 'copy', icon: () => h(NIcon) },
-  { label: '删除', key: 'delete', icon: () => h(NIcon) },
+  { label: '复制调用表达式', key: 'copy' },
+  { label: '删除', key: 'delete' },
 ];
 
 const handleItemMenu = (key: string, item: CustomFunction) => {
@@ -240,7 +241,7 @@ const resetEditor = () => {
 const confirmDiscardIfDirty = (): Promise<boolean> => {
   if (!isDirty()) return Promise.resolve(true);
   return new Promise(resolve => {
-    Modal.confirm({
+    modal.confirm({
       title: '未保存的修改',
       content: '当前函数有未保存的修改，确定要放弃吗？',
       okText: '放弃修改',
@@ -284,11 +285,11 @@ const handleAdd = async () => {
 
 const handleSave = async (showTip = true): Promise<boolean> => {
   if (!form.funcName?.trim()) {
-    Message.warning('请填写函数名称');
+    message.warning('请填写函数名称');
     return false;
   }
   if (!form.funcCode?.trim()) {
-    Message.warning('请填写函数体');
+    message.warning('请填写函数体');
     return false;
   }
   saving.value = true;
@@ -305,7 +306,7 @@ const handleSave = async (showTip = true): Promise<boolean> => {
     } else {
       savedSnapshot = snapshot();
     }
-    if (showTip) Message.success('保存成功');
+    if (showTip) message.success('保存成功');
     await loadList();
     return true;
   } catch (e) {
@@ -321,13 +322,13 @@ const handleCancel = async () => {
 };
 
 const handleDelete = (item: CustomFunction) => {
-  Modal.confirm({
+  modal.confirm({
     title: '删除函数',
     content: `确定删除函数「${item.funcName}」吗？已引用该函数的 {{__CUSTOM(${item.id})__}} 表达式将失效。`,
     okText: '删除',
     onOk: async () => {
       await deleteCustomFunction(item.id!);
-      Message.success('删除成功');
+      message.success('删除成功');
       if (selectedId.value === item.id) {
         resetEditor();
       }
@@ -348,12 +349,12 @@ const handleCopyCall = async (item: CustomFunction) => {
     document.execCommand('copy');
     document.body.removeChild(textarea);
   }
-  Message.success('已复制调用表达式');
+  message.success('已复制调用表达式');
 };
 
 const handleTestRun = async () => {
   if (!selectedId.value) {
-    Message.warning('请先保存函数再试运行');
+    message.warning('请先保存函数再试运行');
     return;
   }
   let args: any[] = [];
@@ -361,12 +362,12 @@ const handleTestRun = async () => {
     try {
       const parsed = JSON.parse(testArgsInput.value);
       if (!Array.isArray(parsed)) {
-        Message.warning('示例参数必须是 JSON 数组，如 ["hello", 123]');
+        message.warning('示例参数必须是 JSON 数组，如 ["hello", 123]');
         return;
       }
       args = parsed;
     } catch (e) {
-      Message.warning('示例参数 JSON 格式不正确');
+      message.warning('示例参数 JSON 格式不正确');
       return;
     }
   }
@@ -388,7 +389,7 @@ const handleTestRun = async () => {
 watch(() => projectStore.getProjectId, async () => {
   if (isDirty()) {
     // 切项目时直接放弃未保存修改（与项目数据边界一致，避免跨项目误保存）
-    Message.info('已放弃未保存的修改');
+    message.info('已放弃未保存的修改');
   }
   resetEditor();
   await loadList();
@@ -424,7 +425,7 @@ watch(() => projectStore.getProjectId, async () => {
   min-height: 0;
 }
 
-.list-card :deep(.n-card__content) {
+.list-card :deep(.ant-card-body) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -442,6 +443,7 @@ watch(() => projectStore.getProjectId, async () => {
 .list-scroll-wrapper {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .func-item {
@@ -454,11 +456,11 @@ watch(() => projectStore.getProjectId, async () => {
 }
 
 .func-item:hover {
-  background: var(--color-fill-2);
+  background: #f2f3f5;
 }
 
 .func-item.is-active {
-  background: rgb(var(--primary-1));
+  background: #e8f3ff;
 }
 
 .func-item-main {
@@ -472,7 +474,7 @@ watch(() => projectStore.getProjectId, async () => {
 .func-item-name {
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-text-1);
+  color: #1d2129;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -480,7 +482,7 @@ watch(() => projectStore.getProjectId, async () => {
 
 .func-item-signature {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   font-family: monospace;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -505,7 +507,7 @@ watch(() => projectStore.getProjectId, async () => {
   min-height: 0;
 }
 
-.editor-card :deep(.n-card__content) {
+.editor-card :deep(.ant-card-body) {
   flex: 1;
   overflow-y: auto;
 }
@@ -518,7 +520,7 @@ watch(() => projectStore.getProjectId, async () => {
   width: 100%;
   min-width: 0;
   height: 320px;
-  border: 1px solid var(--color-border-2);
+  border: 1px solid #e5e6eb;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -561,7 +563,7 @@ watch(() => projectStore.getProjectId, async () => {
 }
 
 .test-cost {
-  color: var(--color-text-3);
+  color: #86909c;
   font-size: 12px;
 }
 
@@ -579,7 +581,7 @@ watch(() => projectStore.getProjectId, async () => {
 .test-logs {
   margin: 0;
   padding: 10px;
-  background: var(--color-fill-1);
+  background: #f7f8fa;
   border-radius: 6px;
   font-size: 12px;
   max-height: 200px;

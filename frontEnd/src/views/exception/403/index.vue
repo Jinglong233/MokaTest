@@ -2,24 +2,25 @@
   <div class="container">
     <Breadcrumb :items="['menu.exception', 'menu.exception.403']" />
     <div class="content">
-      <n-result
+      <Result
         class="result"
-        status="warning"
+        status="403"
         title="403"
-        :description="$t('exception.result.403.description')"
+        :sub-title="$t('exception.result.403.description')"
       >
-        <template #footer>
-          <n-button key="back" type="primary" @click="router.back()">
+        <template #extra>
+          <Button key="back" type="primary" @click="router.back()">
             {{ $t('exception.result.403.back') }}
-          </n-button>
+          </Button>
         </template>
-      </n-result>
+      </Result>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import {useRouter} from 'vue-router';
+import {Button, Result} from 'antdv-next';
 
 const router = useRouter();
 </script>
@@ -42,7 +43,7 @@ const router = useRouter();
       justify-content: center;
       height: 100%;
       text-align: center;
-      background-color: var(--color-bg-1);
+      background-color: #f7f8fa;
       border-radius: 4px;
     }
   }

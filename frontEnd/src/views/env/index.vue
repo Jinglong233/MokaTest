@@ -1,7 +1,7 @@
 <template>
   <div class="env-config-page">
     <EnvConfig v-if="localTeamId" :team-id="localTeamId" inline />
-    <n-empty v-else description="请先选择团队"/>
+    <Empty v-else description="请先选择团队"/>
   </div>
 </template>
 
@@ -11,6 +11,7 @@
 </script>
 
 <script setup lang="ts">
+  import { Empty } from 'antdv-next';
   import EnvConfig from '@/components/env-config/index.vue';
   import useTeamStore from '@/store/modules/team';
 
