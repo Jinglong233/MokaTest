@@ -1,77 +1,79 @@
 <template>
-  <n-space vertical :size="24" style="width: 100%">
+  <Space direction="vertical" :size="24" style="width: 100%">
     <!-- 频率选择 -->
-    <n-radio-group v-model:value="frequency">
-      <n-radio-button value="second">每秒</n-radio-button>
-      <n-radio-button value="minute">每分钟</n-radio-button>
-      <n-radio-button value="hourly">每小时</n-radio-button>
-      <n-radio-button value="daily">每天</n-radio-button>
-      <n-radio-button value="weekly">每周</n-radio-button>
-      <n-radio-button value="monthly">每月</n-radio-button>
-    </n-radio-group>
+    <RadioGroup v-model:value="frequency">
+      <RadioButton value="second">每秒</RadioButton>
+      <RadioButton value="minute">每分钟</RadioButton>
+      <RadioButton value="hourly">每小时</RadioButton>
+      <RadioButton value="daily">每天</RadioButton>
+      <RadioButton value="weekly">每周</RadioButton>
+      <RadioButton value="monthly">每月</RadioButton>
+    </RadioGroup>
 
     <!-- 每分钟配置 -->
-    <n-form-item v-if="frequency === 'minute'" label="秒" label-placement="left" :show-feedback="false">
-      <n-input-number v-model:value="config.second" :min="0" :max="59" placeholder="选择秒" style="width: 200px">
-        <template #suffix>秒</template>
-      </n-input-number>
-    </n-form-item>
+    <div v-if="frequency === 'minute'" class="form-row">
+      <span class="form-row-label">秒</span>
+      <InputNumber v-model:value="config.second" :min="0" :max="59" placeholder="选择秒" addon-after="秒" style="width: 200px"/>
+    </div>
 
     <!-- 每小时配置 -->
-    <n-form-item v-if="frequency === 'hourly'" label="分钟" label-placement="left" :show-feedback="false">
-      <n-input-number v-model:value="config.minute" :min="0" :max="59" placeholder="选择分钟" style="width: 200px">
-        <template #suffix>分</template>
-      </n-input-number>
-    </n-form-item>
+    <div v-if="frequency === 'hourly'" class="form-row">
+      <span class="form-row-label">分钟</span>
+      <InputNumber v-model:value="config.minute" :min="0" :max="59" placeholder="选择分钟" addon-after="分" style="width: 200px"/>
+    </div>
 
     <!-- 每天配置 -->
-    <n-form-item v-if="frequency === 'daily'" label="时间" label-placement="left" :show-feedback="false">
-      <n-time-picker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :clearable="false" style="width: 200px"/>
-    </n-form-item>
+    <div v-if="frequency === 'daily'" class="form-row">
+      <span class="form-row-label">时间</span>
+      <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 200px"/>
+    </div>
 
     <!-- 每周配置 -->
     <template v-if="frequency === 'weekly'">
-      <n-form-item label="星期" label-placement="left" :show-feedback="false">
-        <n-checkbox-group v-model:value="config.daysOfWeek">
-          <n-space>
-            <n-checkbox value="1" label="周一"/>
-            <n-checkbox value="2" label="周二"/>
-            <n-checkbox value="3" label="周三"/>
-            <n-checkbox value="4" label="周四"/>
-            <n-checkbox value="5" label="周五"/>
-            <n-checkbox value="6" label="周六"/>
-            <n-checkbox value="0" label="周日"/>
-          </n-space>
-        </n-checkbox-group>
-      </n-form-item>
-      <n-form-item label="时间" label-placement="left" :show-feedback="false">
-        <n-time-picker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :clearable="false" style="width: 200px"/>
-      </n-form-item>
+      <div class="form-row">
+        <span class="form-row-label">星期</span>
+        <CheckboxGroup v-model:value="config.daysOfWeek">
+          <Space>
+            <Checkbox value="1">周一</Checkbox>
+            <Checkbox value="2">周二</Checkbox>
+            <Checkbox value="3">周三</Checkbox>
+            <Checkbox value="4">周四</Checkbox>
+            <Checkbox value="5">周五</Checkbox>
+            <Checkbox value="6">周六</Checkbox>
+            <Checkbox value="0">周日</Checkbox>
+          </Space>
+        </CheckboxGroup>
+      </div>
+      <div class="form-row">
+        <span class="form-row-label">时间</span>
+        <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 200px"/>
+      </div>
     </template>
 
     <!-- 每月配置 -->
     <template v-if="frequency === 'monthly'">
-      <n-form-item label="日期" label-placement="left" :show-feedback="false">
-        <n-select v-model:value="config.dayOfMonth" :options="dayOptions" placeholder="选择日期" style="width: 200px"/>
-      </n-form-item>
-      <n-form-item label="时间" label-placement="left" :show-feedback="false">
-        <n-time-picker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :clearable="false" style="width: 200px"/>
-      </n-form-item>
+      <div class="form-row">
+        <span class="form-row-label">日期</span>
+        <Select v-model:value="config.dayOfMonth" :options="dayOptions" placeholder="选择日期" style="width: 200px"/>
+      </div>
+      <div class="form-row">
+        <span class="form-row-label">时间</span>
+        <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 200px"/>
+      </div>
     </template>
 
     <div class="result-section">
-      <n-form-item label="Cron 表达式" label-placement="left" :show-feedback="false">
-        <n-input :value="cronExpression" readonly style="width: 100%"/>
-      </n-form-item>
+      <div class="form-row">
+        <span class="form-row-label">Cron 表达式</span>
+        <Input :value="cronExpression" readonly style="width: 100%"/>
+      </div>
 
-      <n-alert type="info" :show-icon="true">
-        {{ cronDescription }}
-      </n-alert>
+      <Alert type="info" show-icon :title="cronDescription"/>
     </div>
 
     <!-- 格式说明 -->
-    <n-collapse>
-      <n-collapse-item title="Cron 表达式格式说明" name="format">
+    <Collapse>
+      <CollapsePanel header="Cron 表达式格式说明" key="format">
         <div class="format-info">
           <p><strong>标准格式：</strong>秒 分 时 日 月 星期</p>
           <ul>
@@ -89,14 +91,15 @@
             <li><code>0 0 9 * * 1,3,5</code> - 周一到周五 09:00:00 执行</li>
           </ul>
         </div>
-      </n-collapse-item>
-    </n-collapse>
-  </n-space>
+      </CollapsePanel>
+    </Collapse>
+  </Space>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
-import {Message} from '@/ui/compat/message'
+import dayjs, {type Dayjs} from 'dayjs'
+import {Alert, Checkbox, CheckboxGroup, Collapse, CollapsePanel, Input, InputNumber, RadioButton, RadioGroup, Select, Space, TimePicker} from 'antdv-next'
 
 // 类型定义
 type Frequency = 'second' | 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly'
@@ -133,19 +136,11 @@ const config = ref<CronConfigData>({
 
 const isUpdatingFromProp = ref(false)
 
-// n-time-picker 绑定的是时间戳，与 config.time（HH:mm 字符串）互转
-const timeValue = computed<number>({
-  get: () => {
-    const [h, m] = (config.value.time || '09:00').split(':').map(Number)
-    const d = new Date()
-    d.setHours(h || 0, m || 0, 0, 0)
-    return d.getTime()
-  },
-  set: (ts: number) => {
-    const d = new Date(ts)
-    const h = String(d.getHours()).padStart(2, '0')
-    const m = String(d.getMinutes()).padStart(2, '0')
-    config.value.time = `${h}:${m}`
+// TimePicker 绑定 dayjs，与 config.time（HH:mm 字符串）互转
+const timeValue = computed<Dayjs>({
+  get: () => dayjs(`2000-01-01 ${config.value.time || '09:00'}`, 'YYYY-MM-DD HH:mm'),
+  set: (d: Dayjs) => {
+    if (d) config.value.time = d.format('HH:mm')
   },
 })
 
@@ -312,9 +307,20 @@ watch(cronExpression, (newValue) => {
   margin-top: 8px;
 }
 
-.result-section :deep(.n-alert) {
+.result-section :deep(.ant-alert) {
   background: white;
   border: 1px solid #e5e7eb;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-row-label {
+  flex-shrink: 0;
+  color: #4e5969;
 }
 
 .format-info {
@@ -343,7 +349,7 @@ watch(cronExpression, (newValue) => {
   color: #e03e2d;
 }
 
-:deep(.n-radio-button) {
+:deep(.ant-radio-button-wrapper) {
   min-width: 80px;
   text-align: center;
 }

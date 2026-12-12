@@ -1,102 +1,101 @@
 <template>
   <div class="plan-page">
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.planList']"/>
-    <n-card class="plan-card" :bordered="false">
-      <template #header>
+    <Card class="plan-card" :bordered="false">
+      <template #title>
         <div class="plan-card-header">
           <span class="plan-card-title">{{ $t('menu.plan.planList') }}</span>
-          <n-input
+          <Input
               v-model:value="searchKeyword"
               placeholder="输入任务名称搜索"
-              clearable
+              allow-clear
               style="width: 240px"
           />
         </div>
       </template>
-      <template #header-extra>
-        <n-button v-permission="'auto:plan:create'" type="primary" @click="openAddPlan">
+      <template #extra>
+        <Button type="primary" @click="openAddPlan">
           <template #icon>
-            <n-icon :component="AddOutline"/>
+            <AddOutline/>
           </template>
           新建任务
-        </n-button>
+        </Button>
       </template>
 
       <!-- 统计卡片 -->
-      <n-grid cols="2 m:4" responsive="screen" :x-gap="16" :y-gap="16" class="stat-row">
-        <n-grid-item>
-          <n-card class="stat-card" :bordered="false">
+      <Row :gutter="[16, 16]" class="stat-row">
+        <Col :xs="12" :md="6">
+          <Card class="stat-card" :bordered="false">
             <div class="stat-value">{{ planList.length }}</div>
             <div class="stat-label">总任务</div>
-          </n-card>
-        </n-grid-item>
-        <n-grid-item>
-          <n-card class="stat-card stat-normal" :bordered="false">
+          </Card>
+        </Col>
+        <Col :xs="12" :md="6">
+          <Card class="stat-card stat-normal" :bordered="false">
             <div class="stat-value">{{ normalCount }}</div>
             <div class="stat-label">普通任务</div>
-          </n-card>
-        </n-grid-item>
-        <n-grid-item>
-          <n-card class="stat-card stat-timing" :bordered="false">
+          </Card>
+        </Col>
+        <Col :xs="12" :md="6">
+          <Card class="stat-card stat-timing" :bordered="false">
             <div class="stat-value">{{ timingCount }}</div>
             <div class="stat-label">定时任务</div>
-          </n-card>
-        </n-grid-item>
-        <n-grid-item>
-          <n-card class="stat-card stat-active" :bordered="false">
+          </Card>
+        </Col>
+        <Col :xs="12" :md="6">
+          <Card class="stat-card stat-active" :bordered="false">
             <div class="stat-value">{{ activeCount }}</div>
             <div class="stat-label">启用中</div>
-          </n-card>
-        </n-grid-item>
-      </n-grid>
+          </Card>
+        </Col>
+      </Row>
 
-      <n-tabs class="plan-tabs" default-value="1">
-        <n-tab-pane name="1" :tab="$t('menu.plan.planList.all')">
+      <Tabs class="plan-tabs" default-active-key="1">
+        <TabPane key="1" :tab="$t('menu.plan.planList.all')">
           <PlanCard :plan-list="filteredPlanList" @reloadPlanList="reloadPlanList"/>
-        </n-tab-pane>
-      </n-tabs>
-    </n-card>
+        </TabPane>
+      </Tabs>
+    </Card>
 
     <!-- 新建任务弹窗 -->
-    <n-modal
-        v-model:show="addPlanVisible"
-        preset="dialog"
+    <Modal
+        v-model:open="addPlanVisible"
         title="新建任务"
-        style="width: 600px"
-        positive-text="确定"
-        negative-text="取消"
-        @positive-click="handleSubmitPlan"
+        width="600px"
+        ok-text="确定"
+        cancel-text="取消"
+        @ok="handleModalOk"
     >
-      <n-form ref="addPlanFormRef" :model="addPlanForm" label-placement="top" :rules="rules">
-        <n-form-item path="planName" label="任务名称">
-          <n-input v-model:value="addPlanForm.planName" placeholder="请输入任务名称"/>
-        </n-form-item>
-        <n-form-item path="description" label="任务描述">
-          <n-input v-model:value="addPlanForm.description" type="textarea" placeholder="请输入任务描述"/>
-        </n-form-item>
-        <n-form-item path="taskType" label="任务类型">
-          <n-radio-group v-model:value="addPlanForm.taskType">
-            <n-radio value="NORMAL">普通任务</n-radio>
-            <n-radio value="TIMING">定时任务</n-radio>
-          </n-radio-group>
-        </n-form-item>
-        <n-form-item path="planCategory" label="计划类型">
-          <n-radio-group v-model:value="addPlanForm.planCategory">
-            <n-radio value="UI">UI 自动化</n-radio>
-            <n-radio value="API">API 自动化</n-radio>
-          </n-radio-group>
-        </n-form-item>
-        <n-form-item v-if="addPlanForm.taskType === TaskType.TIMING" path="cronExpression" label="Cron 表达式">
+      <Form ref="addPlanFormRef" :model="addPlanForm" layout="vertical" :rules="rules">
+        <FormItem name="planName" label="任务名称">
+          <Input v-model:value="addPlanForm.planName" placeholder="请输入任务名称"/>
+        </FormItem>
+        <FormItem name="description" label="任务描述">
+          <TextArea v-model:value="addPlanForm.description" placeholder="请输入任务描述"/>
+        </FormItem>
+        <FormItem name="taskType" label="任务类型">
+          <RadioGroup v-model:value="addPlanForm.taskType">
+            <Radio value="NORMAL">普通任务</Radio>
+            <Radio value="TIMING">定时任务</Radio>
+          </RadioGroup>
+        </FormItem>
+        <FormItem name="planCategory" label="计划类型">
+          <RadioGroup v-model:value="addPlanForm.planCategory">
+            <Radio value="UI">UI 自动化</Radio>
+            <Radio value="API">API 自动化</Radio>
+          </RadioGroup>
+        </FormItem>
+        <FormItem v-if="addPlanForm.taskType === TaskType.TIMING" name="cronExpression" label="Cron 表达式">
           <CronConfig v-model="addPlanForm.cronExpression"/>
-        </n-form-item>
-        <n-form-item path="executionType" label="执行类型">
-          <n-radio-group v-model:value="addPlanForm.executionType">
-            <n-radio value="ORDER">顺序执行</n-radio>
-            <n-radio value="PARALLEL">并发执行</n-radio>
-          </n-radio-group>
-        </n-form-item>
-      </n-form>
-    </n-modal>
+        </FormItem>
+        <FormItem name="executionType" label="执行类型">
+          <RadioGroup v-model:value="addPlanForm.executionType">
+            <Radio value="ORDER">顺序执行</Radio>
+            <Radio value="PARALLEL">并发执行</Radio>
+          </RadioGroup>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
@@ -108,11 +107,10 @@
 <script lang="ts" setup>
 import {computed, onMounted, ref, watch} from "vue";
 import {AddOutline} from '@vicons/ionicons5';
-import type {FormInst} from 'naive-ui';
+import {App, Button, Card, Col, Form, FormItem, Input, Modal, Radio, RadioGroup, Row, TabPane, Tabs, TextArea} from 'antdv-next';
 import {getAllPlan} from "@/api/MyApi/plan";
 import PlanCard from "@/views/plan/components/plan-card.vue";
 import {useProjectStore} from "@/store";
-import {Message} from "@/ui/compat/message";
 import {add} from "@/api/MyApi/plan";
 import {Plan} from "@/types/domain/Plan";
 import CronConfig from "@/views/plan/components/CronConfig.vue";
@@ -121,6 +119,7 @@ import {PlanCategory} from "@/types/enum/plan/PlanCategory";
 
 const planList = ref<Plan[]>([]);
 const searchKeyword = ref('');
+const {message} = App.useApp();
 
 const filteredPlanList = computed(() => {
   const kw = searchKeyword.value.trim().toLowerCase();
@@ -156,10 +155,10 @@ watch(
 // 新建任务
 const addPlanVisible = ref(false);
 const addPlanForm = ref<Plan>(new Plan());
-const addPlanFormRef = ref<FormInst | null>(null);
+const addPlanFormRef = ref<any>(null);
 
 const openAddPlan = () => {
-  addPlanFormRef.value?.restoreValidation?.();
+  addPlanFormRef.value?.clearValidate?.();
   addPlanForm.value = new Plan();
   addPlanForm.value.planCategory = PlanCategory.UI;
   addPlanVisible.value = true;
@@ -177,15 +176,22 @@ const handleSubmitPlan = async () => {
   try {
     const result = await add(addPlanForm.value);
     if (result.data) {
-      Message.success({ content: '添加成功', duration: 1000 });
+      message.success({ content: '添加成功', duration: 1 });
       await reloadPlanList();
       return true;
     }
-    Message.error({ content: '添加失败', duration: 1000 });
+    message.error({ content: '添加失败', duration: 1 });
     return false;
   } catch (e) {
-    Message.error({ content: '添加失败', duration: 1000 });
+    message.error({ content: '添加失败', duration: 1 });
     return false;
+  }
+}
+
+const handleModalOk = async () => {
+  const ok = await handleSubmitPlan();
+  if (ok !== false) {
+    addPlanVisible.value = false;
   }
 }
 
@@ -214,7 +220,7 @@ const rules = {
   display: flex;
   flex-direction: column;
 
-  :deep(.n-card__content) {
+  :deep(.ant-card-body) {
     flex: 1;
     height: 100%;
     min-height: 0;
@@ -247,14 +253,14 @@ const rules = {
   .stat-value {
     font-size: 28px;
     font-weight: 700;
-    color: var(--color-text-1);
+    color: #1d2129;
     line-height: 1.2;
   }
 
   .stat-label {
     margin-top: 4px;
     font-size: 13px;
-    color: var(--color-text-2);
+    color: #4e5969;
   }
 
   &.stat-normal {
@@ -290,12 +296,12 @@ const rules = {
   flex-direction: column;
 }
 
-.plan-tabs :deep(.n-tabs-pane-wrapper) {
+.plan-tabs :deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-text-4) transparent;
+  scrollbar-color: #c9cdd4 transparent;
 }
 
 :deep(.list-wrap) {

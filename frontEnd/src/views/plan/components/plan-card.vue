@@ -1,7 +1,7 @@
 <template>
   <div class="list-wrap">
-    <n-grid cols="2 m:3 xl:4" responsive="screen" :x-gap="16" :y-gap="16" class="list-row">
-      <n-grid-item
+    <Row :gutter="[16, 16]" class="list-row">
+      <Col :xs="12" :sm="12" :md="8" :lg="8" :xl="6"
           v-for="item in planList"
           :key="item.id"
           class="list-col"
@@ -22,13 +22,14 @@
             :status-desc="getTaskExecuteStatusDescription(item.status)"
             @reloadPlanList="emits('reloadPlanList')"
         />
-      </n-grid-item>
-    </n-grid>
-    <n-empty v-if="!loading && planList.length === 0" description="暂无任务，点击右上角新建任务"/>
+      </Col>
+    </Row>
+    <Empty v-if="!loading && planList.length === 0" description="暂无任务，点击右上角新建任务"/>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { Col, Empty, Row } from 'antdv-next';
 import CardWrap from './card-wrap.vue';
 import {Plan} from "@/types/domain/Plan";
 import {getTaskTypeDescription, TaskType} from "@/types/enum/task/TaskType";
@@ -58,7 +59,7 @@ const emits = defineEmits<{
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-text-4) transparent;
+  scrollbar-color: #c9cdd4 transparent;
 }
 
 .list-col {

@@ -1,26 +1,26 @@
 <template>
   <div class="card-wrap">
-    <n-card v-if="loading" :bordered="false" hoverable>
+    <Card v-if="loading" :bordered="false" hoverable>
       <slot name="skeleton"></slot>
-    </n-card>
-    <n-card v-else :bordered="false" hoverable class="plan-item-card">
+    </Card>
+    <Card v-else :bordered="false" hoverable class="plan-item-card">
       <div class="plan-card-header">
-        <n-avatar v-if="icon" :size="32" round class="plan-icon">
-          <n-icon :component="FunnelOutline"/>
-        </n-avatar>
+        <Avatar v-if="icon" :size="32" class="plan-icon">
+          <FunnelOutline/>
+        </Avatar>
         <div class="plan-title-wrap">
-          <n-ellipsis class="plan-title" :tooltip="true">
+          <TypographyText class="plan-title" :ellipsis="{ tooltip: true }">
             {{ title }}
-          </n-ellipsis>
-          <n-tag :type="taskType === TaskType.TIMING ? 'info' : 'warning'" size="small">
+          </TypographyText>
+          <Tag :color="taskType === TaskType.TIMING ? 'blue' : 'orange'">
             {{ taskTypeDesc }}
-          </n-tag>
+          </Tag>
         </div>
-        <n-switch
+        <Switch
             v-if="taskType === TaskType.TIMING"
-            v-model:value="isActiveValue"
+            v-model:checked="isActiveValue"
             size="small"
-            @update:value="handleActivePlan"
+            @change="handleActivePlan"
         />
       </div>
 
@@ -42,25 +42,25 @@
         </div>
       </div>
 
-      <template #action>
+      <template #actions>
         <div class="plan-card-actions">
-          <n-space :size="8">
-            <n-button v-permission="'auto:plan:update'" size="small" @click="editPlan">
+          <Space :size="8">
+            <Button size="small" @click="editPlan">
               <template #icon>
-                <n-icon :component="CreateOutline"/>
+                <CreateOutline/>
               </template>
               编辑
-            </n-button>
-            <n-button v-permission="'auto:plan:delete'" size="small" type="error" secondary @click.stop="handleDeletePlan">
+            </Button>
+            <Button size="small" danger @click.stop="handleDeletePlan">
               <template #icon>
-                <n-icon :component="TrashOutline"/>
+                <TrashOutline/>
               </template>
               删除
-            </n-button>
-          </n-space>
+            </Button>
+          </Space>
         </div>
       </template>
-    </n-card>
+    </Card>
   </div>
 </template>
 
@@ -68,8 +68,7 @@
 import {computed, ref} from 'vue';
 import {useRouter} from "vue-router";
 import {CreateOutline, FunnelOutline, TrashOutline} from '@vicons/ionicons5';
-import {Message} from "@/ui/compat/message";
-import {Modal} from "@/ui/compat/modal";
+import {App, Avatar, Button, Card, Space, Switch, Tag, TypographyText} from 'antdv-next';
 import {deletePlan} from "@/api/MyApi/plan";
 import {activeTask, cancelTask} from "@/api/MyApi/task";
 import {TaskType} from "@/types/enum/task/TaskType";
@@ -93,6 +92,7 @@ const props = defineProps({
 });
 
 const router = useRouter();
+const {message, modal} = App.useApp();
 const isActiveValue = ref(props.isActive === 1);
 
 const emits = defineEmits(['reloadPlanList']);
@@ -105,7 +105,7 @@ const frequencyText = computed(() => {
 });
 
 const handleDeletePlan = () => {
-  Modal.warning({
+  modal.confirm({
     title: "删除确认",
     content: `确认删除任务【${props.planName}】吗？`,
     cancelText: "取消",
@@ -113,10 +113,10 @@ const handleDeletePlan = () => {
     onOk: async () => {
       const res = await deletePlan(props.planId);
       if (res.data === true) {
-        Message.success("删除成功");
+        message.success("删除成功");
         emits('reloadPlanList');
       } else {
-        Message.error("删除失败");
+        message.error("删除失败");
       }
     },
   });
@@ -135,13 +135,13 @@ const handleActivePlan = async (value: boolean) => {
   try {
     const result = await api(props.planId);
     if (result.data) {
-      Message.success({ content: successMsg, duration: 1000 });
+      message.success({ content: successMsg, duration: 1 });
     } else {
-      Message.error({ content: result.message || '操作失败', duration: 1000 });
+      message.error({ content: result.message || '操作失败', duration: 1 });
     }
     emits('reloadPlanList');
   } catch (e) {
-    Message.error({ content: '操作失败', duration: 1000 });
+    message.error({ content: '操作失败', duration: 1 });
   }
 };
 </script>
@@ -158,10 +158,10 @@ const handleActivePlan = async (value: boolean) => {
 
 .plan-item-card {
   height: 100%;
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 8px;
 
-  :deep(.n-card__content) {
+  :deep(.ant-card-body) {
     padding: 16px;
   }
 }
@@ -190,12 +190,12 @@ const handleActivePlan = async (value: boolean) => {
 .plan-title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .plan-desc {
   font-size: 13px;
-  color: var(--color-text-2);
+  color: #4e5969;
   line-height: 1.5;
   margin-bottom: 12px;
   min-height: 20px;
@@ -221,11 +221,11 @@ const handleActivePlan = async (value: boolean) => {
 }
 
 .meta-label {
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .meta-value {
-  color: var(--color-text-1);
+  color: #1d2129;
   font-weight: 500;
 }
 
@@ -233,7 +233,7 @@ const handleActivePlan = async (value: boolean) => {
   display: flex;
   justify-content: flex-end;
 
-  :deep(.n-button) {
+  :deep(.ant-btn) {
     padding: 0 12px;
   }
 }
