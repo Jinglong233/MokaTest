@@ -1,55 +1,55 @@
 <template>
   <div class="bug-form">
-    <a-form ref="formRef" :model="formData" layout="vertical">
-      <a-row :gutter="20" class="form-row">
+    <Form ref="formRef" :model="formData" layout="vertical">
+      <Row :gutter="20" class="form-row">
         <!-- 左侧主栏：核心文本输入区 -->
-        <a-col :xs="24" :lg="16" class="main-col">
-          <a-card class="main-card">
-            <a-form-item
-              field="title"
+        <Col :xs="24" :lg="16" class="main-col">
+          <Card class="main-card">
+            <FormItem
+              name="title"
               :label="$t('qa.bug.bugName')"
               :rules="[{ required: true, message: $t('qa.bug.titleInput') }]"
               :validate-trigger="['change', 'blur']"
               class="title-form-item"
             >
-              <a-input
-                v-model="formData.title"
+              <Input
+                v-model:value="formData.title"
                 :placeholder="$t('qa.bug.titleInput')"
                 size="large"
                 class="title-input"
                 allow-clear
               />
-            </a-form-item>
+            </FormItem>
 
-            <a-row :gutter="16" class="editors-row">
-              <a-col :xs="24" :md="12" class="editor-col">
-                <a-form-item field="description" :label="$t('qa.bug.description')" class="description-item">
+            <Row :gutter="16" class="editors-row">
+              <Col :xs="24" :md="12" class="editor-col">
+                <FormItem name="description" :label="$t('qa.bug.description')" class="description-item">
                   <RichEditor
                     v-model="formData.description"
                     :placeholder="$t('qa.bug.descriptionInput')"
                     :height="editorHeight"
                     @uploaded="handleUploadedFile"
                   />
-                </a-form-item>
-              </a-col>
-              <a-col :xs="24" :md="12" class="editor-col">
-                <a-form-item field="reproduceSteps" :label="$t('qa.bug.reproduce')" class="description-item">
+                </FormItem>
+              </Col>
+              <Col :xs="24" :md="12" class="editor-col">
+                <FormItem name="reproduceSteps" :label="$t('qa.bug.reproduce')" class="description-item">
                   <RichEditor
                     v-model="formData.reproduceSteps"
                     :placeholder="$t('qa.bug.reproduceInput')"
                     :height="editorHeight"
                     @uploaded="handleUploadedFile"
                   />
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </a-card>
-        </a-col>
+                </FormItem>
+              </Col>
+            </Row>
+          </Card>
+        </Col>
 
         <!-- 右侧副栏：属性管理 -->
-        <a-col :xs="24" :lg="8" class="side-col">
-          <a-scrollbar class="side-scrollbar">
-            <a-card class="side-card">
+        <Col :xs="24" :lg="8" class="side-col">
+          <div class="side-scrollbar">
+            <Card class="side-card">
               <template #title>
                 <div class="card-title">
                   <div class="card-title-dot" style="background: #f53f3f;" />
@@ -57,46 +57,37 @@
                 </div>
               </template>
 
-              <a-form-item field="severity" :label="$t('qa.bug.severity')" :rules="[{ required: true, message: $t('qa.bug.severityRequired') }]" :validate-trigger="['change', 'blur']">
-                <a-select v-model="formData.severity" :placeholder="$t('qa.bug.severityRequired')">
-                  <a-option value="FATAL" class="severity-option severity-fatal">{{ $t('qa.bug.severity.fatal') }}</a-option>
-                  <a-option value="SERIOUS" class="severity-option severity-serious">{{ $t('qa.bug.severity.serious') }}</a-option>
-                  <a-option value="NORMAL">{{ $t('qa.bug.severity.normal') }}</a-option>
-                  <a-option value="TIPS">{{ $t('qa.bug.severity.tips') }}</a-option>
-                </a-select>
-              </a-form-item>
+              <FormItem name="severity" :label="$t('qa.bug.severity')" :rules="[{ required: true, message: $t('qa.bug.severityRequired') }]" :validate-trigger="['change', 'blur']">
+                <Select v-model:value="formData.severity" :placeholder="$t('qa.bug.severityRequired')" :options="severityOptions" />
+              </FormItem>
 
-              <a-form-item field="status" :label="$t('qa.bug.bugStatus')" :rules="[{ required: true, message: $t('qa.bug.statusRequired') }]" :validate-trigger="['change', 'blur']">
-                <a-select
-                  v-model="formData.status"
+              <FormItem name="status" :label="$t('qa.bug.bugStatus')" :rules="[{ required: true, message: $t('qa.bug.statusRequired') }]" :validate-trigger="['change', 'blur']">
+                <Select
+                  v-model:value="formData.status"
                   class="status-select"
                   :class="{ 'status-readonly': !isEdit }"
                   :placeholder="$t('qa.bug.status.new')"
                   :disabled="!isEdit"
-                >
-                  <a-option v-if="!isEdit" value="NEW">{{ $t('qa.bug.status.new') }}</a-option>
-                  <template v-else>
-                    <a-option v-for="s in allBugStatuses" :key="s.value" :value="s.value">{{ s.label }}</a-option>
-                  </template>
-                </a-select>
-              </a-form-item>
+                  :options="statusOptions"
+                />
+              </FormItem>
 
-              <a-form-item field="assigneeId" :label="$t('qa.bug.handler')" :rules="[{ required: true, message: $t('qa.bug.assigneeRequired') }]" :validate-trigger="['change', 'blur']">
-                <a-select
-                  v-model="formData.assigneeId"
+              <FormItem name="assigneeId" :label="$t('qa.bug.handler')" :rules="[{ required: true, message: $t('qa.bug.assigneeRequired') }]" :validate-trigger="['change', 'blur']">
+                <Select
+                  v-model:value="formData.assigneeId"
                   allow-clear
-                  allow-search
+                  show-search
                   :filter-option="false"
                   :placeholder="$t('qa.bug.searchUserPlaceholder')"
+                  :options="assigneeOptions"
                   @search="handleSearchUser"
                   @dropdown-visible-change="handleUserDropdownVisibleChange"
-                  @dropdown-reach-bottom="loadMoreUser"
+                  @popup-scroll="handleUserPopupScroll"
                 >
-                  <template #prefix>
+                  <template #suffixIcon>
                     <IconUser />
                   </template>
-                  <a-option v-for="u in userOptions" :key="u.id" :value="u.id">{{ u.nickname || u.username }}</a-option>
-                  <template #dropdownRender="{ menuNode: menu }">
+                  <template #popupRender="menu">
                     <div>
                       <VNodeRenderer :vnodes="menu" />
                       <div v-if="userPage.hasMore" style="padding: 8px; text-align: center; color: #86909c;">
@@ -107,24 +98,24 @@
                       </div>
                     </div>
                   </template>
-                </a-select>
-              </a-form-item>
+                </Select>
+              </FormItem>
 
-              <a-form-item field="tags" :label="$t('qa.bug.tags')">
-                <a-input-tag v-model="formData.tags" :placeholder="$t('qa.bug.tagsPlaceholder')" allow-clear class="bug-tags-input" />
-              </a-form-item>
-            </a-card>
-          </a-scrollbar>
-        </a-col>
-      </a-row>
-    </a-form>
+              <FormItem name="tags" :label="$t('qa.bug.tags')">
+                <Select v-model:value="formData.tags" mode="tags" :placeholder="$t('qa.bug.tagsPlaceholder')" allow-clear class="bug-tags-input" />
+              </FormItem>
+            </Card>
+          </div>
+        </Col>
+      </Row>
+    </Form>
   </div>
 </template>
 
 <script setup lang="ts">
 import {ref, watch, onMounted, onBeforeUnmount, computed} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {App, Card, Col, Form, FormItem, Input, Row, Select} from 'antdv-next';
 import { IconBug, IconBulb, IconUser } from '@arco-design/web-vue/es/icon';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {useProjectStore} from '@/store';
@@ -147,6 +138,7 @@ const emit = defineEmits<{
 
 const projectStore = useProjectStore();
 const {t} = useI18n();
+const {message} = App.useApp();
 
 // 编辑器高度跟随浏览器自适应：
 // - 宽屏（a-col lg ≥1200px，左右双栏）：100%，由 flex 布局填满弹窗剩余空间
@@ -229,6 +221,28 @@ const allBugStatuses = computed(() => [
   { value: 'CLOSED', label: t('qa.bug.status.closed') },
   { value: 'REJECTED', label: t('qa.bug.status.rejected') }
 ]);
+
+const severityOptions = computed(() => [
+  { value: 'FATAL', label: t('qa.bug.severity.fatal'), class: 'severity-option severity-fatal' },
+  { value: 'SERIOUS', label: t('qa.bug.severity.serious'), class: 'severity-option severity-serious' },
+  { value: 'NORMAL', label: t('qa.bug.severity.normal') },
+  { value: 'TIPS', label: t('qa.bug.severity.tips') }
+]);
+
+const statusOptions = computed(() =>
+  isEdit.value ? allBugStatuses.value : [{ value: 'NEW', label: t('qa.bug.status.new') }]
+);
+
+const assigneeOptions = computed(() =>
+  userOptions.value.map((u: any) => ({ value: u.id, label: u.nickname || u.username }))
+);
+
+const handleUserPopupScroll = (e: Event) => {
+  const el = e.target as HTMLElement;
+  if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 4) {
+    loadMoreUser();
+  }
+};
 
 const resetForm = () => {
   formData.value = {
@@ -315,19 +329,19 @@ const handleUserDropdownVisibleChange = (visible: boolean) => {
 
 const save = async () => {
   if (!formData.value.title) {
-    Message.warning(t('qa.bug.titleInput'));
+    message.warning(t('qa.bug.titleInput'));
     return false;
   }
   if (!formData.value.severity) {
-    Message.warning(t('qa.bug.severityRequired'));
+    message.warning(t('qa.bug.severityRequired'));
     return false;
   }
   if (!formData.value.status) {
-    Message.warning(t('qa.bug.statusRequired'));
+    message.warning(t('qa.bug.statusRequired'));
     return false;
   }
   if (!formData.value.assigneeId) {
-    Message.warning(t('qa.bug.assigneeRequired'));
+    message.warning(t('qa.bug.assigneeRequired'));
     return false;
   }
   const payload = {...formData.value};
@@ -338,7 +352,7 @@ const save = async () => {
     const api = isEdit.value ? updateBug : saveBug;
     const res: any = await api(payload);
     if (res.code === 200) {
-      Message.success(t('qa.bug.saveSuccess'));
+      message.success(t('qa.bug.saveSuccess'));
       // 存储后端返回的 BUG ID
       if (res.data) {
         formData.value.id = res.data;
@@ -414,12 +428,12 @@ onMounted(() => {
 .bug-form {
   height: 100%;
 
-  > :deep(.arco-form) {
+  > :deep(.ant-form) {
     height: 100%;
   }
 }
 
-.bug-form :deep(.arco-form-item-label) {
+.bug-form :deep(.ant-form-item-label) {
   font-weight: 500;
   color: var(--color-text-2);
 }
@@ -434,7 +448,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 
-  :deep(.arco-card-body) {
+  :deep(.ant-card-body) {
     flex: 1 1 0;
     min-height: 0;
     display: flex;
@@ -471,15 +485,14 @@ onMounted(() => {
 
   // 让 form-item 内部各层包装节点全部参与 flex 布局，
   // 使富文本编辑器始终填满剩余空间而不是按视口高度硬算
-  :deep(.arco-form-item-label-col) {
+  :deep(.ant-form-item-label) {
     flex-shrink: 0;
   }
 
-  :deep(.arco-form-item-wrapper-col),
-  :deep(.arco-form-item-content-wrapper),
-  :deep(.arco-form-item-content),
-  :deep(.arco-form-item-control),
-  :deep(.arco-form-item-control-children) {
+  :deep(.ant-form-item-row),
+  :deep(.ant-form-item-control),
+  :deep(.ant-form-item-control-input),
+  :deep(.ant-form-item-control-input-content) {
     flex: 1 1 0;
     min-height: 0;
     display: flex;
@@ -519,7 +532,7 @@ onMounted(() => {
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.title-input :deep(.arco-input) {
+.title-input :deep(.ant-input) {
   font-size: 18px;
   font-weight: 600;
 }
@@ -529,17 +542,15 @@ onMounted(() => {
   border-radius: 4px;
 }
 
-.title-input :deep(.arco-input-wrapper-focus),
-.title-input :deep(.arco-input-focus) {
+.title-input :deep(.ant-input:focus),
+.title-input :deep(.ant-input-focused) {
   border-color: #e11d48 !important;
 }
 
 .side-col {
   margin-top: 20px;
 
-  // a-scrollbar 开启 inheritAttrs:false，外部 class/style 会落在内部滚动容器上，
-  // 这里统一用 :deep 直接控制组件根节点，保证宽度稳定
-  :deep(.arco-scrollbar) {
+  .side-scrollbar {
     width: 100%;
   }
 }
@@ -569,13 +580,13 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.status-select.status-readonly :deep(.arco-select-view) {
+.status-select.status-readonly :deep(.ant-select-selector) {
   background: #fff1f3;
   color: #e11d48;
   font-weight: 600;
 }
 
-.bug-tags-input :deep(.arco-input-tag-tag) {
+.bug-tags-input :deep(.ant-select-selection-item) {
   background: #fff1f3;
   color: #e11d48;
   border-color: #ffd6dd;
@@ -608,11 +619,7 @@ onMounted(() => {
   .side-col {
     margin-top: 0;
 
-    :deep(.arco-scrollbar) {
-      height: 100%;
-    }
-
-    :deep(.arco-scrollbar-container) {
+    .side-scrollbar {
       height: 100%;
       overflow-y: auto;
     }
@@ -623,7 +630,7 @@ onMounted(() => {
 // 取消 100% 高度接力，改由内容自然撑开，弹窗内容区整体滚动
 @media (max-width: 1199px) {
   .bug-form,
-  .bug-form > :deep(.arco-form),
+  .bug-form > :deep(.ant-form),
   .form-row,
   .main-col,
   .side-col,

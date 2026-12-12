@@ -5,9 +5,9 @@
       <div class="header-inner">
         <Breadcrumb :items="['menu.qa', 'menu.qa.bug', isEdit ? 'qa.bug.edit' : 'qa.bug.add']" />
         <div class="header-actions">
-          <a-button class="header-cancel-btn" size="large" @click="handleCancel">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button v-if="!isEdit" :loading="savingContinue" @click="handleSaveAndContinue">{{ $t('qa.bug.saveAndContinue') }}</a-button>
-          <a-button type="primary" class="header-save-btn" size="large" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</a-button>
+          <Button class="header-cancel-btn" size="large" @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>
+          <Button v-if="!isEdit" :loading="savingContinue" @click="handleSaveAndContinue">{{ $t('qa.bug.saveAndContinue') }}</Button>
+          <Button type="primary" class="header-save-btn" size="large" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</Button>
         </div>
       </div>
     </header>
@@ -19,11 +19,11 @@
 
     <!-- 移动端/窄屏悬浮底部操作栏 -->
     <div class="mobile-footer-bar">
-      <a-space size="medium">
-        <a-button long size="large" @click="handleCancel">{{ $t('qa.common.cancel') }}</a-button>
-        <a-button v-if="!isEdit" :loading="savingContinue" long size="large" @click="handleSaveAndContinue">{{ $t('qa.bug.saveAndContinue') }}</a-button>
-        <a-button type="primary" long class="header-save-btn" size="large" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</a-button>
-      </a-space>
+      <Space size="middle">
+        <Button block size="large" @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>
+        <Button v-if="!isEdit" :loading="savingContinue" block size="large" @click="handleSaveAndContinue">{{ $t('qa.bug.saveAndContinue') }}</Button>
+        <Button type="primary" block class="header-save-btn" size="large" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</Button>
+      </Space>
     </div>
   </div>
   <NoProjectPlaceholder v-else />
@@ -36,6 +36,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { Button, Space } from 'antdv-next';
 import { useRoute, useRouter } from 'vue-router';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
@@ -177,11 +178,11 @@ const handleCancel = () => {
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
 }
 
-.mobile-footer-bar :deep(.arco-space) {
+.mobile-footer-bar :deep(.ant-space) {
   width: 100%;
 }
 
-.mobile-footer-bar :deep(.arco-space-item) {
+.mobile-footer-bar :deep(.ant-space-item) {
   flex: 1;
 }
 

@@ -1,38 +1,33 @@
 <template>
   <div class="bug-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.bug']" />
-    <a-card class="bug-card general-card" :bordered="false">
+    <Card class="bug-card general-card" :bordered="false">
       <!-- 筛选区 -->
-      <a-row :wrap="true" :gutter="[16, 12]" align="center" class="filter-grid" style="margin: 8px 0 16px;">
-        <a-col flex="280px">
+      <Row :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 8px 0 16px;">
+        <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.bug.bugName') }}</label>
-            <a-input v-model="searchKeyword" :placeholder="$t('qa.bug.name')" allow-clear />
+            <Input v-model:value="searchKeyword" :placeholder="$t('qa.bug.name')" allow-clear />
           </div>
-        </a-col>
-        <a-col flex="280px">
+        </Col>
+        <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.bug.severity') }}</label>
-            <a-select v-model="searchSeverity" :placeholder="$t('qa.bug.pleaseSelect')" allow-clear>
-              <a-option value="FATAL">{{ $t('qa.bug.severity.fatal') }}</a-option>
-              <a-option value="SERIOUS">{{ $t('qa.bug.severity.serious') }}</a-option>
-              <a-option value="NORMAL">{{ $t('qa.bug.severity.normal') }}</a-option>
-              <a-option value="TIPS">{{ $t('qa.bug.severity.tips') }}</a-option>
-            </a-select>
+            <Select v-model:value="searchSeverity" :placeholder="$t('qa.bug.pleaseSelect')" :options="severityOptions" allow-clear />
           </div>
-        </a-col>
-        <a-col flex="auto">
+        </Col>
+        <Col flex="auto">
           <div class="filter-actions">
-            <a-button type="primary" :loading="searchLoading" @click="handleSearchWithLoading">{{ $t('qa.common.search') }}</a-button>
-            <a-button @click="handleReset">{{ $t('qa.common.reset') }}</a-button>
+            <Button type="primary" :loading="searchLoading" @click="handleSearchWithLoading">{{ $t('qa.common.search') }}</Button>
+            <Button @click="handleReset">{{ $t('qa.common.reset') }}</Button>
           </div>
-        </a-col>
-      </a-row>
+        </Col>
+      </Row>
       <!-- 操作行 -->
-      <a-row :wrap="true" :gutter="[16, 12]" align="center" style="margin-bottom: 16px;">
-        <a-col flex="auto">
+      <Row :gutter="[16, 12]" align="middle" style="margin-bottom: 16px;">
+        <Col flex="auto">
           <div class="filter-actions">
-            <a-button
+            <Button
               v-permission="QA_BUG_CREATE"
               type="primary"
               class="add-btn"
@@ -40,169 +35,139 @@
             >
               <template #icon><IconPlus /></template>
               {{ $t('qa.bug.add') }}
-            </a-button>
-            <a-dropdown-button
+            </Button>
+            <Dropdown
               v-permission="QA_BUG_DELETE"
-              type="outline"
               :disabled="!selectedKeys.length"
+              :menu="batchMenu"
             >
-              {{ $t('qa.bug.batchOperation') }}
-              <template #icon><IconMore /></template>
-              <template #content>
-                <a-doption
-                  :disabled="!selectedKeys.length"
-                  @click="handleBatchDelete"
-                >
-                  <template #icon><IconDelete /></template>
-                  <span style="color: #f53f3f">{{ $t('qa.bug.batchDelete') }}</span>
-                </a-doption>
-              </template>
-            </a-dropdown-button>
+              <Button :disabled="!selectedKeys.length">
+                {{ $t('qa.bug.batchOperation') }}
+                <template #icon><IconMore /></template>
+              </Button>
+            </Dropdown>
           </div>
-        </a-col>
-      </a-row>
+        </Col>
+      </Row>
 
-      <a-table
-        :data="bugList"
+      <Table
+        :data-source="bugList"
         :columns="columns"
         :loading="loading"
-        :pagination="pagination"
-        :scroll="{
-          x: '125%',
-          y: '100%',
-        }"
+        :pagination="paginationConfig"
+        :scroll="{ x: '125%' }"
         row-key="id"
-        :sticky-header="bugList.length > 50"
-        :selected-keys="selectedKeys"
-        :row-selection="{
-          type: 'checkbox',
-          showCheckedAll: true,
-          onlyCurrent: true,
-        }"
-        @selection-change="handleSelectChange"
-        @page-change="handlePageChange"
-        @page-size-change="handlePageSizeChange"
+        :sticky="bugList.length > 50"
+        :row-selection="rowSelection"
+        @change="handleTableChange"
       >
-        <template #bugCode="{ record }">
-          <span class="bug-code-text">{{ record.bugCode }}</span>
-        </template>
-        <template #title="{ record }">
-          <span class="bug-title-link" @click="handlePreview(record)">{{
-            record.title
-          }}</span>
-        </template>
-        <template #status="{ record }">
-          <a-tag
-            :color="bugStatusColor(record.status)"
-            size="small"
-            class="status-pill"
-          >
-            {{ bugStatusText(record.status) }}
-          </a-tag>
-        </template>
-        <template #assigneeName="{ record }">
-          {{ record.assigneeName || '-' }}
-        </template>
-        <template #tags="{ record }">
-          <span v-if="record.tags">{{
-            typeof record.tags === 'string'
-              ? record.tags
-              : record.tags.join(', ')
-          }}</span>
-          <span v-else style="color: #86909c">-</span>
-        </template>
-        <template #createUserName="{ record }">
-          {{ record.createUserName || '-' }}
-        </template>
-        <template #createTime="{ record }">
-          {{ formatTime(record.createTime) }}
-        </template>
-        <template #updateUserName="{ record }">
-          {{ record.updateUserName || '-' }}
-        </template>
-        <template #updateTime="{ record }">
-          {{ formatTime(record.updateTime) }}
-        </template>
-        <template #severity="{ record }">
-          <span
-            class="severity-badge"
-            :class="record.severity?.toLowerCase()"
-          >
-            {{ severityText(record.severity) }}
-          </span>
-        </template>
-        <template #actions="{ record }">
-          <a-space :size="0">
-            <a-button
-              v-for="op in visibleOps(record)"
-              :key="op.key"
-              v-permission="op.permission"
-              type="text"
-              size="small"
-              :status="op.danger ? 'danger' : undefined"
-              @click="op.handler(record)"
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'bugCode'">
+            <span class="bug-code-text">{{ record.bugCode }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'title'">
+            <span class="bug-title-link" @click="handlePreview(record)">{{
+              record.title
+            }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <Tag
+              :color="bugStatusColor(record.status)"
+              class="status-pill"
             >
-              {{ op.label }}
-            </a-button>
-            <a-dropdown v-if="overflowOps(record).length" trigger="click">
-              <a-button type="text" size="small">
-                ...
-              </a-button>
-              <template #content>
-                <a-doption
-                  v-for="op in overflowOps(record)"
-                  :key="op.key"
-                  v-permission="op.permission"
-                  @click="op.handler(record)"
-                >
-                  <span :style="op.danger ? 'color: rgb(var(--danger-6))' : ''">{{ op.label }}</span>
-                </a-doption>
-              </template>
-            </a-dropdown>
-          </a-space>
+              {{ bugStatusText(record.status) }}
+            </Tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'assigneeName'">
+            {{ record.assigneeName || '-' }}
+          </template>
+          <template v-else-if="column.dataIndex === 'tags'">
+            <span v-if="record.tags">{{
+              typeof record.tags === 'string'
+                ? record.tags
+                : record.tags.join(', ')
+            }}</span>
+            <span v-else style="color: #86909c">-</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'createUserName'">
+            {{ record.createUserName || '-' }}
+          </template>
+          <template v-else-if="column.dataIndex === 'createTime'">
+            {{ formatTime(record.createTime) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'updateUserName'">
+            {{ record.updateUserName || '-' }}
+          </template>
+          <template v-else-if="column.dataIndex === 'updateTime'">
+            {{ formatTime(record.updateTime) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'severity'">
+            <span
+              class="severity-badge"
+              :class="record.severity?.toLowerCase()"
+            >
+              {{ severityText(record.severity) }}
+            </span>
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <Space :size="0">
+              <Button
+                v-for="op in visibleOps(record)"
+                :key="op.key"
+                v-permission="op.permission"
+                type="text"
+                size="small"
+                :danger="op.danger"
+                @click="op.handler(record)"
+              >
+                {{ op.label }}
+              </Button>
+              <Dropdown
+                v-if="overflowOps(record).length"
+                trigger="click"
+                :menu="overflowMenu(record)"
+              >
+                <Button type="text" size="small">
+                  ...
+                </Button>
+              </Dropdown>
+            </Space>
+          </template>
         </template>
-        <template #empty>
-          <a-empty :description="$t('qa.bug.empty')" />
+        <template #emptyText>
+          <Empty :description="$t('qa.bug.empty')" />
         </template>
-      </a-table>
-    </a-card>
+      </Table>
+    </Card>
 
     <!-- 状态流转弹窗 -->
-    <a-modal
-      v-model:visible="transitionModalVisible"
+    <Modal
+      v-model:open="transitionModalVisible"
       :title="$t('qa.bug.transition')"
       width="400px"
       @ok="handleConfirmTransition"
-      @cancel="transitionModalVisible = false"
       :mask-closable="false"
     >
-      <a-form :model="transitionForm" layout="vertical">
-        <a-form-item :label="$t('qa.bug.currentStatus')">
-          <a-tag :color="bugStatusColor(transitionForm.currentStatus)">{{
+      <Form :model="transitionForm" layout="vertical">
+        <FormItem :label="$t('qa.bug.currentStatus')">
+          <Tag :color="bugStatusColor(transitionForm.currentStatus)">{{
             bugStatusText(transitionForm.currentStatus)
-          }}</a-tag>
-        </a-form-item>
-        <a-form-item :label="$t('qa.bug.targetStatus')" required>
-          <a-select
-            v-model="transitionForm.targetStatus"
+          }}</Tag>
+        </FormItem>
+        <FormItem :label="$t('qa.bug.targetStatus')" required>
+          <Select
+            v-model:value="transitionForm.targetStatus"
             :placeholder="$t('qa.bug.selectTargetStatus')"
-          >
-            <a-option value="NEW">{{ $t('qa.bug.status.new') }}</a-option>
-            <a-option value="CONFIRMED">{{ $t('qa.bug.status.confirmed') }}</a-option>
-            <a-option value="FIXING">{{ $t('qa.bug.status.fixing') }}</a-option>
-            <a-option value="FIXED">{{ $t('qa.bug.status.fixed') }}</a-option>
-            <a-option value="VERIFIED">{{ $t('qa.bug.status.verified') }}</a-option>
-            <a-option value="CLOSED">{{ $t('qa.bug.status.closed') }}</a-option>
-            <a-option value="REJECTED">{{ $t('qa.bug.status.rejected') }}</a-option>
-          </a-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            :options="bugStatusOptions"
+          />
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 新增/编辑弹窗（仅预览抽屉中使用） -->
-    <a-modal
+    <Modal
       class="qa-edit-modal"
-      v-model:visible="modalVisible"
+      v-model:open="modalVisible"
       :title="modalTitle"
       :width="modalWidth"
       @ok="handleSave"
@@ -212,7 +177,7 @@
       <div class="modal-scroll-body">
         <BugForm ref="bugFormRef" :initial-data="formData" />
       </div>
-    </a-modal>
+    </Modal>
 
     <!-- BUG 详情抽屉 -->
     <BugDetailDrawer
@@ -224,36 +189,35 @@
     />
 
     <!-- 需求预览抽屉（二级） -->
-    <a-drawer
-      v-model:visible="requirementPreviewVisible"
+    <Drawer
+      v-model:open="requirementPreviewVisible"
       :title="requirementPreviewData.title"
       width="520px"
       :mask-closable="true"
-      :footer="false"
     >
-      <a-descriptions
-        :data="[
-          { label: $t('qa.requirement.code'), value: requirementPreviewData.reqCode },
-          { label: $t('qa.bug.reqType'), value: requirementPreviewData.reqType },
-          { label: $t('qa.requirement.priority'), value: requirementPreviewData.priority },
-          { label: $t('qa.requirement.status'), value: requirementPreviewData.status },
+      <Descriptions
+        :items="[
+          { label: $t('qa.requirement.code'), content: requirementPreviewData.reqCode },
+          { label: $t('qa.bug.reqType'), content: requirementPreviewData.reqType },
+          { label: $t('qa.requirement.priority'), content: requirementPreviewData.priority },
+          { label: $t('qa.requirement.status'), content: requirementPreviewData.status },
           {
             label: $t('qa.bug.belongModule'),
-            value: requirementPreviewData.moduleName || '-',
+            content: requirementPreviewData.moduleName || '-',
           },
-          { label: $t('qa.bug.source'), value: requirementPreviewData.source },
-          { label: $t('qa.requirement.owner'), value: requirementPreviewData.ownerName || '-' },
+          { label: $t('qa.bug.source'), content: requirementPreviewData.source },
+          { label: $t('qa.requirement.owner'), content: requirementPreviewData.ownerName || '-' },
           {
             label: $t('qa.bug.createUser'),
-            value: requirementPreviewData.createUserName || '-',
+            content: requirementPreviewData.createUserName || '-',
           },
-          { label: $t('qa.bug.createTime'), value: requirementPreviewData.createTime },
+          { label: $t('qa.bug.createTime'), content: requirementPreviewData.createTime },
         ]"
-        layout="inline-vertical"
+        layout="vertical"
         :column="2"
-        :label-style="{ fontWeight: 'bold' }"
+        :styles="{ label: { fontWeight: 'bold' } }"
       />
-      <a-divider />
+      <Divider />
       <h4 style="margin-bottom: 8px">{{ $t('qa.requirement.description') }}</h4>
       <div class="preview-desc-box">
         <div
@@ -261,30 +225,29 @@
           v-html="renderHtml(requirementPreviewData.description, $t('qa.bug.noDescription'))"
         />
       </div>
-    </a-drawer>
+    </Drawer>
 
     <!-- 用例预览抽屉 -->
-    <a-drawer
-      v-model:visible="casePreviewVisible"
+    <Drawer
+      v-model:open="casePreviewVisible"
       :title="casePreviewData.caseName"
       width="600px"
       :mask-closable="true"
-      :footer="false"
     >
-      <a-descriptions
-        :data="[
-          { label: $t('qa.testCase.code'), value: casePreviewData.caseCode },
-          { label: $t('qa.testCase.type'), value: casePreviewData.caseType },
-          { label: $t('qa.testCase.priority'), value: casePreviewData.priority },
-          { label: $t('qa.testCase.status'), value: casePreviewData.status },
-          { label: $t('qa.bug.createUser'), value: casePreviewData.createUserName || '-' },
-          { label: $t('qa.bug.createTime'), value: casePreviewData.createTime },
+      <Descriptions
+        :items="[
+          { label: $t('qa.testCase.code'), content: casePreviewData.caseCode },
+          { label: $t('qa.testCase.type'), content: casePreviewData.caseType },
+          { label: $t('qa.testCase.priority'), content: casePreviewData.priority },
+          { label: $t('qa.testCase.status'), content: casePreviewData.status },
+          { label: $t('qa.bug.createUser'), content: casePreviewData.createUserName || '-' },
+          { label: $t('qa.bug.createTime'), content: casePreviewData.createTime },
         ]"
-        layout="inline-vertical"
+        layout="vertical"
         :column="2"
-        :label-style="{ fontWeight: 'bold' }"
+        :styles="{ label: { fontWeight: 'bold' } }"
       />
-      <a-divider />
+      <Divider />
       <h4 style="margin-bottom: 8px">{{ $t('qa.testCase.preCondition') }}</h4>
       <div class="preview-desc-box">
         <div
@@ -292,7 +255,7 @@
           v-html="renderHtml(casePreviewData.preCondition, $t('qa.bug.none'))"
         />
       </div>
-      <a-divider />
+      <Divider />
       <h4 style="margin-bottom: 8px">{{ $t('qa.testCase.steps') }}</h4>
       <div v-if="casePreviewData.testSteps && casePreviewData.testSteps.length">
         <div
@@ -318,8 +281,8 @@
           </div>
         </div>
       </div>
-      <a-empty v-else :description="$t('qa.bug.noSteps')" />
-    </a-drawer>
+      <Empty v-else :description="$t('qa.bug.noSteps')" />
+    </Drawer>
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -333,6 +296,7 @@
   import {
     ref,
     computed,
+    h,
     onMounted,
     onBeforeUnmount,
     watch,
@@ -340,7 +304,26 @@
   } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { useRouter } from 'vue-router';
-  import { Message, Modal } from '@arco-design/web-vue';
+  import {
+    App,
+    Button,
+    Card,
+    Col,
+    Descriptions,
+    Divider,
+    Drawer,
+    Dropdown,
+    Empty,
+    Form,
+    FormItem,
+    Input,
+    Modal,
+    Row,
+    Select,
+    Space,
+    Table,
+    Tag,
+  } from 'antdv-next';
   import {
     IconSearch,
     IconPlus,
@@ -396,6 +379,7 @@
   import { useDirtyGuard, confirmIfDirty } from '@/hooks/useDirtyGuard';
 
   const { t } = useI18n();
+  const { message, modal } = App.useApp();
   const projectStore = useProjectStore();
   const projectConfigStore = useProjectConfigStore();
   const fieldVis = (key: string) =>
@@ -534,6 +518,48 @@
     loadData();
   };
 
+  const handleTableChange = (pag: any) => {
+    if (pag.pageSize !== pagination.value.pageSize) {
+      handlePageSizeChange(pag.pageSize);
+      return;
+    }
+    if (pag.current !== pagination.value.current) {
+      handlePageChange(pag.current);
+    }
+  };
+
+  const paginationConfig = computed(() => ({
+    current: pagination.value.current,
+    pageSize: pagination.value.pageSize,
+    total: pagination.value.total,
+    showSizeChanger: true,
+    pageSizeOptions: pagination.value.pageSizeOptions.map(String),
+    showTotal: (total: number) => `共 ${total} 条`,
+  }));
+
+  const rowSelection = computed(() => ({
+    type: 'checkbox' as const,
+    selectedRowKeys: selectedKeys.value,
+    onChange: handleSelectChange,
+  }));
+
+  const severityOptions = computed(() => [
+    { label: t('qa.bug.severity.fatal'), value: 'FATAL' },
+    { label: t('qa.bug.severity.serious'), value: 'SERIOUS' },
+    { label: t('qa.bug.severity.normal'), value: 'NORMAL' },
+    { label: t('qa.bug.severity.tips'), value: 'TIPS' },
+  ]);
+
+  const bugStatusOptions = computed(() => [
+    { label: t('qa.bug.status.new'), value: 'NEW' },
+    { label: t('qa.bug.status.confirmed'), value: 'CONFIRMED' },
+    { label: t('qa.bug.status.fixing'), value: 'FIXING' },
+    { label: t('qa.bug.status.fixed'), value: 'FIXED' },
+    { label: t('qa.bug.status.verified'), value: 'VERIFIED' },
+    { label: t('qa.bug.status.closed'), value: 'CLOSED' },
+    { label: t('qa.bug.status.rejected'), value: 'REJECTED' },
+  ]);
+
   const handleSearchWithLoading = async () => {
     searchLoading.value = true;
     pagination.value.current = 1;
@@ -583,7 +609,7 @@
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      Message.success(t('qa.bug.copySuccess'));
+      message.success(t('qa.bug.copySuccess'));
     } catch (e) {
       // 降级方案
       const textarea = document.createElement('textarea');
@@ -594,9 +620,9 @@
       textarea.select();
       try {
         document.execCommand('copy');
-        Message.success(t('qa.bug.copySuccess'));
+        message.success(t('qa.bug.copySuccess'));
       } catch (err) {
-        Message.error(t('qa.bug.copyFail'));
+        message.error(t('qa.bug.copyFail'));
       }
       document.body.removeChild(textarea);
     }
@@ -613,7 +639,7 @@
   const confirmTitleRename = async (record: any) => {
     const newTitle = editingTitleValue.value.trim();
     if (!newTitle) {
-      Message.warning(t('qa.bug.titleEmpty'));
+      message.warning(t('qa.bug.titleEmpty'));
       return;
     }
     if (newTitle === record.title) {
@@ -624,14 +650,14 @@
       // 先取完整对象再更新，避免后端覆盖其他字段
       const detailRes: any = await getBugDetail(record.id);
       if (detailRes.code !== 200 || !detailRes.data) {
-        Message.error(t('qa.bug.getDetailFail'));
+        message.error(t('qa.bug.getDetailFail'));
         return;
       }
       const fullData = detailRes.data;
       fullData.title = newTitle;
       const res: any = await updateBug(fullData);
       if (res.code === 200) {
-        Message.success(t('qa.bug.modifySuccess'));
+        message.success(t('qa.bug.modifySuccess'));
         editingTitleId.value = null;
         await loadData();
       }
@@ -650,7 +676,7 @@
     try {
       const res: any = await transitionBugStatus(record.id, targetStatus);
       if (res.code === 200) {
-        Message.success(t('qa.bug.statusUpdated'));
+        message.success(t('qa.bug.statusUpdated'));
         await loadData();
       }
     } catch (e) {
@@ -688,10 +714,10 @@
         activeDetailTab.value = '';
         detailDrawerVisible.value = true;
       } else {
-        Message.warning(t('qa.bug.notFound'));
+        message.warning(t('qa.bug.notFound'));
       }
     } catch (e) {
-      Message.warning(t('qa.bug.notFound'));
+      message.warning(t('qa.bug.notFound'));
     }
   };
 
@@ -767,7 +793,7 @@
     try {
       const res: any = await getBugDetail(record.id);
       if (res.code !== 200 || !res.data) {
-        Message.error(t('qa.bug.getDetailFail'));
+        message.error(t('qa.bug.getDetailFail'));
         return;
       }
       const src = res.data;
@@ -786,10 +812,10 @@
       };
       const saveRes: any = await saveBug(copy);
       if (saveRes.code === 200) {
-        Message.success(t('qa.bug.copyBugSuccess'));
+        message.success(t('qa.bug.copyBugSuccess'));
         loadData();
       } else {
-        Message.error(saveRes.msg || t('qa.bug.copyFail'));
+        message.error(saveRes.msg || t('qa.bug.copyFail'));
       }
     } catch (e) {
       console.error(e);
@@ -978,7 +1004,7 @@
     try {
       const res: any = await deleteBug(id);
       if (res.code === 200) {
-        Message.success(t('qa.bug.deleteSuccess'));
+        message.success(t('qa.bug.deleteSuccess'));
         await loadData();
       }
     } catch (e) {
@@ -988,17 +1014,17 @@
 
   // 主表列定义
   const columns = [
-    { title: t('qa.bug.code'), dataIndex: 'bugCode', width: 120, ellipsis: true, tooltip: true, slotName: 'bugCode' },
-    { title: t('qa.bug.bugName'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true, slotName: 'title' },
-    { title: t('qa.bug.bugStatus'), dataIndex: 'status', width: 90, slotName: 'status' },
-    { title: t('qa.bug.handler'), dataIndex: 'assigneeName', width: 100, ellipsis: true, tooltip: true, slotName: 'assigneeName' },
-    { title: t('qa.bug.tags'), dataIndex: 'tags', ellipsis: true, tooltip: true, slotName: 'tags' },
-    { title: t('qa.bug.createUser'), dataIndex: 'createUserName', width: 100, ellipsis: true, tooltip: true, slotName: 'createUserName' },
-    { title: t('qa.bug.createTime'), dataIndex: 'createTime', width: 180, ellipsis: true, tooltip: true, slotName: 'createTime' },
-    { title: t('qa.bug.updateUser'), dataIndex: 'updateUserName', width: 100, ellipsis: true, tooltip: true, slotName: 'updateUserName' },
-    { title: t('qa.bug.updateTime'), dataIndex: 'updateTime', width: 180, ellipsis: true, tooltip: true, slotName: 'updateTime' },
-    { title: t('qa.bug.severity'), dataIndex: 'severity', width: 90, slotName: 'severity' },
-    { title: t('qa.common.operation'), width: 200, fixed: 'right' as const, slotName: 'actions' },
+    { title: t('qa.bug.code'), dataIndex: 'bugCode', key: 'bugCode', width: 120, ellipsis: true },
+    { title: t('qa.bug.bugName'), dataIndex: 'title', key: 'title', width: 200, ellipsis: true },
+    { title: t('qa.bug.bugStatus'), dataIndex: 'status', key: 'status', width: 90 },
+    { title: t('qa.bug.handler'), dataIndex: 'assigneeName', key: 'assigneeName', width: 100, ellipsis: true },
+    { title: t('qa.bug.tags'), dataIndex: 'tags', key: 'tags', ellipsis: true },
+    { title: t('qa.bug.createUser'), dataIndex: 'createUserName', key: 'createUserName', width: 100, ellipsis: true },
+    { title: t('qa.bug.createTime'), dataIndex: 'createTime', key: 'createTime', width: 180, ellipsis: true },
+    { title: t('qa.bug.updateUser'), dataIndex: 'updateUserName', key: 'updateUserName', width: 100, ellipsis: true },
+    { title: t('qa.bug.updateTime'), dataIndex: 'updateTime', key: 'updateTime', width: 180, ellipsis: true },
+    { title: t('qa.bug.severity'), dataIndex: 'severity', key: 'severity', width: 90 },
+    { title: t('qa.common.operation'), key: 'actions', width: 200, fixed: 'right' as const },
   ];
 
   // ========== 操作列：统一文字按钮 + 更多下拉 ==========
@@ -1012,12 +1038,12 @@
 
   // 删除操作：二次确认后再调用 handleDelete
   const confirmDeleteBug = (record: any) => {
-    Modal.confirm({
+    modal.confirm({
       title: t('qa.bug.deleteTitle'),
       content: t('qa.bug.deleteContent', { title: record.title }),
       okText: t('qa.bug.deleteConfirm'),
       cancelText: t('qa.common.cancel'),
-      okButtonProps: { status: 'danger' },
+      okButtonProps: { danger: true },
       onOk: async () => {
         await handleDelete(record.id);
       },
@@ -1052,28 +1078,55 @@
   const visibleOps = (record: any) => opsFor(record).slice(0, 2);
   const overflowOps = (record: any) => opsFor(record).slice(2);
 
+  const overflowMenu = (record: any) => ({
+    items: overflowOps(record).map((op) => ({
+      key: op.key,
+      label: op.label,
+      danger: op.danger,
+    })),
+    onClick: ({ key }: { key: string }) => {
+      const op = overflowOps(record).find((item) => item.key === key);
+      op?.handler(record);
+    },
+  });
+
   const handleSelectChange = (keys: (string | number)[]) => {
     selectedKeys.value = keys as number[];
   };
 
   const handleBatchDelete = () => {
     if (selectedKeys.value.length === 0) return;
-    Modal.confirm({
+    modal.confirm({
       title: t('qa.bug.batchDeleteTitle'),
       content: t('qa.bug.batchDeleteContent', { count: selectedKeys.value.length }),
       okText: t('qa.common.delete'),
       cancelText: t('qa.common.cancel'),
-      okButtonProps: { status: 'danger' },
+      okButtonProps: { danger: true },
       onOk: async () => {
         const res: any = await batchDeleteBug(selectedKeys.value);
         if (res.code === 200) {
-          Message.success(t('qa.bug.batchDeleteSuccess'));
+          message.success(t('qa.bug.batchDeleteSuccess'));
           selectedKeys.value = [];
           await loadData();
         }
       },
     });
   };
+
+  const batchMenu = computed(() => ({
+    items: [
+      {
+        key: 'delete',
+        label: t('qa.bug.batchDelete'),
+        danger: true,
+        disabled: !selectedKeys.value.length,
+        icon: h(IconDelete),
+      },
+    ],
+    onClick: ({ key }: { key: string }) => {
+      if (key === 'delete') handleBatchDelete();
+    },
+  }));
 
   const openTransitionModal = (record: any) => {
     transitionForm.value = {
@@ -1086,7 +1139,7 @@
 
   const handleConfirmTransition = async () => {
     if (!transitionForm.value.targetStatus) {
-      Message.warning(t('qa.bug.selectTargetStatus'));
+      message.warning(t('qa.bug.selectTargetStatus'));
       return;
     }
     try {
@@ -1095,7 +1148,7 @@
         transitionForm.value.targetStatus
       );
       if (res.code === 200) {
-        Message.success(t('qa.bug.statusUpdated'));
+        message.success(t('qa.bug.statusUpdated'));
         transitionModalVisible.value = false;
         await loadData();
       }
@@ -1318,7 +1371,7 @@
     flex-direction: column;
   }
 
-  .bug-card :deep(.arco-card-body) {
+  .bug-card :deep(.ant-card-body) {
     flex: 1;
     height: 100%;
     min-height: 0;
@@ -1447,8 +1500,8 @@
     align-items: center;
     gap: 8px;
 
-    :deep(.arco-input-wrapper),
-    :deep(.arco-select-view) {
+    :deep(.ant-input),
+    :deep(.ant-select) {
       flex: 1;
       min-width: 0;
     }
@@ -1468,7 +1521,7 @@
     gap: 8px;
     align-items: center;
 
-    :deep(.arco-btn) {
+    :deep(.ant-btn) {
       min-width: 72px;
     }
   }
@@ -1483,17 +1536,17 @@
   }
 
   /* 表格撑满容器，表体滚动，分页固定底部 */
-  .table-wrapper :deep(.arco-table) {
+  .table-wrapper :deep(.ant-table) {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
   }
-  .table-wrapper :deep(.arco-table-body) {
+  .table-wrapper :deep(.ant-table-body) {
     flex: 1;
     overflow-y: auto;
   }
-  .table-wrapper :deep(.arco-table-pagination) {
+  .table-wrapper :deep(.ant-table-pagination) {
     flex-shrink: 0;
   }
 
@@ -1615,7 +1668,7 @@
     }
   }
 
-  :deep(.arco-tag.status-pill) {
+  :deep(.ant-tag.status-pill) {
     border-radius: 999px;
   }
 
@@ -1678,24 +1731,24 @@
 
   .qa-edit-modal {
     // 弹窗高度跟随浏览器窗口自适应（宽度由 modalWidth 计算属性控制）
-    :deep(.arco-modal) {
+    :deep(.ant-modal) {
       height: 86vh;
       display: flex;
       flex-direction: column;
     }
 
-    :deep(.arco-modal-header) {
+    :deep(.ant-modal-header) {
       flex-shrink: 0;
     }
 
-    :deep(.arco-modal-body) {
+    :deep(.ant-modal-body) {
       padding: 0;
       flex: 1 1 0;
       min-height: 0;
       overflow: hidden;
     }
 
-    :deep(.arco-modal-footer) {
+    :deep(.ant-modal-footer) {
       flex-shrink: 0;
     }
   }
@@ -1708,13 +1761,13 @@
     flex-direction: column;
   }
 
-  :deep(.arco-table-row-selected) {
+  :deep(.ant-table-row-selected) {
     background-color: rgb(var(--primary-1));
   }
 
   /* BUG 预览抽屉 */
   .bug-preview-drawer {
-    :deep(.arco-drawer-body) {
+    :deep(.ant-drawer-body) {
       padding: 0;
       overflow: hidden;
       height: 100%;
@@ -1931,7 +1984,7 @@
   }
 
   .preview-tabs {
-    :deep(.arco-tabs-content) {
+    :deep(.ant-tabs-content-holder) {
       padding-top: 12px;
     }
   }

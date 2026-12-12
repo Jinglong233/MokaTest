@@ -1,82 +1,74 @@
 <template>
-  <a-drawer
-    :visible="visible"
+  <Drawer
+    :open="visible"
     width="820px"
     :mask-closable="true"
-    :footer="tabKey === 'comments'"
     class="bug-detail-drawer"
-    @cancel="close"
+    @close="close"
   >
     <template #title>
       <div class="bdd-header">
         <span class="bdd-code">{{ bugData.bugCode }}</span>
-        <a-tag :color="bugStatusColor(bugData.status)" size="small">{{ bugStatusText(bugData.status) }}</a-tag>
+        <Tag :color="bugStatusColor(bugData.status)">{{ bugStatusText(bugData.status) }}</Tag>
         <span class="bdd-title-text">{{ bugData.title }}</span>
       </div>
     </template>
 
-    <a-skeleton v-if="loading" :animation="true">
-      <a-skeleton-line :rows="6" />
-    </a-skeleton>
+    <Skeleton v-if="loading" active :paragraph="{ rows: 6 }" />
 
-    <a-tabs v-else v-model:active-key="tabKey" type="line" class="bdd-tabs" @change="handleTabChange">
+    <Tabs v-else v-model:activeKey="tabKey" class="bdd-tabs" @change="handleTabChange">
       <!-- ========== 基本信息 ========== -->
-      <a-tab-pane key="info" :title="$t('qa.bug.tabInfo')">
+      <TabPane key="info" :tab="$t('qa.bug.tabInfo')">
         <div class="bdd-info-list">
           <!-- 处理人 -->
           <div class="bdd-field-row">
             <span class="bdd-field-label">{{ $t('qa.bug.handler') }}</span>
-            <a-select
+            <Select
               v-permission="'qa:bug:update'"
-              v-model="bugData.assigneeId"
-              allow-clear allow-search :filter-option="false"
+              v-model:value="bugData.assigneeId"
+              allow-clear show-search :filter-option="false"
               :placeholder="$t('qa.bug.searchUser')"
+              :options="assigneeOptions"
               style="width: 220px;"
               @search="handleSearchUser"
               @dropdown-visible-change="handleUserDropdownVisibleChange"
               @change="(val) => saveOnChange('assigneeId', val)"
-            >
-              <a-option v-for="u in userOptions" :key="u.id" :value="u.id">{{ u.nickname || u.username }}</a-option>
-            </a-select>
+            />
           </div>
 
           <!-- 状态 -->
           <div class="bdd-field-row">
             <span class="bdd-field-label">{{ $t('qa.bug.status') }}</span>
-            <a-select
+            <Select
               v-permission="'qa:bug:transition'"
-              v-model="bugData.status"
+              v-model:value="bugData.status"
               :placeholder="$t('qa.bug.statusSelectPlaceholder')"
+              :options="allBugStatuses"
               style="width: 220px;"
               @change="(val) => saveOnChange('status', val)"
-            >
-              <a-option v-for="s in allBugStatuses" :key="s.value" :value="s.value">{{ s.label }}</a-option>
-            </a-select>
+            />
           </div>
 
           <!-- 严重程度 -->
           <div class="bdd-field-row">
             <span class="bdd-field-label">{{ $t('qa.bug.severity') }}</span>
-            <a-select
+            <Select
               v-permission="'qa:bug:update'"
-              v-model="bugData.severity"
+              v-model:value="bugData.severity"
               :placeholder="$t('qa.bug.pleaseSelect')"
+              :options="severityOptions"
               style="width: 220px;"
               @change="(val) => saveOnChange('severity', val)"
-            >
-                <a-option value="FATAL">{{ $t('qa.bug.severity.fatal') }}</a-option>
-                <a-option value="SERIOUS">{{ $t('qa.bug.severity.serious') }}</a-option>
-                <a-option value="NORMAL">{{ $t('qa.bug.severity.normal') }}</a-option>
-                <a-option value="TIPS">{{ $t('qa.bug.severity.tips') }}</a-option>
-            </a-select>
+            />
           </div>
 
           <!-- 标签 -->
           <div class="bdd-field-row">
             <span class="bdd-field-label">{{ $t('qa.bug.tags') }}</span>
-            <a-input-tag
+            <Select
               v-permission="'qa:bug:update'"
-              v-model="bugTags"
+              v-model:value="bugTags"
+              mode="tags"
               :placeholder="$t('qa.bug.tagsPlaceholder')"
               allow-clear
               style="width: 300px;"
@@ -84,22 +76,22 @@
             />
           </div>
         </div>
-      </a-tab-pane>
+      </TabPane>
 
       <!-- ========== 详情 ========== -->
-      <a-tab-pane key="detail" :title="$t('qa.bug.actionDetail')">
+      <TabPane key="detail" :tab="$t('qa.bug.actionDetail')">
         <div class="bdd-detail-toolbar">
           <template v-if="!detailEditing">
-            <a-button v-permission="'qa:bug:update'" type="outline" size="small" @click="startDetailEdit">
+            <Button v-permission="'qa:bug:update'" size="small" @click="startDetailEdit">
               <template #icon><IconEdit /></template>{{ $t('qa.bug.actionEdit') }}
-            </a-button>
+            </Button>
           </template>
           <template v-else>
             <span class="bdd-editing-tip">{{ $t('qa.bug.editing') }}</span>
-            <a-space>
-              <a-button size="small" @click="cancelDetailEdit">{{ $t('qa.common.cancel') }}</a-button>
-              <a-button type="primary" size="small" :loading="detailSaving" @click="saveDetailEdit">{{ $t('qa.common.save') }}</a-button>
-            </a-space>
+            <Space>
+              <Button size="small" @click="cancelDetailEdit">{{ $t('qa.common.cancel') }}</Button>
+              <Button type="primary" size="small" :loading="detailSaving" @click="saveDetailEdit">{{ $t('qa.common.save') }}</Button>
+            </Space>
           </template>
         </div>
         <div class="bdd-detail">
@@ -114,70 +106,66 @@
             <RichEditor v-else v-model="detailForm.reproduceSteps" :auto-height="true" />
           </div>
         </div>
-      </a-tab-pane>
+      </TabPane>
 
       <!-- ========== 用例 ========== -->
-      <a-tab-pane key="case">
-        <template #title>{{ $t('qa.testCase.tab.case') }}<span v-if="linkedCaseList.length" class="tab-count">{{ linkedCaseList.length }}</span></template>
+      <TabPane key="case">
+        <template #tab>{{ $t('qa.testCase.tab.case') }}<span v-if="linkedCaseList.length" class="tab-count">{{ linkedCaseList.length }}</span></template>
         <div class="bdd-case">
           <div class="bdd-case-toolbar">
             <span class="bdd-case-tip">{{ $t('qa.bug.linkedCasesTip') }}</span>
-            <a-button v-permission="'qa:bug:update'" type="outline" size="small" @click="openCaseSelectDrawer">
+            <Button v-permission="'qa:bug:update'" size="small" @click="openCaseSelectDrawer">
               <template #icon><IconLink /></template>{{ $t('qa.bug.linkCase') }}
-            </a-button>
+            </Button>
           </div>
-          <a-table
+          <Table
             v-if="linkedCaseList.length"
-            :data="linkedCaseList"
+            :data-source="linkedCaseList"
             :loading="caseLoading"
             :pagination="false"
             size="small"
             row-key="id"
+            :columns="linkedCaseColumns"
           >
-            <template #columns>
-              <a-table-column :title="$t('qa.testCase.code')" data-index="caseCode" :width="120" />
-              <a-table-column :title="$t('qa.testCase.name')" data-index="caseName" :ellipsis="true" :tooltip="true" />
-              <a-table-column :title="$t('qa.testCase.priority')" data-index="priority" :width="80" />
-              <a-table-column :title="$t('qa.common.operation')" :width="70" align="center">
-                <template #cell="{ record }">
-                  <a-popconfirm :content="$t('qa.bug.unbindConfirm')" @ok="handleUnbindCase(record.id)">
-                    <a-button v-permission="'qa:bug:update'" type="text" size="small" status="danger">{{ $t('qa.bug.unbind') }}</a-button>
-                  </a-popconfirm>
-                </template>
-              </a-table-column>
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'actions'">
+                <Popconfirm :title="$t('qa.bug.unbindConfirm')" @confirm="handleUnbindCase(record.id)">
+                  <Button v-permission="'qa:bug:update'" type="text" size="small" danger>{{ $t('qa.bug.unbind') }}</Button>
+                </Popconfirm>
+              </template>
             </template>
-          </a-table>
-          <a-empty v-else :description="$t('qa.bug.noLinkedCases')" />
+          </Table>
+          <Empty v-else :description="$t('qa.bug.noLinkedCases')" />
         </div>
-      </a-tab-pane>
+      </TabPane>
 
       <!-- ========== 评论 ========== -->
-      <a-tab-pane key="comments">
-        <template #title>{{ $t('qa.bug.comments') }}<span v-if="commentTree.length" class="tab-count">{{ commentTree.length }}</span></template>
+      <TabPane key="comments">
+        <template #tab>{{ $t('qa.bug.comments') }}<span v-if="commentTree.length" class="tab-count">{{ commentTree.length }}</span></template>
         <div class="bdd-comments">
           <!-- 评论列表 -->
           <div v-if="commentTree.length" class="bdd-comment-list">
             <div v-for="cmt in commentTree" :key="cmt.id" :id="'bdd-comment-' + cmt.id" class="bdd-comment-item" :class="{ 'bdd-comment-flash': flashCommentId === cmt.id }">
-              <a-avatar class="bdd-comment-avatar" :size="32" :image-url="cmt.createUserAvatar || undefined" :style="cmt.createUserAvatar ? {} : { backgroundColor: avatarColor(commentName(cmt)) }">{{ cmt.createUserAvatar ? '' : avatarText(commentName(cmt)) }}</a-avatar>
+              <Avatar class="bdd-comment-avatar" :size="32" :src="cmt.createUserAvatar || undefined" :style="cmt.createUserAvatar ? {} : { backgroundColor: avatarColor(commentName(cmt)) }">{{ cmt.createUserAvatar ? '' : avatarText(commentName(cmt)) }}</Avatar>
               <div class="bdd-comment-main">
                 <div class="bdd-comment-head">
                   <span class="bdd-comment-user">{{ commentName(cmt) }}</span>
                   <span class="bdd-comment-time">{{ cmt.createTime }}</span>
                   <div v-permission="'qa:bug:comment:create'" class="bdd-comment-actions">
-                    <a-link @click="startReply(cmt, null)">{{ $t('qa.bug.reply') }}</a-link>
+                    <TypographyLink @click="startReply(cmt, null)">{{ $t('qa.bug.reply') }}</TypographyLink>
                     <template v-if="cmt.createUserId === currentUserId">
-                      <a-link @click="startEditComment(cmt)">{{ $t('qa.bug.actionEdit') }}</a-link>
-                      <a-popconfirm :content="$t('qa.bug.deleteCommentConfirm')" @ok="handleDeleteComment(cmt)">
-                        <a-link status="danger">{{ $t('qa.common.delete') }}</a-link>
-                      </a-popconfirm>
+                      <TypographyLink @click="startEditComment(cmt)">{{ $t('qa.bug.actionEdit') }}</TypographyLink>
+                      <Popconfirm :title="$t('qa.bug.deleteCommentConfirm')" @confirm="handleDeleteComment(cmt)">
+                        <TypographyLink type="danger">{{ $t('qa.common.delete') }}</TypographyLink>
+                      </Popconfirm>
                     </template>
                   </div>
                 </div>
                 <div v-if="editingCommentId === cmt.id" class="bdd-comment-edit-input">
                   <RichEditor v-model="editingContent" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.bug.editCommentPlaceholder')" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
                   <div class="bdd-edit-actions">
-                    <a-button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(cmt)">{{ $t('qa.common.save') }}</a-button>
-                    <a-link @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</a-link>
+                    <Button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(cmt)">{{ $t('qa.common.save') }}</Button>
+                    <TypographyLink @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</TypographyLink>
                   </div>
                 </div>
                 <RichEditor v-else :model-value="cmt.content" readonly />
@@ -186,25 +174,25 @@
                 <template v-if="cmt.replies && cmt.replies.length">
                   <div v-if="expandedReplyIds.has(cmt.id)" class="bdd-reply-list">
                     <div v-for="reply in cmt.replies" :key="reply.id" :id="'bdd-comment-' + reply.id" class="bdd-reply-item" :class="{ 'bdd-comment-flash': flashCommentId === reply.id }">
-                      <a-avatar class="bdd-comment-avatar" :size="24" :image-url="reply.createUserAvatar || undefined" :style="reply.createUserAvatar ? {} : { backgroundColor: avatarColor(commentName(reply)) }">{{ reply.createUserAvatar ? '' : avatarText(commentName(reply)) }}</a-avatar>
+                      <Avatar class="bdd-comment-avatar" :size="24" :src="reply.createUserAvatar || undefined" :style="reply.createUserAvatar ? {} : { backgroundColor: avatarColor(commentName(reply)) }">{{ reply.createUserAvatar ? '' : avatarText(commentName(reply)) }}</Avatar>
                       <div class="bdd-comment-main">
                         <div class="bdd-comment-head">
                           <span class="bdd-comment-user">{{ $t('qa.bug.replyTo', { from: commentName(reply), to: commentName(cmt) }) }}</span>
                           <div v-permission="'qa:bug:comment:create'" class="bdd-comment-actions">
-                            <a-link @click="startReply(cmt, reply)">{{ $t('qa.bug.reply') }}</a-link>
+                            <TypographyLink @click="startReply(cmt, reply)">{{ $t('qa.bug.reply') }}</TypographyLink>
                             <template v-if="reply.createUserId === currentUserId">
-                              <a-link @click="startEditComment(reply)">{{ $t('qa.bug.actionEdit') }}</a-link>
-                              <a-popconfirm :content="$t('qa.bug.deleteReplyConfirm')" @ok="handleDeleteComment(reply)">
-                                <a-link status="danger">{{ $t('qa.common.delete') }}</a-link>
-                              </a-popconfirm>
+                              <TypographyLink @click="startEditComment(reply)">{{ $t('qa.bug.actionEdit') }}</TypographyLink>
+                              <Popconfirm :title="$t('qa.bug.deleteReplyConfirm')" @confirm="handleDeleteComment(reply)">
+                                <TypographyLink type="danger">{{ $t('qa.common.delete') }}</TypographyLink>
+                              </Popconfirm>
                             </template>
                           </div>
                         </div>
                         <div v-if="editingCommentId === reply.id" class="bdd-comment-edit-input">
                           <RichEditor v-model="editingContent" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.bug.editCommentPlaceholder')" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
                           <div class="bdd-edit-actions">
-                            <a-button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(reply)">{{ $t('qa.common.save') }}</a-button>
-                            <a-link @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</a-link>
+                            <Button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(reply)">{{ $t('qa.common.save') }}</Button>
+                            <TypographyLink @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</TypographyLink>
                           </div>
                         </div>
                         <RichEditor v-else :model-value="reply.content" readonly />
@@ -222,119 +210,140 @@
                 <div v-if="replyParentId === cmt.id" class="bdd-reply-input">
                   <RichEditor v-model="replyContent" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.bug.replyPlaceholder', { name: replyTargetName })" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
                   <div class="bdd-reply-actions">
-                    <a-button type="primary" size="small" :loading="commentSaving" @click="handleSaveReply(cmt)">{{ $t('qa.bug.reply') }}</a-button>
-                    <a-link @click="cancelReply">{{ $t('qa.common.cancel') }}</a-link>
+                    <Button type="primary" size="small" :loading="commentSaving" @click="handleSaveReply(cmt)">{{ $t('qa.bug.reply') }}</Button>
+                    <TypographyLink @click="cancelReply">{{ $t('qa.common.cancel') }}</TypographyLink>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-          <a-empty v-else :description="$t('qa.bug.noComments')" />
+          <Empty v-else :description="$t('qa.bug.noComments')" />
 
         </div>
-      </a-tab-pane>
+      </TabPane>
 
       <!-- ========== 变更历史 ========== -->
-      <a-tab-pane key="history" :title="$t('qa.bug.history')">
+      <TabPane key="history" :tab="$t('qa.bug.history')">
         <div class="bdd-history">
-          <a-timeline v-if="historyList.length > 0">
-            <a-timeline-item v-for="item in historyList" :key="item.id">
-              <div class="bdd-history-head">
-                <span class="bdd-history-time">{{ item.operateTime }}</span>
-              </div>
-              <div class="bdd-history-content">
-                <span class="bdd-history-field">{{ fieldNameText(item.fieldName) }}</span>:
-                <span class="bdd-history-old">{{ displayValue(item.fieldName, item.oldValue) }}</span>
-                →
-                <span class="bdd-history-new">{{ displayValue(item.fieldName, item.newValue) }}</span>
-              </div>
-            </a-timeline-item>
-          </a-timeline>
-          <a-empty v-else :description="$t('qa.bug.noHistory')" />
+          <Timeline v-if="historyList.length > 0">
+            <TimelineItem v-for="item in historyList" :key="item.id">
+              <template #content>
+                <div class="bdd-history-head">
+                  <span class="bdd-history-time">{{ item.operateTime }}</span>
+                </div>
+                <div class="bdd-history-content">
+                  <span class="bdd-history-field">{{ fieldNameText(item.fieldName) }}</span>:
+                  <span class="bdd-history-old">{{ displayValue(item.fieldName, item.oldValue) }}</span>
+                  →
+                  <span class="bdd-history-new">{{ displayValue(item.fieldName, item.newValue) }}</span>
+                </div>
+              </template>
+            </TimelineItem>
+          </Timeline>
+          <Empty v-else :description="$t('qa.bug.noHistory')" />
         </div>
-      </a-tab-pane>
-    </a-tabs>
+      </TabPane>
+    </Tabs>
 
     <!-- 关联用例抽屉（二级） -->
-    <a-drawer
-      :visible="caseSelectVisible"
+    <Drawer
+      :open="caseSelectVisible"
       :width="1000"
-      :footer="true"
       :mask-closable="true"
-      @cancel="caseSelectVisible = false"
+      @close="caseSelectVisible = false"
     >
       <template #title>{{ $t('qa.bug.linkCase') }}</template>
       <div class="case-select-body">
         <!-- 左侧模块树 -->
         <div class="case-select-side">
-          <a-input-search v-model="moduleKeyword" :placeholder="$t('qa.bug.searchModule')" style="margin-bottom: 8px;" size="small" />
-          <a-scrollbar style="flex: 1; overflow: auto;">
-            <a-tree
-              :data="filteredModuleTree"
+          <InputSearch v-model:value="moduleKeyword" :placeholder="$t('qa.bug.searchModule')" style="margin-bottom: 8px;" size="small" />
+          <div class="case-select-tree-scroll">
+            <Tree
+              :tree-data="filteredModuleTree"
               :field-names="{ key: 'id', title: 'moduleName' }"
               :default-expand-all="true"
               :selected-keys="selectedModuleKeys"
-              @select="handleModuleSelect"
+              @select="(keys, info) => handleModuleSelect(keys, info.node)"
             >
-              <template #title="nodeData">
+              <template #titleRender="nodeData">
                 <span>{{ nodeData.moduleName }}</span>
               </template>
-            </a-tree>
-          </a-scrollbar>
+            </Tree>
+          </div>
         </div>
         <!-- 右侧用例列表 -->
         <div class="case-select-main">
           <div class="case-select-toolbar">
-            <a-input-search v-model="caseKeyword" :placeholder="$t('qa.bug.searchCasePlaceholder')" allow-clear style="width: 240px" @search="searchCases" />
+            <InputSearch v-model:value="caseKeyword" :placeholder="$t('qa.bug.searchCasePlaceholder')" allow-clear style="width: 240px" @search="searchCases" />
             <span class="selected-count">{{ $t('qa.bug.selectedCount', { count: tempSelectedCaseIds.length }) }}</span>
           </div>
-          <a-table
-            :data="caseOptions"
+          <Table
+            :data-source="caseOptions"
             :loading="caseSearching"
-            :pagination="casePagination"
+            :pagination="{
+              current: casePagination.current,
+              pageSize: casePagination.pageSize,
+              total: casePagination.total,
+              onChange: onCasePageChange,
+            }"
             size="small"
             row-key="id"
             :scroll="{ y: 400 }"
-            :selected-keys="tempSelectedCaseIds"
-            :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
-            @selection-change="onCaseSelectionChange"
-            @page-change="onCasePageChange"
-          >
-            <template #columns>
-              <a-table-column :title="$t('qa.testCase.code')" data-index="caseCode" :width="120" />
-              <a-table-column :title="$t('qa.testCase.name')" data-index="caseName" :ellipsis="true" :tooltip="true" />
-              <a-table-column :title="$t('qa.testCase.priority')" data-index="priority" :width="80" />
-            </template>
-          </a-table>
+            :columns="caseSelectColumns"
+            :row-selection="{
+              type: 'checkbox',
+              selectedRowKeys: tempSelectedCaseIds,
+              onChange: onCaseSelectionChange,
+            }"
+          />
         </div>
       </div>
       <template #footer>
-        <a-space>
-          <a-button @click="caseSelectVisible = false">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button type="primary" :loading="caseBinding" @click="handleBindCases">{{ $t('qa.bug.confirmLink') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="caseSelectVisible = false">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" :loading="caseBinding" @click="handleBindCases">{{ $t('qa.bug.confirmLink') }}</Button>
+        </Space>
       </template>
-    </a-drawer>
+    </Drawer>
 
     <template #footer>
       <div v-permission="'qa:bug:comment:create'" class="bdd-comment-input-bar">
-        <a-input v-if="!commentEditorActive" v-model="newComment" :placeholder="$t('qa.bug.commentPlaceholder')" allow-clear @focus="commentEditorActive = true" />
+        <Input v-if="!commentEditorActive" v-model:value="newComment" :placeholder="$t('qa.bug.commentPlaceholder')" allow-clear @focus="commentEditorActive = true" />
         <template v-else>
           <RichEditor v-model="newComment" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.bug.commentRichPlaceholder')" @keydown="handleCommentKeydown" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
           <div class="bdd-comment-input-actions">
-            <a-button type="primary" size="small" :loading="commentSaving" @click="handleSaveComment">{{ $t('qa.bug.publish') }}</a-button>
-            <a-button size="small" @click="commentEditorActive = false; newComment = ''">{{ $t('qa.common.cancel') }}</a-button>
+            <Button type="primary" size="small" :loading="commentSaving" @click="handleSaveComment">{{ $t('qa.bug.publish') }}</Button>
+            <Button size="small" @click="commentEditorActive = false; newComment = ''">{{ $t('qa.common.cancel') }}</Button>
           </div>
         </template>
       </div>
     </template>
-  </a-drawer>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import {
+  App,
+  Avatar,
+  Button,
+  Drawer,
+  Empty,
+  Input,
+  InputSearch,
+  Popconfirm,
+  Select,
+  Skeleton,
+  Space,
+  Table,
+  Tabs,
+  TabPane,
+  Tag,
+  Timeline,
+  TimelineItem,
+  TypographyLink,
+} from 'antdv-next';
 import { IconLink, IconEdit, IconDown, IconUp } from '@arco-design/web-vue/es/icon';
 import RichEditor from '@/components/rich-editor/index.vue';
 import {
@@ -369,6 +378,7 @@ const emit = defineEmits<{
 const projectStore = useProjectStore();
 const userStore = useUserStore();
 const { t } = useI18n();
+const { message } = App.useApp();
 const loading = ref(false);
 const tabKey = ref('info');
 const bugData = ref<any>({});
@@ -387,6 +397,30 @@ const allBugStatuses = computed(() => [
   { value: 'REJECTED', label: t('qa.bug.status.rejected') },
 ]);
 
+const severityOptions = computed(() => [
+  { value: 'FATAL', label: t('qa.bug.severity.fatal') },
+  { value: 'SERIOUS', label: t('qa.bug.severity.serious') },
+  { value: 'NORMAL', label: t('qa.bug.severity.normal') },
+  { value: 'TIPS', label: t('qa.bug.severity.tips') },
+]);
+
+const assigneeOptions = computed(() =>
+  userOptions.value.map((u: any) => ({ value: u.id, label: u.nickname || u.username }))
+);
+
+const linkedCaseColumns = computed(() => [
+  { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 120 },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', ellipsis: true },
+  { title: t('qa.testCase.priority'), dataIndex: 'priority', key: 'priority', width: 80 },
+  { title: t('qa.common.operation'), key: 'actions', width: 70, align: 'center' as const },
+]);
+
+const caseSelectColumns = computed(() => [
+  { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 120 },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', ellipsis: true },
+  { title: t('qa.testCase.priority'), dataIndex: 'priority', key: 'priority', width: 80 },
+]);
+
 // 标签 computed（bugData.tags 是逗号字符串，前端用数组）
 const bugTags = computed({
   get: () => parseTags(bugData.value.tags),
@@ -398,11 +432,11 @@ const saveOnChange = async (field: string, val: any) => {
   try {
     if (field === 'status') {
       const res: any = await transitionBugStatus(bugData.value.id, val);
-      if (res.code === 200) { Message.success(t('qa.bug.statusUpdated')); emit('refresh'); }
+      if (res.code === 200) { message.success(t('qa.bug.statusUpdated')); emit('refresh'); }
     } else {
       const payload = { ...bugData.value, [field]: val || null };
       const res: any = await updateBug(payload);
-      if (res.code === 200) { Message.success(t('qa.bug.updateSuccess')); emit('refresh'); }
+      if (res.code === 200) { message.success(t('qa.bug.updateSuccess')); emit('refresh'); }
     }
   } catch (e) {
     console.error(e);
@@ -414,7 +448,7 @@ const saveTagsOnChange = async () => {
   try {
     const payload = { ...bugData.value, tags: tagsStr };
     const res: any = await updateBug(payload);
-    if (res.code === 200) { Message.success(t('qa.bug.tagsUpdated')); emit('refresh'); }
+    if (res.code === 200) { message.success(t('qa.bug.tagsUpdated')); emit('refresh'); }
   } catch (e) {
     console.error(e);
   }
@@ -444,7 +478,7 @@ const saveDetailEdit = async () => {
     const payload = { ...bugData.value, description: detailForm.value.description, reproduceSteps: detailForm.value.reproduceSteps };
     const res: any = await updateBug(payload);
     if (res.code === 200) {
-      Message.success(t('qa.bug.saveSuccess'));
+      message.success(t('qa.bug.saveSuccess'));
       bugData.value.description = detailForm.value.description;
       bugData.value.reproduceSteps = detailForm.value.reproduceSteps;
       detailEditing.value = false;
@@ -570,7 +604,7 @@ const cancelReply = () => {
 
 const handleSaveReply = async (cmt: any) => {
   if (isEmptyRichContent(replyContent.value)) {
-    Message.warning(t('qa.bug.replyEmpty'));
+    message.warning(t('qa.bug.replyEmpty'));
     return;
   }
   commentSaving.value = true;
@@ -584,7 +618,7 @@ const handleSaveReply = async (cmt: any) => {
       mentionUserIds: mentionIds.length ? JSON.stringify(mentionIds) : undefined,
     });
     if (res.code === 200) {
-      Message.success(t('qa.bug.replySuccess'));
+      message.success(t('qa.bug.replySuccess'));
       cancelReply();
       await loadComments(bugData.value.id);
       if (!expandedReplyIds.value.has(cmt.id)) {
@@ -609,7 +643,7 @@ const saveEditComment = async (cmt: any) => {
       content: editingContent.value.trim(),
     });
     if (res.code === 200) {
-      Message.success(t('qa.bug.modifySuccess'));
+      message.success(t('qa.bug.modifySuccess'));
       editingCommentId.value = null;
       await loadComments(bugData.value.id);
     }
@@ -621,7 +655,7 @@ const handleDeleteComment = async (cmt: any) => {
   try {
     const res: any = await deleteBugComment(cmt.id);
     if (res.code === 200) {
-      Message.success(t('qa.bug.deleteSuccess'));
+      message.success(t('qa.bug.deleteSuccess'));
       await loadComments(bugData.value.id);
     }
   } catch (e) { console.error(e); }
@@ -757,7 +791,7 @@ const loadLinkedCases = async () => {
 
 const handleSaveComment = async () => {
   if (isEmptyRichContent(newComment.value)) {
-    Message.warning(t('qa.bug.commentEmpty'));
+    message.warning(t('qa.bug.commentEmpty'));
     return;
   }
   commentSaving.value = true;
@@ -771,7 +805,7 @@ const handleSaveComment = async () => {
       mentionUserIds: mentionIds.length ? JSON.stringify(mentionIds) : undefined,
     });
     if (res.code === 200) {
-      Message.success(t('qa.bug.commentSuccess'));
+      message.success(t('qa.bug.commentSuccess'));
       newComment.value = '';
       commentEditorActive.value = false;
       await loadComments(bugData.value.id);
@@ -815,14 +849,14 @@ const onCasePageChange = (page: number) => {
 
 const handleBindCases = async () => {
   if (tempSelectedCaseIds.value.length === 0) {
-    Message.warning(t('qa.bug.selectCasesRequired'));
+    message.warning(t('qa.bug.selectCasesRequired'));
     return;
   }
   caseBinding.value = true;
   try {
     const res: any = await bindBugCases(bugData.value.id, tempSelectedCaseIds.value);
     if (res.code === 200) {
-      Message.success(t('qa.bug.linkSuccess'));
+      message.success(t('qa.bug.linkSuccess'));
       caseSelectVisible.value = false;
       await loadLinkedCases();
       emit('refresh');
@@ -838,7 +872,7 @@ const handleUnbindCase = async (testCaseId: number) => {
   try {
     const res: any = await unbindBugCase(bugData.value.id, testCaseId);
     if (res.code === 200) {
-      Message.success(t('qa.bug.unbindSuccess'));
+      message.success(t('qa.bug.unbindSuccess'));
       await loadLinkedCases();
       emit('refresh');
     }
@@ -1005,9 +1039,15 @@ watch(
 }
 
 .bdd-tabs {
-  :deep(.arco-tabs-content) {
+  :deep(.ant-tabs-content-holder) {
     padding-top: 8px;
   }
+}
+
+.case-select-tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .tab-count {
