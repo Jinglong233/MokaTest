@@ -34,9 +34,11 @@
         <!-- 环境列表 -->
         <div class="menu-header">
           <span class="title">{{ $t('components.envConfig.envSection') }}</span>
-          <a-button v-permission="'auto:env:create'" type="text" size="mini" @click="openNewEnvModal">
-            <icon-plus />
-          </a-button>
+          <Button type="text" size="small" @click="openNewEnvModal">
+            <template #icon>
+              <icon-plus />
+            </template>
+          </Button>
         </div>
 
         <div class="env-list">
@@ -51,34 +53,31 @@
           >
             <icon-folder class="menu-icon" />
             <span class="env-name">{{ env.envName }}</span>
-            <a-dropdown
+            <Dropdown
               v-if="hasAnyEnvPermission"
-              trigger="click"
-              @select="(key: string) => handleEnvAction(key, env)"
+              :trigger="['click']"
+              :menu="{ items: buildEnvMenuItems() }"
+              @menu-click="(info) => handleEnvMenuClick(String(info.key), env)"
             >
               <div class="env-actions" @click.stop>
                 <icon-more />
               </div>
-              <template #content>
-                <a-doption v-permission="'auto:env:update'" key="rename" value="rename">{{ $t('components.envConfig.rename') }}</a-doption>
-                <a-doption v-permission="'auto:env:create'" key="copy" value="copy">{{ $t('components.envConfig.copy') }}</a-doption>
-                <a-doption v-permission="'auto:env:delete'" key="delete" value="delete">{{ $t('qa.common.delete') }}</a-doption>
-              </template>
-            </a-dropdown>
+            </Dropdown>
           </div>
         </div>
 
-        <a-button
-          v-permission="'auto:env:create'"
+        <Button
           type="dashed"
-          long
+          block
           size="small"
           @click="openNewEnvModal"
           class="add-env-btn"
         >
-          <icon-plus />
+          <template #icon>
+            <icon-plus />
+          </template>
           {{ $t('components.envConfig.newEnv') }}
-        </a-button>
+        </Button>
       </div>
 
       <!-- 右侧内容区 -->
@@ -92,9 +91,9 @@
             <span class="title">{{ $t('components.envConfig.globalParams') }}</span>
           </div>
           <div class="panel-body">
-            <a-tabs v-model:active-key="globalParamsActiveTab" type="line">
-              <a-tab-pane :key="GlobalRequestVarType.COOKIE">
-                <template #title><a-badge :count="globalCookies.length" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.globalCookie') }}</a-badge></template>
+            <Tabs v-model:active-key="globalParamsActiveTab" type="line">
+              <TabPane :key="GlobalRequestVarType.COOKIE">
+                <template #tab><Badge :show-zero="true" :count="globalCookies.length" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.globalCookie') }}</Badge></template>
                 <div class="tab-description">
                   {{ $t('components.envConfig.globalCookieDesc') }}
                 </div>
@@ -108,9 +107,9 @@
                   @update="handleGlobalVarUpdate"
                   @delete="handleGlobalVarDelete"
                 />
-              </a-tab-pane>
-              <a-tab-pane :key="GlobalRequestVarType.HEADER">
-                <template #title><a-badge :count="globalHeaders.length" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.globalHeader') }}</a-badge></template>
+              </TabPane>
+              <TabPane :key="GlobalRequestVarType.HEADER">
+                <template #tab><Badge :show-zero="true" :count="globalHeaders.length" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.globalHeader') }}</Badge></template>
                 <GlobalParameterTable
                   ref="globalHeaderTableRef"
                   :type="GlobalRequestVarType.HEADER"
@@ -121,9 +120,9 @@
                   @update="handleGlobalVarUpdate"
                   @delete="handleGlobalVarDelete"
                 />
-              </a-tab-pane>
-              <a-tab-pane :key="GlobalRequestVarType.VARIABLE">
-                <template #title><a-badge :count="globalVariables.length" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.globalVariable') }}</a-badge></template>
+              </TabPane>
+              <TabPane :key="GlobalRequestVarType.VARIABLE">
+                <template #tab><Badge :show-zero="true" :count="globalVariables.length" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.globalVariable') }}</Badge></template>
                 <GlobalParameterTable
                   ref="globalVariableTableRef"
                   :type="GlobalRequestVarType.VARIABLE"
@@ -134,60 +133,59 @@
                   @update="handleGlobalVarUpdate"
                   @delete="handleGlobalVarDelete"
                 />
-              </a-tab-pane>
-              <a-tab-pane :key="GlobalRequestVarType.ASSERT">
-                <template #title><a-badge :count="globalAsserts.length" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.globalAssert') }}</a-badge></template>
+              </TabPane>
+              <TabPane :key="GlobalRequestVarType.ASSERT">
+                <template #tab><Badge :show-zero="true" :count="globalAsserts.length" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.globalAssert') }}</Badge></template>
                 <div class="tab-description">
                   {{ $t('components.envConfig.globalAssertDesc') }}
                 </div>
-                <a-table
-                  :data="globalAsserts"
+                <Table
+                  :columns="assertColumns"
+                  :data-source="globalAsserts"
                   bordered
                   :pagination="false"
                 >
-                  <template #columns>
-                    <a-table-column :title="$t('components.paramTable.status')" :width=80>
-                      <template #cell="{ record }">
-                        <a-switch
-                          size="small"
-                          v-model="record.disabled"
-                          :checked-value="false"
-                          :unchecked-value="true"
-                          :disabled="!hasGlobalVarUpdatePermission"
-                          @change="() => handleAssertStatusChange(record)"
-                        />
-                      </template>
-                    </a-table-column>
-                    <a-table-column :title="$t('components.envConfig.assertName')" :width=150>
-                      <template #cell="{ record }">
-                        <span>{{ record.name }}</span>
-                      </template>
-                    </a-table-column>
-                    <a-table-column :title="$t('components.envConfig.assertRule')">
-                      <template #cell="{ record }">
-                        <span class="assert-summary">{{ getAssertSummary(record) }}</span>
-                      </template>
-                    </a-table-column>
-                    <a-table-column :title="$t('qa.common.operation')" :width=120>
-                      <template #cell="{ rowIndex }">
-                        <a-space>
-                          <a-button :disabled="!hasGlobalVarUpdatePermission" type="text" size="small" @click="openEditAssertModal(rowIndex)">
+                  <template #bodyCell="{ column, record, index }">
+                    <template v-if="column.key === 'status'">
+                      <Switch
+                        size="small"
+                        v-model:checked="record.disabled"
+                        :checked-value="false"
+                        :un-checked-value="true"
+                        :disabled="!hasGlobalVarUpdatePermission"
+                        @change="() => handleAssertStatusChange(record)"
+                      />
+                    </template>
+                    <template v-else-if="column.key === 'name'">
+                      <span>{{ record.name }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'rule'">
+                      <span class="assert-summary">{{ getAssertSummary(record) }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'operation'">
+                      <Space>
+                        <Button :disabled="!hasGlobalVarUpdatePermission" type="text" size="small" @click="openEditAssertModal(index)">
+                          <template #icon>
                             <icon-edit />
-                          </a-button>
-                          <a-button :disabled="!hasGlobalVarUpdatePermission" type="text" status="danger" size="small" @click="handleAssertDelete(rowIndex)">
+                          </template>
+                        </Button>
+                        <Button :disabled="!hasGlobalVarUpdatePermission" type="text" danger size="small" @click="handleAssertDelete(index)">
+                          <template #icon>
                             <icon-delete />
-                          </a-button>
-                        </a-space>
-                      </template>
-                    </a-table-column>
+                          </template>
+                        </Button>
+                      </Space>
+                    </template>
                   </template>
-                </a-table>
-                <a-button :disabled="!hasGlobalVarUpdatePermission" type="dashed" long size="small" @click="openAddAssertModal" class="add-btn">
-                  <icon-plus />
+                </Table>
+                <Button :disabled="!hasGlobalVarUpdatePermission" type="dashed" block size="small" @click="openAddAssertModal" class="add-btn">
+                  <template #icon>
+                    <icon-plus />
+                  </template>
                   {{ $t('components.envConfig.addGlobalAssert') }}
-                </a-button>
-              </a-tab-pane>
-            </a-tabs>
+                </Button>
+              </TabPane>
+            </Tabs>
           </div>
         </div>
 
@@ -200,47 +198,47 @@
             <span class="title">{{ $t('components.envConfig.globalScript') }}</span>
           </div>
           <div class="panel-body">
-            <a-tabs v-model:active-key="globalScriptActiveTab" type="line">
-              <a-tab-pane key="pre" :title="$t('components.envConfig.preScript')">
-                <a-textarea
-                  v-model="globalPreScript"
+            <Tabs v-model:active-key="globalScriptActiveTab" type="line">
+              <TabPane key="pre" :tab="$t('components.envConfig.preScript')">
+                <TextArea
+                  v-model:value="globalPreScript"
                   :placeholder="$t('components.envConfig.preScriptPlaceholder')"
                   :auto-size="{ minRows: 15, maxRows: 20 }"
                   :disabled="!hasGlobalVarUpdatePermission"
                   @blur="saveGlobalScript"
                 />
-              </a-tab-pane>
-              <a-tab-pane key="post" :title="$t('components.envConfig.postScript')">
-                <a-textarea
-                  v-model="globalPostScript"
+              </TabPane>
+              <TabPane key="post" :tab="$t('components.envConfig.postScript')">
+                <TextArea
+                  v-model:value="globalPostScript"
                   :placeholder="$t('components.envConfig.postScriptPlaceholder')"
                   :auto-size="{ minRows: 15, maxRows: 20 }"
                   :disabled="!hasGlobalVarUpdatePermission"
                   @blur="saveGlobalScript"
                 />
-              </a-tab-pane>
-            </a-tabs>
+              </TabPane>
+            </Tabs>
           </div>
         </div>
 
         <!-- 环境详情 -->
         <div v-if="selectedType === 'env'" class="content-panel">
           <div class="panel-header">
-            <a-space>
+            <Space>
               <span class="title">{{ $t('components.envConfig.envName') }}</span>
-              <a-input
+              <Input
                 v-if="currentEnvData"
                 aria-label="1"
-                v-model="currentEnvData.envName"
+                v-model:value="currentEnvData.envName"
                 :disabled="!hasEnvUpdatePermission"
                 @blur="saveCurrentEnvironment"
               />
-            </a-space>
+            </Space>
           </div>
           <div class="panel-body env-detail">
-            <a-tabs v-model:active-key="envActiveTab" type="line">
-              <a-tab-pane key="envVar">
-                <template #title><a-badge :count="envVarCount" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.envVar') }}</a-badge></template>
+            <Tabs v-model:active-key="envActiveTab" type="line">
+              <TabPane key="envVar">
+                <template #tab><Badge :show-zero="true" :count="envVarCount" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.envVar') }}</Badge></template>
                 <EnvironmentParameterTable
                   ref="envVarTableRef"
                   :field-name="'envVar'"
@@ -249,9 +247,9 @@
                   @update="handleEnvVarUpdate"
                   @delete="handleEnvVarDelete"
                 />
-              </a-tab-pane>
-              <a-tab-pane key="cookies">
-                <template #title><a-badge :count="envCookieCount" :number-style="tabBadgeStyle" :offset="[8, 0]">Cookie</a-badge></template>
+              </TabPane>
+              <TabPane key="cookies">
+                <template #tab><Badge :show-zero="true" :count="envCookieCount" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">Cookie</Badge></template>
                 <div class="tab-description">
                   {{ $t('components.envConfig.envCookieDesc') }}
                 </div>
@@ -263,9 +261,9 @@
                   @update="handleEnvVarUpdate"
                   @delete="handleEnvVarDelete"
                 />
-              </a-tab-pane>
-              <a-tab-pane key="headers">
-                <template #title><a-badge :count="envHeaderCount" :number-style="tabBadgeStyle" :offset="[8, 0]">Header</a-badge></template>
+              </TabPane>
+              <TabPane key="headers">
+                <template #tab><Badge :show-zero="true" :count="envHeaderCount" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">Header</Badge></template>
                 <EnvironmentParameterTable
                   ref="envHeaderTableRef"
                   :field-name="'headers'"
@@ -274,260 +272,287 @@
                   @update="handleEnvVarUpdate"
                   @delete="handleEnvVarDelete"
                 />
-              </a-tab-pane>
-              <a-tab-pane key="serve">
-                <template #title><a-badge :count="currentEnvServices.length" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.service') }}</a-badge></template>
-                <a-table
+              </TabPane>
+              <TabPane key="serve">
+                <template #tab><Badge :show-zero="true" :count="currentEnvServices.length" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.service') }}</Badge></template>
+                <Table
                   :columns="serviceColumns"
-                  :data="currentEnvServices"
+                  :data-source="currentEnvServices"
                   bordered
                   :pagination="false"
                 >
-                  <template #name="{ record }">
-                    <span class="cell-text">{{ record.name || '-' }}</span>
+                  <template #bodyCell="{ column, record, index }">
+                    <template v-if="column.key === 'name'">
+                      <span class="cell-text">{{ record.name || '-' }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'address'">
+                      <span class="cell-text">{{ record.address || '-' }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'operation'">
+                      <Space>
+                        <Button
+                          :disabled="!hasEnvUpdatePermission"
+                          type="text"
+                          size="small"
+                          @click="editService(index)"
+                        >{{ $t('components.envConfig.edit') }}</Button>
+                        <Button
+                          :disabled="!hasEnvUpdatePermission"
+                          type="text"
+                          danger
+                          size="small"
+                          @click="deleteService(index)"
+                        >{{ $t('qa.common.delete') }}</Button>
+                      </Space>
+                    </template>
                   </template>
-                  <template #address="{ record }">
-                    <span class="cell-text">{{ record.address || '-' }}</span>
-                  </template>
-                  <template #operation="{ record, rowIndex }">
-                    <a-space>
-                      <a-button
-                        :disabled="!hasEnvUpdatePermission"
-                        type="text"
-                        size="mini"
-                        @click="editService(rowIndex)"
-                      >{{ $t('components.envConfig.edit') }}</a-button>
-                      <a-button
-                        :disabled="!hasEnvUpdatePermission"
-                        type="text"
-                        status="danger"
-                        size="mini"
-                        @click="deleteService(rowIndex)"
-                      >{{ $t('qa.common.delete') }}</a-button>
-                    </a-space>
-                  </template>
-                </a-table>
-                <a-button
+                </Table>
+                <Button
                   :disabled="!hasEnvUpdatePermission"
                   type="dashed"
-                  long
+                  block
                   size="small"
                   @click="addService"
                   class="add-btn"
                 >
-                  <icon-plus />
+                  <template #icon>
+                    <icon-plus />
+                  </template>
                   {{ $t('components.envConfig.addService') }}
-                </a-button>
-              </a-tab-pane>
-              <a-tab-pane key="database">
-                <template #title><a-badge :count="currentEnvDatabases.length" :number-style="tabBadgeStyle" :offset="[8, 0]">{{ $t('components.envConfig.database') }}</a-badge></template>
-                <a-table
+                </Button>
+              </TabPane>
+              <TabPane key="database">
+                <template #tab><Badge :show-zero="true" :count="currentEnvDatabases.length" :styles="{ indicator: tabBadgeStyle }" :offset="[8, 0]">{{ $t('components.envConfig.database') }}</Badge></template>
+                <Table
                   :columns="databaseColumns"
-                  :data="currentEnvDatabases"
+                  :data-source="currentEnvDatabases"
                   bordered
                   :pagination="false"
                 >
-                  <template #dataBaseType="{ record }">
-                    <a-tag color="arcoblue" size="small">{{ record.dataBaseType || 'MYSQL' }}</a-tag>
+                  <template #bodyCell="{ column, record, index }">
+                    <template v-if="column.key === 'dataBaseType'">
+                      <Tag color="blue">{{ record.dataBaseType || 'MYSQL' }}</Tag>
+                    </template>
+                    <template v-else-if="column.key === 'name'">
+                      <span class="cell-text">{{ record.name || '-' }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'address'">
+                      <span class="cell-text">{{ record.ip || '-' }}:{{ record.port || '-' }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'dbName'">
+                      <span class="cell-text">{{ record.dbName || '-' }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'operation'">
+                      <Space>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          :loading="testConnLoading === record.name"
+                          @click="testDbConnection(record)"
+                        >
+                          {{ testConnLoading === record.name ? $t('components.envConfig.testing') : $t('components.envConfig.test') }}
+                        </Button>
+                        <Button
+                          :disabled="!hasEnvUpdatePermission"
+                          type="text"
+                          size="small"
+                          @click="editDatabase(index)"
+                        >{{ $t('components.envConfig.edit') }}</Button>
+                        <Button
+                          :disabled="!hasEnvUpdatePermission"
+                          type="text"
+                          danger
+                          size="small"
+                          @click="deleteDatabase(index)"
+                        >{{ $t('qa.common.delete') }}</Button>
+                      </Space>
+                    </template>
                   </template>
-                  <template #name="{ record }">
-                    <span class="cell-text">{{ record.name || '-' }}</span>
-                  </template>
-                  <template #address="{ record }">
-                    <span class="cell-text">{{ record.ip || '-' }}:{{ record.port || '-' }}</span>
-                  </template>
-                  <template #dbName="{ record }">
-                    <span class="cell-text">{{ record.dbName || '-' }}</span>
-                  </template>
-                  <template #operation="{ record, rowIndex }">
-                    <a-space>
-                      <a-button
-                        size="mini"
-                        type="outline"
-                        :loading="testConnLoading === record.name"
-                        @click="testDbConnection(record)"
-                      >
-                        {{ testConnLoading === record.name ? $t('components.envConfig.testing') : $t('components.envConfig.test') }}
-                      </a-button>
-                      <a-button
-                        :disabled="!hasEnvUpdatePermission"
-                        type="text"
-                        size="mini"
-                        @click="editDatabase(rowIndex)"
-                      >{{ $t('components.envConfig.edit') }}</a-button>
-                      <a-button
-                        :disabled="!hasEnvUpdatePermission"
-                        type="text"
-                        status="danger"
-                        size="mini"
-                        @click="deleteDatabase(rowIndex)"
-                      >{{ $t('qa.common.delete') }}</a-button>
-                    </a-space>
-                  </template>
-                </a-table>
-                <a-button
+                </Table>
+                <Button
                   :disabled="!hasEnvUpdatePermission"
                   type="dashed"
-                  long
+                  block
                   size="small"
                   @click="addDatabase"
                   class="add-btn"
                 >
-                  <icon-plus />
+                  <template #icon>
+                    <icon-plus />
+                  </template>
                   {{ $t('components.envConfig.addDatabase') }}
-                </a-button>
-              </a-tab-pane>
-            </a-tabs>
+                </Button>
+              </TabPane>
+            </Tabs>
           </div>
         </div>
       </div>
     </div>
 
     <!-- 新建环境弹窗 -->
-    <a-modal
-      v-model:visible="newEnvModalVisible"
+    <Modal
+      v-model:open="newEnvModalVisible"
       :title="$t('components.envConfig.newEnv')"
       width="400px"
-      @ok="createNewEnv"
+      @ok="handleCreateEnvOk"
       @cancel="newEnvModalVisible = false"
     >
-      <a-form :model="newEnvForm" layout="vertical">
-        <a-form-item :label="$t('components.envConfig.envName')" required>
-          <a-input v-model="newEnvForm.envName" :placeholder="$t('components.envConfig.envNamePlaceholder')" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <Form :model="newEnvForm" layout="vertical">
+        <FormItem :label="$t('components.envConfig.envName')" required>
+          <Input v-model:value="newEnvForm.envName" :placeholder="$t('components.envConfig.envNamePlaceholder')" />
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 全局断言添加/编辑弹窗 -->
-    <a-modal
-      v-model:visible="assertModalVisible"
+    <Modal
+      v-model:open="assertModalVisible"
       :title="assertModalTitle"
       width="560px"
-      @ok="saveGlobalAssert"
+      @ok="handleAssertModalOk"
       @cancel="assertModalVisible = false"
     >
-      <a-form :model="assertForm" layout="vertical">
-        <a-form-item :label="$t('components.envConfig.assertName')" required>
-          <a-input v-model="assertForm.name" :placeholder="$t('components.envConfig.assertNamePlaceholder')" :disabled="!hasGlobalVarUpdatePermission" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.assertTarget')" required>
-          <a-select v-model="assertForm.apiAssertType" :disabled="!hasGlobalVarUpdatePermission">
-            <a-option value="BODY">{{ $t('components.envConfig.targetBody') }}</a-option>
-            <a-option value="HEADER">{{ $t('components.envConfig.targetHeader') }}</a-option>
-            <a-option value="STATUS_CODE">{{ $t('components.envConfig.targetStatusCode') }}</a-option>
-            <a-option value="RESPONSE_TIME">{{ $t('components.envConfig.targetResponseTime') }}</a-option>
-            <a-option value="CUSTOM">{{ $t('components.envConfig.targetCustom') }}</a-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.fieldLabel')">
-          <a-input
-            v-model="assertForm.field"
+      <Form :model="assertForm" layout="vertical">
+        <FormItem :label="$t('components.envConfig.assertName')" required>
+          <Input v-model:value="assertForm.name" :placeholder="$t('components.envConfig.assertNamePlaceholder')" :disabled="!hasGlobalVarUpdatePermission" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.assertTarget')" required>
+          <Select v-model:value="assertForm.apiAssertType" :disabled="!hasGlobalVarUpdatePermission">
+            <SelectOption value="BODY">{{ $t('components.envConfig.targetBody') }}</SelectOption>
+            <SelectOption value="HEADER">{{ $t('components.envConfig.targetHeader') }}</SelectOption>
+            <SelectOption value="STATUS_CODE">{{ $t('components.envConfig.targetStatusCode') }}</SelectOption>
+            <SelectOption value="RESPONSE_TIME">{{ $t('components.envConfig.targetResponseTime') }}</SelectOption>
+            <SelectOption value="CUSTOM">{{ $t('components.envConfig.targetCustom') }}</SelectOption>
+          </Select>
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.fieldLabel')">
+          <Input
+            v-model:value="assertForm.field"
             :placeholder="$t('components.envConfig.fieldPlaceholder')"
             :disabled="assertForm.apiAssertType === 'STATUS_CODE' || assertForm.apiAssertType === 'RESPONSE_TIME' || !hasGlobalVarUpdatePermission"
           />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.assertRelation')" required>
-          <a-select v-model="assertForm.assertRelationship" :disabled="!hasGlobalVarUpdatePermission">
-            <a-option value="EQUALS">{{ $t('components.envConfig.relEquals') }}</a-option>
-            <a-option value="NOT_EQUALS">{{ $t('components.envConfig.relNotEquals') }}</a-option>
-            <a-option value="CONTAINS">{{ $t('components.envConfig.relContains') }}</a-option>
-            <a-option value="NOT_CONTAINS">{{ $t('components.envConfig.relNotContains') }}</a-option>
-            <a-option value="GT">{{ $t('components.envConfig.relGt') }}</a-option>
-            <a-option value="LT">{{ $t('components.envConfig.relLt') }}</a-option>
-            <a-option value="GE">{{ $t('components.envConfig.relGe') }}</a-option>
-            <a-option value="LE">{{ $t('components.envConfig.relLe') }}</a-option>
-            <a-option value="REGULAR">{{ $t('components.envConfig.relRegular') }}</a-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.expectedValue')" required>
-          <a-input v-model="assertForm.assertValue" :placeholder="$t('components.envConfig.expectedValuePlaceholder')" :disabled="!hasGlobalVarUpdatePermission" />
-        </a-form-item>
-        <a-form-item :label="$t('components.paramTable.status')">
-          <a-switch v-model="assertForm.disabled" :checked-value="false" :unchecked-value="true" :disabled="!hasGlobalVarUpdatePermission" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.assertRelation')" required>
+          <Select v-model:value="assertForm.assertRelationship" :disabled="!hasGlobalVarUpdatePermission">
+            <SelectOption value="EQUALS">{{ $t('components.envConfig.relEquals') }}</SelectOption>
+            <SelectOption value="NOT_EQUALS">{{ $t('components.envConfig.relNotEquals') }}</SelectOption>
+            <SelectOption value="CONTAINS">{{ $t('components.envConfig.relContains') }}</SelectOption>
+            <SelectOption value="NOT_CONTAINS">{{ $t('components.envConfig.relNotContains') }}</SelectOption>
+            <SelectOption value="GT">{{ $t('components.envConfig.relGt') }}</SelectOption>
+            <SelectOption value="LT">{{ $t('components.envConfig.relLt') }}</SelectOption>
+            <SelectOption value="GE">{{ $t('components.envConfig.relGe') }}</SelectOption>
+            <SelectOption value="LE">{{ $t('components.envConfig.relLe') }}</SelectOption>
+            <SelectOption value="REGULAR">{{ $t('components.envConfig.relRegular') }}</SelectOption>
+          </Select>
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.expectedValue')" required>
+          <Input v-model:value="assertForm.assertValue" :placeholder="$t('components.envConfig.expectedValuePlaceholder')" :disabled="!hasGlobalVarUpdatePermission" />
+        </FormItem>
+        <FormItem :label="$t('components.paramTable.status')">
+          <Switch v-model:checked="assertForm.disabled" :checked-value="false" :un-checked-value="true" :disabled="!hasGlobalVarUpdatePermission" />
           <span style="margin-left: 8px">{{ assertForm.disabled ? $t('components.paramTable.disabled') : $t('components.paramTable.enabled') }}</span>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 服务新增/编辑弹窗 -->
-    <a-modal
-      v-model:visible="serviceModalVisible"
+    <Modal
+      v-model:open="serviceModalVisible"
       :title="editingServiceIndex !== null ? $t('components.envConfig.editService') : $t('components.envConfig.addService')"
       width="480px"
-      @ok="saveServiceForm"
+      @ok="handleServiceModalOk"
       @cancel="serviceModalVisible = false"
     >
-      <a-form :model="serviceForm" layout="horizontal">
-        <a-form-item :label="$t('components.envConfig.serviceName')" required>
-          <a-input v-model="serviceForm.name" :placeholder="$t('components.envConfig.serviceNamePlaceholder')" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.serviceAddress')" required>
-          <a-input v-model="serviceForm.address" :placeholder="$t('components.envConfig.serviceAddressPlaceholder')" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <Form :model="serviceForm" layout="horizontal">
+        <FormItem :label="$t('components.envConfig.serviceName')" required>
+          <Input v-model:value="serviceForm.name" :placeholder="$t('components.envConfig.serviceNamePlaceholder')" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.serviceAddress')" required>
+          <Input v-model:value="serviceForm.address" :placeholder="$t('components.envConfig.serviceAddressPlaceholder')" />
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 数据库新增/编辑弹窗 -->
-<a-modal
-      v-model:visible="dbModalVisible"
+    <Modal
+      v-model:open="dbModalVisible"
       :title="editingDbIndex !== null ? $t('components.envConfig.editDatabase') : $t('components.envConfig.addDatabase')"
       width="520px"
-      @ok="saveDbForm"
+      @ok="handleDbModalOk"
       @cancel="dbModalVisible = false"
     >
       <div class="db-modal-footer">
-        <a-button
-          type="outline"
+        <Button
+          variant="outlined"
           size="small"
           :loading="testConnLoading === dbForm.name"
           @click="testDbConnection(dbForm)"
         >
           {{ testConnLoading === dbForm.name ? $t('components.envConfig.testingConnection') : $t('components.envConfig.testConnection') }}
-        </a-button>
+        </Button>
       </div>
-      <a-form :model="dbForm" layout="horizontal">
-        <a-form-item :label="$t('components.envConfig.dbType')">
-          <a-select v-model="dbForm.dataBaseType" :placeholder="$t('components.envConfig.dbTypePlaceholder')">
+      <Form :model="dbForm" layout="horizontal">
+        <FormItem :label="$t('components.envConfig.dbType')">
+          <Select v-model:value="dbForm.dataBaseType" :placeholder="$t('components.envConfig.dbTypePlaceholder')">
             <!-- 仅保留后端已有 JDBC 驱动的类型（与 SUPPORTED_DATA_BASE_TYPES 一致） -->
-            <a-option value="MYSQL">MySQL</a-option>
-            <a-option value="POSTGRESQL">PostgreSQL</a-option>
-            <a-option value="SQLSERVER">SQL Server</a-option>
-            <a-option value="ORACLE">Oracle</a-option>
-            <a-option value="OTHER">{{ $t('components.envConfig.other') }}</a-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.connName')" required>
-          <a-input v-model="dbForm.name" :placeholder="$t('components.envConfig.connNamePlaceholder')" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.ipAddress')" required>
-          <a-input v-model="dbForm.ip" placeholder="127.0.0.1" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.port')" required>
-          <a-input v-model="dbForm.port" placeholder="3306" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.dbName')" required>
-          <a-input v-model="dbForm.dbName" :placeholder="$t('components.envConfig.dbNamePlaceholder')" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.username')" required>
-          <a-input v-model="dbForm.userName" placeholder="root" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.password')">
-          <a-input-password v-model="dbForm.password" :placeholder="$t('components.envConfig.password')" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.charset')">
-          <a-input v-model="dbForm.charset" placeholder="utf8mb4" />
-        </a-form-item>
-        <a-form-item :label="$t('components.envConfig.remark')">
-          <a-input v-model="dbForm.description" :placeholder="$t('components.envConfig.remarkPlaceholder')" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            <SelectOption value="MYSQL">MySQL</SelectOption>
+            <SelectOption value="POSTGRESQL">PostgreSQL</SelectOption>
+            <SelectOption value="SQLSERVER">SQL Server</SelectOption>
+            <SelectOption value="ORACLE">Oracle</SelectOption>
+            <SelectOption value="OTHER">{{ $t('components.envConfig.other') }}</SelectOption>
+          </Select>
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.connName')" required>
+          <Input v-model:value="dbForm.name" :placeholder="$t('components.envConfig.connNamePlaceholder')" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.ipAddress')" required>
+          <Input v-model:value="dbForm.ip" placeholder="127.0.0.1" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.port')" required>
+          <Input v-model:value="dbForm.port" placeholder="3306" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.dbName')" required>
+          <Input v-model:value="dbForm.dbName" :placeholder="$t('components.envConfig.dbNamePlaceholder')" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.username')" required>
+          <Input v-model:value="dbForm.userName" placeholder="root" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.password')">
+          <InputPassword v-model:value="dbForm.password" :placeholder="$t('components.envConfig.password')" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.charset')">
+          <Input v-model:value="dbForm.charset" placeholder="utf8mb4" />
+        </FormItem>
+        <FormItem :label="$t('components.envConfig.remark')">
+          <Input v-model:value="dbForm.description" :placeholder="$t('components.envConfig.remarkPlaceholder')" />
+        </FormItem>
+      </Form>
+    </Modal>
   </component>
 </template>
 
 <script setup lang="ts">
   import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
-  import { Message, Modal } from '@arco-design/web-vue';
+  import {
+    App,
+    Badge,
+    Button,
+    Dropdown,
+    Form,
+    FormItem,
+    Input,
+    InputPassword,
+    Modal,
+    Select,
+    SelectOption,
+    Space,
+    Switch,
+    Table,
+    TabPane,
+    Tabs,
+    Tag,
+    TextArea,
+  } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import {
     IconDelete,
@@ -561,6 +586,7 @@
   import usePermission from '@/hooks/permission';
 
   const { t } = useI18n();
+  const { message, modal } = App.useApp();
 
   // Props & Emits
   const props = defineProps<{
@@ -605,20 +631,20 @@
 
   // 页面模式 / 弹窗模式容器
   const inline = computed(() => props.inline === true);
-  const wrapperComponent = computed(() => (inline.value ? 'div' : 'a-modal'));
+  const wrapperComponent = computed(() => (inline.value ? 'div' : Modal));
   const wrapperProps = computed(() => {
     if (inline.value) {
       return { class: 'env-manager-page' };
     }
     return {
-      visible: visible.value,
-      'onUpdate:visible': (v: boolean) => {
+      open: visible.value,
+      'onUpdate:open': (v: boolean) => {
         visible.value = v;
         emit('update:modelValue', v);
       },
       title: t('components.navbar.envManagement'),
       width: '1000px',
-      bodyStyle: { padding: '0', height: '600px' },
+      styles: { body: { padding: '0', height: '600px' } },
       footer: false,
       onCancel: handleCancel,
     };
@@ -679,8 +705,8 @@
   const currentEnvDatabases = computed(() => currentEnvData.value?.dbs || []);
   // tab 徽标统一样式（灰色中性，不用默认红色——计数是信息展示而非告警）
   const tabBadgeStyle = {
-    backgroundColor: 'var(--color-fill-3)',
-    color: 'var(--color-text-2)',
+    backgroundColor: '#f2f3f5',
+    color: '#4e5969',
     boxShadow: 'none',
   };
   // 环境详情 tab 徽标计数
@@ -694,17 +720,24 @@
 
   // 表格列定义
   const serviceColumns = computed(() => [
-    { title: t('components.envConfig.serviceName'), slotName: 'name' },
-    { title: t('components.envConfig.serviceAddress'), slotName: 'address' },
-    { title: t('qa.common.operation'), slotName: 'operation', width: '130px' },
+    { title: t('components.envConfig.serviceName'), key: 'name' },
+    { title: t('components.envConfig.serviceAddress'), key: 'address' },
+    { title: t('qa.common.operation'), key: 'operation', width: '130px' },
   ]);
 
   const databaseColumns = computed(() => [
-    { title: t('components.envConfig.connName'), slotName: 'name', width: '140px' },
-    { title: t('components.envConfig.dbType'), slotName: 'dataBaseType', width: '100px' },
-    { title: t('components.envConfig.hostAddress'), slotName: 'address' },
-    { title: t('components.envConfig.dbName'), slotName: 'dbName' },
-    { title: t('qa.common.operation'), slotName: 'operation', width: '160px' },
+    { title: t('components.envConfig.connName'), key: 'name', width: '140px' },
+    { title: t('components.envConfig.dbType'), key: 'dataBaseType', width: '100px' },
+    { title: t('components.envConfig.hostAddress'), key: 'address' },
+    { title: t('components.envConfig.dbName'), key: 'dbName' },
+    { title: t('qa.common.operation'), key: 'operation', width: '160px' },
+  ]);
+
+  const assertColumns = computed(() => [
+    { title: t('components.paramTable.status'), key: 'status', width: 80 },
+    { title: t('components.envConfig.assertName'), key: 'name', width: 150 },
+    { title: t('components.envConfig.assertRule'), key: 'rule' },
+    { title: t('qa.common.operation'), key: 'operation', width: 120 },
   ]);
 
   // ========== 数据库连接测试 ==========
@@ -718,7 +751,7 @@
 
   const testDbConnection = async (record: any) => {
     if (!record.ip || !record.port || !record.userName) {
-      Message.warning(t('components.envConfig.fillDbInfo'));
+      message.warning(t('components.envConfig.fillDbInfo'));
       return;
     }
     testConnLoading.value = record.name;
@@ -736,16 +769,16 @@
       });
       testConnResult.value = data;
       if (data.success) {
-        Message.success(t('components.envConfig.connectSuccess', { version: data.dbVersion || '', latency: data.latencyMs }));
+        message.success(t('components.envConfig.connectSuccess', { version: data.dbVersion || '', latency: data.latencyMs }));
       } else {
-        Message.error(data.message || t('components.envConfig.connectFailed'));
+        message.error(data.message || t('components.envConfig.connectFailed'));
       }
     } catch (e: any) {
       testConnResult.value = {
         success: false,
         message: e?.response?.data?.msg || e?.message || t('components.envConfig.connectFailed'),
       };
-      Message.error(testConnResult.value.message || t('components.envConfig.connectFailed'));
+      message.error(testConnResult.value.message || t('components.envConfig.connectFailed'));
     } finally {
       testConnLoading.value = null;
     }
@@ -911,7 +944,7 @@
     if (!hasGlobalVarUpdatePermission.value) return;
     if (!props.teamId) return;
     if (!assertForm.name.trim()) {
-      Message.warning(t('components.envConfig.assertNamePlaceholder'));
+      message.warning(t('components.envConfig.assertNamePlaceholder'));
       return;
     }
 
@@ -935,17 +968,22 @@
 
     const res = await saveOrUpdateGlobalVar(dto);
     if (res.code === 200) {
-      Message.success(assertEditId.value ? t('components.common.updateSuccess') : t('components.common.addSuccess'));
+      message.success(assertEditId.value ? t('components.common.updateSuccess') : t('components.common.addSuccess'));
       assertModalVisible.value = false;
       await loadGlobalVars();
     }
+  };
+
+  const handleAssertModalOk = () => {
+    saveGlobalAssert();
+    assertModalVisible.value = false;
   };
 
   const handleAssertDelete = async (index: number) => {
     if (!hasGlobalVarUpdatePermission.value) return;
     const globalVar = globalAsserts.value[index];
     if (!globalVar) return;
-    Modal.confirm({
+    modal.confirm({
       title: t('components.common.deleteTitle'),
       content: t('components.envConfig.deleteAssertContent', { name: globalVar.name }),
       onOk: async () => {
@@ -968,7 +1006,7 @@
     dto.disabled = globalVar.disabled;
     dto.globalAssert = globalVar.globalAssert;
     await saveOrUpdateGlobalVar(dto);
-    Message.success(t('components.envConfig.statusUpdateSuccess'));
+    message.success(t('components.envConfig.statusUpdateSuccess'));
   };
 
   // ========== 全局脚本操作 ==========
@@ -990,7 +1028,7 @@
       globalPreScript.value,
       globalPostScript.value
     );
-    Message.success(t('components.envConfig.scriptSaveSuccess'));
+    message.success(t('components.envConfig.scriptSaveSuccess'));
   };
 
   // 根据type分组获取参数
@@ -1024,7 +1062,7 @@
     );
     const res = await saveOrUpdate(updateData);
     if (res.code === 200) {
-      Message.success(t('components.common.saveSuccess'));
+      message.success(t('components.common.saveSuccess'));
       // 重新获取环境列表
       await loadEnvList();
     }
@@ -1119,7 +1157,7 @@
 
   const saveServiceForm = async () => {
     if (!serviceForm.name?.trim() || !serviceForm.address?.trim()) {
-      Message.warning(t('components.envConfig.serviceFormIncomplete'));
+      message.warning(t('components.envConfig.serviceFormIncomplete'));
       return;
     }
     if (!currentEnvData.value) return;
@@ -1137,7 +1175,12 @@
     }
     currentEnvData.value.serve = services;
     await saveCurrentEnvironment();
-    Message.success(editingServiceIndex.value !== null ? t('components.envConfig.serviceUpdateSuccess') : t('components.envConfig.serviceAddSuccess'));
+    message.success(editingServiceIndex.value !== null ? t('components.envConfig.serviceUpdateSuccess') : t('components.envConfig.serviceAddSuccess'));
+    serviceModalVisible.value = false;
+  };
+
+  const handleServiceModalOk = () => {
+    saveServiceForm();
     serviceModalVisible.value = false;
   };
 
@@ -1148,7 +1191,7 @@
     services.splice(index, 1);
     currentEnvData.value.serve = services;
     await saveCurrentEnvironment();
-    Message.success(t('components.envConfig.serviceDeleteSuccess'));
+    message.success(t('components.envConfig.serviceDeleteSuccess'));
   };
 
   // 数据库操作
@@ -1202,7 +1245,7 @@
 
   const saveDbForm = async () => {
     if (!dbForm.name || !dbForm.ip || !dbForm.port || !dbForm.dbName || !dbForm.userName) {
-      Message.warning(t('components.envConfig.dbFormIncomplete'));
+      message.warning(t('components.envConfig.dbFormIncomplete'));
       return;
     }
     if (!currentEnvData.value) return;
@@ -1215,7 +1258,12 @@
     }
     currentEnvData.value.dbs = databases;
     await saveCurrentEnvironment();
-    Message.success(editingDbIndex.value !== null ? t('components.envConfig.dbUpdateSuccess') : t('components.envConfig.dbAddSuccess'));
+    message.success(editingDbIndex.value !== null ? t('components.envConfig.dbUpdateSuccess') : t('components.envConfig.dbAddSuccess'));
+    dbModalVisible.value = false;
+  };
+
+  const handleDbModalOk = () => {
+    saveDbForm();
     dbModalVisible.value = false;
   };
 
@@ -1226,7 +1274,7 @@
     databases.splice(index, 1);
     currentEnvData.value.dbs = databases;
     await saveCurrentEnvironment();
-    Message.success(t('components.envConfig.dbDeleteSuccess'));
+    message.success(t('components.envConfig.dbDeleteSuccess'));
   };
 
   const getEnvFieldName = (fieldName: string): string => {
@@ -1265,6 +1313,16 @@
     }
   };
 
+  const buildEnvMenuItems = () => [
+    { key: 'rename', label: t('components.envConfig.rename') },
+    { key: 'copy', label: t('components.envConfig.copy') },
+    { key: 'delete', label: t('qa.common.delete'), danger: true },
+  ];
+
+  const handleEnvMenuClick = (key: string, env: Environment) => {
+    handleEnvAction(key, env);
+  };
+
   const handleEnvAction = async (key: string, env: Environment) => {
     if (key === 'copy') {
       if (!hasEnvCreatePermission.value) return;
@@ -1280,7 +1338,7 @@
       }
     } else if (key === 'delete') {
       if (!hasEnvDeletePermission.value) return;
-      Modal.confirm({
+      modal.confirm({
         title: t('components.common.deleteTitle'),
         content: t('components.envConfig.deleteEnvContent', { name: env.envName }),
         onOk: async () => {
@@ -1299,6 +1357,11 @@
     }
   };
 
+  const handleCreateEnvOk = () => {
+    createNewEnv();
+    newEnvModalVisible.value = false;
+  };
+
   const openNewEnvModal = () => {
     newEnvForm.value.envName = '';
     newEnvModalVisible.value = true;
@@ -1307,11 +1370,11 @@
   const createNewEnv = async () => {
     if (!hasEnvCreatePermission.value) return;
     if (!newEnvForm.value.envName.trim()) {
-      Message.warning(t('components.envConfig.envNameRequired'));
+      message.warning(t('components.envConfig.envNameRequired'));
       return;
     }
     if (envList.value.some((e) => e.envName === newEnvForm.value.envName)) {
-      Message.warning(t('components.envConfig.envNameExists'));
+      message.warning(t('components.envConfig.envNameExists'));
       return;
     }
 
@@ -1320,13 +1383,13 @@
     addEnvDTO.teamId = props.teamId;
     const res = await saveOrUpdate(addEnvDTO);
     if (res.code === 200) {
-      Message.success(t('components.common.createSuccess'));
+      message.success(t('components.common.createSuccess'));
       newEnvModalVisible.value = false;
       // 重新获取环境列表
       await loadEnvList();
       selectEnv(res.data);
     } else {
-      Message.error(t('components.common.createFailed'));
+      message.error(t('components.common.createFailed'));
       return;
     }
   };
@@ -1416,7 +1479,7 @@
         align-items: center;
         padding: 12px 16px;
         font-weight: 500;
-        color: var(--color-text-1);
+        color: #1d2129;
 
         .title {
           font-size: 14px;
@@ -1431,15 +1494,15 @@
         border-radius: 4px;
         cursor: pointer;
         transition: all 0.2s;
-        color: var(--color-text-2);
+        color: #4e5969;
 
         &:hover {
-          background-color: var(--color-fill-2);
+          background-color: #f2f3f5;
         }
 
         &.active {
-          background-color: rgb(var(--primary-1));
-          color: rgb(var(--primary-6));
+          background-color: #e8f3ff;
+          color: #1677ff;
         }
 
         .menu-icon {
@@ -1471,7 +1534,7 @@
 
       .menu-divider {
         height: 1px;
-        background-color: var(--color-border-2);
+        background-color: #e5e6eb;
         margin: 8px 12px;
       }
 
@@ -1502,12 +1565,12 @@
           align-items: center;
           margin-bottom: 16px;
           padding-bottom: 12px;
-          border-bottom: 1px solid var(--color-border-2);
+          border-bottom: 1px solid #e5e6eb;
 
           .title {
             font-size: 16px;
             font-weight: 500;
-            color: var(--color-text-1);
+            color: #1d2129;
           }
         }
 
@@ -1516,10 +1579,10 @@
 
           .tab-description {
             font-size: 12px;
-            color: var(--color-text-3);
+            color: #86909c;
             margin-bottom: 12px;
             padding: 8px 12px;
-            background-color: var(--color-fill-1);
+            background-color: #f7f8fa;
             border-radius: 4px;
           }
 
@@ -1527,7 +1590,7 @@
             .assert-item {
               margin-bottom: 16px;
               padding: 12px;
-              background-color: var(--color-fill-1);
+              background-color: #f7f8fa;
               border-radius: 4px;
 
               .assert-header {
@@ -1571,22 +1634,22 @@
       // 与接口测试其它页面（API 测试/API 场景/数据模板）左侧树宽度统一为 a-col span=3
       .left-menu {
         width: 12.5%;
-        background-color: var(--color-bg-2);
+        background-color: #fff;
         border-radius: 4px;
-        border: 1px solid var(--color-border-2);
+        border: 1px solid #e5e6eb;
       }
 
       .right-content {
-        background-color: var(--color-bg-2);
+        background-color: #fff;
         border-radius: 4px;
-        border: 1px solid var(--color-border-2);
+        border: 1px solid #e5e6eb;
       }
     }
   }
 
   .cell-text {
     font-size: 13px;
-    color: var(--color-text-2);
+    color: #4e5969;
     word-break: break-all;
   }
 

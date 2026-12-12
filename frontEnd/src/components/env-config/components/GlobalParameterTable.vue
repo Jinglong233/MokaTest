@@ -1,80 +1,89 @@
 <template>
   <div class="parameter-table">
-    <a-table :columns="columns" :data="tableData" bordered :pagination="false">
-      <template #status="{ record, rowIndex }">
-        <a-switch
-            size="small"
-            v-model="record.disabled"
-            :checked-value="false"
-            :unchecked-value="true"
-            :disabled="disabled"
-            @change="() => handleUpdate(record, rowIndex)"
-        />
+    <Table :columns="columns" :data-source="tableData" bordered :pagination="false">
+      <template #bodyCell="{ column, record, index }">
+        <template v-if="column.key === 'status'">
+          <Switch
+              size="small"
+              v-model:checked="record.disabled"
+              :checked-value="false"
+              :un-checked-value="true"
+              :disabled="disabled"
+              @change="() => handleUpdate(record, index)"
+          />
+        </template>
+        <template v-else-if="column.key === 'name'">
+          <span class="param-name">{{ record.name }}</span>
+        </template>
+        <template v-else-if="column.key === 'value'">
+          <span class="param-value">{{ record.value }}</span>
+        </template>
+        <template v-else-if="column.key === 'operation'">
+          <Space>
+            <Button :disabled="disabled" type="text" size="small" @click="editRow(index)">
+              <template #icon>
+                <icon-edit/>
+              </template>
+            </Button>
+            <Button :disabled="disabled" type="text" danger size="small" @click="deleteRow(index)">
+              <template #icon>
+                <icon-delete/>
+              </template>
+            </Button>
+          </Space>
+        </template>
       </template>
-      <template #name="{ record, rowIndex }">
-        <span class="param-name">{{ record.name }}</span>
+    </Table>
+    <Button :disabled="disabled" type="dashed" block @click="openAddModal" style="margin-top: 10px">
+      <template #icon>
+        <icon-plus/>
       </template>
-      <template #value="{ record, rowIndex }">
-        <span class="param-value">{{ record.value }}</span>
-      </template>
-      <template #operation="{ record, rowIndex }">
-        <a-space>
-          <a-button :disabled="disabled" type="text" size="small" @click="editRow(rowIndex)">
-            <icon-edit/>
-          </a-button>
-          <a-button :disabled="disabled" type="text" status="danger" size="small" @click="deleteRow(rowIndex)">
-            <icon-delete/>
-          </a-button>
-        </a-space>
-      </template>
-    </a-table>
-    <a-button :disabled="disabled" type="dashed" long @click="openAddModal" style="margin-top: 10px">
-      <icon-plus/>
       {{ $t('components.paramTable.add') }}
-    </a-button>
+    </Button>
 
     <!-- 添加/编辑参数弹窗 -->
-    <a-modal
-        v-model:visible="modalVisible"
+    <Modal
+        v-model:open="modalVisible"
         :title="modalTitle"
         width="500px"
-        @ok="handleModalOk"
+        @ok="handleModalOkWrapper"
         @cancel="handleModalCancel"
     >
-      <a-form :model="formData" layout="vertical">
-        <a-form-item :label="$t('components.paramTable.name')" required>
-          <a-input
-              v-model="formData.name"
+      <Form :model="formData" layout="vertical">
+        <FormItem :label="$t('components.paramTable.name')" required>
+          <Input
+              v-model:value="formData.name"
               :placeholder="$t('components.paramTable.namePlaceholder')"
               allow-clear
               :disabled="disabled"
           />
-        </a-form-item>
-        <a-form-item :label="$t('components.paramTable.value')">
-          <a-input
-              v-model="formData.value"
+        </FormItem>
+        <FormItem :label="$t('components.paramTable.value')">
+          <Input
+              v-model:value="formData.value"
               :placeholder="$t('components.paramTable.valuePlaceholder')"
               allow-clear
               :disabled="disabled"
           />
-        </a-form-item>
-        <a-form-item :label="$t('components.paramTable.status')">
-          <a-switch v-model="formData.disabled" :checked-value="false" :unchecked-value="true" :disabled="disabled"/>
+        </FormItem>
+        <FormItem :label="$t('components.paramTable.status')">
+          <Switch v-model:checked="formData.disabled" :checked-value="false" :un-checked-value="true" :disabled="disabled"/>
           <span style="margin-left: 8px">{{ formData.disabled ? $t('components.paramTable.disabled') : $t('components.paramTable.enabled') }}</span>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import {ref, reactive, watch, computed} from 'vue'
 import {IconPlus, IconEdit, IconDelete} from '@arco-design/web-vue/es/icon'
-import {Message, Modal} from '@arco-design/web-vue'
+import {App, Button, Form, FormItem, Input, Modal, Space, Switch, Table} from 'antdv-next'
 import {useI18n} from 'vue-i18n'
 import {GlobalRequestVarType} from "@/types/domain/api/apiEnum/GlobalRequestVarType";
 
 const {t} = useI18n()
+const {message, modal} = App.useApp()
 
 const props = defineProps<{
   type?: GlobalRequestVarType
@@ -84,10 +93,10 @@ const props = defineProps<{
 }>()
 
 const columns = computed(() => [
-  {title: t('components.paramTable.status'), slotName: 'status', width: '10%'},
-  {title: t('components.paramTable.name'), slotName: 'name', width: '35%'},
-  {title: t('components.paramTable.value'), slotName: 'value', width: '35%'},
-  {title: t('qa.common.operation'), slotName: 'operation', width: '20%'}
+  {title: t('components.paramTable.status'), key: 'status', width: '10%'},
+  {title: t('components.paramTable.name'), key: 'name', width: '35%'},
+  {title: t('components.paramTable.value'), key: 'value', width: '35%'},
+  {title: t('qa.common.operation'), key: 'operation', width: '20%'}
 ])
 
 const tableData = ref<any[]>([])
@@ -137,7 +146,7 @@ const editRow = (index: number) => {
 const deleteRow = (index: number) => {
   if (props.disabled) return
   const row = tableData.value[index]
-  Modal.confirm({
+  modal.confirm({
     title: t('components.common.deleteTitle'),
     content: t('components.paramTable.deleteContent', {name: row.name}),
     onOk: () => {
@@ -146,7 +155,7 @@ const deleteRow = (index: number) => {
         emit('delete', props.type, row.id)
       }
       tableData.value.splice(index, 1)
-      Message.success(t('components.common.deleteSuccess'))
+      message.success(t('components.common.deleteSuccess'))
     }
   })
 }
@@ -166,7 +175,7 @@ const handleUpdate = (record: any, index: number) => {
 const handleModalOk = () => {
   if (props.disabled) return
   if (!formData.name.trim()) {
-    Message.warning(t('components.paramTable.namePlaceholder'))
+    message.warning(t('components.paramTable.namePlaceholder'))
     return
   }
 
@@ -188,7 +197,7 @@ const handleModalOk = () => {
         disabled: formData.disabled
       })
     }
-    Message.success(t('components.paramTable.updateSuccess'))
+    message.success(t('components.paramTable.updateSuccess'))
   } else {
 
     if (props.type) {
@@ -206,10 +215,14 @@ const handleModalOk = () => {
         value: formData.value,
         disabled: formData.disabled
       })
-      Message.success(t('components.common.addSuccess'))
+      message.success(t('components.common.addSuccess'))
     }
   }
+}
 
+// Arco 弹窗点击确定后总会关闭，这里保持一致
+const handleModalOkWrapper = () => {
+  handleModalOk()
   modalVisible.value = false
 }
 
