@@ -623,7 +623,6 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   display: flex;
   flex-direction: column;
   height: var(--page-container-height, calc(100vh - 60px));
-  background-color: var(--color-bg-2);
 }
 
 .page-header {
@@ -766,8 +765,6 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   flex-direction: column;
   flex: 1;
   height: 100%;
-  border-radius: 0;
-  border: none;
 
   :deep(.ant-card-body) {
     padding: 0;
