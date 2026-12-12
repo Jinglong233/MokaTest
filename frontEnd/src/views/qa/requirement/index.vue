@@ -1720,7 +1720,6 @@ watch(
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  margin-top: 16px;
 }
 .col {
   display: flex;

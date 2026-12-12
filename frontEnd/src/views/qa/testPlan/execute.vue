@@ -633,7 +633,7 @@ onMounted(() => {
 
 <style scoped lang="less">
 .exec-page {
-  padding: 12px 20px 16px;
+  padding: 0 20px 20px;
   display: flex;
   flex-direction: column;
   height: var(--page-container-height, calc(100vh - 60px));

@@ -619,7 +619,7 @@ watch(() => tabDataMap, (newValue, oldValue) => {
 <style scoped lang="less">
 .api-manager-page {
   position: relative;
-  padding: 0 16px 12px;
+  padding: 0 20px 20px;
   display: flex;
   flex-direction: column;
   height: var(--page-container-height, calc(100vh - 60px));

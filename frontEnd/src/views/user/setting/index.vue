@@ -62,7 +62,7 @@ const resetUserInfo = async () => {
 
 <style scoped lang="less">
 .setting-page {
-  padding: 0 20px 20px;
+  padding: 8px 20px 20px;
   display: flex;
   flex-direction: column;
   height: var(--page-container-height, calc(100vh - 60px));

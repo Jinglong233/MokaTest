@@ -24,7 +24,7 @@
   .env-config-page {
     width: 100%;
     height: 100%;
-    padding: 12px;
+    padding: 8px 20px 20px;
     overflow: hidden;
     box-sizing: border-box;
   }

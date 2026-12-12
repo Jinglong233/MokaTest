@@ -246,7 +246,7 @@ onMounted(() => {
 
 <style scoped>
 .traceability-page {
-  padding: 16px;
+  padding: 0 20px 20px;
 }
 .search-card {
   margin-bottom: 16px;

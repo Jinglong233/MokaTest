@@ -187,8 +187,8 @@ onMounted(() => { loadConfigs(); });
 </script>
 
 <style scoped>
-.ai-config-page { height: var(--page-container-height, calc(100vh - 60px)); display: flex; flex-direction: column; overflow: hidden; }
-.config-card { flex: 1; min-height: 0; overflow-y: auto; margin: 15px; }
+.ai-config-page { height: var(--page-container-height, calc(100vh - 60px)); padding: 0 20px 20px; display: flex; flex-direction: column; overflow: hidden; }
+.config-card { flex: 1; min-height: 0; overflow-y: auto; margin: 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .page-desc { font-size: 13px; color: var(--color-text-3); margin-bottom: 16px; }
 .config-list { display: flex; flex-direction: column; gap: 8px; }

@@ -1,7 +1,7 @@
 <template>
   <div class="container" style="height: 100%">
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.webhook']"/>
-    <Space direction="vertical" :size="12" style="width: 100%">
+    <Space direction="vertical" :size="8" style="width: 100%; display: flex">
       <Card title="Webhook 通知配置">
         <template #extra>
           <Button type="primary" @click="openEdit()">
@@ -382,6 +382,6 @@ onMounted(() => {
 
 <style scoped>
 .container {
-  padding: 16px;
+  padding: 0 20px 20px;
 }
 </style>

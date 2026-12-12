@@ -317,7 +317,7 @@ onMounted(loadDetail);
 
 <style scoped lang="less">
 .report-detail-page {
-  padding: 12px 20px 16px;
+  padding: 0 20px 20px;
   height: var(--page-container-height, calc(100vh - 60px));
   display: flex;
   flex-direction: column;

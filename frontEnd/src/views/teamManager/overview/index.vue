@@ -593,14 +593,14 @@ onMounted(() => {
 
 <style scoped lang="less">
 .platform-overview {
-  padding: 0 20px 20px;
+  padding: 8px 20px 20px;
 }
 
 .overview-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 8px;
   flex-wrap: wrap;
   gap: 12px;
 

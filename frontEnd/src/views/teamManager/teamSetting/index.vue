@@ -355,7 +355,7 @@ onMounted(() => {
 
 <style scoped lang="less">
 .team-setting {
-  padding: 0 20px 20px;
+  padding: 8px 20px 20px;
 
   &.embedded {
     padding: 0;
@@ -366,7 +366,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 
 .page-title {

@@ -1466,7 +1466,7 @@
 
 <style scoped lang="less">
   .user-manager {
-    padding: 0 20px 20px;
+    padding: 8px 20px 20px;
   }
 
   .user-manager.embedded {
@@ -1477,7 +1477,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
   }
 
   .page-title {

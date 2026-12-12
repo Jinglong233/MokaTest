@@ -258,7 +258,7 @@ onMounted(() => {
 
 <style scoped lang="less">
 .message-list-page {
-  padding: 20px;
+  padding: 0 20px 20px;
   height: calc(100vh - 40px);
   display: flex;
   flex-direction: column;

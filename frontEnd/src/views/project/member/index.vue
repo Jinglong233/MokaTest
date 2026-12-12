@@ -59,6 +59,6 @@ watch(
 
 <style scoped lang="less">
 .project-member-page {
-  padding: 20px;
+  padding: 8px 20px 20px;
 }
 </style>

@@ -726,7 +726,7 @@ function revertTemplate(r: NotifyRule) {
 .page-inner {
   height: 100%;
   box-sizing: border-box;
-  padding: 20px 24px 16px;
+  padding: 8px 20px 20px;
   display: flex;
   flex-direction: column;
 }
@@ -735,7 +735,7 @@ function revertTemplate(r: NotifyRule) {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .page-title {

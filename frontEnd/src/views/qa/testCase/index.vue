@@ -1247,7 +1247,7 @@
 
 <style scoped lang="less">
   .test-case-page {
-    padding: 0 16px 12px;
+    padding: 0 20px 20px;
     display: flex;
     flex-direction: column;
     height: var(--page-container-height, calc(100vh - 60px));
@@ -1287,6 +1287,11 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .case-main-tabs :deep(.ant-tabs-nav) {
+    flex-shrink: 0;
+    margin-bottom: 0;
   }
 
   .case-main-tabs :deep(.ant-tabs-body-holder) {

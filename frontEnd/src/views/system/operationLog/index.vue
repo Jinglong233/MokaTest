@@ -1185,7 +1185,7 @@ onUnmounted(() => {
 
 <style scoped>
 .operation-log-page {
-  padding: 16px;
+  padding: 0 20px 20px;
 }
 
 .log-card {

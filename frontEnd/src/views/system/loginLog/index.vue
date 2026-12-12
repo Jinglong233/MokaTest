@@ -436,7 +436,7 @@ onUnmounted(() => {
 
 <style scoped>
 .login-log-page {
-  padding: 16px;
+  padding: 8px 20px 20px;
 }
 
 .log-card {

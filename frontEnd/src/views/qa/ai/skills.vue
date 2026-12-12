@@ -131,7 +131,7 @@ onMounted(() => {
 
 <style scoped>
 .ai-skills-page {
-  padding: 12px 20px 16px;
+  padding: 0 20px 20px;
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 120px);

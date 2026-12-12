@@ -1265,7 +1265,7 @@ onMounted(async () => {
 
 <style scoped lang="less">
 .role-manager {
-  padding: 0 20px 20px;
+  padding: 8px 20px 20px;
 
   &.embedded {
     padding: 0;
@@ -1289,7 +1289,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .page-title {

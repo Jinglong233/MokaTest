@@ -976,7 +976,7 @@ watch(
 
 <style scoped>
 .element-page {
-  padding: 0 16px 12px;
+  padding: 0 20px 20px;
   display: flex;
   flex-direction: column;
   height: var(--page-container-height, calc(100vh - 60px));
