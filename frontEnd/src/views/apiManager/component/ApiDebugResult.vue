@@ -95,7 +95,7 @@
           </span>
         </template>
         <!-- SQL 执行结果：查询展示结果表格，DML/DDL 展示影响行数，失败展示错误详情 -->
-        <TabPane v-if="isSqlApi" :key="0" :title="$t('api.result.execResult')">
+        <TabPane v-if="isSqlApi" :key="0" :tab="$t('api.result.execResult')">
           <!-- 执行失败 -->
           <template v-if="isRequestError">
             <Alert type="error" :message="$t('api.result.sqlFailed')" style="margin-bottom: 16px;">
@@ -159,7 +159,7 @@
             <Empty v-else :description="$t('api.result.noData')"/>
           </template>
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="1" :title="$t('api.result.realtimeResponse')">
+        <TabPane v-if="!isSqlApi" :key="1" :tab="$t('api.result.realtimeResponse')">
           <ResponseViewer
               :content="props.debugResult?.bodyAsString"
               :content-type="responseContentType"
@@ -168,17 +168,17 @@
               show-download
           />
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="2" :title="$t('api.result.requestHeaders')">
+        <TabPane v-if="!isSqlApi" :key="2" :tab="$t('api.result.requestHeaders')">
           <Descriptions :column="1">
             <DescriptionsItem v-for="(value, key) in props.debugResult?.requestHeaders" :key="key" :label="key">
               {{ value }}
             </DescriptionsItem>
           </Descriptions>
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="3" :title="$t('api.result.requestBody')">
+        <TabPane v-if="!isSqlApi" :key="3" :tab="$t('api.result.requestBody')">
           <pre class="request-body">{{ formatRequestBody(props.debugResult?.requestBody) }}</pre>
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="4" :title="$t('api.result.responseHeaders')">
+        <TabPane v-if="!isSqlApi" :key="4" :tab="$t('api.result.responseHeaders')">
           <Descriptions :column="1">
             <DescriptionsItem v-for="(value, key) in props.debugResult?.responseHeaders" :key="key" :label="key">
               {{ value }}
@@ -258,7 +258,7 @@
             <Empty :description="$t('api.result.noVarReplace')"/>
           </template>
         </TabPane>
-        <TabPane :key="8" :title="$t('api.result.console')">
+        <TabPane :key="8" :tab="$t('api.result.console')">
           <template v-if="hasConsoleLogs">
             <div class="console-logs">
               <div
