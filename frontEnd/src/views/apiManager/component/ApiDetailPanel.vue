@@ -16,21 +16,21 @@
         />
       </TabPane>
       <TabPane v-if="!isSqlMode" key="caseList" :tab="$t('api.detail.tabCaseList')">
-        <div style="display: flex; justify-content: flex-end; margin-bottom: 8px">
-          <Button
-              v-if="hasApiCreatePermission && localFormData.id"
-              size="small"
-              @click="aiModalRef?.open()"
-          >
-            <template #icon><icon-robot/></template>
-            {{ $t('api.detail.aiGenerateCase') }}
-          </Button>
-        </div>
         <ApiCaseList
             ref="apiCaseListRef"
             :source-id="localFormData.id"
             @edit-case="handleEditCase"
-        />
+        >
+          <template #actions>
+            <Button
+                v-if="hasApiCreatePermission && localFormData.id"
+                @click="aiModalRef?.open()"
+            >
+              <template #icon><icon-robot/></template>
+              {{ $t('api.detail.aiGenerateCase') }}
+            </Button>
+          </template>
+        </ApiCaseList>
       </TabPane>
     </Tabs>
 

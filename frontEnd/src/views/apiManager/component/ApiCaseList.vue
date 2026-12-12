@@ -3,10 +3,13 @@
     <!-- 操作栏 -->
     <div class="case-list-header">
       <div class="case-count">{{ $t('api.case.totalCount', {count: caseList.length}) }}</div>
-      <Button type="primary" size="small" @click="refreshCases">
-        <template #icon><RefreshOutline class="case-btn-icon" /></template>
-        {{ $t('api.common.refresh') }}
-      </Button>
+      <Space>
+        <slot name="actions" />
+        <Button type="primary" @click="refreshCases">
+          <template #icon><RefreshOutline class="case-btn-icon" /></template>
+          {{ $t('api.common.refresh') }}
+        </Button>
+      </Space>
     </div>
 
     <!-- 用例表格 -->
