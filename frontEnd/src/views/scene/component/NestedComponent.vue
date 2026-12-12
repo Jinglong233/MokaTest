@@ -1,31 +1,27 @@
 <template>
   <div>
     <div style="padding: 10px;width: 100%">
-      <a-row style="align-items: center; gap: 12px;">
-        <a-checkbox v-if="hasStepUpdatePermission || hasStepDeletePermission" style="margin-left: 18px;margin-bottom: 20px" :disabled="mutationsLocked" @change="checkAllNode">{{ $t('scene.export.selectAll') }}</a-checkbox>
-        <a-tree
+      <Row style="align-items: center; gap: 12px;">
+        <Checkbox v-if="hasStepUpdatePermission || hasStepDeletePermission" style="margin-left: 18px;margin-bottom: 20px" :disabled="mutationsLocked" @change="checkAllNode">{{ $t('scene.export.selectAll') }}</Checkbox>
+        <Tree
             ref="treeRef"
             style="width: 100%"
-            :data="displayList"
+            :tree-data="displayList"
             :draggable="hasStepUpdatePermission && !props.isDebugging"
-            blockNode
             :checkable="hasStepUpdatePermission || hasStepDeletePermission"
             :check-strictly="false"
             v-model:checked-keys="checkTreeNodes"
-            checked-strategy="all"
             @drop="onDrop"
             :fieldNames="{
             key: 'id',
             title: 'stepName',
             children: 'children',
             // disabled:'isDisable',
-            icon: 'customIcon'
           }"
             @select="editStep"
-            :block-node="true"
         >
-          <template #title="el">
-            <a-card :style="{
+          <template #titleRender="el">
+            <Card :style="{
                       width: '100%',
                       boxSizing: 'border-box',
                       margin: '0',
@@ -41,19 +37,19 @@
               <div style="display: flex;align-items: center;gap: 8px;width: 100%;">
                 <!-- 序号 -->
                 <div style="flex-shrink: 0; width: 32px;">
-                  <a-badge :count="el.orderIndex"/>
+                  <Badge :count="el.orderIndex"/>
                 </div>
                 <!-- 中间内容区域 -->
                 <div style="display: flex;align-items: center;gap: 8px;flex: 1;min-width: 0;">
-                  <a-avatar shape="square" :style="{ marginRight: '8px', backgroundColor: '#165DFF' }"
+                  <Avatar shape="square" :style="{ marginRight: '8px', backgroundColor: '#165DFF' }"
                             :size="28">
                     <icon-code-sandbox/>
-                  </a-avatar>
-                  <a-tag color="cyan" size="large">
+                  </Avatar>
+                  <Tag color="cyan">
                     {{ getStepTypeChinese(el.stepType) }}
-                  </a-tag>
+                  </Tag>
                   <!-- 文本区域：有概览时步骤名限宽，把弹性空间让给概览 -->
-                  <a-typography-text
+                  <TypographyText
                       :style="{
                         minWidth: 0,
                         overflow: 'hidden',
@@ -63,32 +59,32 @@
                         maxWidth: stepOverviewMap.get(el.id)?.segments.length ? '45%' : 'none'
                       }">
                     {{ el.stepName }}
-                  </a-typography-text>
+                  </TypographyText>
                   <!-- 概览信息：迷你 tag 标签 + 灰色值分段展示，窄面板时优先截断，hover 看全文 -->
-                  <a-tooltip v-if="stepOverviewMap.get(el.id)?.segments.length"
-                             :content="stepOverviewMap.get(el.id)?.text">
+                  <Tooltip v-if="stepOverviewMap.get(el.id)?.segments.length"
+                             :title="stepOverviewMap.get(el.id)?.text">
                     <div class="step-overview">
                       <template v-for="(seg, i) in stepOverviewMap.get(el.id)?.segments" :key="i">
-                        <a-tag size="small" color="gray" class="step-overview-label">{{ seg.label }}</a-tag>
+                        <Tag color="default" class="step-overview-label">{{ seg.label }}</Tag>
                         <span class="step-overview-value">{{ seg.value }}</span>
                       </template>
                     </div>
-                  </a-tooltip>
-                  <a-tag v-if="el.isDisable === 1" color="gray" size="small" style="flex-shrink: 0;">{{ $t('scene.step.disabled') }}</a-tag>
+                  </Tooltip>
+                  <Tag v-if="el.isDisable === 1" color="default" style="flex-shrink: 0;">{{ $t('scene.step.disabled') }}</Tag>
                   <!-- 本步提取的变量（数据流可见） -->
-                  <a-tooltip v-if="getStepExtractVars(el).length" :content="$t('scene.step.extractVars') + getStepExtractVars(el).map((v) => '${'+v+'}').join('  ')">
-                    <a-tag color="arcoblue" size="small" style="flex-shrink: 0;">
+                  <Tooltip v-if="getStepExtractVars(el).length" :title="$t('scene.step.extractVars') + getStepExtractVars(el).map((v) => '${'+v+'}').join('  ')">
+                    <Tag color="blue" style="flex-shrink: 0;">
                       <template #icon><icon-export/></template>
                       {{ getStepExtractVars(el).length }}
-                    </a-tag>
-                  </a-tooltip>
+                    </Tag>
+                  </Tooltip>
                 </div>
                 <!--  调试状态与结果查看 -->
                 <div
                     v-if="(isDebugging && el.isDisable===0 && !isStepDebugFinished(el.id) && !isCurrentStepHasResult(el.id)) || (stepDebugList && stepDebugList.length > 0)"
                     style="flex-shrink: 0; display: flex; align-items: center; gap: 8px; margin-left: 8px;"
                 >
-                  <a-spin dot
+                  <Spin size="small"
                           v-if="isDebugging && el.isDisable===0 && !isStepDebugFinished(el.id) && !isCurrentStepHasResult(el.id)"/>
                   <template v-if="stepDebugList && stepDebugList.length > 0">
                     <!-- 缩略图 -->
@@ -100,7 +96,7 @@
                         :image-style="{border: '1px solid #e5e5e5', borderRadius: '2px'}"
                     />
                     <!-- 有调试状态时：状态图标 + 查看结果，整体可点击 -->
-                    <a-tooltip v-if="getStepDebugStatus(el.id)" :content="$t('scene.step.viewDebugResultTip')">
+                    <Tooltip v-if="getStepDebugStatus(el.id)" :title="$t('scene.step.viewDebugResultTip')">
                       <div class="debug-result-trigger" @click.stop="checkCurrentDebugResult(el.id, el.stepType)">
                         <icon-check-circle-fill v-if="getStepDebugStatus(el.id) === 'SUCCESS'"
                                                 class="debug-status-icon debug-status-success"/>
@@ -110,251 +106,80 @@
                                            class="debug-status-icon debug-status-skipped"/>
                         <span class="debug-result-text">{{ $t('scene.step.viewResult') }}</span>
                       </div>
-                    </a-tooltip>
+                    </Tooltip>
                   </template>
                 </div>
                 <div>
-                  <a-dropdown position="left">
-                    <a-tooltip :content="mutationsLocked ? $t('scene.debug.lockedAdd') : $t('scene.workflow.addStep')">
-                      <a-button v-permission="'auto:step:create'" @click.stop="" shape="circle" type="text"
-                                :disabled="mutationsLocked">
+                  <Dropdown :trigger="['click']" placement="bottomLeft"
+                            :menu="{ items: buildAddStepMenuItems(el) }"
+                            @menu-click="(info) => handleAddStepMenuClick(el, info)">
+                    <Tooltip :title="mutationsLocked ? $t('scene.debug.lockedAdd') : $t('scene.workflow.addStep')">
+                      <Button shape="circle" type="text" :disabled="mutationsLocked" @click.stop>
                         <icon-plus-circle style="font-size: 20px"/>
-                      </a-button>
-                    </a-tooltip>
-                    <template #content>
-                      <!-- API场景：级联子菜单 -->
-                      <template v-if="props.isApiScene">
-                        <a-dsubmenu position="lt" value="添加相邻步骤">
-                          <template #default>{{ $t('scene.workflow.addAdjacent') }}</template>
-                          <template #content>
-                            <a-dsubmenu position="lt" value="api_request_adj">
-                              <template #default>{{ $t('scene.action.httpRequest') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',false,'new')">{{ $t('scene.action.newApi') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',false,'import')">{{ $t('scene.action.importApiCase') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="sql_adj">
-                              <template #default>{{ $t('scene.action.sqlQuery') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',false,'new')">{{ $t('scene.action.newSql') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',false,'import')">{{ $t('scene.action.importSql') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-doption @click="emits('addAdjacentStep',el,'for',false)">{{ $t('scene.action.forLoop') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'while',false)">{{ $t('scene.action.whileLoop') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'if',false)">{{ $t('scene.action.if') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'wait',false)">{{ $t('scene.action.wait') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'script',false)">{{ $t('scene.action.script') }}</a-doption>
-                          </template>
-                        </a-dsubmenu>
-                        <!-- FOR/WHILE/IF 才能添加子步骤，再次联动出步骤类型 -->
-                        <a-dsubmenu
-                            v-if="el.stepType === 'WHILE' || el.stepType === 'FOR' || el.stepType === 'IF'"
-                            position="lt" value="添加子步骤">
-                          <template #default>{{ $t('scene.workflow.addChild') }}</template>
-                          <template #content>
-                            <a-dsubmenu position="lt" value="api_request_child">
-                              <template #default>{{ $t('scene.action.httpRequest') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',true,'new')">{{ $t('scene.action.newApi') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',true,'import')">{{ $t('scene.action.importApiCase') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="sql_child">
-                              <template #default>{{ $t('scene.action.sqlQuery') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',true,'new')">{{ $t('scene.action.newSql') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',true,'import')">{{ $t('scene.action.importSql') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-doption @click="emits('addAdjacentStep',el,'for',true)">{{ $t('scene.action.forLoop') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'while',true)">{{ $t('scene.action.whileLoop') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'if',true)">{{ $t('scene.action.if') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'wait',true)">{{ $t('scene.action.wait') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'script',true)">{{ $t('scene.action.script') }}</a-doption>
-                          </template>
-                        </a-dsubmenu>
-                      </template>
-                      <!-- UI场景：原有菜单 -->
-                      <template v-else>
-                        <a-dsubmenu position="lt" value="添加相邻操作">
-                          <template #default>{{ $t('scene.workflow.addAdjacentOp') }}</template>
-                          <template #content>
-                            <a-dsubmenu position="lt" value="浏览器操作">
-                              <template #default>{{ $t('scene.action.browserOp') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'open_page',false)">{{ $t('scene.action.openPage') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'close_page',false)">{{ $t('scene.action.closePage') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'switch_tab',false)">{{ $t('scene.action.switchTab') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'forward',false)">{{ $t('scene.action.forward') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'back',false)">{{ $t('scene.action.back') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'refresh',false)">{{ $t('scene.action.refresh') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="鼠标操作">
-                              <template #default>{{ $t('scene.action.mouseOp') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'click',false)">{{ $t('scene.action.click') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'hover',false)">{{ $t('scene.action.hover') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'drag',false)">{{ $t('scene.action.drag') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="循环">
-                              <template #default>{{ $t('scene.action.loop') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'for',false)">{{ $t('scene.action.forLoop') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'while',false)">{{ $t('scene.action.whileLoop') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-doption @click="emits('addAdjacentStep',el,'wait',false)">{{ $t('scene.action.wait') }}</a-doption>
-                            <a-dsubmenu position="lt" value="api_request_adj_ui">
-                              <template #default>{{ $t('scene.action.httpRequest') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',false,'new')">{{ $t('scene.action.newApi') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',false,'import')">{{ $t('scene.action.importApiCase') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="sql_adj_ui">
-                              <template #default>{{ $t('scene.action.sqlQuery') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',false,'new')">{{ $t('scene.action.newSql') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',false,'import')">{{ $t('scene.action.importSql') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-doption @click="emits('addAdjacentStep',el,'extract',false)">{{ $t('scene.action.extract') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'keyboard',false)">{{ $t('scene.action.keyboardOp') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'element_dom_operation',false)">{{ $t('scene.action.elementDom') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'file_upload',false)">{{ $t('scene.action.fileUpload') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'assert',false)">{{ $t('scene.action.assert') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'if',false)">{{ $t('scene.action.if') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'script',false)">{{ $t('scene.action.script') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'iframe',false)">{{ $t('scene.action.iframe') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'dialog',false)">{{ $t('scene.action.dialog') }}</a-doption>
-                          </template>
-                        </a-dsubmenu>
-                        <a-dsubmenu v-if="el.stepType === 'WHILE' || el.stepType === 'FOR' || el.stepType === 'IF'"
-                                    position="lt" value="添加子操作">
-                          <template #default>{{ $t('scene.workflow.addChildOp') }}</template>
-                          <template #content>
-                            <a-dsubmenu position="lt" value="浏览器操作">
-                              <template #default>{{ $t('scene.action.browserOp') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'open_page',true)">{{ $t('scene.action.openPage') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'close_page',true)">{{ $t('scene.action.closePage') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'switch_tab',true)">{{ $t('scene.action.switchTab') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'forward',true)">{{ $t('scene.action.forward') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'back',true)">{{ $t('scene.action.back') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'refresh',true)">{{ $t('scene.action.refresh') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="鼠标操作">
-                              <template #default>{{ $t('scene.action.mouseOp') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'click',true)">{{ $t('scene.action.click') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'hover',true)">{{ $t('scene.action.hover') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'drag',true)">{{ $t('scene.action.drag') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="循环">
-                              <template #default>{{ $t('scene.action.loop') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'for',true)">{{ $t('scene.action.forLoop') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'while',true)">{{ $t('scene.action.whileLoop') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-doption @click="emits('addAdjacentStep',el,'wait',true)">{{ $t('scene.action.wait') }}</a-doption>
-                            <a-dsubmenu position="lt" value="api_request_child_ui">
-                              <template #default>{{ $t('scene.action.httpRequest') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',true,'new')">{{ $t('scene.action.newApi') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'api_request',true,'import')">{{ $t('scene.action.importApiCase') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-dsubmenu position="lt" value="sql_child_ui">
-                              <template #default>{{ $t('scene.action.sqlQuery') }}</template>
-                              <template #content>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',true,'new')">{{ $t('scene.action.newSql') }}</a-doption>
-                                <a-doption @click="emits('addAdjacentStep',el,'sql',true,'import')">{{ $t('scene.action.importSql') }}</a-doption>
-                              </template>
-                            </a-dsubmenu>
-                            <a-doption @click="emits('addAdjacentStep',el,'extract',true)">{{ $t('scene.action.extract') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'keyboard',true)">{{ $t('scene.action.keyboardOp') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'element_dom_operation',true)">{{ $t('scene.action.elementDom') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'file_upload',true)">{{ $t('scene.action.fileUpload') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'assert',true)">{{ $t('scene.action.assert') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'if',true)">{{ $t('scene.action.if') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'script',true)">{{ $t('scene.action.script') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'iframe',true)">{{ $t('scene.action.iframe') }}</a-doption>
-                            <a-doption @click="emits('addAdjacentStep',el,'dialog',true)">{{ $t('scene.action.dialog') }}</a-doption>
-                          </template>
-                        </a-dsubmenu>
-                      </template>
-                    </template>
-                  </a-dropdown>
+                      </Button>
+                    </Tooltip>
+                  </Dropdown>
                 </div>
                 <!-- 行内快捷操作：单步运行、启用/禁用、复制、删除 -->
                 <div style="display: flex; align-items: center; flex-shrink: 0;">
                   <!-- UI 场景：执行到此步骤（未调试从头跑并停在该步骤前；暂停中继续跑到该步骤前再停） -->
-                  <a-tooltip v-if="!props.isApiScene"
-                             :content="isStepLocked(el.id) ? $t('scene.step.lockedTarget') : $t('scene.workflow.runUntil')">
-                    <a-button v-permission="'auto:scene:execute'" type="text" shape="circle" size="small"
+                  <Tooltip v-if="!props.isApiScene"
+                             :title="isStepLocked(el.id) ? $t('scene.step.lockedTarget') : $t('scene.workflow.runUntil')">
+                    <Button type="text" shape="circle" size="small"
                               :disabled="mutationsLocked || isStepLocked(el.id)"
                               @click.stop="emits('runUntilStep', el)">
                       <template #icon>
                         <icon-thunderbolt style="color: #ff7d00"/>
                       </template>
-                    </a-button>
-                  </a-tooltip>
+                    </Button>
+                  </Tooltip>
                   <!-- API 场景顶级步骤：单步 / 从此处执行 -->
-                  <a-dropdown v-if="props.isApiScene && (el.parentId == null || el.parentId === 0)"
-                              position="left">
-                    <a-tooltip :content="$t('scene.step.runSingleTooltip')">
-                      <a-button v-permission="'auto:scene:execute'" type="text" shape="circle" size="small" :disabled="isDebugging" @click.stop>
+                  <Dropdown v-if="props.isApiScene && (el.parentId == null || el.parentId === 0)"
+                            :trigger="['click']" placement="bottomLeft"
+                            :menu="{ items: runStepMenuItems }"
+                            @menu-click="(info) => handleRunStepMenuClick(el, info)">
+                    <Tooltip :title="$t('scene.step.runSingleTooltip')">
+                      <Button type="text" shape="circle" size="small" :disabled="isDebugging" @click.stop>
                         <template #icon>
                           <icon-play-circle style="color: #00b42a"/>
                         </template>
-                      </a-button>
-                    </a-tooltip>
-                    <template #content>
-                      <a-doption @click="emits('runSingleStep', el)">{{ $t('scene.step.runOnlyThis') }}</a-doption>
-                      <a-doption @click="emits('runFromStep', el)">{{ $t('scene.step.runFromThis') }}</a-doption>
-                    </template>
-                  </a-dropdown>
-                  <a-tooltip :content="isStepLocked(el.id) ? $t('scene.step.lockedModifyExecuted') : (el.isDisable === 0 ? $t('scene.step.disableThis') : $t('scene.step.enableThis'))">
-                    <a-button v-permission="'auto:step:update'" type="text" shape="circle" size="small"
+                      </Button>
+                    </Tooltip>
+                  </Dropdown>
+                  <Tooltip :title="isStepLocked(el.id) ? $t('scene.step.lockedModifyExecuted') : (el.isDisable === 0 ? $t('scene.step.disableThis') : $t('scene.step.enableThis'))">
+                    <Button type="text" shape="circle" size="small"
                               :disabled="isStepLocked(el.id)"
                               @click.stop="disableStep(el.id)">
                       <template #icon>
                         <icon-eye v-if="el.isDisable === 0"/>
                         <icon-eye-invisible v-else style="color: #c9cdd4"/>
                       </template>
-                    </a-button>
-                  </a-tooltip>
-                  <a-tooltip :content="mutationsLocked ? $t('scene.step.lockedCopy') : $t('scene.step.copyThis')">
-                    <a-button v-permission="'auto:step:create'" type="text" shape="circle" size="small"
+                    </Button>
+                  </Tooltip>
+                  <Tooltip :title="mutationsLocked ? $t('scene.step.lockedCopy') : $t('scene.step.copyThis')">
+                    <Button type="text" shape="circle" size="small"
                               :disabled="mutationsLocked"
                               @click.stop="copyStep(el.id)">
                       <template #icon>
                         <icon-copy/>
                       </template>
-                    </a-button>
-                  </a-tooltip>
-                  <a-tooltip :content="isStepLocked(el.id) ? $t('scene.workflow.lockedDelete') : $t('scene.step.deleteThis')">
-                    <a-button v-permission="'auto:step:delete'" type="text" shape="circle" size="small" status="danger"
+                    </Button>
+                  </Tooltip>
+                  <Tooltip :title="isStepLocked(el.id) ? $t('scene.workflow.lockedDelete') : $t('scene.step.deleteThis')">
+                    <Button type="text" shape="circle" size="small" danger
                               :disabled="isStepLocked(el.id)"
                               @click.stop="deleteStep(el.id)">
                       <template #icon>
                         <icon-delete/>
                       </template>
-                    </a-button>
-                  </a-tooltip>
+                    </Button>
+                  </Tooltip>
                 </div>
               </div>
-            </a-card>
+            </Card>
           </template>
-        </a-tree>
-      </a-row>
+        </Tree>
+      </Row>
     </div>
     <!--   步骤右侧编辑抽屉-->
     <StepDetailDraw
@@ -389,7 +214,7 @@
 <script setup lang="ts">
 import {computed, nextTick, ref, toRaw, toRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n';
-import {Message, Modal} from "@arco-design/web-vue";
+import {App, Avatar, Badge, Button, Card, Checkbox, Dropdown, Row, Spin, Tag, Tooltip, Tree, TypographyText} from 'antdv-next';
 import {
   addStep,
   copyStepById,
@@ -452,6 +277,7 @@ const treeRef = ref();
 const projectStore = useProjectStore();
 const permission = usePermission();
 const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 const hasStepCreatePermission = computed(() => permission.hasPermission('auto:step:create'));
 const hasStepUpdatePermission = computed(() => permission.hasPermission('auto:step:update'));
@@ -510,6 +336,100 @@ interface Emits {
 }
 
 const emits = defineEmits<Emits>()
+
+const runStepMenuItems = computed(() => [
+  {key: 'runSingleStep', label: t('scene.step.runOnlyThis')},
+  {key: 'runFromStep', label: t('scene.step.runFromThis')},
+]);
+
+const handleRunStepMenuClick = (el: any, {key}: { key: string }) => {
+  if (key === 'runSingleStep') {
+    emits('runSingleStep', el);
+  } else if (key === 'runFromStep') {
+    emits('runFromStep', el);
+  }
+};
+
+const buildAddStepMenuItems = (el: any) => {
+  const buildScopeItems = (scope: 'adj' | 'child') => {
+    if (props.isApiScene) {
+      return [
+        {key: `${scope}:api_request`, label: t('scene.action.httpRequest'), children: [
+          {key: `${scope}:api_request:new`, label: t('scene.action.newApi')},
+          {key: `${scope}:api_request:import`, label: t('scene.action.importApiCase')},
+        ]},
+        {key: `${scope}:sql`, label: t('scene.action.sqlQuery'), children: [
+          {key: `${scope}:sql:new`, label: t('scene.action.newSql')},
+          {key: `${scope}:sql:import`, label: t('scene.action.importSql')},
+        ]},
+        {key: `${scope}:for`, label: t('scene.action.forLoop')},
+        {key: `${scope}:while`, label: t('scene.action.whileLoop')},
+        {key: `${scope}:if`, label: t('scene.action.if')},
+        {key: `${scope}:wait`, label: t('scene.action.wait')},
+        {key: `${scope}:script`, label: t('scene.action.script')},
+      ];
+    }
+    return [
+      {key: `${scope}:browser`, label: t('scene.action.browserOp'), children: [
+        {key: `${scope}:open_page`, label: t('scene.action.openPage')},
+        {key: `${scope}:close_page`, label: t('scene.action.closePage')},
+        {key: `${scope}:switch_tab`, label: t('scene.action.switchTab')},
+        {key: `${scope}:forward`, label: t('scene.action.forward')},
+        {key: `${scope}:back`, label: t('scene.action.back')},
+        {key: `${scope}:refresh`, label: t('scene.action.refresh')},
+      ]},
+      {key: `${scope}:mouse`, label: t('scene.action.mouseOp'), children: [
+        {key: `${scope}:click`, label: t('scene.action.click')},
+        {key: `${scope}:hover`, label: t('scene.action.hover')},
+        {key: `${scope}:drag`, label: t('scene.action.drag')},
+      ]},
+      {key: `${scope}:loop`, label: t('scene.action.loop'), children: [
+        {key: `${scope}:for`, label: t('scene.action.forLoop')},
+        {key: `${scope}:while`, label: t('scene.action.whileLoop')},
+      ]},
+      {key: `${scope}:wait`, label: t('scene.action.wait')},
+      {key: `${scope}:api_request`, label: t('scene.action.httpRequest'), children: [
+        {key: `${scope}:api_request:new`, label: t('scene.action.newApi')},
+        {key: `${scope}:api_request:import`, label: t('scene.action.importApiCase')},
+      ]},
+      {key: `${scope}:sql`, label: t('scene.action.sqlQuery'), children: [
+        {key: `${scope}:sql:new`, label: t('scene.action.newSql')},
+        {key: `${scope}:sql:import`, label: t('scene.action.importSql')},
+      ]},
+      {key: `${scope}:extract`, label: t('scene.action.extract')},
+      {key: `${scope}:keyboard`, label: t('scene.action.keyboardOp')},
+      {key: `${scope}:element_dom_operation`, label: t('scene.action.elementDom')},
+      {key: `${scope}:file_upload`, label: t('scene.action.fileUpload')},
+      {key: `${scope}:assert`, label: t('scene.action.assert')},
+      {key: `${scope}:if`, label: t('scene.action.if')},
+      {key: `${scope}:script`, label: t('scene.action.script')},
+      {key: `${scope}:iframe`, label: t('scene.action.iframe')},
+      {key: `${scope}:dialog`, label: t('scene.action.dialog')},
+    ];
+  };
+  const isContainer = el.stepType === 'WHILE' || el.stepType === 'FOR' || el.stepType === 'IF';
+  const items: any[] = [
+    {
+      key: 'adjacent',
+      label: props.isApiScene ? t('scene.workflow.addAdjacent') : t('scene.workflow.addAdjacentOp'),
+      children: buildScopeItems('adj'),
+    },
+  ];
+  if (isContainer) {
+    items.push({
+      key: 'child',
+      label: props.isApiScene ? t('scene.workflow.addChild') : t('scene.workflow.addChildOp'),
+      children: buildScopeItems('child'),
+    });
+  }
+  return items;
+};
+
+const handleAddStepMenuClick = (el: any, info: { key: string }) => {
+  const [scope, stepType, source] = String(info.key).split(':');
+  if (!scope || !stepType) return;
+  emits('addAdjacentStep', el, stepType, scope === 'child', source as 'new' | 'import' | undefined);
+};
 
 // ===== 调试期间的步骤编辑锁定 =====
 const debugStatusRef = computed(() => props.debugStatus || '未运行')
@@ -718,27 +638,7 @@ const displayList = computed(() => {
   return decorateTreeLock(props.modelValue as any[]);
 })
 
-// 清除 Arco 树残留的拖拽落点指示（蓝条）：
-// drop 后触发数据刷新，树内部 dragOver 状态可能未复位，导致 gap/highlight 类一直挂在节点标题上
-const clearTreeDragIndicator = () => {
-  nextTick(() => {
-    const root = treeRef.value?.$el as HTMLElement | undefined;
-    root?.querySelectorAll('.arco-tree-node-title-gap-top, .arco-tree-node-title-gap-bottom, .arco-tree-node-title-highlight')
-        .forEach((el) => el.classList.remove(
-            'arco-tree-node-title-gap-top',
-            'arco-tree-node-title-gap-bottom',
-            'arco-tree-node-title-highlight'
-        ));
-  });
-};
 
-// 步骤列表刷新后清一次（drop 成功 → 父组件重载列表 → 新数据渲染完成后清除残留指示）
-watch(() => props.modelValue, () => clearTreeDragIndicator());
-
-// 进入调试时也清一次，避免调试前的拖拽残留带进调试态
-watch(() => props.isDebugging, (v) => {
-  if (v) clearTreeDragIndicator();
-});
 // 选择的树节点
 const checkTreeNodes = computed({
   get: () => props.checkedKeys,
@@ -907,28 +807,27 @@ const checkCurrentDebugResult = (stepId: string | number, stepType?: string) => 
 
 const deleteStep = (id: number) => {
   if (isStepLocked(id)) {
-    Message.warning(t('scene.workflow.lockedDelete'))
+    message.warning(t('scene.workflow.lockedDelete'))
     return;
   }
-  Modal.warning({
+  modal.confirm({
     title: t('qa.common.confirmDelete'),
     content: () => t('scene.step.deleteContent'),
     cancelText: t('qa.common.cancel'),
     okText: t('scene.common.ok'),
-    hideCancel: false,
     onOk: async () => {
       const result = await deleteStepById(id);
       if (result.data) {
-        Message.success({
+        message.success({
           content: t('scene.common.deleteSuccess'),
-          duration: 1000
+          duration: 1
         })
         // 重新加载步骤列表
         emits('refreshSceneStepList')
       } else {
-        Message.error({
+        message.error({
           content: t('scene.common.deleteFailed'),
-          duration: 1000
+          duration: 1
         })
       }
     }
@@ -937,7 +836,7 @@ const deleteStep = (id: number) => {
 
 const disableStep = async (id: number) => {
   if (isStepLocked(id)) {
-    Message.warning(t('scene.step.lockedModifyExecuted'))
+    message.warning(t('scene.step.lockedModifyExecuted'))
     return;
   }
   // 获取当前步骤详情
@@ -946,14 +845,14 @@ const disableStep = async (id: number) => {
   let name = temp.isDisable;
   const update = await updateDisableStatus(id);
   if (update.data === true) {
-    Message.success({
+    message.success({
       content: name === 0 ? t('scene.step.disableSuccess') : t('scene.step.enableSuccess'),
-      duration: 1000
+      duration: 1
     })
   } else {
-    Message.error({
+    message.error({
       content: name === 0 ? t('scene.step.disableFailed') : t('scene.step.enableFailed'),
-      duration: 1000
+      duration: 1
     })
   }
   emits('refreshSceneStepList');
@@ -978,7 +877,7 @@ const editStep = async (stepId: number[]) => {
 const handleSubmit = async (stepDetail: any) => {
   // 调试锁定兜底：运行中或已执行步骤不允许保存
   if (mutationsLocked.value || isCurrentStepLocked.value) {
-    Message.warning(t('scene.debug.lockedModify'))
+    message.warning(t('scene.debug.lockedModify'))
     return;
   }
   let testStep = new TestStep();
@@ -996,9 +895,9 @@ const handleSubmit = async (stepDetail: any) => {
     testStep.scenarioId = currentStep.value.scenarioId;
     const result = await updateStep(testStep);
     if (result.data) {
-      Message.success({
+      message.success({
         content: t('scene.common.updateSuccess'),
-        duration: 1000
+        duration: 1
       })
       // 重新加载步骤列表
       emits('refreshSceneStepList')
@@ -1011,9 +910,9 @@ const handleSubmit = async (stepDetail: any) => {
     // 插入成功，重新加载步骤列表
 
     if (result.data) {
-      Message.success({
+      message.success({
         content: t('scene.common.addSuccess'),
-        duration: 1000
+        duration: 1
       })
       // 重新加载步骤列表
       emits('refreshSceneStepList')
@@ -1025,21 +924,17 @@ const handleSubmit = async (stepDetail: any) => {
 
 
 const onDrop = async (params: any) => {
-  // drop 结束后无条件清理 Arco 树残留的拖拽指示蓝条
-  try {
-    await doDrop(params);
-  } finally {
-    clearTreeDragIndicator();
-  }
+  await doDrop(params);
 }
 
 const doDrop = async (params: any) => {
   // 调试期间禁止拖拽排序（模板中 draggable 已禁用，这里兜底）
   if (props.isDebugging) {
-    Message.warning(t('scene.debug.lockedReorder'))
+    message.warning(t('scene.debug.lockedReorder'))
     return;
   }
-  const {dragNode, dropNode, dropPosition} = params
+  const {dragNode, node: antdDropNode, dropPosition} = params
+  const dropNode = antdDropNode
 
   /*console.log("dropPosition", dropPosition)
   console.log("dragNode", dragNode)
@@ -1095,18 +990,18 @@ const doDrop = async (params: any) => {
   const data = JSON.parse(JSON.stringify(stepList.value)) as StepVO[]
   // 判断目标节点是不是允许拖拽的
   if (dropPosition === 0 && !isSpecifiedStepType(dropNode.stepType)) {
-    Message.warning({
+    message.warning({
       content: t('scene.step.unsupportedDrag'),
-      duration: 1000
+      duration: 1
     })
     return;
   } else {
     const node = findNodeById(data, dropNode.parentId);
     console.log("node", node);
     if (dragNode.parentId === 0 && node && node?.parentId !== 0 && !isSpecifiedStepType(node?.stepType)) {
-      Message.warning({
+      message.warning({
         content: t('scene.step.unsupportedDrag'),
-        duration: 1000
+        duration: 1
       })
       return;
     }
@@ -1215,14 +1110,14 @@ const doDrop = async (params: any) => {
   // return;
   const axiosResponse = await updateStepSort(data)
   if (axiosResponse.data) {
-    Message.success({
+    message.success({
       content: t('scene.common.updateSuccess'),
-      duration: 1000,
+      duration: 1,
     })
   } else {
-    Message.error({
+    message.error({
       content: t('scene.common.updateFailed'),
-      duration: 1000,
+      duration: 1,
     })
   }
   emits("refreshSceneStepList")
@@ -1231,20 +1126,20 @@ const doDrop = async (params: any) => {
 const copyStep = async (copyId: number) => {
   if (!copyId) return;
   if (mutationsLocked.value) {
-    Message.warning(t('scene.step.lockedCopy'))
+    message.warning(t('scene.step.lockedCopy'))
     return;
   }
   const result = await copyStepById(copyId);
   if (result.data) {
-    Message.success({
+    message.success({
       content: t('scene.common.copySuccess'),
-      duration: 1000
+      duration: 1
     })
     emits('refreshSceneStepList',)
   } else {
-    Message.error({
+    message.error({
       content: t('scene.common.copyFailed'),
-      duration: result.msg
+      duration: 2
     })
   }
 }
@@ -1283,8 +1178,19 @@ const getDebugScreenShotByStepId = (stepId: number): string | undefined => {
 }
 
 // 全选节点
-const checkAllNode = (checked: boolean) => {
-  treeRef.value.checkAll(checked);
+const collectSelectableIds = (nodes: any[], out: (string | number)[] = []) => {
+  (nodes || []).forEach((node) => {
+    if (!isStepLocked(node.id)) out.push(node.id);
+    if (Array.isArray(node.children) && node.children.length) {
+      collectSelectableIds(node.children, out);
+    }
+  });
+  return out;
+}
+
+const checkAllNode = (e: any) => {
+  const checked = !!e?.target?.checked;
+  checkTreeNodes.value = checked ? collectSelectableIds(props.modelValue as any[]) : [];
 }
 
 
@@ -1327,26 +1233,26 @@ watch(() => props.stepDebugList, async (newVal) => {
 }
 
 
-:deep(.arco-tree-node) {
+:deep(.ant-tree-treenode) {
   width: 100% !important;
 }
 
-:deep(.arco-tree-node-title) {
-  width: 100% !important;
-  flex: 1 !important;
-}
-
-:deep(.arco-tree-node-title-text) {
+:deep(.ant-tree-node-content-wrapper) {
   width: 100% !important;
   flex: 1 !important;
 }
 
-:deep(.arco-card) {
+:deep(.ant-tree-title) {
+  width: 100% !important;
+  flex: 1 !important;
+}
+
+:deep(.ant-card) {
   width: 100% !important;
   margin: 0 !important;
 }
 
-:deep(.arco-card-body) {
+:deep(.ant-card-body) {
   padding: 12px !important;
 }
 
@@ -1369,7 +1275,7 @@ watch(() => props.stepDebugList, async (newVal) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-3);
+  color: #86909c;
   font-size: 12px;
 }
 
@@ -1386,7 +1292,7 @@ watch(() => props.stepDebugList, async (newVal) => {
 }
 
 .debug-result-trigger:hover {
-  background-color: var(--color-fill-2);
+  background-color: #f2f3f5;
 }
 
 .debug-status-icon {
@@ -1406,21 +1312,21 @@ watch(() => props.stepDebugList, async (newVal) => {
 }
 
 .debug-result-text {
-  color: var(--color-text-2);
+  color: #4e5969;
   font-size: 13px;
 }
 
 /* ===== 调试状态卡片边框条 ===== */
 /* 已执行完的步骤：整条边框显示状态色（成功绿/失败红/跳过灰） */
-:deep(.arco-card).step-debug-success {
+:deep(.ant-card).step-debug-success {
   border-color: #3cc071;
 }
 
-:deep(.arco-card).step-debug-failure {
+:deep(.ant-card).step-debug-failure {
   border-color: #f53f3f;
 }
 
-:deep(.arco-card).step-debug-skipped {
+:deep(.ant-card).step-debug-skipped {
   border-color: #a9aeb8;
 }
 
