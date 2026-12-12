@@ -2,53 +2,46 @@
   <div class="login-form-wrapper">
     <div class="login-form-title">{{ $t('login.form.title') }}</div>
     <div class="login-form-sub-title">{{ $t('login.form.subTitle') }}</div>
-    <n-form
+    <Form
         ref="loginFormRef"
         :model="userInfo"
         class="login-form"
-        label-placement="top"
+        layout="vertical"
     >
-      <n-form-item
-          path="username"
-          :rule="[{ required: true, message: $t('login.form.userName.errMsg'), trigger: ['input', 'blur'] }]"
-      >
-        <n-input
+      <FormItem name="username" :rules="usernameRules">
+        <Input
             v-model:value="userInfo.username"
             :placeholder="$t('login.form.userName.placeholder')"
             @keydown.enter="handleSubmit"
         >
           <template #prefix>
-            <n-icon :component="PersonOutline"/>
+            <PersonOutline/>
           </template>
-        </n-input>
-      </n-form-item>
-      <n-form-item
-          path="password"
-          :rule="[{ required: true, message: $t('login.form.password.errMsg'), trigger: ['input', 'blur'] }]"
-      >
-        <n-input
+        </Input>
+      </FormItem>
+      <FormItem name="password" :rules="passwordRules">
+        <InputPassword
             v-model:value="userInfo.password"
-            type="password"
-            show-password-on="click"
-            clearable
+            visibility-toggle
+            allow-clear
             :placeholder="$t('login.form.password.placeholder')"
             @keydown.enter="handleSubmit"
         >
           <template #prefix>
-            <n-icon :component="LockClosedOutline"/>
+            <LockClosedOutline/>
           </template>
-        </n-input>
-      </n-form-item>
-      <n-space :size="16" vertical>
+        </InputPassword>
+      </FormItem>
+      <Space direction="vertical" :size="16" style="width: 100%">
         <div class="login-form-password-actions">
-          <n-checkbox v-model:checked="loginConfig.rememberPassword">
+          <Checkbox v-model:checked="loginConfig.rememberPassword">
             {{ $t('login.form.rememberPassword') }}
-          </n-checkbox>
-          <n-button text type="primary" @click="handleForgetPassword">
+          </Checkbox>
+          <Button type="text" @click="handleForgetPassword">
             {{ $t('login.form.forgetPassword') }}
-          </n-button>
+          </Button>
         </div>
-        <n-button
+        <Button
             class="login-submit-btn"
             type="primary"
             block
@@ -56,29 +49,39 @@
             @click="handleSubmit"
         >
           {{ $t('login.form.login') }}
-        </n-button>
-      </n-space>
-    </n-form>
+        </Button>
+      </Space>
+    </Form>
   </div>
 </template>
 
 <script lang="ts" setup>
-import {reactive, ref} from 'vue';
-import {useRouter} from 'vue-router';
-import type {FormInst} from 'naive-ui';
-import {LockClosedOutline, PersonOutline} from '@vicons/ionicons5';
-import {useI18n} from 'vue-i18n';
-import {useStorage} from '@vueuse/core';
-import {useUserStore} from '@/store';
+import { computed, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import {
+  App,
+  Button,
+  Checkbox,
+  Form,
+  FormItem,
+  Input,
+  InputPassword,
+  Space,
+} from 'antdv-next';
+import type { FormInstance, Rule } from 'antdv-next';
+import { LockClosedOutline, PersonOutline } from '@vicons/ionicons5';
+import { useI18n } from 'vue-i18n';
+import { useStorage } from '@vueuse/core';
+import { useUserStore } from '@/store';
 import useLoading from '@/hooks/loading';
-import type {LoginData} from '@/api/MyApi/user';
-import {Message} from '@/ui/compat/message';
+import type { LoginData } from '@/api/MyApi/user';
 
 const router = useRouter();
-const {t} = useI18n();
-const {loading, setLoading} = useLoading();
+const { t } = useI18n();
+const { message } = App.useApp();
+const { loading, setLoading } = useLoading();
 const userStore = useUserStore();
-const loginFormRef = ref<FormInst | null>(null);
+const loginFormRef = ref<FormInstance | null>(null);
 
 const loginConfig = useStorage('login-config', {
   rememberPassword: true,
@@ -89,6 +92,13 @@ const userInfo = reactive({
   username: loginConfig.value.username,
   password: loginConfig.value.password,
 });
+
+const usernameRules = computed<Rule[]>(() => [
+  { required: true, message: t('login.form.userName.errMsg'), trigger: 'blur' },
+]);
+const passwordRules = computed<Rule[]>(() => [
+  { required: true, message: t('login.form.password.errMsg'), trigger: 'blur' },
+]);
 
 const handleSubmit = async () => {
   if (loading.value) return;
@@ -107,7 +117,7 @@ const handleSubmit = async () => {
     await userStore.login(values);
     // 拉取当前登录用户信息（role 等），供后续 isSuperAdmin 等判断使用
     await userStore.info();
-    const {rememberPassword} = loginConfig.value;
+    const { rememberPassword } = loginConfig.value;
     // 实际生产环境需要进行加密存储。
     // The actual production environment requires encrypted storage.
     loginConfig.value.username = rememberPassword ? values.username : '';
@@ -119,14 +129,16 @@ const handleSubmit = async () => {
     } else {
       await router.push({ name: 'TeamWorkspace' });
     }
-    Message.success(t('login.form.login.success'));
+    message.success(t('login.form.login.success'));
+  } catch {
+    // 登录失败提示由请求拦截器统一处理
   } finally {
     setLoading(false);
   }
 };
 
 const handleForgetPassword = () => {
-  Message.info('忘记密码请联系管理员重置');
+  message.info('忘记密码请联系管理员重置');
 };
 </script>
 
@@ -170,10 +182,18 @@ const handleForgetPassword = () => {
     justify-content: space-between;
   }
 
+  :deep(.ant-form-item) {
+    margin-bottom: 20px;
+  }
+
   // 控件节奏统一：输入框与按钮同高 44px、同圆角
-  :deep(.n-input) {
+  :deep(.ant-input-affix-wrapper) {
     height: 44px;
     border-radius: 8px;
+  }
+
+  :deep(.ant-input-affix-wrapper .ant-input) {
+    height: 100%;
   }
 
   :deep(.login-submit-btn) {
@@ -182,12 +202,10 @@ const handleForgetPassword = () => {
     border-radius: 8px;
   }
 
-  :deep(.n-button--text-type) {
-    &:focus-visible {
-      outline: 2px solid rgb(var(--primary-6));
-      outline-offset: 2px;
-      border-radius: 4px;
-    }
+  :deep(.ant-btn-text:focus-visible) {
+    outline: 2px solid rgb(var(--primary-6));
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 }
 </style>
