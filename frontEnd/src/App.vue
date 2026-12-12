@@ -8,8 +8,12 @@
         :date-locale="naiveDateLocale"
     >
       <a-config-provider :locale="locale">
-        <router-view />
-        <global-setting />
+        <AdConfigProvider :theme="antdvThemeConfig" :locale="antdvLocale">
+          <AdApp>
+            <router-view />
+            <global-setting />
+          </AdApp>
+        </AdConfigProvider>
       </a-config-provider>
     </n-config-provider>
   </a-watermark>
@@ -17,8 +21,14 @@
 
 <script lang="ts" setup>
   import { computed } from 'vue';
-  import enUS from '@arco-design/web-vue/es/locale/lang/en-us';
-  import zhCN from '@arco-design/web-vue/es/locale/lang/zh-cn';
+  import arcoEnUS from '@arco-design/web-vue/es/locale/lang/en-us';
+  import arcoZhCN from '@arco-design/web-vue/es/locale/lang/zh-cn';
+  import {
+    App as AdApp,
+    ConfigProvider as AdConfigProvider,
+  } from 'antdv-next';
+  import antdvEnUS from 'antdv-next/dist/locale/en_US';
+  import antdvZhCN from 'antdv-next/dist/locale/zh_CN';
   import {
     darkTheme,
     dateEnUS,
@@ -26,6 +36,7 @@
     enUS as naiveEnUS,
     zhCN as naiveZhCN,
   } from 'naive-ui';
+  import { getAntdvThemeConfig } from '@/ui/antdv';
   import { darkThemeOverrides, lightThemeOverrides } from '@/ui/theme';
   import useAppStore from '@/store/modules/app';
   import GlobalSetting from '@/components/global-setting/index.vue';
@@ -36,16 +47,20 @@
   const locale = computed(() => {
     switch (currentLocale.value) {
       case 'zh-CN':
-        return zhCN;
+        return arcoZhCN;
       case 'en-US':
-        return enUS;
+        return arcoEnUS;
       default:
-        return enUS;
+        return arcoEnUS;
     }
   });
 
   const appStore = useAppStore();
   const isDark = computed(() => appStore.theme === 'dark');
+  const antdvLocale = computed(() =>
+    currentLocale.value === 'zh-CN' ? antdvZhCN : antdvEnUS
+  );
+  const antdvThemeConfig = computed(() => getAntdvThemeConfig(isDark.value));
   const naiveLocale = computed(() =>
     currentLocale.value === 'zh-CN' ? naiveZhCN : naiveEnUS
   );

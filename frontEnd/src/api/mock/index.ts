@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AxiosAdapter, AxiosRequestConfig, AxiosResponse } from 'axios';
+import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { loginMockRoutes } from './login';
 import { loginLogMockRoutes } from './loginLog';
 import { userMockRoutes } from './user';
@@ -50,7 +50,6 @@ function normalizePath(config: AxiosRequestConfig): string {
 
 export function setupMock(): void {
   if (!isMockEnabled()) return;
-  const originalAdapter = axios.defaults.adapter as AxiosAdapter;
   axios.defaults.adapter = (config: AxiosRequestConfig) => {
     const path = normalizePath(config);
     const method = (config.method || 'get').toLowerCase();
@@ -59,8 +58,21 @@ export function setupMock(): void {
       return typeof item.url === 'string' ? item.url === path : item.url.test(path);
     });
     if (!route) {
-      console.warn(`[mock] 未命中 ${method.toUpperCase()} ${path}，放行真实请求`);
-      return originalAdapter(config);
+      // Mock 模式下不转发真实请求，保证后端未启动时页面仍可用。
+      console.warn(`[mock] 未命中 ${method.toUpperCase()} ${path}，返回空数据`);
+      const emptyResponse: AxiosResponse = {
+        data: {
+          status: 200,
+          msg: 'ok (mock-unmatched)',
+          code: 200,
+          data: method === 'get' ? [] : {},
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      };
+      return Promise.resolve(emptyResponse);
     }
     const payload = route.response(config, path);
     // handler 返回带数字 code 的普通对象视为完整业务信封（用于模拟失败分支），其余统一包 code 200

@@ -66,5 +66,17 @@ module.exports = {
     'no-param-reassign': 0,
     'prefer-regex-literals': 0,
     'import/no-extraneous-dependencies': 0,
+    'no-restricted-imports': [
+      2,
+      {
+        paths: [
+          {
+            name: 'ant-design-vue',
+            message:
+              'ant-design-vue 仅供 Ant Design X Vue 运行时使用，业务代码请使用 antdv-next。',
+          },
+        ],
+      },
+    ],
   },
 };

@@ -40,6 +40,12 @@ export default defineConfig({
   define: {
     'process.env': {},
   },
+  optimizeDeps: {
+    // antdv-next 的数值输入依赖使用 BigInt 字面量，Vite 3 默认 esbuild target 无法预构建。
+    esbuildOptions: {
+      target: 'esnext',
+    },
+  },
   css: {
     preprocessorOptions: {
       less: {
