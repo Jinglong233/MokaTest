@@ -2,38 +2,23 @@
   <div ref="canvasRootRef" class="scene-workflow-canvas">
     <!-- 顶部工具栏 -->
     <div class="workflow-toolbar">
-      <a-space>
-        <a-dropdown v-if="hasUpdatePermission" position="bottom">
-          <a-button size="small" type="primary" :disabled="mutationsLocked">
+      <Space>
+        <Dropdown v-if="hasUpdatePermission" :trigger="['click']"
+                  :menu="{ items: addStepMenuItems }" @menu-click="handleAddStepMenuClick">
+          <Button size="small" type="primary" :disabled="mutationsLocked">
             <template #icon><icon-plus/></template>
             {{ $t('scene.workflow.addStep') }}
-          </a-button>
-          <template #content>
-            <template v-for="item in availableStepTypes" :key="item.value">
-              <a-dsubmenu v-if="item.value === 'api_request' || item.value === 'sql'" :value="item.value">
-                <template #default>{{ item.label }}</template>
-                <template #content>
-                  <a-doption @click="handleAddRootStep(item.value, 'new')">
-                    {{ item.value === 'sql' ? $t('scene.action.newSql') : $t('scene.action.newApi') }}
-                  </a-doption>
-                  <a-doption @click="handleAddRootStep(item.value, 'import')">
-                    {{ item.value === 'sql' ? $t('scene.action.importSql') : $t('scene.action.importApiCase') }}
-                  </a-doption>
-                </template>
-              </a-dsubmenu>
-              <a-doption v-else @click="handleAddRootStep(item.value)">{{ item.label }}</a-doption>
-            </template>
-          </template>
-        </a-dropdown>
-        <a-button size="small" @click="handleFitView">
+          </Button>
+        </Dropdown>
+        <Button size="small" @click="handleFitView">
           <template #icon><icon-expand/></template>
           {{ $t('scene.workflow.fitView') }}
-        </a-button>
-        <a-button size="small" @click="handleAutoLayout">
+        </Button>
+        <Button size="small" @click="handleAutoLayout">
           <template #icon><icon-refresh/></template>
           {{ $t('scene.workflow.autoLayout') }}
-        </a-button>
-      </a-space>
+        </Button>
+      </Space>
     </div>
 
     <!-- Vue Flow 画布 -->
@@ -82,98 +67,16 @@
         class="workflow-context-menu"
         :style="{left: contextMenu.x + 'px', top: contextMenu.y + 'px'}"
     >
-      <a-dropdown
-          popup-container=".scene-workflow-canvas"
-          :popup-visible="true"
-          position="br"
-          @select="handleContextMenuSelect"
-          @popup-visible-change="onContextMenuVisibleChange"
+      <Dropdown
+          :open="true"
+          :trigger="[]"
+          placement="bottomLeft"
+          :menu="{ items: contextMenuItems }"
+          @menu-click="(info) => handleContextMenuSelect(info.key)"
+          @open-change="onContextMenuOpenChange"
       >
         <div style="width: 1px; height: 1px;"></div>
-        <template #content>
-          <a-doption value="edit" v-if="contextMenu.nodeId">{{ $t('scene.workflow.editStep') }}</a-doption>
-          <a-doption value="runUntil" v-if="contextMenu.nodeId && !mutationsLocked && !isStepLocked(contextMenu.nodeId)">
-            {{ $t('scene.workflow.runUntil') }}
-          </a-doption>
-          <a-dsubmenu value="addAdjacent" v-if="contextMenu.nodeId && !mutationsLocked">
-            <template #default>{{ $t('scene.workflow.addAdjacent') }}</template>
-            <template #content>
-              <template v-for="item in availableStepTypes" :key="'adj-' + item.value">
-                <a-dsubmenu v-if="item.value === 'api_request' || item.value === 'sql'" :value="'add-adj:' + item.value">
-                  <template #default>{{ item.label }}</template>
-                  <template #content>
-                    <a-doption :value="'add-adj:' + item.value + ':new'">
-                      {{ item.value === 'sql' ? $t('scene.action.newSql') : $t('scene.action.newApi') }}
-                    </a-doption>
-                    <a-doption :value="'add-adj:' + item.value + ':import'">
-                      {{ item.value === 'sql' ? $t('scene.action.importSql') : $t('scene.action.importApiCase') }}
-                    </a-doption>
-                  </template>
-                </a-dsubmenu>
-                <a-doption v-else :value="'add-adj:' + item.value">{{ item.label }}</a-doption>
-              </template>
-            </template>
-          </a-dsubmenu>
-          <a-dsubmenu value="addChild" v-if="contextMenu.nodeId && contextMenu.isContainer && !mutationsLocked"
-          >
-            <template #default>{{ $t('scene.workflow.addChild') }}</template>
-            <template #content>
-              <template v-for="item in availableStepTypes" :key="'child-' + item.value">
-                <a-dsubmenu v-if="item.value === 'api_request' || item.value === 'sql'" :value="'add-child:' + item.value">
-                  <template #default>{{ item.label }}</template>
-                  <template #content>
-                    <a-doption :value="'add-child:' + item.value + ':new'">
-                      {{ item.value === 'sql' ? $t('scene.action.newSql') : $t('scene.action.newApi') }}
-                    </a-doption>
-                    <a-doption :value="'add-child:' + item.value + ':import'">
-                      {{ item.value === 'sql' ? $t('scene.action.importSql') : $t('scene.action.importApiCase') }}
-                    </a-doption>
-                  </template>
-                </a-dsubmenu>
-                <a-doption v-else :value="'add-child:' + item.value">{{ item.label }}</a-doption>
-              </template>
-            </template>
-          </a-dsubmenu>
-          <a-dsubmenu value="moveInto" v-if="contextMenu.nodeId && moveIntoTargets.length > 0 && !isStepLocked(contextMenu.nodeId)">
-            <template #default>{{ $t('scene.workflow.moveInto') }}</template>
-            <template #content>
-              <a-doption
-                  v-for="target in moveIntoTargets"
-                  :key="'move-into-' + target.id"
-                  :value="'move-into:' + target.id"
-              >
-                {{ target.name }}
-              </a-doption>
-            </template>
-          </a-dsubmenu>
-          <a-doption value="moveOut" v-if="contextMenu.nodeId && canMoveOut && !isStepLocked(contextMenu.nodeId)">{{ $t('scene.workflow.moveOut') }}</a-doption>
-          <a-doption value="delete" v-if="contextMenu.nodeId && hasDeletePermission && !isStepLocked(contextMenu.nodeId)" status="danger"
-          >
-            {{ $t('scene.workflow.deleteStep') }}
-          </a-doption>
-          <template v-if="!contextMenu.nodeId && !mutationsLocked">
-            <a-dsubmenu value="addRoot">
-              <template #default>{{ $t('scene.workflow.addStep') }}</template>
-              <template #content>
-                <template v-for="item in availableStepTypes" :key="'root-' + item.value">
-                  <a-dsubmenu v-if="item.value === 'api_request' || item.value === 'sql'" :value="'add-root:' + item.value">
-                    <template #default>{{ item.label }}</template>
-                    <template #content>
-                      <a-doption :value="'add-root:' + item.value + ':new'">
-                        {{ item.value === 'sql' ? $t('scene.action.newSql') : $t('scene.action.newApi') }}
-                      </a-doption>
-                      <a-doption :value="'add-root:' + item.value + ':import'">
-                        {{ item.value === 'sql' ? $t('scene.action.importSql') : $t('scene.action.importApiCase') }}
-                      </a-doption>
-                    </template>
-                  </a-dsubmenu>
-                  <a-doption v-else :value="'add-root:' + item.value">{{ item.label }}</a-doption>
-                </template>
-              </template>
-            </a-dsubmenu>
-          </template>
-        </template>
-      </a-dropdown>
+      </Dropdown>
     </div>
 
     <!-- 拖拽落点指示器 -->
@@ -234,7 +137,7 @@ import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 import '@vue-flow/controls/dist/style.css';
 import '@vue-flow/minimap/dist/style.css';
-import {Message, Modal} from "@arco-design/web-vue";
+import {App, Button, Dropdown, Space} from 'antdv-next';
 import {IconExpand, IconRefresh, IconPlus} from '@arco-design/web-vue/es/icon';
 import WorkflowStepNode from './WorkflowStepNode.vue';
 import WorkflowGroupNode from './WorkflowGroupNode.vue';
@@ -300,6 +203,7 @@ const emits = defineEmits<{
 
 const projectStore = useProjectStore();
 const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 // ===== 调试期间的步骤编辑锁定 =====
 const {mutationsLocked, isStepLocked} = useDebugStepLock({
@@ -502,6 +406,56 @@ const uiStepTypes = computed(() => [
 ]);
 
 const availableStepTypes = computed(() => props.isApiScene ? apiStepTypes.value : uiStepTypes.value);
+
+const buildStepTypeMenuItems = (prefix: string) => availableStepTypes.value.map((item) => {
+  if (item.value === 'api_request' || item.value === 'sql') {
+    return {
+      key: `${prefix}:${item.value}`,
+      label: item.label,
+      children: [
+        {
+          key: `${prefix}:${item.value}:new`,
+          label: item.value === 'sql' ? t('scene.action.newSql') : t('scene.action.newApi'),
+        },
+        {
+          key: `${prefix}:${item.value}:import`,
+          label: item.value === 'sql' ? t('scene.action.importSql') : t('scene.action.importApiCase'),
+        },
+      ],
+    };
+  }
+  return {key: `${prefix}:${item.value}`, label: item.label};
+});
+
+const addStepMenuItems = computed(() => availableStepTypes.value.map((item) => {
+  if (item.value === 'api_request' || item.value === 'sql') {
+    return {
+      key: item.value,
+      label: item.label,
+      children: [
+        {
+          key: `${item.value}:new`,
+          label: item.value === 'sql' ? t('scene.action.newSql') : t('scene.action.newApi'),
+        },
+        {
+          key: `${item.value}:import`,
+          label: item.value === 'sql' ? t('scene.action.importSql') : t('scene.action.importApiCase'),
+        },
+      ],
+    };
+  }
+  return {key: item.value, label: item.label};
+}));
+
+const handleAddStepMenuClick = ({key}: { key: string }) => {
+  const raw = String(key);
+  const idx = raw.indexOf(':');
+  if (idx < 0) {
+    handleAddRootStep(raw);
+  } else {
+    handleAddRootStep(raw.slice(0, idx), raw.slice(idx + 1) as 'new' | 'import');
+  }
+};
 
 /**
  * 节点数据变更（inline 自动保存成功）
@@ -954,7 +908,7 @@ const applyReorder = async (draggingId: string, targetParentId: string | null, i
       emits('refresh');
     }
   } catch (e) {
-    Message.error(t('scene.workflow.saveOrderFail'));
+    message.error(t('scene.workflow.saveOrderFail'));
   }
 };
 
@@ -1073,7 +1027,7 @@ const saveOrderAndParent = async () => {
     const result = await updateStepSort(payload);
     if (result.data) emits('refresh');
   } catch (e) {
-    Message.error(t('scene.workflow.saveOrderFail'));
+    message.error(t('scene.workflow.saveOrderFail'));
   }
 };
 
@@ -1102,7 +1056,7 @@ const editStep = async (step: StepVO) => {
     currentOperationFormConfig.value = STEP_REGISTRY[testStepData.stepType as keyof typeof STEP_REGISTRY] || [];
     stepFormVisible.value = true;
   } catch (e) {
-    Message.error(t('scene.workflow.getDetailFail'));
+    message.error(t('scene.workflow.getDetailFail'));
   }
 };
 
@@ -1113,7 +1067,7 @@ const handleSubmit = async (stepDetail: any) => {
   if (!currentStep.value) return;
   // 调试锁定兜底：运行中禁止一切修改；暂停/失败挂起仅未执行步骤可保存
   if (mutationsLocked.value || isCurrentStepLocked.value) {
-    Message.warning(t('scene.debug.lockedModify'));
+    message.warning(t('scene.debug.lockedModify'));
     return;
   }
 
@@ -1133,14 +1087,14 @@ const handleSubmit = async (stepDetail: any) => {
   try {
     const result = isNew ? await addStep(testStep) : await updateStep(testStep);
     if (result.data) {
-      Message.success({content: isNew ? t('scene.common.addSuccess') : t('scene.common.updateSuccess'), duration: 1000});
+      message.success({content: isNew ? t('scene.common.addSuccess') : t('scene.common.updateSuccess'), duration: 1});
       stepFormVisible.value = false;
       currentStep.value = null;
       currentStepDetail.value = {};
       emits('refresh');
     }
   } catch (e) {
-    Message.error(isNew ? t('scene.common.addFailed') : t('scene.common.updateFailed'));
+    message.error(isNew ? t('scene.common.addFailed') : t('scene.common.updateFailed'));
   }
 };
 
@@ -1257,7 +1211,7 @@ const handleApiSourcePicked = (apiDetail: any) => {
 const addNewStep = (type: string, parentId: number, source?: 'new' | 'import') => {
   if (!props.hasUpdatePermission || !props.sceneId) return;
   if (mutationsLocked.value) {
-    Message.warning(t('scene.debug.lockedAdd'));
+    message.warning(t('scene.debug.lockedAdd'));
     return;
   }
 
@@ -1317,25 +1271,25 @@ const deleteStep = async (nodeId: string | number) => {
   if (!props.hasDeletePermission) return;
   if (String(nodeId).startsWith('temp-step-')) return;
   if (isStepLocked(nodeId)) {
-    Message.warning(t('scene.workflow.lockedDelete'));
+    message.warning(t('scene.workflow.lockedDelete'));
     return;
   }
 
-  Modal.confirm({
+  modal.confirm({
     title: t('qa.common.confirmDelete'),
     content: t('scene.workflow.deleteContent'),
     okText: t('qa.common.delete'),
     cancelText: t('qa.common.cancel'),
-    okButtonProps: {status: 'danger'},
+    okButtonProps: {danger: true},
     onOk: async () => {
       try {
         const result = await deleteStepById(nodeId as number);
         if (result.data) {
-          Message.success({content: t('scene.common.deleteSuccess'), duration: 1000});
+          message.success({content: t('scene.common.deleteSuccess'), duration: 1});
           emits('refresh');
         }
       } catch (e) {
-        Message.error(t('scene.common.deleteFailed'));
+        message.error(t('scene.common.deleteFailed'));
       }
     }
   });
@@ -1360,8 +1314,8 @@ const hideContextMenu = () => {
   contextMenu.value.visible = false;
 };
 
-const onContextMenuVisibleChange = (visible: boolean) => {
-  if (!visible) {
+const onContextMenuOpenChange = (open: boolean) => {
+  if (!open) {
     contextMenu.value.visible = false;
   }
 };
@@ -1371,6 +1325,39 @@ const parseAddStepValue = (raw: string): { type: string; source?: 'new' | 'impor
   const [type, source] = raw.split(':');
   return {type, source: source as 'new' | 'import' | undefined};
 };
+
+const contextMenuItems = computed<any[]>(() => {
+  const nodeId = contextMenu.value.nodeId;
+  const items: any[] = [];
+  if (nodeId) {
+    items.push({key: 'edit', label: t('scene.workflow.editStep')});
+    if (!mutationsLocked.value && !isStepLocked(nodeId)) {
+      items.push({key: 'runUntil', label: t('scene.workflow.runUntil')});
+    }
+    if (!mutationsLocked.value) {
+      items.push({key: 'addAdjacent', label: t('scene.workflow.addAdjacent'), children: buildStepTypeMenuItems('add-adj')});
+    }
+    if (contextMenu.value.isContainer && !mutationsLocked.value) {
+      items.push({key: 'addChild', label: t('scene.workflow.addChild'), children: buildStepTypeMenuItems('add-child')});
+    }
+    if (moveIntoTargets.value.length > 0 && !isStepLocked(nodeId)) {
+      items.push({
+        key: 'moveInto',
+        label: t('scene.workflow.moveInto'),
+        children: moveIntoTargets.value.map((target) => ({key: 'move-into:' + target.id, label: target.name})),
+      });
+    }
+    if (canMoveOut.value && !isStepLocked(nodeId)) {
+      items.push({key: 'moveOut', label: t('scene.workflow.moveOut')});
+    }
+    if (props.hasDeletePermission && !isStepLocked(nodeId)) {
+      items.push({key: 'delete', label: t('scene.workflow.deleteStep'), danger: true});
+    }
+  } else if (!mutationsLocked.value) {
+    items.push({key: 'addRoot', label: t('scene.workflow.addStep'), children: buildStepTypeMenuItems('add-root')});
+  }
+  return items;
+});
 
 const handleContextMenuSelect = (value: any) => {
   hideContextMenu();
@@ -1411,7 +1398,7 @@ const handleContextMenuSelect = (value: any) => {
 const moveOutOfContainer = async (nodeId: string) => {
   if (!props.hasUpdatePermission) return;
   if (isStepLocked(nodeId)) {
-    Message.warning(t('scene.workflow.lockedMove'));
+    message.warning(t('scene.workflow.lockedMove'));
     return;
   }
   const node = nodes.value.find(n => n.id === nodeId);
@@ -1428,7 +1415,7 @@ const moveOutOfContainer = async (nodeId: string) => {
 const moveIntoContainer = async (nodeId: string, containerId: string) => {
   if (!props.hasUpdatePermission || !nodeId) return;
   if (isStepLocked(nodeId)) {
-    Message.warning(t('scene.workflow.lockedMove'));
+    message.warning(t('scene.workflow.lockedMove'));
     return;
   }
   await applyReorder(nodeId, containerId, Number.MAX_SAFE_INTEGER);
@@ -1532,12 +1519,12 @@ const handleNodeContextMenu = (event: MouseEvent) => {
 
 :deep(.vue-flow__node.drop-sibling-highlight > *) {
   box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.35) !important;
-  border-color: rgb(var(--arcoblue-6)) !important;
+  border-color: #1677ff !important;
 }
 
 :deep(.vue-flow__node.drop-target-highlight > *) {
   box-shadow: 0 0 0 4px rgba(0, 180, 42, 0.35) !important;
-  border-color: rgb(var(--green-6)) !important;
+  border-color: #00b42a !important;
 }
 
 </style>
