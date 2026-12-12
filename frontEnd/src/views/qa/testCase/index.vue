@@ -1349,17 +1349,13 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding: 12px 0 12px 12px;
+    padding: 12px;
   }
 
   .tree-scroll-wrapper {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .tree-scroll-wrapper :deep(.module-list-scrollbar) {
-    padding-right: 12px;
   }
 
   /* 左侧伸缩分隔条 */

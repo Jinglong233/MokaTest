@@ -49,6 +49,13 @@
         @dragstart="isDragging = true"
         @dragend="isDragging = false"
       >
+        <template #switcherIcon="nodeData">
+          <IconApps
+            v-if="nodeData.data?.id === 0"
+            style="font-size: 16px; color: #86909c"
+          />
+          <IconFolder v-else style="font-size: 16px; color: #86909c" />
+        </template>
         <template #titleRender="nodeData">
           <div class="tree-node-title">
             <Tooltip
@@ -57,13 +64,16 @@
               :open="isDragging ? false : undefined"
             >
               <div class="tree-node-main">
+                <!-- 叶子节点没有展开槽，图标用绝对定位放进缩进槽，与可展开节点的文件夹图标对齐 -->
                 <IconApps
-                  v-if="nodeData.id === 0"
-                  style="font-size: 12px; color: #86909c; flex-shrink: 0"
+                  v-if="nodeData.id === 0 && !nodeData.children?.length"
+                  class="tree-node-leaf-icon"
+                  style="color: #86909c"
                 />
                 <IconFolder
-                  v-else
-                  style="font-size: 12px; color: #86909c; flex-shrink: 0"
+                  v-else-if="nodeData.id !== 0 && !nodeData.children?.length"
+                  class="tree-node-leaf-icon"
+                  style="color: #86909c"
                 />
                 <span class="tree-node-name">{{ nodeData.moduleName }}</span>
                 <span class="tree-node-count">{{ nodeData.totalCaseCount ?? nodeData.caseCount ?? 0 }}</span>
@@ -559,7 +569,7 @@ defineExpose({
 
 .module-list-search-wrap {
   padding: 0 4px;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -574,7 +584,7 @@ defineExpose({
   display: flex;
   width: 100%;
   padding: 0 4px;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
 }
 
 .module-list-scrollbar {
@@ -591,6 +601,7 @@ defineExpose({
 
 :deep(.ant-tree) {
   background: transparent;
+  margin-top: 4px;
 }
 
 :deep(.ant-tree-treenode) {
@@ -602,16 +613,6 @@ defineExpose({
 /* 隐藏拖拽手柄占位；整个节点标题区域可拖动 */
 :deep(.ant-tree-draggable-icon) {
   display: none;
-}
-
-:deep(.ant-tree-switcher) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  min-width: 18px;
-  margin-right: 2px;
-  line-height: normal;
 }
 
 :deep(.ant-tree-node-content-wrapper) {
@@ -652,6 +653,16 @@ defineExpose({
   min-width: 0;
 }
 
+/* 叶子节点图标：定位到标题左侧的缩进槽内，与展开槽里的文件夹图标同列 */
+.tree-node-leaf-icon {
+  position: absolute;
+  right: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
 .tree-node-count {
   flex-shrink: 0;
   font-size: 12px;
@@ -663,7 +674,7 @@ defineExpose({
 /* 更多操作默认隐藏，悬浮时绝对定位到节点标题右侧 */
 .node-extra-actions {
   position: absolute;
-  right: 0;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   visibility: hidden;
