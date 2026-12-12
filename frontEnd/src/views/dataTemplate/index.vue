@@ -50,7 +50,7 @@
                   :fieldNames="{ key: 'id', title: 'name' }"
                   :selected-keys="selectedKeys"
                   :expanded-keys="expandedKeys"
-                  :draggable="true"
+                  :draggable="{ icon: false }"
                   block-node
                   style="margin-top: 4px"
                   @select="handleTreeSelect"
@@ -59,10 +59,21 @@
                   @dragend="isDragging = false"
                   @update:expanded-keys="(keys) => (expandedKeys = keys)"
               >
+                <template #switcherIcon="nodeData">
+                  <icon-folder v-if="nodeData.data?.type === 'FOLDER'" style="font-size: 16px;"/>
+                </template>
                 <template #titleRender="nodeData">
                   <div class="tree-node-content">
-                    <icon-folder v-if="nodeData.type === 'FOLDER'" style="font-size: 16px; flex-shrink: 0;"/>
-                    <icon-file v-else style="color: rgb(var(--primary-6)); font-size: 16px; flex-shrink: 0;"/>
+                    <!-- 叶子节点没有展开槽，图标用绝对定位放进缩进槽，与目录节点图标对齐 -->
+                    <icon-folder
+                      v-if="nodeData.type === 'FOLDER' && !nodeData.children?.length"
+                      class="tree-node-leaf-icon"
+                    />
+                    <icon-file
+                      v-else-if="nodeData.type !== 'FOLDER'"
+                      class="tree-node-leaf-icon"
+                      style="color: rgb(var(--primary-6));"
+                    />
                     <Tooltip
                       v-if="!isDragging"
                       :title="nodeData.name"
@@ -1396,11 +1407,11 @@ const handleKeydown = (e: KeyboardEvent) => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 12px 0;
+  padding: 16px 0;
 }
 
 .tree-search-wrap {
-  padding: 0 12px;
+  padding: 0 16px;
   margin-bottom: 8px;
 }
 
@@ -1411,7 +1422,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 .tree-actions {
   display: flex;
   width: 100%;
-  padding: 0 12px;
+  padding: 0 16px;
   margin-bottom: 8px;
 }
 
@@ -1425,7 +1436,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 0 12px;
+  padding: 0 16px;
 }
 
 .tree-scroll-wrapper :deep(.ant-tree-treenode) {
@@ -1446,14 +1457,24 @@ const handleKeydown = (e: KeyboardEvent) => {
 }
 
 .tree-node-content {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 1;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
   padding-right: 24px;
+}
+
+/* 叶子节点图标：定位到标题左侧的缩进槽内，与展开槽里的文件夹图标同列 */
+.tree-node-leaf-icon {
+  position: absolute;
+  right: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
 .node-name {
