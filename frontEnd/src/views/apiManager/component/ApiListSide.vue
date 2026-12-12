@@ -59,14 +59,14 @@
           </template>
           <template #titleRender="node">
             <div class="tree-node-title">
-              <!-- SQL 接口：显示 SQL + 数据库名 -->
-              <span
+              <!-- SQL 接口：缩进槽内只放定宽方法名，数据库名在悬浮时显示 -->
+              <Tooltip
                 v-if="node.apiNode === 'INTERFACE' && node.apiType === ApiType.SQL"
-                class="api-method-tag"
-                style="color: #16C1F3"
+                :title="node.sqlConfig?.dbConnectionName ? `SQL@${node.sqlConfig.dbConnectionName}` : 'SQL'"
+                placement="topLeft"
               >
-                SQL<template v-if="node.sqlConfig?.dbConnectionName">@{{ node.sqlConfig.dbConnectionName }}</template>
-              </span>
+                <span class="api-method-tag" style="color: #16C1F3">SQL</span>
+              </Tooltip>
               <!-- HTTP/TCP/WS 接口：显示请求方法 -->
               <span
                 v-else-if="node.apiNode === 'INTERFACE'"
@@ -736,13 +736,13 @@
   }
 
   .tree-node-title {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;
     flex: 1;
     min-width: 0;
     max-width: 100%;
-    overflow: hidden;
     padding-right: 24px; /* 给悬浮的更多按钮预留位置 */
   }
 
@@ -755,6 +755,11 @@
   }
 
   .api-method-tag {
+    /* 定位到标题左侧的缩进槽内，不参与排版，避免把接口名整体右推 */
+    position: absolute;
+    right: calc(100% + 6px);
+    top: 50%;
+    transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     justify-content: center;
