@@ -2,23 +2,23 @@
   <div class="role-manager" :class="{ embedded: embeddedInWorkspace }">
     <!-- 顶部标题 -->
     <div class="page-header">
-      <n-space v-if="!embeddedInWorkspace">
+      <Space v-if="!embeddedInWorkspace">
         <span class="page-title">角色管理</span>
-        <n-tag v-if="teamStore.teamName" type="info">{{ teamStore.teamName }}</n-tag>
-      </n-space>
-      <n-space v-else></n-space>
-      <n-button v-permission="'team:role:manage'" v-if="isSuperAdmin" type="primary" round @click="openRoleForm()">
+        <Tag v-if="teamStore.teamName" color="blue">{{ teamStore.teamName }}</Tag>
+      </Space>
+      <span v-else/>
+      <Button v-permission="'team:role:manage'" v-if="isSuperAdmin" type="primary" shape="round" @click="openRoleForm()">
         <template #icon>
-          <n-icon :component="AddOutline"/>
+          <AddOutline class="tm-icon"/>
         </template>
         新建角色
-      </n-button>
+      </Button>
     </div>
 
     <!-- 角色列表 -->
-    <n-spin :show="loading" style="width: 100%">
+    <Spin :spinning="loading" class="role-spin">
       <LoadError v-if="loadError" @retry="loadRoles"/>
-      <n-empty v-else-if="roleList.length === 0" style="margin-top: 80px" description="暂无角色数据"/>
+      <Empty v-else-if="roleList.length === 0" class="role-empty" description="暂无角色数据"/>
       <template v-else>
         <!-- 系统预设角色 -->
         <div class="role-section">
@@ -26,7 +26,13 @@
             <span class="role-section-title">系统预设角色</span>
             <span class="role-section-desc">平台内置角色，权限由系统统一维护、随功能升级自动放行，无需也无法逐项配置</span>
           </div>
-          <n-data-table :columns="systemColumns" :data="systemRoles" :pagination="false" :row-key="(row: Role) => row.id"/>
+          <Table
+            :columns="systemColumns"
+            :data-source="systemRoles"
+            :pagination="false"
+            :row-key="(row: Role) => row.id ?? ''"
+            :scroll="{ x: 760 }"
+          />
         </div>
 
         <!-- 自定义角色 -->
@@ -35,216 +41,229 @@
             <span class="role-section-title">自定义角色</span>
             <span class="role-section-desc">按团队需要创建，可逐项配置权限、编辑信息或删除</span>
           </div>
-          <n-data-table :columns="customColumns" :data="customRoles" :pagination="false" :row-key="(row: Role) => row.id"/>
+          <Table
+            :columns="customColumns"
+            :data-source="customRoles"
+            :pagination="false"
+            :row-key="(row: Role) => row.id ?? ''"
+            :scroll="{ x: 790 }"
+          />
         </div>
       </template>
-    </n-spin>
+    </Spin>
 
     <!-- 角色表单弹窗 -->
-    <n-modal
-      v-model:show="roleFormVisible"
-      preset="dialog"
+    <Modal
+      :open="roleFormVisible"
       :title="editingRole.id ? '编辑角色' : '新建角色'"
-      positive-text="确定"
-      negative-text="取消"
-      @positive-click="handleRoleFormSubmit"
+      :confirm-loading="roleFormSubmitting"
+      ok-text="确定"
+      cancel-text="取消"
+      :destroy-on-hidden="true"
+      @ok="handleRoleFormSubmit"
+      @cancel="roleFormVisible = false"
     >
-      <n-form ref="roleFormRef" :model="editingRole" label-placement="left">
-        <n-form-item
-          label="角色名称"
-          path="name"
-          :rule="[{ required: true, message: '请输入角色名称', trigger: ['input', 'blur'] }]"
-        >
-          <n-input v-model:value="editingRole.name" placeholder="如：测试负责人"/>
-        </n-form-item>
-        <n-form-item
-          label="角色编码"
-          path="code"
-          :rule="[{ required: true, message: '请输入角色编码', trigger: ['input', 'blur'] }]"
-        >
-          <n-input
+      <Form
+        ref="roleFormRef"
+        :model="editingRole"
+        :rules="roleRules"
+        :label-col="{ span: 5 }"
+        :wrapper-col="{ span: 19 }"
+      >
+        <FormItem label="角色名称" name="name">
+          <Input v-model:value="editingRole.name" placeholder="如：测试负责人"/>
+        </FormItem>
+        <FormItem label="角色编码" name="code">
+          <Input
             v-model:value="editingRole.code"
             placeholder="如：test_leader"
             :disabled="!!editingRole.id"
           />
-        </n-form-item>
-        <n-form-item label="角色说明" path="description">
-          <n-input v-model:value="editingRole.description" type="textarea" placeholder="请输入角色说明"/>
-        </n-form-item>
-      </n-form>
-    </n-modal>
+        </FormItem>
+        <FormItem label="角色说明" name="description">
+          <TextArea v-model:value="editingRole.description" placeholder="请输入角色说明" :rows="3"/>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 权限分配抽屉 -->
-    <n-drawer v-model:show="permissionModalVisible" :width="900" :mask-closable="false">
-      <n-drawer-content
-        closable
-        :title="`${currentRole?.name} 的${isSystemRoleReadonly ? '权限查看' : '权限配置'}`"
-      >
-        <div class="permission-drawer-body">
-          <p v-if="!isSystemRoleReadonly" style="color: var(--color-text-3); margin: 0 0 12px">
-            按业务模块归类后勾选对应权限，保存后即时生效
-          </p>
+    <Drawer
+      :open="permissionModalVisible"
+      :size="900"
+      :mask="{ enabled: true, closable: false }"
+      :destroy-on-hidden="true"
+      root-class="role-permission-drawer"
+      :title="`${currentRole?.name} 的${isSystemRoleReadonly ? '权限查看' : '权限配置'}`"
+      @close="handleDrawerCancel"
+    >
+      <div class="permission-drawer-body">
+        <p v-if="!isSystemRoleReadonly" class="permission-tip">
+          按业务模块归类后勾选对应权限，保存后即时生效
+        </p>
 
-          <!-- 系统预设角色：拥有全部权限，无需逐项配置，只展示说明 -->
-          <div v-if="isSystemRoleReadonly" class="system-role-desc">
-            <div class="system-role-desc-title">{{ systemRoleDescription.title }}</div>
-            <p class="system-role-desc-text">{{ systemRoleDescription.desc }}</p>
-            <p class="system-role-desc-note">
-              说明：系统预设角色拥有对应范围的全部权限，由系统统一维护、随功能升级自动放行，无需也无法逐项配置。
-            </p>
+        <!-- 系统预设角色：拥有全部权限，无需逐项配置，只展示说明 -->
+        <div v-if="isSystemRoleReadonly" class="system-role-desc">
+          <div class="system-role-desc-title">{{ systemRoleDescription.title }}</div>
+          <p class="system-role-desc-text">{{ systemRoleDescription.desc }}</p>
+          <p class="system-role-desc-note">
+            说明：系统预设角色拥有对应范围的全部权限，由系统统一维护、随功能升级自动放行，无需也无法逐项配置。
+          </p>
+        </div>
+
+        <!-- 自定义角色：可编辑权限配置 -->
+        <template v-if="!isSystemRoleReadonly">
+          <!-- 顶部工具栏：进度 + 搜索 + 全局全选/清空 -->
+          <div class="permission-toolbar">
+            <div class="toolbar-progress">
+              <span class="toolbar-progress-text">已选：<span class="toolbar-progress-checked">{{ checkedVisibleCount }}</span>/{{ totalVisibleCount }}</span>
+              <Progress
+                class="toolbar-progress-bar"
+                :percent="progressPercent"
+                :show-info="false"
+                size="small"
+              />
+            </div>
+            <div class="toolbar-actions">
+              <Input
+                v-model:value="searchKeyword"
+                placeholder="搜索权限名称"
+                allow-clear
+                style="width: 220px"
+              />
+              <Button size="small" @click="handleSelectAll">
+                <template #icon>
+                  <CheckboxOutline class="tm-icon"/>
+                </template>
+                全选
+              </Button>
+              <Button size="small" @click="handleClearAll">
+                <template #icon>
+                  <BrushOutline class="tm-icon"/>
+                </template>
+                清空
+              </Button>
+            </div>
           </div>
 
-          <!-- 自定义角色：可编辑权限配置 -->
-          <template v-if="!isSystemRoleReadonly">
-            <!-- 顶部工具栏：进度 + 搜索 + 全局全选/清空 -->
-            <div class="permission-toolbar">
-              <div class="toolbar-progress">
-                <span class="toolbar-progress-text">已选：<span class="toolbar-progress-checked">{{ checkedVisibleCount }}</span>/{{ totalVisibleCount }}</span>
-                <n-progress
-                  class="toolbar-progress-bar"
-                  type="line"
-                  :percentage="progressPercent"
-                  :show-indicator="false"
-                />
-              </div>
-              <div class="toolbar-actions">
-                <n-input
-                  v-model:value="searchKeyword"
-                  placeholder="搜索权限名称"
-                  clearable
-                  style="width: 220px"
-                />
-                <n-button size="tiny" @click="handleSelectAll">
-                  <template #icon>
-                    <n-icon :component="CheckboxOutline"/>
-                  </template>
-                  全选
-                </n-button>
-                <n-button size="tiny" @click="handleClearAll">
-                  <template #icon>
-                    <n-icon :component="BrushOutline"/>
-                  </template>
-                  清空
-                </n-button>
-              </div>
-            </div>
-
-            <div class="permission-layout">
-              <!-- 左侧模块导航 -->
-              <div class="permission-nav" :class="{ dimmed: isSearching }">
-                <div class="permission-nav-list">
-                  <div
-                    v-for="domain in visibleGroupedPermissions"
-                    :key="domain.key"
-                    class="permission-nav-item"
-                    :class="{ active: selectedDomainKey === domain.key }"
-                    role="button"
-                    tabindex="0"
-                    @click="selectedDomainKey = domain.key"
-                    @keydown.enter="selectedDomainKey = domain.key"
-                  >
-                    <div class="nav-item-main">
-                      <span class="nav-title">{{ domain.title }}</span>
-                    </div>
-                    <span class="nav-count">
-                      {{ getDomainCheckedCount(domain) }}/{{ getDomainTotalCount(domain) }}
-                    </span>
+          <div class="permission-layout">
+            <!-- 左侧模块导航 -->
+            <div class="permission-nav" :class="{ dimmed: isSearching }">
+              <div class="permission-nav-list">
+                <div
+                  v-for="domain in visibleGroupedPermissions"
+                  :key="domain.key"
+                  class="permission-nav-item"
+                  :class="{ active: selectedDomainKey === domain.key }"
+                  role="button"
+                  tabindex="0"
+                  @click="selectedDomainKey = domain.key"
+                  @keydown.enter="selectedDomainKey = domain.key"
+                >
+                  <div class="nav-item-main">
+                    <span class="nav-title">{{ domain.title }}</span>
                   </div>
-                </div>
-              </div>
-
-              <!-- 右侧权限内容 -->
-              <div class="permission-content">
-                <div v-if="isSearching && !hasFilteredModules" class="permission-empty">
-                  <n-empty description="未找到匹配的权限"/>
-                </div>
-
-                <div class="permission-domain">
-                  <template v-for="group in filteredGroups" :key="group.domainKey">
-                    <div v-if="isSearching" class="permission-domain-title">
-                      <span>{{ group.domainTitle }}</span>
-                    </div>
-                    <div
-                      v-for="module in group.modules"
-                      :key="module.key"
-                      class="permission-module-card"
-                    >
-                      <div class="module-card-header">
-                        <div class="module-card-title" @click="toggleModuleAll(module)">
-                          <n-checkbox
-                            :checked="getModuleIndeterminateState(module)"
-                            :indeterminate="getModuleIndeterminate(module)"
-                            @click.stop
-                            @update:checked="() => toggleModuleAll(module)"
-                          >
-                            <span>{{ module.title }}</span>
-                          </n-checkbox>
-                          <span class="module-card-count" @click.stop>
-                            {{ getModuleCheckedCount(module) }}/{{ module.permissions.length }}
-                          </span>
-                        </div>
-                        <n-button quaternary size="tiny" @click="toggleModuleAll(module)">
-                          {{ getModuleCheckedCount(module) === module.permissions.length ? '取消全选' : '全选' }}
-                        </n-button>
-                      </div>
-                      <n-checkbox-group
-                        class="permission-checkbox-group"
-                        :value="getModuleCheckedKeys(module)"
-                        @update:value="(vals: number[]) => handleModulePermissionChange(module, vals)"
-                      >
-                        <n-checkbox
-                          v-for="p in module.permissions"
-                          :key="p.id"
-                          :value="p.id"
-                          :label="p.name"
-                        />
-                      </n-checkbox-group>
-                    </div>
-                  </template>
+                  <span class="nav-count">
+                    {{ getDomainCheckedCount(domain) }}/{{ getDomainTotalCount(domain) }}
+                  </span>
                 </div>
               </div>
             </div>
-          </template>
-        </div>
-        <template #footer>
-          <n-space align="center">
-            <span v-if="!isSystemRoleReadonly && changeCount > 0" class="change-count">
-              已改动 {{ changeCount }} 项
-            </span>
-            <n-button @click="handleDrawerCancel">{{ isSystemRoleReadonly ? '关闭' : '取消' }}</n-button>
-            <n-button
+
+            <!-- 右侧权限内容 -->
+            <div class="permission-content">
+              <div v-if="isSearching && !hasFilteredModules" class="permission-empty">
+                <Empty description="未找到匹配的权限"/>
+              </div>
+
+              <div class="permission-domain">
+                <template v-for="group in filteredGroups" :key="group.domainKey">
+                  <div v-if="isSearching" class="permission-domain-title">
+                    <span>{{ group.domainTitle }}</span>
+                  </div>
+                  <div
+                    v-for="module in group.modules"
+                    :key="module.key"
+                    class="permission-module-card"
+                  >
+                    <div class="module-card-header">
+                      <div class="module-card-title" @click="toggleModuleAll(module)">
+                        <Checkbox
+                          :checked="getModuleIndeterminateState(module)"
+                          :indeterminate="getModuleIndeterminate(module)"
+                          @click.stop
+                          @change="() => toggleModuleAll(module)"
+                        >
+                          <span>{{ module.title }}</span>
+                        </Checkbox>
+                        <span class="module-card-count" @click.stop>
+                          {{ getModuleCheckedCount(module) }}/{{ module.permissions.length }}
+                        </span>
+                      </div>
+                      <Button type="text" size="small" @click="toggleModuleAll(module)">
+                        {{ getModuleCheckedCount(module) === module.permissions.length ? '取消全选' : '全选' }}
+                      </Button>
+                    </div>
+                    <div class="permission-checkbox-group">
+                      <Checkbox
+                        v-for="p in module.permissions"
+                        :key="p.id"
+                        :checked="checkedPermissionKeys.includes(p.id as number)"
+                        @change="(e) => handlePermissionToggle(module, p, e.target.checked)"
+                      >
+                        {{ p.name }}
+                      </Checkbox>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+      <template #footer>
+        <div class="drawer-footer">
+          <span v-if="!isSystemRoleReadonly && changeCount > 0" class="change-count">
+            已改动 {{ changeCount }} 项
+          </span>
+          <Space>
+            <Button @click="handleDrawerCancel">{{ isSystemRoleReadonly ? '关闭' : '取消' }}</Button>
+            <Button
               v-if="!isSystemRoleReadonly"
               type="primary"
               :loading="savingPermission"
               :disabled="changeCount === 0"
               @click="handlePermissionSave"
-            >保存</n-button>
-          </n-space>
-        </template>
-      </n-drawer-content>
-    </n-drawer>
-
-    <!-- 未保存改动确认 -->
-    <n-modal
-      v-model:show="unsavedConfirmVisible"
-      preset="dialog"
-      title="未保存的改动"
-      :mask="false"
-      positive-text="继续关闭"
-      negative-text="取消"
-      @positive-click="confirmCloseDrawer"
-      @negative-click="cancelCloseDrawer"
-    >
-      <p>当前权限有未保存的改动，关闭后修改将丢失，是否继续关闭？</p>
-    </n-modal>
+            >保存</Button>
+          </Space>
+        </div>
+      </template>
+    </Drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, resolveDirective, watch, withDirectives } from 'vue';
-import type { VNodeChild } from 'vue';
-import { NButton, NDropdown, NIcon, NSpace, NTag, NTooltip } from 'naive-ui';
-import type { DataTableColumns, FormInst } from 'naive-ui';
+import type { Component, VNodeChild } from 'vue';
+import {
+  App,
+  Button,
+  Checkbox,
+  Drawer,
+  Dropdown,
+  Empty,
+  Form,
+  FormItem,
+  Input,
+  Modal,
+  Progress,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  TextArea,
+  Tooltip,
+} from 'antdv-next';
+import type { FormInstance, Rule, TableColumnsType } from 'antdv-next';
 import {
   AddOutline,
   BrushOutline,
@@ -257,8 +276,6 @@ import {
   PersonOutline,
   TrashOutline,
 } from '@vicons/ionicons5';
-import { Message } from '@/ui/compat/message';
-import { Modal } from '@/ui/compat/modal';
 import useTeamStore from '@/store/modules/team';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useUserStore } from '@/store';
@@ -280,6 +297,7 @@ import { getTeamMembers } from '@/api/MyApi/team';
 import { getUserInfo } from '@/api/MyApi/user';
 
 const vPermission = resolveDirective('permission');
+const { message, modal } = App.useApp();
 
 const teamStore = useTeamStore();
 const permissionStore = usePermissionStore();
@@ -604,26 +622,34 @@ const viewDependencyMap = computed(() => {
   return map;
 });
 
-const applyDependencyChanges = (nextIds: Set<number>, permissionMap: Map<number, Permission>) => {
-  // 收集所有 nextIds 对应的 code
-  const nextCodes = new Set<string>();
-  nextIds.forEach((id) => {
-    const p = permissionMap.get(id);
-    if (p?.code) nextCodes.add(p.code);
-  });
+const applyDependencyChanges = (
+  nextIds: Set<number>,
+  prevIds: number[],
+  permissionMap: Map<number, Permission>
+) => {
+  const codesOf = (ids: number[]) => {
+    const codes = new Set<string>();
+    ids.forEach((id) => {
+      const p = permissionMap.get(id);
+      if (p?.code) codes.add(p.code);
+    });
+    return codes;
+  };
+  const prevCodes = codesOf(prevIds);
+  const nextCodes = codesOf(Array.from(nextIds));
 
-  // 反向补齐：如果勾选了 update/delete/create，但没有 view，则自动补齐 view
+  // 反向补齐：本次新勾选了 update/delete/create，但没有 view，则自动补齐 view
   Object.entries(viewDependencyMap.value).forEach(([viewCode, childCodes]) => {
-    const hasChild = childCodes.some((c) => nextCodes.has(c));
-    if (hasChild) {
+    const newlyChecked = childCodes.some((c) => nextCodes.has(c) && !prevCodes.has(c));
+    if (newlyChecked) {
       const viewPermission = Array.from(permissionMap.values()).find((p) => p.code === viewCode);
       if (viewPermission?.id) nextIds.add(viewPermission.id as number);
     }
   });
 
-  // 连带取消：如果取消了 view，则取消所有关联的 update/delete/create
+  // 连带取消：本次取消了 view，则取消所有关联的 update/delete/create
   Object.entries(viewDependencyMap.value).forEach(([viewCode, childCodes]) => {
-    if (!nextCodes.has(viewCode)) {
+    if (prevCodes.has(viewCode) && !nextCodes.has(viewCode)) {
       childCodes.forEach((childCode) => {
         const childPermission = Array.from(permissionMap.values()).find((p) => p.code === childCode);
         if (childPermission?.id) nextIds.delete(childPermission.id as number);
@@ -649,12 +675,24 @@ const handleModulePermissionChange = (
   checkedIds: number[]
 ) => {
   const moduleIds = new Set(module.permissions.map((p) => p.id as number));
-  let nextIds = new Set([
+  const nextIds = new Set([
     ...checkedPermissionKeys.value.filter((id) => !moduleIds.has(id)),
     ...checkedIds,
   ]);
-  applyDependencyChanges(nextIds, allPermissionMap.value);
+  applyDependencyChanges(nextIds, checkedPermissionKeys.value, allPermissionMap.value);
   checkedPermissionKeys.value = Array.from(nextIds);
+};
+
+const handlePermissionToggle = (
+  module: GroupedPermissionModule,
+  permission: Permission,
+  checked: boolean
+) => {
+  const next = new Set(getModuleCheckedKeys(module));
+  const id = permission.id as number;
+  if (checked) next.add(id);
+  else next.delete(id);
+  handleModulePermissionChange(module, Array.from(next));
 };
 
 const toggleModuleAll = (module: GroupedPermissionModule) => {
@@ -667,7 +705,7 @@ const toggleModuleAll = (module: GroupedPermissionModule) => {
     nextIds = new Set(checkedPermissionKeys.value);
     moduleIds.forEach((id) => nextIds.add(id));
   }
-  applyDependencyChanges(nextIds, allPermissionMap.value);
+  applyDependencyChanges(nextIds, checkedPermissionKeys.value, allPermissionMap.value);
   checkedPermissionKeys.value = Array.from(nextIds);
 };
 
@@ -703,7 +741,6 @@ const handleClearAll = () => {
   checkedPermissionKeys.value = [];
 };
 
-// naive n-progress 的 percentage 为 0~100
 const progressPercent = computed(() => {
   if (totalVisibleCount.value === 0) return 0;
   return (checkedVisibleCount.value / totalVisibleCount.value) * 100;
@@ -725,27 +762,20 @@ const changeCount = computed(() => {
 });
 
 // ========== 未保存改动关闭拦截 ==========
-const unsavedConfirmVisible = ref(false);
-const pendingClose = ref(false);
-
 const handleDrawerCancel = () => {
   if (isSystemRoleReadonly.value || changeCount.value === 0) {
     permissionModalVisible.value = false;
-  } else {
-    pendingClose.value = true;
-    unsavedConfirmVisible.value = true;
+    return;
   }
-};
-
-const confirmCloseDrawer = () => {
-  unsavedConfirmVisible.value = false;
-  permissionModalVisible.value = false;
-  pendingClose.value = false;
-};
-
-const cancelCloseDrawer = () => {
-  unsavedConfirmVisible.value = false;
-  pendingClose.value = false;
+  modal.confirm({
+    title: '未保存的改动',
+    content: '当前权限有未保存的改动，关闭后修改将丢失，是否继续关闭？',
+    okText: '继续关闭',
+    cancelText: '取消',
+    onOk: () => {
+      permissionModalVisible.value = false;
+    },
+  });
 };
 
 // ========== 角色列表 ==========
@@ -801,25 +831,31 @@ const getRoleIconStyle = (code?: string) => {
   };
 };
 
+const iconVNode = (icon: Component, style: Record<string, string> = {}) =>
+  h(icon, { style: { width: '1em', height: '1em', ...style } });
+
 // 表格单元格渲染（样式类挂在全局 style 块：渲染函数元素不带 scoped 属性）
-const renderRoleCell = (row: Role, tagType: 'info' | 'success', tagText: string): VNodeChild =>
+const renderRoleCell = (row: Role, tagColor: string, tagText: string): VNodeChild =>
   h('div', { class: 'rm-role-cell' }, [
     h('div', { class: 'rm-role-icon', style: getRoleIconStyle(row.code) }, [
-      h(NIcon, { component: PersonOutline }),
+      iconVNode(PersonOutline),
     ]),
     h('div', { class: 'rm-role-cell-main' }, [
       h('div', { class: 'rm-role-cell-name' }, [
         h('span', { class: 'rm-role-name-text', title: row.name }, row.name),
-        h(NTag, { size: 'small', type: tagType }, { default: () => tagText }),
+        h(Tag, { color: tagColor }, { default: () => tagText }),
       ]),
       h('div', { class: 'rm-role-cell-desc', title: row.description }, row.description || '暂无说明'),
     ]),
   ]);
 
-const roleDropdownOptions = [
-  { label: '编辑信息', key: 'edit', icon: () => h(NIcon, { component: CreateOutline }) },
-  { label: '删除角色', key: 'delete', icon: () => h(NIcon, { component: TrashOutline }) },
-];
+const roleDropdownMenu = (row: Role) => ({
+  items: [
+    { key: 'edit', label: '编辑信息', icon: iconVNode(CreateOutline) },
+    { key: 'delete', label: '删除角色', danger: true, icon: iconVNode(TrashOutline) },
+  ],
+  onClick: ({ key }: { key: string | number }) => handleRoleDropdownSelect(String(key), row),
+});
 
 const handleRoleDropdownSelect = (key: string, row: Role) => {
   if (key === 'edit') {
@@ -829,32 +865,40 @@ const handleRoleDropdownSelect = (key: string, row: Role) => {
   }
 };
 
-const systemColumns: DataTableColumns<Role> = [
+const roleCodeCell = (row: Role): VNodeChild =>
+  h('span', { class: 'rm-role-code', title: row.code }, row.code);
+
+const systemColumns: TableColumnsType<Role> = [
   {
     title: '角色',
     key: 'name',
-    width: 340,
-    render(row) {
-      return renderRoleCell(row, 'info', '系统预设');
+    width: 270,
+    render(_, row) {
+      return renderRoleCell(row, 'blue', '系统预设');
     },
   },
   {
     title: '权限范围',
     key: 'scope',
+    width: 150,
     render() {
       return h('span', null, [
         '拥有对应范围的全部权限',
         h(
-          NTooltip,
-          null,
+          Tooltip,
           {
-            trigger: () =>
-              h(NIcon, {
-                component: InformationCircleOutline,
-                style: 'margin-left: 4px; color: var(--color-text-3); cursor: help; vertical-align: -2px;',
-              }),
+            title: '由平台统一维护，权限随功能升级自动放行，无需也无法逐项配置，因此不支持编辑/删除。',
+          },
+          {
             default: () =>
-              '由平台统一维护，权限随功能升级自动放行，无需也无法逐项配置，因此不支持编辑/删除。',
+              h(
+                'span',
+                {
+                  style:
+                    'margin-left: 4px; display: inline-flex; vertical-align: -2px; cursor: help; color: var(--color-text-3);',
+                },
+                [iconVNode(InformationCircleOutline)]
+              ),
           }
         ),
       ]);
@@ -863,32 +907,36 @@ const systemColumns: DataTableColumns<Role> = [
   {
     title: '成员数',
     key: 'memberCount',
-    width: 90,
+    width: 80,
     align: 'center',
-    render(row) {
+    render(_, row) {
       return h('span', { style: 'font-weight: 600' }, String(getMemberCount(row.id)));
     },
   },
   {
     title: '角色码',
     key: 'code',
-    width: 160,
-    render(row) {
-      return h('span', { class: 'rm-role-code', title: row.code }, row.code);
+    width: 140,
+    render(_, row) {
+      return roleCodeCell(row);
     },
   },
   {
     title: '操作',
     key: 'operations',
-    width: 130,
+    width: 120,
     align: 'center',
-    render(row) {
+    fixed: 'right',
+    render(_, row) {
       if (!isSuperAdmin.value) return '-';
       return withDirectives(
         h(
-          NButton,
-          { size: 'small', quaternary: true, onClick: () => openPermissionModal(row) },
-          { icon: () => h(NIcon, { component: EyeOutline }), default: () => '查看权限' }
+          Button,
+          { size: 'small', type: 'text', onClick: () => openPermissionModal(row) },
+          {
+            icon: () => iconVNode(EyeOutline),
+            default: () => '查看权限',
+          }
         ),
         [[vPermission, 'team:role:manage']]
       );
@@ -896,73 +944,77 @@ const systemColumns: DataTableColumns<Role> = [
   },
 ];
 
-const customColumns: DataTableColumns<Role> = [
+const customColumns: TableColumnsType<Role> = [
   {
     title: '角色',
     key: 'name',
-    width: 340,
-    render(row) {
-      return renderRoleCell(row, 'success', '自定义');
+    width: 270,
+    render(_, row) {
+      return renderRoleCell(row, 'green', '自定义');
     },
   },
   {
     title: '权限范围',
     key: 'scope',
-    render(row) {
+    width: 150,
+    render(_, row) {
       return `已配置 ${getCustomPermCount(row)} / ${customVisibleCount.value} 项权限`;
     },
   },
   {
     title: '成员数',
     key: 'memberCount',
-    width: 90,
+    width: 80,
     align: 'center',
-    render(row) {
+    render(_, row) {
       return h('span', { style: 'font-weight: 600' }, String(getMemberCount(row.id)));
     },
   },
   {
     title: '角色码',
     key: 'code',
-    width: 160,
-    render(row) {
-      return h('span', { class: 'rm-role-code', title: row.code }, row.code);
+    width: 140,
+    render(_, row) {
+      return roleCodeCell(row);
     },
   },
   {
     title: '操作',
     key: 'operations',
-    width: 160,
+    width: 150,
     align: 'center',
-    render(row) {
+    fixed: 'right',
+    render(_, row) {
       if (!isSuperAdmin.value) return '-';
       return h(
-        NSpace,
-        { size: 4, wrap: false },
+        Space,
+        { size: 4 },
         {
           default: () => [
             withDirectives(
               h(
-                NButton,
-                { size: 'small', quaternary: true, onClick: () => openPermissionModal(row) },
-                { icon: () => h(NIcon, { component: LockClosedOutline }), default: () => '配置权限' }
+                Button,
+                { size: 'small', type: 'text', onClick: () => openPermissionModal(row) },
+                {
+                  icon: () => iconVNode(LockClosedOutline),
+                  default: () => '配置权限',
+                }
               ),
               [[vPermission, 'team:role:manage']]
             ),
             h(
-              NDropdown,
+              Dropdown,
               {
-                trigger: 'click',
-                options: roleDropdownOptions,
-                onSelect: (key: string) => handleRoleDropdownSelect(key, row),
+                trigger: ['click'],
+                menu: roleDropdownMenu(row),
               },
               {
                 default: () =>
                   withDirectives(
                     h(
-                      NButton,
-                      { size: 'small', quaternary: true, circle: true },
-                      { icon: () => h(NIcon, { component: EllipsisHorizontalOutline }) }
+                      Button,
+                      { size: 'small', type: 'text' },
+                      { icon: () => iconVNode(EllipsisHorizontalOutline) }
                     ),
                     [[vPermission, 'team:role:manage']]
                   ),
@@ -977,8 +1029,14 @@ const customColumns: DataTableColumns<Role> = [
 
 // ========== 角色表单 ==========
 const roleFormVisible = ref(false);
-const roleFormRef = ref<FormInst | null>(null);
+const roleFormSubmitting = ref(false);
+const roleFormRef = ref<FormInstance | null>(null);
 const editingRole = reactive<Role>({});
+
+const roleRules: Record<string, Rule[]> = {
+  name: [{ required: true, message: '请输入角色名称', trigger: ['change', 'blur'] }],
+  code: [{ required: true, message: '请输入角色编码', trigger: ['change', 'blur'] }],
+};
 
 const openRoleForm = (role?: Role) => {
   if (role?.id) {
@@ -989,37 +1047,40 @@ const openRoleForm = (role?: Role) => {
   roleFormVisible.value = true;
 };
 
-// 返回 false 阻止弹窗关闭
 const handleRoleFormSubmit = async () => {
   try {
     await roleFormRef.value?.validate();
   } catch {
-    return false;
+    return;
   }
+  roleFormSubmitting.value = true;
   try {
     editingRole.teamId = teamStore.teamId || undefined;
     const res: any = editingRole.id
       ? await updateRole(editingRole)
       : await createRole(editingRole);
     if (res.code === 200) {
-      Message.success(editingRole.id ? '更新成功' : '创建成功');
+      message.success(editingRole.id ? '更新成功' : '创建成功');
+      roleFormVisible.value = false;
       await loadRoles();
-      return true;
+    } else {
+      message.error(res.msg || '操作失败');
     }
-    Message.error(res.msg || '操作失败');
-    return false;
   } catch (e) {
     console.error(e);
-    Message.error('操作失败');
-    return false;
+    message.error('操作失败');
+  } finally {
+    roleFormSubmitting.value = false;
   }
 };
 
 const confirmDeleteRole = (role: Role) => {
-  Modal.confirm({
+  modal.confirm({
     title: '删除角色',
     content: '删除角色后，已分配该角色的成员将失去对应权限，确定删除吗？',
     okText: '删除',
+    cancelText: '取消',
+    okButtonProps: { danger: true },
     onOk: () => handleDeleteRole(role.id),
   });
 };
@@ -1029,14 +1090,14 @@ const handleDeleteRole = async (id?: number) => {
   try {
     const res: any = await deleteRole(id);
     if (res.code === 200) {
-      Message.success('删除成功');
+      message.success('删除成功');
       await loadRoles();
     } else {
-      Message.error(res.msg || '删除失败');
+      message.error(res.msg || '删除失败');
     }
   } catch (e) {
     console.error(e);
-    Message.error('删除失败');
+    message.error('删除失败');
   }
 };
 
@@ -1091,7 +1152,7 @@ const handlePermissionSave = async () => {
       checkedPermissionKeys.value
     );
     if (res.code === 200) {
-      Message.success('权限分配成功');
+      message.success('权限分配成功');
       // 同步列表页「权限范围」计数
       rolePermissionMap.value = {
         ...rolePermissionMap.value,
@@ -1104,11 +1165,11 @@ const handlePermissionSave = async () => {
       originalPermissionKeys.value = [...checkedPermissionKeys.value];
       permissionModalVisible.value = false;
     } else {
-      Message.error(res.msg || '权限分配失败');
+      message.error(res.msg || '权限分配失败');
     }
   } catch (e) {
     console.error(e);
-    Message.error('权限分配失败');
+    message.error('权限分配失败');
   } finally {
     savingPermission.value = false;
   }
@@ -1193,6 +1254,13 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 权限抽屉纵向布局：抽屉体撑满高度，工具栏固定、内容区内部滚动 */
+.role-permission-drawer .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 </style>
 
 <style scoped lang="less">
@@ -1201,6 +1269,19 @@ onMounted(async () => {
 
   &.embedded {
     padding: 0;
+  }
+}
+
+.tm-icon {
+  width: 1em;
+  height: 1em;
+}
+
+.role-spin {
+  width: 100%;
+
+  :deep(.ant-spin-container) {
+    width: 100%;
   }
 }
 
@@ -1215,6 +1296,10 @@ onMounted(async () => {
   font-size: 18px;
   font-weight: 600;
   color: var(--color-text-1);
+}
+
+.role-empty {
+  margin-top: 80px;
 }
 
 .role-section {
@@ -1265,16 +1350,14 @@ onMounted(async () => {
   }
 }
 
+.permission-tip {
+  color: var(--color-text-3);
+  margin: 0 0 12px;
+}
+
 .permission-drawer-body {
   flex: 1;
   min-height: 0;
-  padding: 0 4px;
-  display: flex;
-  flex-direction: column;
-}
-
-:deep(.n-drawer-body-content-wrapper) {
-  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -1359,7 +1442,7 @@ onMounted(async () => {
   transition: all 0.2s ease;
 
   &:focus-visible {
-    outline: 2px solid rgb(var(--primary-6));
+    outline: 2px solid var(--color-primary-6);
     outline-offset: -2px;
   }
 
@@ -1451,8 +1534,9 @@ onMounted(async () => {
   font-size: 14px;
   cursor: pointer;
 
-  :deep(.n-checkbox) {
+  :deep(.ant-checkbox-wrapper) {
     font-weight: 500;
+    margin-inline-end: 0;
   }
 }
 
@@ -1468,6 +1552,10 @@ onMounted(async () => {
   grid-template-columns: repeat(2, 1fr);
   gap: 8px 24px;
   padding: 12px 16px;
+
+  :deep(.ant-checkbox-wrapper) {
+    margin-inline-end: 0;
+  }
 }
 
 .permission-empty {
@@ -1477,5 +1565,12 @@ onMounted(async () => {
 .change-count {
   color: var(--color-text-3);
   font-size: 13px;
+}
+
+.drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

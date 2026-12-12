@@ -121,7 +121,8 @@ export const rbacMockRoutes: MockRoute[] = [
   {
     method: 'get',
     url: '/api/rbac/roles',
-    response: () => roles,
+    // 返回副本模拟 HTTP 序列化，避免页面拿到同一个数组引用后原地修改不触发刷新
+    response: () => roles.map((r) => ({ ...r })),
   },
   {
     method: 'post',
