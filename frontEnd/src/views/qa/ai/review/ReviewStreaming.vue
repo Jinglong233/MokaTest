@@ -2,39 +2,39 @@
   <div class="streaming-area">
     <!-- ① 断线重连提示条 -->
     <div v-if="reconnecting" class="reconnect-hint">
-      <a-spin :size="12" /> {{ $t('qa.ai.review.reconnecting') }}
+      <Spin size="small" /> {{ $t('qa.ai.review.reconnecting') }}
     </div>
 
     <!-- ② 停止按钮 + 不完整横幅 -->
     <div class="streaming-toolbar">
-      <a-progress :percent="percent / 100" :show-text="true"
+      <Progress :percent="percent" :show-info="true"
         :status="doneCount >= total ? 'success' : 'normal'" style="flex: 1; min-width: 200px" />
-      <a-popconfirm v-if="reviewing && !stopped" :content="$t('qa.ai.review.stopConfirm')" :ok-text="$t('qa.ai.common.stop')" :cancel-text="$t('qa.common.cancel')" @ok="$emit('stop')">
-        <a-button status="danger" size="small">{{ $t('qa.ai.review.stopReview') }}</a-button>
-      </a-popconfirm>
+      <Popconfirm v-if="reviewing && !stopped" :title="$t('qa.ai.review.stopConfirm')" :ok-text="$t('qa.ai.common.stop')" :cancel-text="$t('qa.common.cancel')" @confirm="$emit('stop')">
+        <Button danger size="small">{{ $t('qa.ai.review.stopReview') }}</Button>
+      </Popconfirm>
     </div>
     <!-- 停止后部分报告横幅 + 继续评审 -->
     <div v-if="stopped" class="stopped-banner">
       <IconExclamation style="color: rgb(var(--warning-6)); font-size: 16px" />
       <span class="stopped-text">{{ $t('qa.ai.review.incomplete', { done: doneCount, total }) }}</span>
-      <a-button type="primary" size="mini" :loading="resuming" @click="$emit('resume')">{{ $t('qa.ai.review.resumeReview') }}</a-button>
+      <Button type="primary" size="small" :loading="resuming" @click="$emit('resume')">{{ $t('qa.ai.review.resumeReview') }}</Button>
     </div>
 
     <!-- 4 专家并行评审进度 -->
     <div v-for="expert in EXPERTS" :key="expert.key" class="dim-card-wrap">
-      <a-card size="small" :bordered="false" class="rv-card">
+      <Card  :bordered="false" class="rv-card">
         <template #title>
           <span>{{ expert.label }}</span>
-          <a-tag v-if="statusOf(expert.key) === 'DONE'" color="green" size="small">{{ $t('qa.ai.review.expertDone') }}</a-tag>
-          <a-tag v-else-if="statusOf(expert.key) === 'RUNNING'" color="arcoblue" size="small">{{ $t('qa.ai.review.expertRunning') }}</a-tag>
-          <a-tag v-else-if="statusOf(expert.key) === 'RETRYING'" color="orange" size="small">{{ $t('qa.ai.review.expertRetrying') }}</a-tag>
-          <a-tag v-else-if="statusOf(expert.key) === 'FAILED'" color="red" size="small">{{ $t('qa.ai.common.failed') }}</a-tag>
+          <Tag v-if="statusOf(expert.key) === 'DONE'" color="green">{{ $t('qa.ai.review.expertDone') }}</Tag>
+          <Tag v-else-if="statusOf(expert.key) === 'RUNNING'" color="blue">{{ $t('qa.ai.review.expertRunning') }}</Tag>
+          <Tag v-else-if="statusOf(expert.key) === 'RETRYING'" color="orange">{{ $t('qa.ai.review.expertRetrying') }}</Tag>
+          <Tag v-else-if="statusOf(expert.key) === 'FAILED'" color="red">{{ $t('qa.ai.common.failed') }}</Tag>
           <!-- ⑤ 失败专家重试按钮 -->
-          <a-button v-if="statusOf(expert.key) === 'FAILED'" size="mini" type="text" @click="$emit('retry-expert', expert.key)">{{ $t('qa.ai.common.retry') }}</a-button>
+          <Button v-if="statusOf(expert.key) === 'FAILED'" size="small" type="text" @click="$emit('retry-expert', expert.key)">{{ $t('qa.ai.common.retry') }}</Button>
         </template>
         <div class="expert-dims">
           {{ $t('qa.ai.review.expertDimsPrefix', { dims: expert.dims }) }}
-          <a-spin v-if="['RUNNING', 'RETRYING'].includes(statusOf(expert.key))" :size="14" style="margin-left: 8px" />
+          <Spin v-if="['RUNNING', 'RETRYING'].includes(statusOf(expert.key))" size="small" style="margin-left: 8px" />
         </div>
 
         <!-- ① DONE 结论态：显示结论摘要，原文收到折叠区 -->
@@ -59,17 +59,18 @@
 
         <!-- RUNNING 流式原文（现状） -->
         <div v-else-if="textOf(expert.key)" class="expert-stream">{{ textOf(expert.key) }}</div>
-      </a-card>
+      </Card>
     </div>
 
     <div v-if="aggregating" class="summarizing">
-      <a-spin :size="16" /> {{ $t('qa.ai.review.aggregating') }}
+      <Spin /> {{ $t('qa.ai.review.aggregating') }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue';
+import { Button, Card, Popconfirm, Progress, Spin, Tag } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
 import { IconExclamation } from '@arco-design/web-vue/es/icon';
 

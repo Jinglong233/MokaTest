@@ -1,16 +1,15 @@
 <template>
   <div class="gen-progress">
     <span class="gp-stage">{{ stageText }}</span>
-    <a-progress
+    <Progress
       class="gp-bar"
       :percent="percent"
-      :show-text="false"
+      :show-info="false"
       :stroke-width="6"
-      status="normal"
     />
     <span v-if="currentTitle" class="gp-current">{{ currentTitle }}</span>
     <span class="gp-elapsed">{{ $t('qa.ai.caseGen.progress.elapsed', { time: elapsedText }) }}</span>
-    <a-button v-if="generating" status="danger" size="mini" @click="$emit('stop')">{{ $t('qa.ai.common.stop') }}</a-button>
+    <Button v-if="generating" danger size="small" @click="$emit('stop')">{{ $t('qa.ai.common.stop') }}</Button>
   </div>
 </template>
 
@@ -20,6 +19,7 @@ export default { name: 'GenProgressBar' };
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { Button, Progress } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();

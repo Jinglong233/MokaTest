@@ -1,11 +1,11 @@
 <template>
   <div class="case-gen-page" v-if="projectStore.hasProjectSelected">
     <div class="cg-header">
-      <a-space>
-        <a-button size="small" @click="goBack"><template #icon><IconLeft /></template> {{ $t('qa.ai.common.back') }}</a-button>
+      <Space>
+        <Button size="small" @click="goBack"><template #icon><IconLeft /></template> {{ $t('qa.ai.common.back') }}</Button>
         <span class="cg-req-code">{{ reqSummary?.reqCode }}</span>
         <span class="cg-req-title">{{ reqSummary?.title }}</span>
-      </a-space>
+      </Space>
       <div class="cg-coverage-bar">
         <GenProgressBar
           v-if="generating"
@@ -75,7 +75,7 @@ export default { name: 'AiCaseGen' };
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, Space } from 'antdv-next';
 import { IconLeft } from '@arco-design/web-vue/es/icon';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import { useProjectStore } from '@/store';
@@ -93,6 +93,7 @@ const route = useRoute();
 const router = useRouter();
 const projectStore = useProjectStore();
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const reqId = computed(() => { const n = Number(route.query.reqId); return Number.isNaN(n) ? 0 : n; });
 // 工作台卡片跳转可能只带 recordNo（不带 reqId）
@@ -192,8 +193,8 @@ function selectTestPoint(dim: any) {
 // ==================== 发送（逐点补充） ====================
 function onPointSend(text: string) {
   if (!text.trim() || generating.value) return;
-  if (!recordNo.value) { Message.warning(t('qa.ai.caseGen.generatePointsFirst')); return; }
-  if (!activeTpId.value) { Message.warning(t('qa.ai.caseGen.selectPointFirst')); return; }
+  if (!recordNo.value) { message.warning(t('qa.ai.caseGen.generatePointsFirst')); return; }
+  if (!activeTpId.value) { message.warning(t('qa.ai.caseGen.selectPointFirst')); return; }
   pushMsg({ role: 'user', content: text });
   startStream({ recordNo: recordNo.value, targetTpId: activeTpId.value, instruction: text });
 }
@@ -475,7 +476,7 @@ async function adoptSingle(draft: any) {
     }
     pointChatRef.value?.forceScrollToBottom();
   } catch (e: any) {
-    draft._adoptStatus = 'failed'; Message.error(e?.message || t('qa.ai.common.adoptFailed'));
+    draft._adoptStatus = 'failed'; message.error(e?.message || t('qa.ai.common.adoptFailed'));
   }
 }
 
@@ -489,7 +490,7 @@ function onDraftEdited(draft: any) {
   draft.manuallyEdited = true;
   if (recordNo.value) {
     saveDrafts(recordNo.value, workbench.drafts).catch((e: any) => {
-      Message.error(t('qa.ai.caseGen.draftSaveFailed', { msg: e?.message || t('qa.ai.common.networkError') }));
+      message.error(t('qa.ai.caseGen.draftSaveFailed', { msg: e?.message || t('qa.ai.common.networkError') }));
     });
   }
 }

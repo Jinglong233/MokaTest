@@ -13,7 +13,7 @@
       <div class="ct-option ct-option-disabled">
         <div class="ct-option-name">
           {{ $t('qa.ai.cards.caseTypeUi') }}
-          <a-tag size="small" style="margin-left: 6px">{{ $t('qa.ai.cards.comingSoon') }}</a-tag>
+          <Tag style="margin-left: 6px">{{ $t('qa.ai.cards.comingSoon') }}</Tag>
         </div>
         <div class="ct-option-desc">{{ $t('qa.ai.cards.caseTypeUiDesc') }}</div>
       </div>
@@ -26,6 +26,8 @@ export default { name: 'CaseTypeCard' };
 </script>
 
 <script setup lang="ts">
+import { Tag } from 'antdv-next';
+
 const props = defineProps<{
   data?: any;
   disabled?: boolean;

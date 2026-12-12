@@ -29,7 +29,7 @@
           {{ f.label }} <span class="filter-count">{{ countBy(f.value) }}</span>
         </span>
       </div>
-      <a-input v-model="searchKw" :placeholder="$t('qa.ai.caseGen.searchCaseName')" style="width: 180px" allow-clear size="small" />
+      <Input v-model:value="searchKw" :placeholder="$t('qa.ai.caseGen.searchCaseName')" style="width: 180px" allow-clear size="small" />
     </div>
     <!-- 草稿列表（按维度分组） -->
     <div v-if="filteredList.length" class="case-card-list">
@@ -68,13 +68,13 @@
     </div>
     <!-- 工具栏 -->
     <div v-if="drafts.length" class="dp-toolbar">
-      <a-checkbox v-model="selectAll" @change="onSelectAll">{{ $t('qa.ai.common.selectAll') }}</a-checkbox>
-      <a-button type="primary" size="small" :loading="adopting" :disabled="!selectedCount" @click="$emit('adopt-batch', false)">{{ $t('qa.ai.caseGen.adoptSelected') }}</a-button>
-      <a-button size="small" :loading="adopting" @click="$emit('adopt-batch', true)">{{ $t('qa.ai.caseGen.adoptAll') }}</a-button>
+      <Checkbox v-model:checked="selectAll" @change="onSelectAllChange">{{ $t('qa.ai.common.selectAll') }}</Checkbox>
+      <Button type="primary" size="small" :loading="adopting" :disabled="!selectedCount" @click="$emit('adopt-batch', false)">{{ $t('qa.ai.caseGen.adoptSelected') }}</Button>
+      <Button size="small" :loading="adopting" @click="$emit('adopt-batch', true)">{{ $t('qa.ai.caseGen.adoptAll') }}</Button>
     </div>
-    <a-alert v-if="adoptResult" :type="adoptResult.failed ? 'warning' : 'success'" style="margin-top: 8px">
+    <Alert v-if="adoptResult" :type="adoptResult.failed ? 'warning' : 'success'" style="margin-top: 8px">
       {{ $t('qa.ai.caseGen.adoptResultSummary', { success: adoptResult.success, skipped: adoptResult.skipped, failed: adoptResult.failed }) }}
-    </a-alert>
+    </Alert>
   </div>
 </template>
 
@@ -84,6 +84,7 @@ export default { name: 'DraftPool' };
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { Alert, Button, Checkbox, Input } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
 import { IconBook, IconDown, IconUp, IconCheckCircle } from '@arco-design/web-vue/es/icon';
 import CaseDraftCard from '../cards/CaseDraftCard.vue';
@@ -162,6 +163,10 @@ const groupedList = computed(() => {
   if (others.length) groups.push({ title: t('qa.ai.caseGen.otherGroup'), list: others });
   return groups;
 });
+
+function onSelectAllChange(e: any) {
+  onSelectAll(e.target.checked);
+}
 
 function onSelectAll(v: any) {
   props.drafts.forEach((d: any) => { if (isPending(d)) d._selected = v; });

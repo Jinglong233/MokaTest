@@ -2,87 +2,85 @@
   <div class="team-setting" :class="{ embedded: embeddedInWorkspace }">
     <div v-if="!embeddedInWorkspace" class="page-header">
       <span class="page-title">团队管理</span>
-      <a-space>
-        <a-button
-          v-permission="'team:member:manage'"
+      <Space>
+        <Button
           type="primary"
           @click="openEdit"
         >
           <template #icon><icon-edit /></template>
           编辑团队
-        </a-button>
-        <a-button
+        </Button>
+        <Button
           v-if="canDissolve"
-          status="danger"
+          danger
           @click="openDissolve"
         >
           <template #icon><icon-delete /></template>
           解散团队
-        </a-button>
-      </a-space>
+        </Button>
+      </Space>
     </div>
 
-    <a-spin v-if="loading" :loading="loading" style="width: 100%; padding-top: 120px" />
+    <Spin v-if="loading" size="large" style="display: block; padding-top: 120px; text-align: center" />
 
     <LoadError v-else-if="loadError" style="margin-top: 80px" @retry="loadCurrentTeam" />
 
     <template v-else>
-      <a-empty v-if="!currentTeam" description="请先在顶部选择一个团队" style="margin-top: 120px" />
+      <Empty v-if="!currentTeam" description="请先在顶部选择一个团队" style="margin-top: 120px" />
 
-      <a-card v-else class="info-card" :bordered="!embeddedInWorkspace">
-        <a-descriptions :column="1" size="large" title="团队信息">
-          <a-descriptions-item label="团队名称">
+      <Card v-else class="info-card" :bordered="!embeddedInWorkspace">
+        <Descriptions :column="1" size="large" title="团队信息">
+          <DescriptionsItem label="团队名称">
             {{ currentTeam.teamName || '-' }}
-            <a-tag v-if="currentTeam.isPersonal === 1" size="small" color="purple" style="margin-left: 8px">
+            <Tag v-if="currentTeam.isPersonal === 1" color="purple" style="margin-left: 8px">
               个人团队
-            </a-tag>
-          </a-descriptions-item>
-          <a-descriptions-item label="状态">
-            <a-tag :color="currentTeam.status === 1 ? 'green' : 'red'">
+            </Tag>
+          </DescriptionsItem>
+          <DescriptionsItem label="状态">
+            <Tag :color="currentTeam.status === 1 ? 'green' : 'red'">
               {{ currentTeam.status === 1 ? '正常' : '已禁用' }}
-            </a-tag>
-          </a-descriptions-item>
-          <a-descriptions-item label="团队人数">
+            </Tag>
+          </DescriptionsItem>
+          <DescriptionsItem label="团队人数">
             {{ currentTeam.teamNumber ?? '-' }}
-          </a-descriptions-item>
-          <a-descriptions-item label="描述">
+          </DescriptionsItem>
+          <DescriptionsItem label="描述">
             {{ currentTeam.description || '暂无描述' }}
-          </a-descriptions-item>
-          <a-descriptions-item label="创建时间">
+          </DescriptionsItem>
+          <DescriptionsItem label="创建时间">
             {{ formatDate(currentTeam.createdAt) }}
-          </a-descriptions-item>
-        </a-descriptions>
+          </DescriptionsItem>
+        </Descriptions>
 
         <!-- 嵌入模式：在卡片内展示操作按钮 -->
-        <a-space v-if="embeddedInWorkspace" style="margin-top: 20px">
-          <a-button
-            v-permission="'team:member:manage'"
-            type="primary"
+        <Space v-if="embeddedInWorkspace" style="margin-top: 20px">
+          <Button
+              type="primary"
             @click="openEdit"
           >
             <template #icon><icon-edit /></template>
             编辑团队
-          </a-button>
-          <a-button
+          </Button>
+          <Button
             v-if="canDissolve"
-            status="danger"
+            danger
             @click="openDissolve"
           >
             <template #icon><icon-delete /></template>
             解散团队
-          </a-button>
-        </a-space>
-      </a-card>
+          </Button>
+        </Space>
+      </Card>
     </template>
 
     <!-- 解散团队确认弹窗：高危操作，需输入完整团队名称确认 -->
-    <a-modal
-      v-model:visible="dissolveVisible"
+    <Modal
+      v-model:open="dissolveVisible"
       title="解散团队"
       :mask-closable="false"
-      :ok-loading="dissolving"
+      :confirm-loading="dissolving"
       :ok-button-props="{
-        status: 'danger',
+        danger: true,
         disabled: dissolveConfirmText !== currentTeam?.teamName,
       }"
       ok-text="确认解散"
@@ -90,80 +88,67 @@
       @ok="handleDissolve"
       @cancel="dissolveVisible = false"
     >
-      <a-alert type="error" style="margin-bottom: 16px">
+      <Alert type="error" style="margin-bottom: 16px">
         此操作不可恢复。解散后，团队成员关系将被移除，团队下的项目及其需求、用例、BUG
         等数据将无法访问。
-      </a-alert>
+      </Alert>
       <p style="margin-bottom: 8px; color: var(--color-text-2)">
         请输入团队名称
         <span style="font-weight: 600; color: var(--color-text-1)">{{ currentTeam?.teamName }}</span>
         以确认解散：
       </p>
-      <a-input
-        v-model="dissolveConfirmText"
+      <Input
+        v-model:value="dissolveConfirmText"
         placeholder="请输入完整团队名称"
         allow-clear
       />
-    </a-modal>
+    </Modal>
 
     <!-- 编辑团队弹窗 -->
-    <a-modal
-      v-model:visible="formVisible"
+    <Modal
+      v-model:open="formVisible"
       title="编辑团队"
       :mask-closable="false"
-      :esc-to-close="true"
-      :unmount-on-close="true"
-      @before-ok="handleBeforeOk"
+      :destroy-on-close="true"
+      @ok="handleSave"
     >
-      <a-form ref="formRef" :model="form" layout="vertical">
-        <a-form-item field="teamName" label="团队名称" :rules="rules.teamName">
-          <a-input v-model="form.teamName" placeholder="请输入团队名称" />
-        </a-form-item>
-        <a-form-item field="description" label="描述">
-          <a-textarea
-            v-model="form.description"
+      <Form ref="formRef" :model="form" layout="vertical">
+        <FormItem name="teamName" label="团队名称" :rules="rules.teamName">
+          <Input v-model:value="form.teamName" placeholder="请输入团队名称" />
+        </FormItem>
+        <FormItem name="description" label="描述">
+          <TextArea
+            v-model:value="form.description"
             placeholder="请输入团队描述"
             :auto-size="{ minRows: 3, maxRows: 5 }"
           />
-        </a-form-item>
-        <a-form-item field="status" label="状态">
-          <a-switch
-            :model-value="form.status === 1"
-            type="round"
-            @change="(v) => (form.status = v ? 1 : 0)"
+        </FormItem>
+        <FormItem name="status" label="状态">
+          <Switch
+            :checked="form.status === 1"
+            @change="onStatusChange"
           />
-        </a-form-item>
-        <a-form-item field="ownerId" label="团队管理员">
-          <a-select
-            v-model="form.ownerId"
+        </FormItem>
+        <FormItem name="ownerId" label="团队管理员">
+          <Select
+            v-model:value="form.ownerId"
             placeholder="请选择团队管理员"
-            allow-search
+            show-search
             allow-clear
-          >
-            <a-option
-              v-for="member in adminMemberOptions"
-              :key="member.userId"
-              :value="member.userId"
-            >
-              {{ member.nickname || member.username }}
-              <span
-                v-if="member.username"
-                style="color: var(--color-text-3); margin-left: 4px"
-                >({{ member.username }})</span
-              >
-            </a-option>
-          </a-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+            option-filter-prop="label"
+            :options="adminSelectOptions"
+          />
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Message } from '@arco-design/web-vue';
-import type { FormInstance } from '@arco-design/web-vue';
+import { Alert, App, Button, Card, Descriptions, DescriptionsItem, Empty, Form, FormItem, Input, Modal, Select, Space, Spin, Switch, Tag, TextArea } from 'antdv-next';
+import type { FormInstance } from 'antdv-next';
 import dayjs from 'dayjs';
 import useTeamStore from '@/store/modules/team';
 import useDataStore from '@/store/modules/nav';
@@ -187,6 +172,7 @@ const permission = usePermission();
 const props = defineProps<{ embeddedInWorkspace?: boolean }>();
 
 const { loading, loadError, track } = useLoadState();
+const { message } = App.useApp();
 const teamList = ref<Team[]>([]);
 const currentTeam = ref<Team | null>(null);
 
@@ -201,13 +187,18 @@ const form = ref<Team>(new Team());
 const memberList = ref<TeamMemberVO[]>([]);
 const adminMemberOptions = ref<TeamMemberVO[]>([]);
 
+const adminSelectOptions = computed(() => adminMemberOptions.value.map((m) => ({
+  label: m.username ? `${m.nickname || m.username} (${m.username})` : (m.nickname || m.username || ''),
+  value: m.userId,
+})));
+
 const rules = {
   teamName: [
     { required: true, message: '请填写团队名称' },
-    { maxLength: 10, message: '团队名称长度最大为10' },
-    { minLength: 5, message: '团队名称长度最小为5' },
+    { max: 10, message: '团队名称长度最大为10' },
+    { min: 5, message: '团队名称长度最小为5' },
     {
-      match: /^[a-zA-Z0-9_一-龥]+$/,
+      pattern: /^[a-zA-Z0-9_一-龥]+$/,
       message: '团队名称只能包含汉字、字母、数字和下划线',
     },
   ],
@@ -256,7 +247,7 @@ const loadCurrentTeam = async () => {
 
 const openEdit = async () => {
   if (!currentTeam.value) {
-    Message.warning('请先在顶部选择一个团队');
+    message.warning('请先在顶部选择一个团队');
     return;
   }
   form.value = {
@@ -281,10 +272,14 @@ const openEdit = async () => {
   formVisible.value = true;
 };
 
-const handleBeforeOk = async (done: (closed: boolean) => void) => {
-  const err = await formRef.value?.validate();
-  if (err) {
-    done(false);
+const onStatusChange = (v: boolean) => {
+  form.value.status = v ? 1 : 0;
+};
+
+const handleSave = async () => {
+  try {
+    await formRef.value?.validate();
+  } catch {
     return;
   }
   // 负责人 ID 统一转为 number，避免 select 返回值类型不一致
@@ -295,20 +290,18 @@ const handleBeforeOk = async (done: (closed: boolean) => void) => {
     // 团队管理员随 team.owner_id 一并保存（后端校验新管理员必须是本团队成员）
     const res: any = await updateTeam(form.value);
     if (res.code !== 200) {
-      Message.error(res.msg || '更新失败');
-      done(false);
+      message.error(res.msg || '更新失败');
       return;
     }
 
-    Message.success('更新成功');
+    message.success('更新成功');
     // 同步团队名到全局 store
     teamStore.setTeamName(form.value.teamName || '');
     await loadCurrentTeam();
-    done(true);
+    formVisible.value = false;
   } catch (e) {
     console.error(e);
-    Message.error('更新失败');
-    done(false);
+    message.error('更新失败');
   }
 };
 
@@ -324,7 +317,7 @@ const handleDissolve = async () => {
   try {
     const res: any = await deleteTeam(currentTeam.value.id);
     if (res.code === 200) {
-      Message.success('团队已解散');
+      message.success('团队已解散');
       dissolveVisible.value = false;
       // 切换到下一个可管理团队，没有则清空团队上下文
       const next = teamList.value.find(
@@ -338,11 +331,11 @@ const handleDissolve = async () => {
       }
       router.replace({ name: 'TeamWorkspace' });
     } else {
-      Message.error(res.msg || '解散失败');
+      message.error(res.msg || '解散失败');
     }
   } catch (e) {
     console.error(e);
-    Message.error('解散失败');
+    message.error('解散失败');
   } finally {
     dissolving.value = false;
   }

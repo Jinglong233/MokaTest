@@ -2,66 +2,63 @@
   <div class="traceability-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.traceability']"/>
 
-    <a-card class="search-card" size="small">
-      <a-space>
-        <a-select
-            v-model="selectedRequirementId"
+    <Card class="search-card" size="small">
+      <Space>
+        <Select
+            v-model:value="selectedRequirementId"
             :placeholder="$t('qa.traceability.selectPlaceholder')"
-            allow-search
+            show-search
             :filter-option="false"
             style="width: 400px"
+            :options="requirementSelectOptions"
             @search="handleSearchRequirement"
             @dropdown-visible-change="handleDropdownVisibleChange"
-        >
-          <a-option v-for="req in requirementOptions" :key="req.id" :value="req.id">
-            {{ req.reqCode }} - {{ req.title }}
-          </a-option>
-        </a-select>
-        <a-button type="primary" @click="handleLoadTrace" :loading="loading">
+        />
+        <Button type="primary" @click="handleLoadTrace" :loading="loading">
           <template #icon><icon-search /></template>
           {{ $t('qa.traceability.viewTrace') }}
-        </a-button>
-      </a-space>
-    </a-card>
+        </Button>
+      </Space>
+    </Card>
 
-    <a-card v-if="traceData.requirement" class="trace-card" :bordered="false">
-      <a-descriptions :data="[
-        { label: $t('qa.requirement.code'), value: traceData.requirement.reqCode },
-        { label: $t('qa.requirement.name'), value: traceData.requirement.title },
-        { label: $t('qa.requirement.status'), value: statusText(traceData.requirement.status) },
-        { label: $t('qa.requirement.priority'), value: traceData.requirement.priority }
-      ]" layout="inline-horizontal" :column="4" />
+    <Card v-if="traceData.requirement" class="trace-card" :bordered="false">
+      <Descriptions :column="4">
+        <DescriptionsItem :label="$t('qa.requirement.code')" :content="traceData.requirement.reqCode" />
+        <DescriptionsItem :label="$t('qa.requirement.name')" :content="traceData.requirement.title" />
+        <DescriptionsItem :label="$t('qa.requirement.status')" :content="statusText(traceData.requirement.status)" />
+        <DescriptionsItem :label="$t('qa.requirement.priority')" :content="traceData.requirement.priority" />
+      </Descriptions>
 
-      <a-divider style="margin: 16px 0;" />
+      <Divider style="margin: 16px 0;" />
 
-      <a-row :gutter="16" style="margin-bottom: 16px;">
-        <a-col :span="8">
-          <a-statistic :title="$t('qa.traceability.relatedCases')" :value="traceData.caseCount || 0" show-group-separator>
+      <Row :gutter="16" style="margin-bottom: 16px;">
+        <Col :span="8">
+          <Statistic :title="$t('qa.traceability.relatedCases')" :value="traceData.caseCount || 0">
             <template #prefix><icon-file style="color: rgb(var(--arcoblue-6));" /></template>
-          </a-statistic>
-        </a-col>
-        <a-col :span="8">
-          <a-statistic :title="$t('qa.traceability.relatedBugCount')" :value="traceData.bugCount || 0" show-group-separator>
+          </Statistic>
+        </Col>
+        <Col :span="8">
+          <Statistic :title="$t('qa.traceability.relatedBugCount')" :value="traceData.bugCount || 0">
             <template #prefix><icon-bug style="color: rgb(var(--red-6));" /></template>
-          </a-statistic>
-        </a-col>
-        <a-col :span="8">
-          <a-statistic :title="$t('qa.traceability.openBugCount')" :value="traceData.openBugCount || 0" show-group-separator>
+          </Statistic>
+        </Col>
+        <Col :span="8">
+          <Statistic :title="$t('qa.traceability.openBugCount')" :value="traceData.openBugCount || 0">
             <template #prefix><icon-exclamation-circle style="color: rgb(var(--orange-6));" /></template>
-          </a-statistic>
-        </a-col>
-      </a-row>
+          </Statistic>
+        </Col>
+      </Row>
 
-      <a-divider style="margin: 16px 0;" />
+      <Divider style="margin: 16px 0;" />
 
       <h3 style="margin-bottom: 12px;">{{ $t('qa.traceability.traceGraph') }}</h3>
-      <a-empty v-if="!traceData.testCases || traceData.testCases.length === 0" :description="$t('qa.traceability.noRelatedCase')" />
+      <Empty v-if="!traceData.testCases || traceData.testCases.length === 0" :description="$t('qa.traceability.noRelatedCase')" />
       <div v-else class="trace-tree">
         <div class="tree-node root-node">
           <div class="node-icon req-icon">{{ $t('qa.traceability.iconRequirement') }}</div>
           <div class="node-content">
             <div class="node-title">{{ traceData.requirement.reqCode }} {{ traceData.requirement.title }}</div>
-            <a-tag size="small">{{ statusText(traceData.requirement.status) }}</a-tag>
+            <Tag>{{ statusText(traceData.requirement.status) }}</Tag>
           </div>
         </div>
         <div class="tree-children">
@@ -70,11 +67,11 @@
               <div class="node-icon case-icon">{{ $t('qa.traceability.iconCase') }}</div>
               <div class="node-content">
                 <div class="node-title">{{ tc.caseCode }} {{ tc.caseName }}</div>
-                <a-space size="mini">
-                  <a-tag size="small" :color="priorityColor(tc.priority)">{{ tc.priority }}</a-tag>
-                  <a-tag size="small" :color="lastResultColor(tc.lastResult)" v-if="tc.lastResult">{{ lastResultText(tc.lastResult) }}</a-tag>
+                <Space size="small">
+                  <Tag :color="priorityColor(tc.priority)">{{ tc.priority }}</Tag>
+                  <Tag :color="lastResultColor(tc.lastResult)" v-if="tc.lastResult">{{ lastResultText(tc.lastResult) }}</Tag>
                   <span v-if="tc.bugs && tc.bugs.length > 0" style="color: var(--color-text-3); font-size: 12px;">{{ $t('qa.traceability.bugCountLabel', { count: tc.bugs.length }) }}</span>
-                </a-space>
+                </Space>
               </div>
             </div>
             <div v-if="tc.bugs && tc.bugs.length > 0" class="tree-children">
@@ -83,10 +80,10 @@
                   <div class="node-icon bug-icon">{{ $t('qa.traceability.iconBug') }}</div>
                   <div class="node-content">
                     <div class="node-title">{{ bug.bugCode }} {{ bug.title }}</div>
-                    <a-space size="mini">
-                      <a-tag size="small" :color="bugStatusColor(bug.status)">{{ bugStatusText(bug.status) }}</a-tag>
-                      <a-tag size="small" :color="severityColor(bug.severity)">{{ bug.severity }}</a-tag>
-                    </a-space>
+                    <Space size="small">
+                      <Tag :color="bugStatusColor(bug.status)">{{ bugStatusText(bug.status) }}</Tag>
+                      <Tag :color="severityColor(bug.severity)">{{ bug.severity }}</Tag>
+                    </Space>
                   </div>
                 </div>
               </div>
@@ -94,9 +91,9 @@
           </div>
         </div>
       </div>
-    </a-card>
+    </Card>
 
-    <a-empty v-else :description="$t('qa.traceability.selectRequirementHint')" style="margin-top: 40px;" />
+    <Empty v-else :description="$t('qa.traceability.selectRequirementHint')" style="margin-top: 40px;" />
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -107,8 +104,9 @@
 </script>
 
 <script setup lang="ts">
-import {ref, onMounted} from 'vue';
+import {ref, computed, onMounted} from 'vue';
 import {useI18n} from 'vue-i18n';
+import { Button, Card, Col, Descriptions, DescriptionsItem, Divider, Empty, Row, Select, Space, Statistic, Tag } from 'antdv-next';
 import {IconSearch, IconFile, IconBug, IconExclamationCircle} from '@arco-design/web-vue/es/icon';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
@@ -123,6 +121,7 @@ const requirementOptions = ref<any[]>([]);
 const reqPage = ref({ current: 1, pageSize: 20, hasMore: true, keyword: '', loading: false });
 
 const traceData = ref<any>({});
+const requirementSelectOptions = computed(() => requirementOptions.value.map((req: any) => ({ label: `${req.reqCode} - ${req.title}`, value: req.id })));
 
 const statusText = (status: string) => {
   const map: Record<string, string> = {
@@ -140,7 +139,7 @@ const priorityColor = (priority: string) => {
 };
 
 const lastResultColor = (result: string) => {
-  const map: Record<string, string> = { PASS: 'green', FAIL: 'red', BLOCK: 'orange', NA: 'gray' };
+  const map: Record<string, string> = { PASS: 'green', FAIL: 'red', BLOCK: 'orange', NA: 'default' };
   return map[result] || '';
 };
 
@@ -155,7 +154,7 @@ const lastResultText = (result: string) => {
 const bugStatusColor = (status: string) => {
   const map: Record<string, string> = {
     NEW: 'red', CONFIRMED: 'orange', FIXING: 'blue',
-    FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'gray', REJECTED: 'gray'
+    FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'default', REJECTED: 'default'
   };
   return map[status] || '';
 };
@@ -171,7 +170,7 @@ const bugStatusText = (status: string) => {
 };
 
 const severityColor = (severity: string) => {
-  const map: Record<string, string> = { FATAL: 'red', SERIOUS: 'orange', NORMAL: 'blue', TIPS: 'gray' };
+  const map: Record<string, string> = { FATAL: 'red', SERIOUS: 'orange', NORMAL: 'blue', TIPS: 'default' };
   return map[severity] || '';
 };
 

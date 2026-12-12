@@ -19,11 +19,11 @@
       </div>
     </div>
     <div v-if="result.failed" class="card-actions">
-      <a-button size="small" @click="$emit('retryFailed')">{{ $t('qa.ai.cards.retryFailed') }}</a-button>
-      <a-button size="small" @click="$emit('viewCases')">{{ $t('qa.ai.cards.viewSaved') }}</a-button>
+      <Button size="small" @click="$emit('retryFailed')">{{ $t('qa.ai.cards.retryFailed') }}</Button>
+      <Button size="small" @click="$emit('viewCases')">{{ $t('qa.ai.cards.viewSaved') }}</Button>
     </div>
     <div v-else class="card-actions">
-      <a-button size="small" @click="$emit('viewCases')">{{ $t('qa.ai.cards.viewSaved') }}</a-button>
+      <Button size="small" @click="$emit('viewCases')">{{ $t('qa.ai.cards.viewSaved') }}</Button>
     </div>
   </div>
 </template>
@@ -33,6 +33,8 @@ export default { name: 'AdoptResultCard' };
 </script>
 
 <script setup lang="ts">
+import { Button } from 'antdv-next';
+
 defineProps<{ result: { success: number; failed: number; skipped: number; details: any[] } }>();
 defineEmits<{ retryFailed: []; viewCases: [] }>();
 </script>

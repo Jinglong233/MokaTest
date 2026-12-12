@@ -1,65 +1,65 @@
 <template>
   <div class="result-area">
     <!-- confidence/reused 横幅 -->
-    <a-alert v-if="reused" type="info" class="rv-banner" :action="false">
+    <Alert v-if="reused" type="info" class="rv-banner">
       {{ $t('qa.ai.review.reusedTip') }}
-      <a-button size="mini" type="text" @click="$emit('force-review')">{{ $t('qa.ai.review.forceReview') }}</a-button>
-    </a-alert>
-    <a-alert v-if="review.confidence === 'LOW'" type="warning" class="rv-banner">
+      <Button type="text" size="small" @click="$emit('force-review')">{{ $t('qa.ai.review.forceReview') }}</Button>
+    </Alert>
+    <Alert v-if="review.confidence === 'LOW'" type="warning" class="rv-banner">
       {{ $t('qa.ai.review.lowConfidence') }}
-    </a-alert>
+    </Alert>
 
     <!-- 评分总览 -->
-    <a-card size="small" :bordered="false" class="rv-card">
-      <a-row align="center" :gutter="20">
-        <a-col flex="120px">
-          <a-statistic :title="$t('qa.ai.review.overallScore')" :value="review.overall ?? 0" suffix="/100"
+    <Card size="small" :bordered="false" class="rv-card">
+      <Row align="middle" :gutter="20">
+        <Col flex="120px">
+          <Statistic :title="$t('qa.ai.review.overallScore')" :value="review.overall ?? 0" suffix="/100"
             :value-style="{ fontSize: '32px', fontWeight: 800, color: scoreColorStr(review.overall) }" />
-        </a-col>
-        <a-col flex="200px">
+        </Col>
+        <Col flex="200px">
           <div ref="radarRef" class="radar-chart" />
-        </a-col>
-        <a-col flex="1">
-          <a-grid :cols="3" :row-gap="6" :col-gap="6">
+        </Col>
+        <Col flex="1">
+          <div class="dim-score-grid">
             <div v-for="d in dims" :key="d.key" class="dim-score-item">
-              <a-statistic :value="review.scores?.[d.key] ?? 0"
+              <Statistic :value="review.scores?.[d.key] ?? 0"
                 :value-style="{ fontSize: '16px', fontWeight: 700, color: scoreColorStr(review.scores?.[d.key]) }" />
               <span class="dim-score-label">{{ d.label }}</span>
             </div>
-          </a-grid>
-        </a-col>
-      </a-row>
-    </a-card>
+          </div>
+        </Col>
+      </Row>
+    </Card>
 
     <!-- 检查表明细（证据面板，默认折叠，维度行带缺失计数） -->
-    <a-card v-if="review.checklist?.length" size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.checklistTitle')">
-      <a-collapse :bordered="false" :default-active-key="[]">
-        <a-collapse-item v-for="d in dims" :key="d.key">
+    <Card v-if="review.checklist?.length" size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.checklistTitle')">
+      <Collapse :bordered="false">
+        <CollapsePanel v-for="d in dims" :key="d.key">
           <template #header>
             <span>{{ d.label }}</span>
-            <a-tag v-if="missingCount(d.key)" color="red" size="small">{{ $t('qa.ai.review.missingCount', { count: missingCount(d.key) }) }}</a-tag>
-            <a-tag :color="scoreTagColor(review.scores?.[d.key])" size="small">{{ review.scores?.[d.key] ?? '—' }}</a-tag>
+            <Tag v-if="missingCount(d.key)" color="red">{{ $t('qa.ai.review.missingCount', { count: missingCount(d.key) }) }}</Tag>
+            <Tag :color="scoreTagColor(review.scores?.[d.key])">{{ review.scores?.[d.key] ?? '—' }}</Tag>
           </template>
-          <a-list size="small" :bordered="false">
-            <a-list-item v-for="item in (checklistByDim[d.key] || [])" :key="item.id">
-              <a-space size="small" wrap>
-                <a-tag :color="answerColor(item.answer)" size="small">{{ answerText(item.answer) }}</a-tag>
+          <div class="check-list">
+            <div v-for="item in (checklistByDim[d.key] || [])" :key="item.id" class="check-item">
+              <Space size="small" wrap>
+                <Tag :color="answerColor(item.answer)">{{ answerText(item.answer) }}</Tag>
                 <span>{{ checklistText(item.id) }}</span>
-                <a-tag v-if="item.evidenceInvalid" color="red" size="small">{{ $t('qa.ai.review.evidenceInvalid') }}</a-tag>
-              </a-space>
+                <Tag v-if="item.evidenceInvalid" color="red">{{ $t('qa.ai.review.evidenceInvalid') }}</Tag>
+              </Space>
               <div v-if="item.quote">
-                <a-link @click="$emit('locate', item.quote)">"{{ item.quote }}"</a-link>
+                <TypographyLink @click="$emit('locate', item.quote)">"{{ item.quote }}"</TypographyLink>
               </div>
-            </a-list-item>
-          </a-list>
-        </a-collapse-item>
-      </a-collapse>
-    </a-card>
+            </div>
+          </div>
+        </CollapsePanel>
+      </Collapse>
+    </Card>
 
     <!-- AI 总评（markstream-vue 渲染 Markdown） -->
-    <a-card v-if="review.summary" size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.summaryTitle')">
+    <Card v-if="review.summary" size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.summaryTitle')">
       <MarkdownRender :content="review.summary || ''" :final="true" custom-id="ai-review" />
-    </a-card>
+    </Card>
 
   </div>
 </template>
@@ -69,6 +69,7 @@ import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 import * as echarts from 'echarts/core';
 import MarkdownRender from 'markstream-vue';
 import 'markstream-vue/index.css';
+import { Alert, Button, Card, Col, Collapse, CollapsePanel, Row, Space, Statistic, Tag, TypographyLink } from 'antdv-next';
 import { checklistText, getDims, dimOfId, answerColor, answerText, scoreColorStr, scoreTagColor } from './constants';
 
 const props = defineProps<{
@@ -123,8 +124,11 @@ onBeforeUnmount(() => {
 .result-area { padding: 0 2px; }
 .rv-banner { margin-bottom: 10px; }
 .rv-card + .rv-card { margin-top: 10px; }
+.dim-score-grid { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 6px; column-gap: 6px; }
 .dim-score-item { display: flex; flex-direction: column; align-items: center; padding: 4px; }
 .dim-score-label { font-size: 11px; color: var(--color-text-3); margin-top: 2px; }
 .radar-chart { width: 200px; height: 160px; }
+.check-list { display: flex; flex-direction: column; }
+.check-item { padding: 6px 0; border-bottom: 1px solid var(--color-fill-2); }
 .summary-text { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5; color: var(--color-text-2); }
 </style>

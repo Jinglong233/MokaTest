@@ -4,12 +4,12 @@
     <div class="wb-layout">
       <!-- 左栏：会话列表 -->
       <div class="wb-sessions">
-        <a-button type="primary" long size="small" @click="newSession">
+        <Button type="primary" size="small" style="width: 100%" @click="newSession">
           <template #icon><IconPlus /></template>
           {{ $t('qa.ai.workbench.newSession') }}
-        </a-button>
-        <a-scrollbar outer-style="flex: 1; min-height: 0; overflow: hidden" style="height: 100%; overflow: auto;">
-          <a-spin :loading="sessionsLoading" style="width: 100%; min-height: 100%">
+        </Button>
+        <div style="flex: 1; min-height: 0; overflow: auto;">
+          <Spin :spinning="sessionsLoading" style="width: 100%; min-height: 100%">
             <div class="session-list">
             <div
               v-for="s in sessions"
@@ -20,14 +20,14 @@
             >
               <div class="session-title">{{ s.title || $t('qa.ai.workbench.newSession') }}</div>
               <div class="session-meta">{{ s.updateTime?.slice(0, 16) }}</div>
-              <a-popconfirm :content="$t('qa.ai.workbench.deleteSessionConfirm')" @ok="deleteSession(s)" position="tr">
+              <Popconfirm :title="$t('qa.ai.workbench.deleteSessionConfirm')" @confirm="deleteSession(s)">
                 <IconDelete class="session-delete" @click.stop />
-              </a-popconfirm>
+              </Popconfirm>
             </div>
-            <a-empty v-if="!sessions.length" :description="$t('qa.ai.workbench.noSessions')" :image-size="50" />
+            <Empty v-if="!sessions.length" :description="$t('qa.ai.workbench.noSessions')" />
           </div>
-          </a-spin>
-        </a-scrollbar>
+          </Spin>
+        </div>
       </div>
 
       <!-- 右栏：对话区 -->
@@ -52,39 +52,38 @@
         </div>
         <!-- 输入区 -->
         <div class="chat-input">
-          <a-tooltip :content="$t('qa.ai.workbench.manageSkills')" position="tl">
-            <a-button size="small" @click="goToSkills" style="flex-shrink: 0">
+          <Tooltip :title="$t('qa.ai.workbench.manageSkills')">
+            <Button size="small" @click="goToSkills" style="flex-shrink: 0">
               <template #icon><IconSettings /></template>
-            </a-button>
-          </a-tooltip>
-          <a-select
-            v-model="selectedSkillScene"
+            </Button>
+          </Tooltip>
+          <Select
+            v-model:value="selectedSkillScene"
             :placeholder="$t('qa.ai.workbench.skillPlaceholder')"
             size="small"
             style="width: 140px; flex-shrink: 0"
             allow-clear
             :disabled="skillBound || !customSkills.length"
+            :options="customSkillOptions"
             :title="customSkills.length ? '' : $t('qa.ai.workbench.noSkillsTip')"
-          >
-            <a-option v-for="s in customSkills" :key="s.scene" :value="s.scene">{{ s.name }}</a-option>
-          </a-select>
-          <a-tag v-if="skillBound" size="small" color="arcoblue" style="flex-shrink: 0">
+          />
+          <Tag v-if="skillBound" color="blue" style="flex-shrink: 0">
             {{ boundSkillName }}
-          </a-tag>
-          <a-textarea
-            v-model="inputText"
+          </Tag>
+          <TextArea
+            v-model:value="inputText"
             :placeholder="skillBound ? $t('qa.ai.workbench.inputPlaceholderBound', { name: boundSkillName }) : selectedSkillScene ? $t('qa.ai.workbench.inputPlaceholderSkill') : $t('qa.ai.workbench.inputPlaceholder')"
             :auto-size="{ minRows: 1, maxRows: 4 }"
             :disabled="generating"
             @keydown.enter.exact.prevent="sendMessage"
           />
-          <a-button v-if="!generating" type="primary" @click="sendMessage" :disabled="!inputText.trim()">
+          <Button v-if="!generating" type="primary" @click="sendMessage" :disabled="!inputText.trim()">
             <template #icon><IconSend /></template>
-          </a-button>
-          <a-button v-else status="danger" @click="stopGenerating">
+          </Button>
+          <Button v-else danger @click="stopGenerating">
             <template #icon><IconStop /></template>
             {{ $t('qa.ai.common.stop') }}
-          </a-button>
+          </Button>
         </div>
       </div>
     </div>
@@ -105,7 +104,7 @@
 import { ref, reactive, computed, nextTick, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, Empty, Popconfirm, Select, Spin, Tag, TextArea, Tooltip } from 'antdv-next';
 import { IconPlus, IconDelete, IconSend, IconStop, IconSettings } from '@arco-design/web-vue/es/icon';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
@@ -117,6 +116,7 @@ import { listSkillDefinitions } from '@/api/MyApi/ai';
 
 const router = useRouter();
 const { t } = useI18n();
+const { message } = App.useApp();
 
 function goToSkills() {
   router.push({ name: 'AiSkills' });
@@ -189,6 +189,7 @@ function appendDelta(t: string, withCitations = false) {
 const customSkills = ref<any[]>([]);     // 启用中的指令（选择器用）
 const allSkills = ref<any[]>([]);           // 全量（含禁用，名称 fallback 用）
 const selectedSkillScene = ref<string>('');
+const customSkillOptions = computed(() => customSkills.value.map((s: any) => ({ label: s.name, value: s.scene })));
 
 // §7.2 会话级绑定：已绑定的 skillScene（从 session 恢复）
 const boundSkillScene = ref<string>('');
@@ -258,7 +259,7 @@ async function newSession() {
     sessions.value.unshift(res.data);
     selectSession(res.data);
   } catch {
-    Message.error(t('qa.ai.workbench.createSessionFailed'));
+    message.error(t('qa.ai.workbench.createSessionFailed'));
   }
 }
 
@@ -335,7 +336,7 @@ async function deleteSession(s: any) {
       messages.value = [];
     }
   } catch {
-    Message.error(t('qa.ai.workbench.deleteFailed'));
+    message.error(t('qa.ai.workbench.deleteFailed'));
   }
 }
 
@@ -351,7 +352,7 @@ async function sendMessage() {
       messages.value = [];
       boundSkillScene.value = '';
     } catch {
-      Message.error(t('qa.ai.workbench.createSessionFailed'));
+      message.error(t('qa.ai.workbench.createSessionFailed'));
       return;
     }
   }
@@ -543,13 +544,13 @@ function startStream(message: string, skillScene?: string, retry = false) {
         last._done = true;
         last._error = true;
         last._errorMsg = msg || t('qa.ai.workbench.generateFailed');
-        Message.error(last._errorMsg);
+        message.error(last._errorMsg);
       },
       onSkillInvalid: (data) => {
         // P2-1 模板不存在/禁用 → 移除绑定状态
         boundSkillScene.value = '';
         selectedSkillScene.value = '';
-        Message.warning(data.msg || t('qa.ai.workbench.skillInvalid'));
+        message.warning(data.msg || t('qa.ai.workbench.skillInvalid'));
       },
     },
     abortCtrl.signal,
@@ -629,7 +630,7 @@ function resumeStream(sessionId: number) {
         last._done = true;
         last._error = true;
         last._errorMsg = msg || t('qa.ai.workbench.resumeFailed');
-        Message.error(last._errorMsg);
+        message.error(last._errorMsg);
       },
     },
     abortCtrl.signal,
@@ -676,7 +677,7 @@ function continueGeneration() {
         lastMsg._done = true;
         lastMsg._error = true;
         lastMsg._errorMsg = msg || t('qa.ai.workbench.continueFailed');
-        Message.error(lastMsg._errorMsg);
+        message.error(lastMsg._errorMsg);
       },
     },
     abortCtrl.signal,

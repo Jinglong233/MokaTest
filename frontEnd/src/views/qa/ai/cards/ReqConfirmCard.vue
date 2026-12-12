@@ -7,16 +7,17 @@
 
     <!-- loading 态 -->
     <div v-if="loading" class="card-body loading-body">
-      <a-spin :loading="true" :tip="$t('qa.ai.cards.analyzingReq')" style="width: 100%" />
+      <Spin />
+      <div class="loading-tip">{{ $t('qa.ai.cards.analyzingReq') }}</div>
     </div>
 
     <!-- 正常态 -->
     <template v-else>
       <!-- 内联换需求输入 -->
       <div v-if="changingReq" class="change-req-box">
-        <a-input v-model="newReqId" :placeholder="$t('qa.ai.cards.reqIdPlaceholder')" size="small" @keydown.enter="confirmChangeReq" @keydown.esc="changingReq = false" />
-        <a-button type="primary" size="mini" @click="confirmChangeReq">{{ $t('qa.ai.common.ok') }}</a-button>
-        <a-button size="mini" @click="changingReq = false">{{ $t('qa.common.cancel') }}</a-button>
+        <Input v-model:value="newReqId" :placeholder="$t('qa.ai.cards.reqIdPlaceholder')" size="small" @keydown.enter="confirmChangeReq" @keydown.esc="changingReq = false" />
+        <Button type="primary" size="small" @click="confirmChangeReq">{{ $t('qa.ai.common.ok') }}</Button>
+        <Button size="small" @click="changingReq = false">{{ $t('qa.common.cancel') }}</Button>
       </div>
 
       <div v-else class="card-body">
@@ -33,8 +34,8 @@
       </div>
 
       <div v-if="!changingReq" class="card-actions">
-        <a-button type="primary" size="small" :disabled="disabled" @click="$emit('start')">{{ $t('qa.ai.cards.startGen') }}</a-button>
-        <a-button size="small" :disabled="disabled" @click="changingReq = true">{{ $t('qa.ai.cards.changeReq') }}</a-button>
+        <Button type="primary" size="small" :disabled="disabled" @click="$emit('start')">{{ $t('qa.ai.cards.startGen') }}</Button>
+        <Button size="small" :disabled="disabled" @click="changingReq = true">{{ $t('qa.ai.cards.changeReq') }}</Button>
       </div>
     </template>
   </div>
@@ -46,6 +47,7 @@ export default { name: 'ReqConfirmCard' };
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { Button, Input, Spin } from 'antdv-next';
 const props = defineProps<{ reqData: any; disabled?: boolean; loading?: boolean }>();
 const emit = defineEmits<{ start: []; cancel: []; changeReq: [reqId: string] }>();
 
@@ -85,6 +87,7 @@ function confirmChangeReq() {
 .score-warn { color: rgb(var(--warning-6)); }
 .score-bad { color: rgb(var(--danger-6)); }
 .loading-body { padding: 24px 0; text-align: center; }
+.loading-tip { margin-top: 8px; font-size: 13px; color: var(--color-text-3); }
 .change-req-box { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
 .req-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
 .req-meta { font-size: 12px; color: var(--color-text-3); display: flex; gap: 4px; flex-wrap: wrap; }

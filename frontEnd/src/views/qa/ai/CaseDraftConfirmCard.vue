@@ -2,15 +2,15 @@
   <div class="entry-card">
     <div class="cdc-header">
       <span class="cdc-title">{{ $t('qa.ai.cards.caseDraftTitle') }}</span>
-      <a-tag v-if="saved" color="green" size="small">{{ $t('qa.ai.cards.caseDraftSaved', { code: data?.caseCode }) }}</a-tag>
+      <Tag v-if="saved" color="green">{{ $t('qa.ai.cards.caseDraftSaved', { code: data?.caseCode }) }}</Tag>
     </div>
 
     <!-- 已保存：只读摘要，防止重复提交 -->
     <template v-if="saved">
       <div class="cdc-saved-name">{{ data?.caseName }}</div>
       <div class="cdc-saved-meta">
-        <a-tag size="small">{{ $t(typeLabelKey(data?.caseType)) }}</a-tag>
-        <a-tag size="small">{{ data?.priority }}</a-tag>
+        <Tag>{{ $t(typeLabelKey(data?.caseType)) }}</Tag>
+        <Tag>{{ data?.priority }}</Tag>
         <span v-if="data?.requirementId" class="cdc-req">{{ $t('qa.ai.cards.caseDraftRelatedReq', { id: data.requirementId }) }}</span>
       </div>
     </template>
@@ -18,46 +18,42 @@
     <!-- 草稿：可编辑表单 -->
     <template v-else>
       <div v-if="data?.notice" class="cdc-notice">{{ data.notice }}</div>
-      <a-form :model="form" layout="vertical" class="cdc-form">
-        <a-form-item :label="$t('qa.testCase.name')" required>
-          <a-input v-model="form.caseName" :disabled="disabled" :placeholder="$t('qa.testCase.namePlaceholder')" />
-        </a-form-item>
+      <Form :model="form" layout="vertical" class="cdc-form">
+        <FormItem :label="$t('qa.testCase.name')" required>
+          <Input v-model:value="form.caseName" :disabled="disabled" :placeholder="$t('qa.testCase.namePlaceholder')" />
+        </FormItem>
         <div class="cdc-row">
-          <a-form-item :label="$t('qa.testCase.type')" class="cdc-col">
-            <a-select v-model="form.caseType" :disabled="disabled">
-              <a-option v-for="ct in CASE_TYPES" :key="ct" :value="ct">{{ $t(typeLabelKey(ct)) }}</a-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('qa.testCase.priorityLevel')" class="cdc-col">
-            <a-select v-model="form.priority" :disabled="disabled">
-              <a-option v-for="p in PRIORITIES" :key="p" :value="p">{{ p }}</a-option>
-            </a-select>
-          </a-form-item>
+          <FormItem :label="$t('qa.testCase.type')" class="cdc-col">
+            <Select v-model:value="form.caseType" :disabled="disabled" :options="caseTypeOptions" />
+          </FormItem>
+          <FormItem :label="$t('qa.testCase.priorityLevel')" class="cdc-col">
+            <Select v-model:value="form.priority" :disabled="disabled" :options="priorityOptions" />
+          </FormItem>
         </div>
-        <a-form-item :label="$t('qa.testCase.preCondition')">
-          <a-textarea v-model="form.preCondition" :disabled="disabled" :auto-size="{ minRows: 2, maxRows: 4 }" />
-        </a-form-item>
+        <FormItem :label="$t('qa.testCase.preCondition')">
+          <TextArea v-model:value="form.preCondition" :disabled="disabled" :auto-size="{ minRows: 2, maxRows: 4 }" />
+        </FormItem>
         <div v-if="data?.requirementId" class="cdc-req">{{ $t('qa.ai.cards.caseDraftRelatedReq', { id: data.requirementId }) }}</div>
-        <a-form-item :label="$t('qa.testCase.steps')">
+        <FormItem :label="$t('qa.testCase.steps')">
           <div class="cdc-steps">
             <div v-for="(s, i) in steps" :key="i" class="cdc-step-row">
               <span class="cdc-step-index">{{ i + 1 }}</span>
-              <a-textarea v-model="s.step" :disabled="disabled" :placeholder="$t('qa.testCase.stepDesc')" :auto-size="{ minRows: 1, maxRows: 4 }" />
-              <a-textarea v-model="s.expected" :disabled="disabled" :placeholder="$t('qa.testCase.expected')" :auto-size="{ minRows: 1, maxRows: 4 }" />
-              <a-button type="text" status="danger" size="mini" :disabled="disabled || steps.length <= 1" @click="steps.splice(i, 1)">
+              <TextArea v-model:value="s.step" :disabled="disabled" :placeholder="$t('qa.testCase.stepDesc')" :auto-size="{ minRows: 1, maxRows: 4 }" />
+              <TextArea v-model:value="s.expected" :disabled="disabled" :placeholder="$t('qa.testCase.expected')" :auto-size="{ minRows: 1, maxRows: 4 }" />
+              <Button type="text" danger size="small" :disabled="disabled || steps.length <= 1" @click="steps.splice(i, 1)">
                 <IconDelete />
-              </a-button>
+              </Button>
             </div>
-            <a-button type="dashed" long size="small" :disabled="disabled" @click="steps.push({ step: '', expected: '' })">
+            <Button type="dashed" size="small" style="width: 100%" :disabled="disabled" @click="steps.push({ step: '', expected: '' })">
               <IconPlus /> {{ $t('qa.testCase.addStep') }}
-            </a-button>
+            </Button>
           </div>
-        </a-form-item>
-      </a-form>
+        </FormItem>
+      </Form>
       <div class="cdc-actions">
-        <a-button type="primary" size="small" :loading="saving" :disabled="disabled" @click="handleSave">
+        <Button type="primary" size="small" :loading="saving" :disabled="disabled" @click="handleSave">
           {{ $t('qa.ai.cards.caseDraftConfirm') }}
-        </a-button>
+        </Button>
       </div>
     </template>
   </div>
@@ -70,7 +66,7 @@ export default { name: 'CaseDraftConfirmCard' };
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, Form, FormItem, Input, Select, Tag, TextArea } from 'antdv-next';
 import { IconDelete, IconPlus } from '@arco-design/web-vue/es/icon';
 import { saveTestCase } from '@/api/MyApi/qa';
 
@@ -88,6 +84,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const CASE_TYPES = ['FUNCTION', 'API', 'PERFORMANCE', 'COMPATIBILITY', 'SMOKE'];
 const PRIORITIES = ['P0', 'P1', 'P2'];
@@ -121,7 +118,7 @@ const form = reactive({
 });
 
 if (enumFallback) {
-  Message.warning(t('qa.ai.cards.caseDraftEnumFallback'));
+  message.warning(t('qa.ai.cards.caseDraftEnumFallback'));
 }
 
 const steps = ref<{ step: string; expected: string }[]>(
@@ -130,12 +127,15 @@ const steps = ref<{ step: string; expected: string }[]>(
     : [{ step: '', expected: '' }],
 );
 
+const caseTypeOptions = computed(() => CASE_TYPES.map((ct) => ({ label: t(typeLabelKey(ct)), value: ct })));
+const priorityOptions = PRIORITIES.map((p) => ({ label: p, value: p }));
+
 const saved = computed(() => !!props.data?.saved);
 const saving = ref(false);
 
 async function handleSave() {
   if (!form.caseName.trim()) {
-    Message.warning(t('qa.testCase.nameRequired'));
+    message.warning(t('qa.testCase.nameRequired'));
     return;
   }
   const payload: any = {
@@ -153,14 +153,14 @@ async function handleSave() {
     const res: any = await saveTestCase(payload);
     if (res.code === 200) {
       const caseCode = `CASE-${res.data}`;
-      Message.success(t('qa.ai.cards.caseDraftSaveSuccess', { code: caseCode }));
+      message.success(t('qa.ai.cards.caseDraftSaveSuccess', { code: caseCode }));
       // 回写完整快照（含用户编辑后的内容），父级据此更新并持久化已保存态
       emit('saved', { ...props.data, ...payload, saved: true, caseCode });
     } else {
-      Message.error(res.msg || t('qa.ai.cards.caseDraftSaveFailed'));
+      message.error(res.msg || t('qa.ai.cards.caseDraftSaveFailed'));
     }
   } catch (e: any) {
-    Message.error(e?.message || t('qa.ai.cards.caseDraftSaveFailed'));
+    message.error(e?.message || t('qa.ai.cards.caseDraftSaveFailed'));
   } finally {
     saving.value = false;
   }
@@ -172,7 +172,7 @@ async function handleSave() {
 .cdc-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cdc-title { font-size: 14px; font-weight: 600; }
 .cdc-notice { font-size: 12px; color: var(--color-text-3); margin-bottom: 8px; }
-.cdc-form :deep(.arco-form-item) { margin-bottom: 10px; }
+.cdc-form :deep(.ant-form-item) { margin-bottom: 10px; }
 .cdc-row { display: flex; gap: 12px; }
 .cdc-col { flex: 1; }
 .cdc-req { font-size: 12px; color: var(--color-text-3); margin-bottom: 10px; }

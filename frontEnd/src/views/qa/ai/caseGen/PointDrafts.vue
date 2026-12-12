@@ -10,7 +10,7 @@
         <CaseDraftCard :draft="d" mode="streaming" />
       </div>
     </div>
-    <a-scrollbar outer-style="flex: 1; min-height: 0; overflow: hidden" style="height: 100%; overflow: auto;">
+    <div style="flex: 1; min-height: 0; overflow: auto;">
       <div v-if="drafts.length" class="pd-list">
         <div v-for="(d, i) in drafts" :key="d.draftId || i" class="pd-item">
           <span v-if="d._round" class="round-badge">R{{ d._round }}</span>
@@ -26,7 +26,7 @@
       <div v-else-if="!streamingDrafts.length && !adoptedDrafts.length" class="pd-empty">
         {{ tpTitle ? $t('qa.ai.caseGen.draftsHere') : $t('qa.ai.caseGen.selectPointLeft') }}
       </div>
-    </a-scrollbar>
+    </div>
     <div v-if="adoptedDrafts.length" class="pd-adopted">
       <div class="pd-adopted-header" @click="adoptedCollapsed = !adoptedCollapsed">
         <IconCheckCircle style="color: rgb(var(--success-6)); font-size: 12px" />

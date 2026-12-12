@@ -7,21 +7,13 @@
 
     <!-- 工具条 -->
     <div class="toolbar">
-      <a-checkbox v-model="selectAll" @change="toggleAll">{{ $t('qa.ai.common.selectAll') }}</a-checkbox>
-      <a-popconfirm :content="$t('qa.ai.cards.batchAdoptConfirm', { count: selectedCount })" @ok="batchAdopt">
-        <a-button type="primary" size="mini" :loading="batching" :disabled="!selectedCount">{{ $t('qa.ai.cards.batchAdopt', { count: selectedCount }) }}</a-button>
-      </a-popconfirm>
-      <a-select v-model="sortBy" size="mini" style="width: 110px" :placeholder="$t('qa.ai.cards.sort')">
-        <a-option value="priority">{{ $t('qa.ai.cards.sortByPriority') }}</a-option>
-        <a-option value="name">{{ $t('qa.ai.cards.sortByName') }}</a-option>
-      </a-select>
-      <a-select v-model="filter" size="mini" style="width: 100px" :placeholder="$t('qa.ai.cards.filter')">
-        <a-option value="all">{{ $t('qa.common.all') }}</a-option>
-        <a-option value="idle">{{ $t('qa.ai.cards.pending') }}</a-option>
-        <a-option value="adopted">{{ $t('qa.ai.common.adopted') }}</a-option>
-        <a-option value="failed">{{ $t('qa.ai.common.failed') }}</a-option>
-      </a-select>
-      <a-input v-model="searchText" size="mini" :placeholder="$t('qa.common.search')" style="width: 120px" allow-clear />
+      <Checkbox v-model:checked="selectAll" @change="onToggleAllChange">{{ $t('qa.ai.common.selectAll') }}</Checkbox>
+      <Popconfirm :title="$t('qa.ai.cards.batchAdoptConfirm', { count: selectedCount })" @confirm="batchAdopt">
+        <Button type="primary" size="small" :loading="batching" :disabled="!selectedCount">{{ $t('qa.ai.cards.batchAdopt', { count: selectedCount }) }}</Button>
+      </Popconfirm>
+      <Select v-model:value="sortBy" size="small" style="width: 110px" :placeholder="$t('qa.ai.cards.sort')" :options="sortOptions" />
+      <Select v-model:value="filter" size="small" style="width: 100px" :placeholder="$t('qa.ai.cards.filter')" :options="filterOptions" />
+      <Input v-model:value="searchText" size="small" :placeholder="$t('qa.common.search')" style="width: 120px" allow-clear />
     </div>
 
     <!-- 用例列表 -->
@@ -29,17 +21,17 @@
       <div v-for="(d, i) in filteredDrafts" :key="(d.draftId as any) || i" class="draft-row" :class="'row-' + (d._status || 'idle')">
         <!-- 待处理 -->
         <template v-if="(d._status || 'idle') === 'idle'">
-          <a-checkbox v-model="d._selected" />
+          <Checkbox v-model:checked="d._selected" />
           <span class="draft-pri" :class="'pri-' + (d.priority || 'P2').toLowerCase()">{{ d.priority || 'P2' }}</span>
           <span class="draft-name" @click="d._expanded = !d._expanded">{{ d.caseName }}</span>
-          <a-button size="mini" type="text" @click="adoptSingle(d)">{{ $t('qa.ai.cards.adopt') }}</a-button>
-          <a-button size="mini" type="text" @click="d._editing = true">{{ $t('qa.ai.common.edit') }}</a-button>
-          <a-button size="mini" type="text" status="danger" @click="deleteDraft(d, i)">{{ $t('qa.common.delete') }}</a-button>
+          <Button size="small" type="text" @click="adoptSingle(d)">{{ $t('qa.ai.cards.adopt') }}</Button>
+          <Button size="small" type="text" @click="d._editing = true">{{ $t('qa.ai.common.edit') }}</Button>
+          <Button size="small" type="text" danger @click="deleteDraft(d, i)">{{ $t('qa.common.delete') }}</Button>
         </template>
 
         <!-- 提交中 -->
         <template v-else-if="d._status === 'submitting'">
-          <a-spin :loading="true" :size="16" />
+          <Spin size="small" />
           <span class="draft-name">{{ d.caseName }}</span>
         </template>
 
@@ -55,22 +47,22 @@
           <IconCloseCircle class="row-icon-error" />
           <span class="draft-name">{{ d.caseName }}</span>
           <span class="error-msg">{{ d._error }}</span>
-          <a-button size="mini" type="text" @click="adoptSingle(d)">{{ $t('qa.ai.common.retry') }}</a-button>
-          <a-button size="mini" type="text" status="danger" @click="deleteDraft(d, i)">{{ $t('qa.common.delete') }}</a-button>
+          <Button size="small" type="text" @click="adoptSingle(d)">{{ $t('qa.ai.common.retry') }}</Button>
+          <Button size="small" type="text" danger @click="deleteDraft(d, i)">{{ $t('qa.common.delete') }}</Button>
         </template>
 
         <!-- 编辑模式 -->
         <div v-if="d._editing" class="edit-mode">
-          <a-input v-model="d.caseName" size="mini" :placeholder="$t('qa.ai.cards.caseNamePlaceholder')" />
+          <Input v-model:value="d.caseName" size="small" :placeholder="$t('qa.ai.cards.caseNamePlaceholder')" />
           <div v-for="(s, si) in (d.testSteps || [])" :key="si" class="edit-step">
-            <a-input v-model="s.step" size="mini" :placeholder="$t('qa.ai.cards.stepAction')" style="flex: 1" />
-            <a-input v-model="s.expected" size="mini" :placeholder="$t('qa.ai.common.expected')" style="flex: 1" />
-            <a-button size="mini" type="text" status="danger" @click="d.testSteps.splice(si, 1)">x</a-button>
+            <Input v-model:value="s.step" size="small" :placeholder="$t('qa.ai.cards.stepAction')" style="flex: 1" />
+            <Input v-model:value="s.expected" size="small" :placeholder="$t('qa.ai.common.expected')" style="flex: 1" />
+            <Button size="small" type="text" danger @click="d.testSteps.splice(si, 1)">x</Button>
           </div>
-          <a-button size="mini" @click="d.testSteps = d.testSteps || []; d.testSteps.push({ step: '', expected: '' })">{{ $t('qa.ai.cards.addStep') }}</a-button>
+          <Button size="small" @click="d.testSteps = d.testSteps || []; d.testSteps.push({ step: '', expected: '' })">{{ $t('qa.ai.cards.addStep') }}</Button>
           <div class="edit-actions">
-            <a-button size="mini" type="primary" @click="d._editing = false">{{ $t('qa.common.save') }}</a-button>
-            <a-button size="mini" @click="d._editing = false">{{ $t('qa.common.cancel') }}</a-button>
+            <Button size="small" type="primary" @click="d._editing = false">{{ $t('qa.common.save') }}</Button>
+            <Button size="small" @click="d._editing = false">{{ $t('qa.common.cancel') }}</Button>
           </div>
         </div>
 
@@ -88,19 +80,19 @@
     <!-- 底部操作 -->
     <div class="bottom-bar">
       <span class="selected-count">{{ $t('qa.ai.cards.selectedCount', { count: selectedCount }) }}</span>
-      <a-button size="small" @click="confirmRegenerate">{{ $t('qa.ai.cards.regenerateAll') }}</a-button>
-      <a-button size="small" @click="showFeedback = !showFeedback">{{ $t('qa.ai.cards.appendFeedback') }}</a-button>
+      <Button size="small" @click="confirmRegenerate">{{ $t('qa.ai.cards.regenerateAll') }}</Button>
+      <Button size="small" @click="showFeedback = !showFeedback">{{ $t('qa.ai.cards.appendFeedback') }}</Button>
     </div>
 
     <!-- 追加反馈输入 -->
     <div v-if="showFeedback" class="feedback-box">
-      <a-textarea v-model="feedbackText" :placeholder="$t('qa.ai.cards.feedbackPlaceholder')" :auto-size="{ minRows: 2, maxRows: 4 }" />
-      <a-button type="primary" size="small" @click="submitFeedback" :disabled="!feedbackText.trim()">{{ $t('qa.ai.common.send') }}</a-button>
+      <TextArea v-model:value="feedbackText" :placeholder="$t('qa.ai.cards.feedbackPlaceholder')" :auto-size="{ minRows: 2, maxRows: 4 }" />
+      <Button type="primary" size="small" @click="submitFeedback" :disabled="!feedbackText.trim()">{{ $t('qa.ai.common.send') }}</Button>
     </div>
 
     <!-- 批量进度 -->
     <div v-if="batchProgress" class="batch-progress">
-      <a-progress :percent="batchProgress.percent" size="mini" />
+      <Progress :percent="batchProgress.percent" :show-info="false" :stroke-width="6" style="width: 120px" />
       <span>{{ $t('qa.ai.cards.batchProgress', { done: batchProgress.done, total: batchProgress.total, failed: batchProgress.failed }) }}</span>
     </div>
   </div>
@@ -113,11 +105,12 @@ export default { name: 'AdoptWorkspaceCard' };
 <script setup lang="ts">
 import { ref, computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message, Modal } from '@arco-design/web-vue';
+import { App, Button, Checkbox, Input, Popconfirm, Progress, Select, Spin, TextArea } from 'antdv-next';
 import { IconCheckCircle, IconCloseCircle } from '@arco-design/web-vue/es/icon';
 import { adoptAiCases } from '@/api/MyApi/aiCase';
 
 const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 const props = defineProps<{ drafts: any[]; recordNo: string }>();
 const emit = defineEmits<{ adopted: [result: any]; regenerate: []; appendGen: [instruction: string] }>();
@@ -137,6 +130,16 @@ const batching = ref(false);
 const batchProgress = ref<{ percent: number; done: number; total: number; failed: number } | null>(null);
 const showFeedback = ref(false);
 const feedbackText = ref('');
+const sortOptions = computed(() => [
+  { label: t('qa.ai.cards.sortByPriority'), value: 'priority' },
+  { label: t('qa.ai.cards.sortByName'), value: 'name' },
+]);
+const filterOptions = computed(() => [
+  { label: t('qa.common.all'), value: 'all' },
+  { label: t('qa.ai.cards.pending'), value: 'idle' },
+  { label: t('qa.ai.common.adopted'), value: 'adopted' },
+  { label: t('qa.ai.common.failed'), value: 'failed' },
+]);
 
 const selectedCount = computed(() => props.drafts.filter((d: any) => d._selected && (d._status || 'idle') === 'idle').length);
 
@@ -155,6 +158,10 @@ const filteredDrafts = computed(() => {
   }
   return list;
 });
+
+function onToggleAllChange(e: any) {
+  toggleAll(e.target.checked);
+}
 
 function toggleAll(val: any) {
   props.drafts.forEach((d: any) => { if ((d._status || 'idle') === 'idle') d._selected = val; });
@@ -215,18 +222,18 @@ async function batchAdopt() {
     batchProgress.value.percent = Math.round((batchProgress.value.done / batchProgress.value.total) * 100);
   }
   batching.value = false;
-  if (failed === 0) Message.success(t('qa.ai.cards.batchAdoptSuccess', { count: success }));
-  else Message.warning(t('qa.ai.cards.batchAdoptPartial', { success, failed }));
+  if (failed === 0) message.success(t('qa.ai.cards.batchAdoptSuccess', { count: success }));
+  else message.warning(t('qa.ai.cards.batchAdoptPartial', { success, failed }));
   emit('adopted', { success, failed, skipped: 0, details: [] });
 }
 
 function deleteDraft(d: any, i: number) {
   props.drafts.splice(i, 1);
-  Message.info({ content: t('qa.ai.cards.deletedOne', { count: 1 }), closable: true, duration: 5000 });
+  message.info({ content: t('qa.ai.cards.deletedOne', { count: 1 }), closable: true, duration: 5 });
 }
 
 function confirmRegenerate() {
-  Modal.confirm({ title: t('qa.ai.common.confirm'), content: t('qa.ai.cards.regenerateConfirm'), onOk: () => emit('regenerate') });
+  modal.confirm({ title: t('qa.ai.common.confirm'), content: t('qa.ai.cards.regenerateConfirm'), onOk: () => emit('regenerate') });
 }
 
 function submitFeedback() {

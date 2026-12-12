@@ -17,7 +17,7 @@
       </span>
       <span v-else class="db-summary">{{ $t('qa.ai.caseGen.autoListShort') }}</span>
       <span v-if="generating && roundInfo" class="db-round">{{ $t('qa.ai.caseGen.completingRound', { round: roundInfo.round }) }}</span>
-      <a-button v-if="allCovered && !generating && !pendingDraftCount" size="mini" type="outline" @click="$emit('archive')">{{ $t('qa.ai.caseGen.archive') }}</a-button>
+      <Button v-if="allCovered && !generating && !pendingDraftCount" size="small" @click="$emit('archive')">{{ $t('qa.ai.caseGen.archive') }}</Button>
     </div>
 
     <!-- 维度清单 -->
@@ -38,7 +38,7 @@
           </div>
           <div v-if="dim.issue" class="dim-issue">
             {{ dim.issue }}
-            <a-button size="mini" type="text" :disabled="generating" @click="$emit('retry-dim', dim)">{{ $t('qa.ai.caseGen.retryDim') }}</a-button>
+            <Button size="small" type="text" :disabled="generating" @click="$emit('retry-dim', dim)">{{ $t('qa.ai.caseGen.retryDim') }}</Button>
           </div>
         </div>
       </div>
@@ -70,7 +70,7 @@
         </div>
         <div v-if="draftCoveredCount" class="audit-section">
           <div class="audit-sec-title">{{ $t('qa.ai.caseGen.draftCoveredTitle', { count: draftCoveredCount }) }}
-            <a-button size="mini" type="text" @click="$emit('go-adopt')">{{ $t('qa.ai.caseGen.goAdopt') }}</a-button>
+            <Button size="small" type="text" @click="$emit('go-adopt')">{{ $t('qa.ai.caseGen.goAdopt') }}</Button>
           </div>
         </div>
       </template>
@@ -84,6 +84,7 @@ export default { name: 'DimensionBoard' };
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { Button } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
 import { IconCheckCircle, IconExclamationCircle, IconCloseCircle, IconLoading, IconMinus } from '@arco-design/web-vue/es/icon';
 

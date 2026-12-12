@@ -4,7 +4,7 @@
       <span class="tp-title">{{ $t('qa.ai.caseGen.testPoints') }}</span>
       <span v-if="dimensions.length" class="tp-count">{{ coveredCount }}/{{ dimensions.length }}</span>
     </div>
-    <a-scrollbar outer-style="flex: 1; min-height: 0; overflow: hidden" style="height: 100%; overflow: auto;">
+    <div style="flex: 1; min-height: 0; overflow: auto;">
       <div ref="listRef" class="tp-list">
         <div
           v-for="dim in dimensions"
@@ -28,16 +28,16 @@
             </div>
             <div v-if="dim.category" class="tp-cat">{{ categoryText(dim.category) }}</div>
           </div>
-          <a-button
+          <Button
             v-if="dim.status === 'FAILED'"
             type="text"
-            size="mini"
+            size="small"
             class="tp-retry"
             @click.stop="$emit('retry', dim)"
-          >{{ $t('qa.ai.common.retry') }}</a-button>
+          >{{ $t('qa.ai.common.retry') }}</Button>
         </div>
       </div>
-    </a-scrollbar>
+    </div>
   </div>
 </template>
 
@@ -47,6 +47,7 @@ export default { name: 'TestPointSidebar' };
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
+import { Button } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
 import { IconCheckCircle, IconExclamationCircle, IconCloseCircle, IconLoading, IconMinus } from '@arco-design/web-vue/es/icon';
 

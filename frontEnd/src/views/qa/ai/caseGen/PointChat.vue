@@ -40,15 +40,15 @@
       </div>
     </div>
     <div class="pc-input">
-      <a-textarea
-        v-model="inputModel"
+      <TextArea
+        v-model:value="inputModel"
         :placeholder="placeholder"
         :auto-size="{ minRows: 1, maxRows: 3 }"
         :disabled="generating"
         @keydown.enter.exact.prevent="onSend"
       />
-      <a-button v-if="!generating" type="primary" size="small" @click="onSend" :disabled="!inputModel.trim()">{{ $t('qa.ai.common.send') }}</a-button>
-      <a-button v-else status="danger" size="small" @click="$emit('stop')">{{ $t('qa.ai.common.stop') }}</a-button>
+      <Button v-if="!generating" type="primary" size="small" @click="onSend" :disabled="!inputModel.trim()">{{ $t('qa.ai.common.send') }}</Button>
+      <Button v-else danger size="small" @click="$emit('stop')">{{ $t('qa.ai.common.stop') }}</Button>
     </div>
   </div>
 </template>
@@ -60,12 +60,13 @@ export default { name: 'PointChat' };
 <script setup lang="ts">
 import { ref, nextTick, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, TextArea } from 'antdv-next';
 import { IconLoading } from '@arco-design/web-vue/es/icon';
 import MarkdownRender from 'markstream-vue';
 import 'markstream-vue/index.css';
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = withDefaults(defineProps<{
   messages: any[];
@@ -118,7 +119,7 @@ function onSend() {
   inputModel.value = '';
 }
 function handleCopyCode(text: string) {
-  navigator.clipboard.writeText(text).then(() => Message.success(t('qa.ai.common.copied')));
+  navigator.clipboard.writeText(text).then(() => message.success(t('qa.ai.common.copied')));
 }
 
 defineExpose({ scrollToBottom, forceScrollToBottom });

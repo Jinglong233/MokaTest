@@ -8,11 +8,11 @@
             <div class="bubble user-bubble">
               <div>{{ msg.content }}</div>
             </div>
-            <a-avatar :size="28" class="msg-avatar user-avatar" shape="circle"><IconUser /></a-avatar>
+            <Avatar :size="28" class="msg-avatar user-avatar" shape="circle"><IconUser /></Avatar>
           </template>
           <!-- AI 消息 -->
           <template v-else-if="msg.role === 'assistant'">
-            <a-avatar v-if="idx === 0 || messages[idx - 1].role === 'user'" :size="28" class="msg-avatar ai-avatar" shape="circle"><IconRobot /></a-avatar>
+            <Avatar v-if="idx === 0 || messages[idx - 1].role === 'user'" :size="28" class="msg-avatar ai-avatar" shape="circle"><IconRobot /></Avatar>
             <div v-else class="avatar-placeholder"></div>
             <div class="msg-content">
               <!-- markstream-vue：专为流式 Markdown 设计，增量 AST 解析 + 内置打字光标 -->
@@ -25,9 +25,9 @@
                   @copy-code="handleCopyCode" />
               </div>
               <div v-if="msg.skillScene && props.skills?.length" class="skill-chip" :class="{ 'skill-chip-disabled': skillDisabled(msg.skillScene) }">
-                <a-tooltip :content="skillDisabled(msg.skillScene) ? $t('qa.ai.chat.skillDisabled') : $t('qa.ai.chat.skillDriven', { name: skillName(msg.skillScene) })">
+                <Tooltip :title="skillDisabled(msg.skillScene) ? $t('qa.ai.chat.skillDisabled') : $t('qa.ai.chat.skillDriven', { name: skillName(msg.skillScene) })">
                   <span>⚡ {{ skillName(msg.skillScene) }}</span>
-                </a-tooltip>
+                </Tooltip>
               </div>
               <div v-if="msg.citations?.length" class="msg-citations">
                 <IconBook /> {{ $t('qa.ai.chat.basis') }} <template v-for="(t, i) in msg.citations" :key="i">《{{ t }}》{{ i < msg.citations.length - 1 ? ' ' : '' }}</template>
@@ -36,21 +36,21 @@
                 <IconExclamationCircle /> {{ msg._errorMsg }}
               </div>
               <div v-if="!generating && idx === messages.length - 1 && msg._done" class="msg-actions">
-                <a-button v-if="msg._stopped" size="mini" type="outline" @click="$emit('continue')">{{ $t('qa.ai.chat.continue') }}</a-button>
-                <a-button v-if="msg._error" size="mini" status="danger" @click="$emit('retry')">
+                <Button v-if="msg._stopped" size="small" @click="$emit('continue')">{{ $t('qa.ai.chat.continue') }}</Button>
+                <Button v-if="msg._error" size="small" danger @click="$emit('retry')">
                   <template #icon><IconRefresh /></template>
                   {{ $t('qa.ai.common.retry') }}
-                </a-button>
-                <a-button v-else size="mini" @click="$emit('regenerate')">
+                </Button>
+                <Button v-else size="small" @click="$emit('regenerate')">
                   <template #icon><IconRefresh /></template>
                   {{ $t('qa.ai.common.regenerate') }}
-                </a-button>
+                </Button>
               </div>
             </div>
           </template>
           <!-- 卡片消息：fallback 渲染工作台内置卡片，调用方可用 #card 插槽完全接管 -->
           <template v-else-if="msg.role === 'card'">
-            <a-avatar :size="28" class="msg-avatar ai-avatar" shape="circle"><IconRobot /></a-avatar>
+            <Avatar :size="28" class="msg-avatar ai-avatar" shape="circle"><IconRobot /></Avatar>
             <div class="msg-content">
               <slot name="card" :msg="msg" :on-card-event="onCardEvent">
                 <CasegenEntryCard
@@ -77,7 +77,7 @@
         </div>
         <!-- 等待AI响应的loading气泡（用户发送后、第一个token到达前） -->
         <div v-if="generating && !hasActiveAiMessage" class="msg assistant">
-          <a-avatar :size="28" class="msg-avatar ai-avatar" shape="circle"><IconRobot /></a-avatar>
+          <Avatar :size="28" class="msg-avatar ai-avatar" shape="circle"><IconRobot /></Avatar>
           <div class="msg-content">
             <div class="bubble ai-bubble">
               <span class="thinking-dots">
@@ -112,7 +112,7 @@ export default { name: 'AiChatPanel' };
 <script setup lang="ts">
 import { ref, nextTick, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Avatar, Button, Tooltip } from 'antdv-next';
 import { IconBook, IconCheckCircle, IconCloseCircle, IconLoading, IconCaretDown, IconArrowDown, IconRefresh, IconExclamationCircle, IconRobot, IconUser } from '@arco-design/web-vue/es/icon';
 import MarkdownRender, { setCustomComponents } from 'markstream-vue';
 import 'markstream-vue/index.css';
@@ -181,6 +181,7 @@ function onCardEvent(data: any) {
 
 /** 工具名 → 动作标签（主流交互：不暴露底层函数名和查询参数，只告诉用户 AI 在做什么） */
 const { t } = useI18n();
+const { message } = App.useApp();
 
 function toolActionLabel(toolName: string, pending: boolean): string {
   const key = props.toolLabels[toolName];
@@ -213,7 +214,7 @@ function getChatBody() { return chatBodyRef.value; }
 /** markstream-vue copy-code 事件：用户点击代码块复制按钮时触发 */
 function handleCopyCode(text: string) {
   navigator.clipboard.writeText(text).then(() => {
-    Message.success(t('qa.ai.common.copied'));
+    message.success(t('qa.ai.common.copied'));
   });
 }
 

@@ -2,27 +2,27 @@
   <div class="cdc" :class="[mode, { 'cdc-streaming': mode === 'streaming', 'cdc-dup': draft.dupWithExisting }]">
     <!-- 头部 -->
     <div class="cdc-header" @click="onHeaderClick">
-      <a-checkbox v-if="mode === 'adopt' && isPending" v-model="draft._selected" @click.stop />
-      <a-tag :color="tagColor" size="small">{{ draft.priority || 'P2' }}</a-tag>
-      <a-tag v-if="draft.caseType" size="small">{{ typeLabel }}</a-tag>
+      <Checkbox v-if="mode === 'adopt' && isPending" v-model:checked="draft._selected" @click.stop />
+      <Tag :color="tagColor">{{ draft.priority || 'P2' }}</Tag>
+      <Tag v-if="draft.caseType">{{ typeLabel }}</Tag>
       <span class="cdc-name">{{ draft.caseName }}</span>
-      <a-tag v-if="draft.dupWithExisting" color="orange" size="small">{{ $t('qa.ai.cards.duplicate') }}</a-tag>
+      <Tag v-if="draft.dupWithExisting" color="orange">{{ $t('qa.ai.cards.duplicate') }}</Tag>
       <!-- 操作区 -->
       <div v-if="mode === 'adopt' && isPending && !editing" class="cdc-ops" @click.stop>
-        <a-button size="small" type="text" @click="editing = true">{{ $t('qa.ai.common.edit') }}</a-button>
-        <a-button size="small" type="text" status="success" @click="$emit('adopt-single', draft)">{{ $t('qa.ai.cards.adopt') }}</a-button>
-        <a-button size="small" type="text" status="danger" @click="$emit('delete', draft)">{{ $t('qa.common.delete') }}</a-button>
+        <Button size="small" type="text" @click="editing = true">{{ $t('qa.ai.common.edit') }}</Button>
+        <Button size="small" type="text" style="color: #00b42a" @click="$emit('adopt-single', draft)">{{ $t('qa.ai.cards.adopt') }}</Button>
+        <Button size="small" type="text" danger @click="$emit('delete', draft)">{{ $t('qa.common.delete') }}</Button>
       </div>
       <template v-else-if="draft._adoptStatus === 'success'">
         <IconCheckCircle class="cdc-icon-ok" />
-        <a-tag color="green" size="small">{{ $t('qa.ai.cards.saved', { code: draft._caseCode }) }}</a-tag>
+        <Tag color="green">{{ $t('qa.ai.cards.saved', { code: draft._caseCode }) }}</Tag>
       </template>
       <template v-else-if="draft._adoptStatus === 'failed'">
         <IconCloseCircle class="cdc-icon-err" />
         <span class="cdc-err-msg">{{ draft._error }}</span>
-        <a-button size="mini" type="text" @click.stop="$emit('adopt-single', draft)">{{ $t('qa.ai.common.retry') }}</a-button>
+        <Button size="small" type="text" @click.stop="$emit('adopt-single', draft)">{{ $t('qa.ai.common.retry') }}</Button>
       </template>
-      <a-spin v-else-if="draft._adoptStatus === 'submitting'" :size="14" />
+      <Spin v-else-if="draft._adoptStatus === 'submitting'" size="small" />
       <span v-if="mode === 'streaming'" class="cdc-live-hint">{{ $t('qa.ai.cards.streaming') }}</span>
       <!-- 折叠条 -->
       <span v-if="draft.testSteps?.length && !editing" class="cdc-toggle" @click.stop="expanded = !expanded">
@@ -31,20 +31,20 @@
     </div>
     <!-- 编辑模式 -->
     <div v-if="editing && isPending" class="cdc-edit" @click.stop>
-      <a-input v-model="draft.caseName" size="small" :placeholder="$t('qa.testCase.name')" />
+      <Input v-model:value="draft.caseName" size="small" :placeholder="$t('qa.testCase.name')" />
       <div class="cdc-edit-row"><span class="cdc-edit-label">{{ $t('qa.testCase.preCondition') }}</span>
-        <a-textarea v-model="draft.preCondition" :auto-size="{ minRows: 1, maxRows: 3 }" size="small" /></div>
+        <TextArea v-model:value="draft.preCondition" :auto-size="{ minRows: 1, maxRows: 3 }" size="small" /></div>
       <div v-for="(s, si) in (draft.testSteps || [])" :key="si" class="cdc-edit-step">
-        <a-input v-model="s.step" size="small" :placeholder="$t('qa.ai.cards.stepActionFull')" style="flex:1" />
-        <a-input v-model="s.expected" size="small" :placeholder="$t('qa.testCase.expected')" style="flex:1" />
-        <a-button size="small" type="text" status="danger" @click="draft.testSteps.splice(si, 1)">{{ $t('qa.common.delete') }}</a-button>
+        <Input v-model:value="s.step" size="small" :placeholder="$t('qa.ai.cards.stepActionFull')" style="flex:1" />
+        <Input v-model:value="s.expected" size="small" :placeholder="$t('qa.testCase.expected')" style="flex:1" />
+        <Button size="small" type="text" danger @click="draft.testSteps.splice(si, 1)">{{ $t('qa.common.delete') }}</Button>
       </div>
-      <a-button size="small" @click="draft.testSteps = draft.testSteps || []; draft.testSteps.push({ step: '', expected: '' })">{{ $t('qa.ai.cards.addStep') }}</a-button>
+      <Button size="small" @click="draft.testSteps = draft.testSteps || []; draft.testSteps.push({ step: '', expected: '' })">{{ $t('qa.ai.cards.addStep') }}</Button>
       <div class="cdc-edit-row"><span class="cdc-edit-label">{{ $t('qa.ai.cards.tags') }}</span>
-        <a-input v-model="draft.tags" size="small" style="max-width: 300px" /></div>
+        <Input v-model:value="draft.tags" size="small" style="max-width: 300px" /></div>
       <div class="cdc-edit-actions">
-        <a-button size="small" type="primary" @click="saveEdit">{{ $t('qa.common.save') }}</a-button>
-        <a-button size="small" @click="editing = false">{{ $t('qa.common.cancel') }}</a-button>
+        <Button size="small" type="primary" @click="saveEdit">{{ $t('qa.common.save') }}</Button>
+        <Button size="small" @click="editing = false">{{ $t('qa.common.cancel') }}</Button>
       </div>
     </div>
     <!-- 只读内容 -->
@@ -64,7 +64,7 @@
         </div>
       </div>
       <div v-if="expanded && draft.coverPoints?.length" class="cdc-covers">
-        <a-tag v-for="cp in draft.coverPoints" :key="cp" size="small" color="arcoblue">{{ cp }}</a-tag>
+        <Tag v-for="cp in draft.coverPoints" :key="cp" color="blue">{{ cp }}</Tag>
       </div>
     </template>
   </div>
@@ -77,6 +77,7 @@ export default { name: 'CaseDraftCard', inheritAttrs: false };
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Button, Checkbox, Input, Spin, Tag, TextArea } from 'antdv-next';
 import { IconCheckCircle, IconCloseCircle } from '@arco-design/web-vue/es/icon';
 
 const { t } = useI18n();

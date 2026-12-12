@@ -6,11 +6,11 @@
           <!-- 用户消息 -->
           <template v-if="msg.role === 'user'">
             <div class="bubble user-bubble">{{ msg.content }}</div>
-            <a-avatar :size="32" class="msg-avatar user-avatar">{{ $t('qa.ai.chat.userAvatar') }}</a-avatar>
+            <Avatar :size="32" class="msg-avatar user-avatar">{{ $t('qa.ai.chat.userAvatar') }}</Avatar>
           </template>
           <!-- AI 消息 -->
           <template v-else-if="msg.role === 'assistant'">
-            <a-avatar :size="32" class="msg-avatar ai-avatar">AI</a-avatar>
+            <Avatar :size="32" class="msg-avatar ai-avatar">AI</Avatar>
             <div class="msg-content">
               <!-- 思考过程 -->
               <div v-if="msg._hasThinking" class="thinking-section" :class="{ 'thinking-collapsed': msg._thinkingCollapsed }">
@@ -58,12 +58,12 @@
                 </div>
                 <div v-show="!msg._rawTextCollapsed" class="raw-text-body-wrapper">
                   <pre class="raw-text-body">{{ msg._rawText }}</pre>
-                  <a-button size="mini" type="text" @click="copyRawText(msg._rawText)">{{ $t('qa.ai.chat.copy') }}</a-button>
+                  <Button size="small" type="text" @click="copyRawText(msg._rawText)">{{ $t('qa.ai.chat.copy') }}</Button>
                 </div>
               </div>
               <!-- 继续生成按钮 -->
               <div v-if="!generating && idx === messages.length - 1 && msg._done && msg._stopped" class="msg-actions">
-                <a-button size="mini" type="outline" @click="$emit('continue')">{{ $t('qa.ai.chat.continue') }}</a-button>
+                <Button size="small" @click="$emit('continue')">{{ $t('qa.ai.chat.continue') }}</Button>
               </div>
             </div>
           </template>
@@ -80,15 +80,15 @@
     </div>
     <!-- 输入区 -->
     <div class="chat-input">
-      <a-textarea
-        v-model="inputModel"
+      <TextArea
+        v-model:value="inputModel"
         :placeholder="props.converged ? $t('qa.ai.caseGen.inputPlaceholderConverged') : $t('qa.ai.caseGen.inputPlaceholder')"
         :auto-size="{ minRows: 1, maxRows: 4 }"
         :disabled="generating"
         @keydown.enter.exact.prevent="onSend"
       />
-      <a-button v-if="!generating" type="primary" @click="onSend" :disabled="!inputModel.trim()">{{ $t('qa.ai.common.send') }}</a-button>
-      <a-button v-else status="danger" @click="$emit('stop')">{{ $t('qa.ai.common.stop') }}</a-button>
+      <Button v-if="!generating" type="primary" @click="onSend" :disabled="!inputModel.trim()">{{ $t('qa.ai.common.send') }}</Button>
+      <Button v-else danger @click="$emit('stop')">{{ $t('qa.ai.common.stop') }}</Button>
     </div>
   </div>
 </template>
@@ -100,7 +100,7 @@ export default { name: 'ChatPanel' };
 <script setup lang="ts">
 import { ref, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Avatar, Button, TextArea } from 'antdv-next';
 import { IconArrowDown } from '@arco-design/web-vue/es/icon';
 import MarkdownRender, { setCustomComponents } from 'markstream-vue';
 import 'markstream-vue/index.css';
@@ -109,6 +109,7 @@ import ToolStatusNode from '../ToolStatusNode.vue';
 setCustomComponents('case-gen', { 'tool-status': ToolStatusNode });
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = defineProps<{
   messages: any[];
@@ -194,11 +195,11 @@ function onSend() {
 }
 
 function handleCopyCode(text: string) {
-  navigator.clipboard.writeText(text).then(() => { Message.success(t('qa.ai.common.copied')); });
+  navigator.clipboard.writeText(text).then(() => { message.success(t('qa.ai.common.copied')); });
 }
 
 function copyRawText(text: string) {
-  navigator.clipboard.writeText(text).then(() => { Message.success(t('qa.ai.chat.rawCopied')); });
+  navigator.clipboard.writeText(text).then(() => { message.success(t('qa.ai.chat.rawCopied')); });
 }
 
 defineExpose({ scrollToBottom, forceScrollToBottom, isAtBottom });

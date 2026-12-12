@@ -9,7 +9,7 @@
 
     <!-- 进度条 -->
     <div v-if="streaming || stopped" class="progress-bar">
-      <a-progress :percent="streaming ? 0 : 100" :status="streaming ? 'normal' : 'warning'" size="mini" />
+      <Progress :percent="streaming ? 0 : 100" :stroke-color="streaming ? undefined : '#faad14'" :show-info="false" :stroke-width="6" />
     </div>
 
     <div class="card-body">
@@ -37,17 +37,17 @@
 
     <div class="card-actions">
       <template v-if="streaming">
-        <a-button status="danger" size="small" @click="$emit('stop')">{{ $t('qa.ai.cards.stopGen') }}</a-button>
+        <Button danger size="small" @click="$emit('stop')">{{ $t('qa.ai.cards.stopGen') }}</Button>
       </template>
       <template v-else-if="stopped">
-        <a-button type="primary" size="small" :disabled="disabled" @click="$emit('continueCases')">{{ $t('qa.ai.cards.continueRest') }}</a-button>
-        <a-button size="small" :disabled="disabled" @click="$emit('retry')">{{ $t('qa.ai.common.regenerate') }}</a-button>
+        <Button type="primary" size="small" :disabled="disabled" @click="$emit('continueCases')">{{ $t('qa.ai.cards.continueRest') }}</Button>
+        <Button size="small" :disabled="disabled" @click="$emit('retry')">{{ $t('qa.ai.common.regenerate') }}</Button>
       </template>
       <template v-else-if="interrupted">
-        <a-button type="primary" size="small" :disabled="disabled" @click="$emit('retry')">{{ $t('qa.ai.common.regenerate') }}</a-button>
+        <Button type="primary" size="small" :disabled="disabled" @click="$emit('retry')">{{ $t('qa.ai.common.regenerate') }}</Button>
       </template>
       <template v-else>
-        <a-button type="primary" size="small" :disabled="disabled" @click="$emit('adopt')">{{ $t('qa.ai.cards.enterAdopt') }}</a-button>
+        <Button type="primary" size="small" :disabled="disabled" @click="$emit('adopt')">{{ $t('qa.ai.cards.enterAdopt') }}</Button>
       </template>
     </div>
   </div>
@@ -59,6 +59,7 @@ export default { name: 'GenProgressCard' };
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { Button, Progress } from 'antdv-next';
 import { useI18n } from 'vue-i18n';
 import MarkdownRender from 'markstream-vue';
 import 'markstream-vue/index.css';

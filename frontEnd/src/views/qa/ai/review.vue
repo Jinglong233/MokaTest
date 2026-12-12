@@ -1,30 +1,30 @@
 <template>
   <div class="review-page" v-if="projectStore.hasProjectSelected">
     <div class="rv-header">
-      <a-space>
-        <a-button size="small" @click="goBack">
+      <Space>
+        <Button size="small" @click="goBack">
           <template #icon><IconLeft /></template>
           {{ $t('qa.ai.common.back') }}
-        </a-button>
+        </Button>
         <span class="rv-req-code">{{ reqData?.reqCode }}</span>
         <span class="rv-req-title">{{ reqData?.title }}</span>
-      </a-space>
-      <a-space size="small">
-        <a-button v-if="reqData?.description" size="small" @click="sourceVisible = !sourceVisible">
+      </Space>
+      <Space size="small">
+        <Button v-if="reqData?.description" size="small" @click="sourceVisible = !sourceVisible">
           <template #icon><IconFile /></template>
           {{ sourceVisible ? $t('qa.ai.review.hideSource') : $t('qa.ai.review.showSource') }}
-        </a-button>
-        <a-button v-if="!finalized && !latestReview" type="primary" size="small" @click="showDialog = true">{{ $t('qa.ai.review.start') }}</a-button>
-        <a-button v-if="latestReview && !finalized" size="small" type="primary" status="success" @click="doFinalize">{{ $t('qa.ai.review.finalize') }}</a-button>
-        <a-tag v-if="finalized" color="green" size="small">{{ $t('qa.ai.review.locked') }}</a-tag>
-        <a-button v-if="latestReview" size="small" @click="exportReport">
+        </Button>
+        <Button v-if="!finalized && !latestReview" type="primary" size="small" @click="showDialog = true">{{ $t('qa.ai.review.start') }}</Button>
+        <Button v-if="latestReview && !finalized" size="small" type="primary" style="color: #00b42a; border-color: #00b42a" @click="doFinalize">{{ $t('qa.ai.review.finalize') }}</Button>
+        <Tag v-if="finalized" color="green">{{ $t('qa.ai.review.locked') }}</Tag>
+        <Button v-if="latestReview" size="small" @click="exportReport">
           <template #icon><IconDownload /></template>
           {{ $t('qa.ai.review.export') }}
-        </a-button>
-        <a-popconfirm v-if="latestReview" :content="finalized ? $t('qa.ai.review.restartConfirmFinalized') : $t('qa.ai.review.restartConfirm')" :ok-text="$t('qa.ai.common.ok')" :cancel-text="$t('qa.common.cancel')" @ok="restartReview">
-          <a-button :status="finalized ? 'warning' : 'normal'" size="small">{{ $t('qa.ai.review.restart') }}</a-button>
-        </a-popconfirm>
-      </a-space>
+        </Button>
+        <Popconfirm v-if="latestReview" :title="finalized ? $t('qa.ai.review.restartConfirmFinalized') : $t('qa.ai.review.restartConfirm')" :ok-text="$t('qa.ai.common.ok')" :cancel-text="$t('qa.common.cancel')" @confirm="restartReview">
+          <Button size="small" :style="finalized ? { color: '#ff7d00', borderColor: '#ff7d00' } : undefined">{{ $t('qa.ai.review.restart') }}</Button>
+        </Popconfirm>
+      </Space>
     </div>
 
     <div class="rv-body" :class="{ 'with-source': sourceVisible }">
@@ -35,19 +35,17 @@
         </div>
 
         <!-- 空状态 -->
-        <a-empty v-else-if="!loading" :description="$t('qa.ai.review.emptyHint')">
-          <template #extra>
-            <a-button type="primary" @click="showDialog = true">{{ $t('qa.ai.review.start') }}</a-button>
-          </template>
-        </a-empty>
+        <Empty v-else-if="!loading" :description="$t('qa.ai.review.emptyHint')">
+          <Button type="primary" style="margin-top: 12px" @click="showDialog = true">{{ $t('qa.ai.review.start') }}</Button>
+        </Empty>
 
         <!-- 加载中（进度面板：Vue 直接渲染 ReviewProgressNode） -->
         <div v-if="loading" class="rv-loading-panel">
-          <a-progress v-if="progressItems.length > 0" :percent="progressPercent" size="small" style="margin-bottom: 12px" />
+          <Progress v-if="progressItems.length > 0" :percent="progressPercent" :show-info="false" :stroke-width="6" style="margin-bottom: 12px" />
           <ReviewProgressNode v-for="item in progressItems" :key="item.dim"
             :dim="item.dim" :status="item.status" :score="item.score" />
           <div class="rv-loading-status">
-            <a-spin :size="20" />
+            <Spin />
             <span style="margin-left: 8px">{{ statusText }}</span>
           </div>
         </div>
@@ -67,15 +65,15 @@
     </div>
 
     <!-- 评审指令弹窗 -->
-    <a-modal v-model:visible="showDialog" :title="$t('qa.ai.review.dialogTitle')" @ok="startReview" :ok-loading="loading" :ok-text="$t('qa.ai.review.dialogOk')" :cancel-text="$t('qa.common.cancel')" :mask-closible="false">
-      <a-textarea
-        v-model="instructionText"
+    <Modal v-model:open="showDialog" :title="$t('qa.ai.review.dialogTitle')" @ok="startReview" :confirm-loading="loading" :ok-text="$t('qa.ai.review.dialogOk')" :cancel-text="$t('qa.common.cancel')" :mask-closable="false">
+      <TextArea
+        v-model:value="instructionText"
         :placeholder="$t('qa.ai.review.instructionPlaceholder')"
         :auto-size="{ minRows: 3, maxRows: 6 }"
         @keydown.enter.ctrl="startReview"
       />
       <p style="margin-top: 8px; color: var(--color-text-3); font-size: 12px;">{{ $t('qa.ai.review.ctrlEnterTip') }}</p>
-    </a-modal>
+    </Modal>
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -88,7 +86,7 @@ export default { name: 'AiReview' };
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, Empty, Modal, Popconfirm, Progress, Space, Spin, Tag, TextArea } from 'antdv-next';
 import { IconLeft, IconDownload, IconFile } from '@arco-design/web-vue/es/icon';
 import { checklistText, getDims, dimOfId, answerText, levelText } from './review/constants';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
@@ -103,6 +101,7 @@ const route = useRoute();
 const router = useRouter();
 const projectStore = useProjectStore();
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const reqId = computed(() => { const n = Number(route.query.reqId); return Number.isNaN(n) ? 0 : n; });
 const reqData = ref<any>(null);
@@ -163,8 +162,8 @@ async function handleSaveSource(html: string) {
     await updateRequirement({ ...reqData.value, description: html });
     if (reqData.value) reqData.value.description = html;
     sourceRef.value?.exitEdit();
-    Message.success(t('qa.ai.review.sourceSaved'));
-  } catch { Message.error(t('qa.ai.review.saveFailed')); }
+    message.success(t('qa.ai.review.sourceSaved'));
+  } catch { message.error(t('qa.ai.review.saveFailed')); }
   finally { sourceSaving.value = false; }
 }
 
@@ -191,7 +190,7 @@ function startReview() {
       onError: (msg: string) => {
         loading.value = false;
         progressItems.value = [];
-        Message.error(t('qa.ai.review.failed', { msg }));
+        message.error(t('qa.ai.review.failed', { msg }));
       },
     },
     abortCtrl.signal,
@@ -203,8 +202,8 @@ async function doFinalize() {
     await finalizeReview(reqId.value);
     finalized.value = true;
     exportReport();
-    Message.success(t('qa.ai.review.finalizeSuccess'));
-  } catch { Message.error(t('qa.ai.review.finalizeFailed')); }
+    message.success(t('qa.ai.review.finalizeSuccess'));
+  } catch { message.error(t('qa.ai.review.finalizeFailed')); }
 }
 
 async function restartReview() {
@@ -251,7 +250,7 @@ function exportReport() {
 <div class="score-overview"><div class="score-total"><div class="num" style="color:${scoreColor(r.overall || 0)}">${r.overall ?? '—'}</div><div class="label">${t('qa.ai.review.report.overallPer100')}</div></div><div class="score-dims">${dims.map(d => { const s = r.scores?.[d.key]; return `<div class="score-dim"><span class="label">${d.label}</span><span class="val" style="color:${s!=null?scoreColor(s):'#86909c'}">${s ?? '—'}</span></div>`; }).join('')}</div></div>
 <h2>${t('qa.ai.review.report.checklistDetail')}</h2>${checklistHtml}<h2>${t('qa.ai.review.report.riskList')}</h2>${risksHtml}<h2>${t('qa.ai.review.report.aiSummary')}</h2><div class="summary">${esc(r.summary) || t('qa.ai.review.report.noSummary')}</div></body></html>`;
   const w = window.open('', '_blank');
-  if (!w) { Message.warning(t('qa.ai.review.allowPopup')); return; }
+  if (!w) { message.warning(t('qa.ai.review.allowPopup')); return; }
   w.document.write(html); w.document.close(); w.onload = () => { setTimeout(() => w.print(), 300); };
 }
 
@@ -261,7 +260,7 @@ async function init() {
   try {
     const res: any = await getRequirementDetail(reqId.value);
     if (res.data) { reqData.value = res.data; finalized.value = res.data.aiReviewStatus === 'FINALIZED'; }
-  } catch { Message.error(t('qa.ai.review.reqNotFound')); return; }
+  } catch { message.error(t('qa.ai.review.reqNotFound')); return; }
 
   // 加载已有评审结果
   try {
@@ -299,7 +298,7 @@ async function init() {
         onError: (msg: string) => {
           loading.value = false;
           progressItems.value = [];
-          Message.error(t('qa.ai.review.resumeFailed', { msg }));
+          message.error(t('qa.ai.review.resumeFailed', { msg }));
         },
       }, abortCtrl.signal);
     }

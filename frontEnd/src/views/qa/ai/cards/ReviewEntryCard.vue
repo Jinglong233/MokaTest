@@ -9,14 +9,14 @@
         </div>
         <div v-else class="ec-subtitle">{{ $t('qa.ai.cards.neverReviewed') }}</div>
       </div>
-      <a-tag v-if="data?.lastStatus === 'SUCCESS'" color="green" size="small">{{ $t('qa.ai.cards.reviewed') }}</a-tag>
-      <a-tag v-else-if="data?.lastStatus === 'RUNNING'" color="arcoblue" size="small">{{ $t('qa.ai.review.expertRunning') }}</a-tag>
-      <a-tag v-else-if="data?.lastStatus === 'STOPPED'" color="orange" size="small">{{ $t('qa.ai.cards.unfinished') }}</a-tag>
+      <Tag v-if="data?.lastStatus === 'SUCCESS'" color="green">{{ $t('qa.ai.cards.reviewed') }}</Tag>
+      <Tag v-else-if="data?.lastStatus === 'RUNNING'" color="blue">{{ $t('qa.ai.review.expertRunning') }}</Tag>
+      <Tag v-else-if="data?.lastStatus === 'STOPPED'" color="orange">{{ $t('qa.ai.cards.unfinished') }}</Tag>
     </div>
     <div class="ec-actions">
-      <a-button type="primary" size="small" @click="navigate">
+      <Button type="primary" @click="navigate">
         {{ data?.lastStatus === 'RUNNING' ? $t('qa.ai.cards.viewProgress') : $t('qa.ai.cards.goReview') }}
-      </a-button>
+      </Button>
     </div>
   </div>
 </template>
@@ -27,6 +27,7 @@ export default { name: 'ReviewEntryCard' };
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
+import { Button, Tag } from 'antdv-next';
 import { IconCheckCircle } from '@arco-design/web-vue/es/icon';
 
 const props = defineProps<{

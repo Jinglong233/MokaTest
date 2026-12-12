@@ -1,22 +1,21 @@
 <template>
-  <a-card size="small" :bordered="false" class="rv-card source-card">
+  <Card size="small" :bordered="false" class="rv-card source-card">
     <template #title>{{ $t('qa.ai.review.source.title') }}</template>
     <template #extra>
-      <a-space :size="4">
-        <a-button
+      <Space :size="4">
+        <Button
           v-if="!editing"
-          v-permission="'qa:requirement:update'"
-          size="mini"
+          size="small"
           type="text"
           @click="enterEdit"
         >
           {{ $t('qa.ai.common.edit') }}
-        </a-button>
+        </Button>
         <template v-else>
-          <a-button size="mini" type="primary" :loading="saving" @click="onSave">{{ $t('qa.common.save') }}</a-button>
-          <a-button size="mini" @click="cancelEdit">{{ $t('qa.common.cancel') }}</a-button>
+          <Button size="small" type="primary" :loading="saving" @click="onSave">{{ $t('qa.common.save') }}</Button>
+          <Button size="small" @click="cancelEdit">{{ $t('qa.common.cancel') }}</Button>
         </template>
-      </a-space>
+      </Space>
     </template>
     <div class="source-hint">
       {{ editing ? $t('qa.ai.review.source.hintEditing') : $t('qa.ai.review.source.hint') }}
@@ -30,16 +29,17 @@
         :placeholder="$t('qa.ai.review.source.empty')"
       />
     </div>
-  </a-card>
+  </Card>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, Card, Space } from 'antdv-next';
 import RichEditor from '@/components/rich-editor/index.vue';
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = defineProps<{
   title?: string;
@@ -105,12 +105,12 @@ interface TextNodeInfo { node: Text; start: number; end: number }
  */
 function locateQuote(quote: string) {
   if (editing.value) {
-    Message.info(t('qa.ai.review.source.locateEditing'));
+    message.info(t('qa.ai.review.source.locateEditing'));
     return;
   }
   const root = wrapRef.value;
   if (!root || !quote) {
-    Message.warning(t('qa.ai.review.source.quoteNotFound'));
+    message.warning(t('qa.ai.review.source.quoteNotFound'));
     return;
   }
   clearMarks();
@@ -137,7 +137,7 @@ function locateQuote(quote: string) {
   const nq = normalize(quote);
   const hit = normText.indexOf(nq);
   if (hit < 0 || nq.length === 0) {
-    Message.warning(t('qa.ai.review.source.quoteNotPrecise'));
+    message.warning(t('qa.ai.review.source.quoteNotPrecise'));
     return;
   }
   const rawStart = normToRaw[hit];

@@ -1,43 +1,44 @@
 <template>
-  <a-card size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.history')">
-    <a-timeline>
+  <Card size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.history')">
+    <Timeline>
       <!-- 进行中虚拟条目 -->
-      <a-timeline-item v-if="streaming" dot-color="arcoblue">
+      <TimelineItem v-if="streaming" color="blue">
         <div class="history-item" :class="{ active: selectedId === 'streaming' }" @click="$emit('select', 'streaming')">
           <span class="history-time">{{ $t('qa.ai.review.inProgress') }}</span>
-          <a-tag color="arcoblue" size="small">{{ streamProgress.done }}/{{ streamProgress.total }}</a-tag>
+          <Tag color="blue">{{ streamProgress.done }}/{{ streamProgress.total }}</Tag>
         </div>
-      </a-timeline-item>
+      </TimelineItem>
 
-      <a-timeline-item
+      <TimelineItem
         v-for="(h, i) in history"
         :key="h.id"
-        :dot-color="selectedId === h.id ? 'arcoblue' : 'gray'"
+        :color="selectedId === h.id ? 'blue' : 'gray'"
       >
         <div class="history-item" :class="{ active: selectedId === h.id }" @click="$emit('select', h.id)">
           <span class="history-time">{{ h.createTime?.slice(0, 16) }}</span>
-          <a-tag :color="scoreTagColor(h.overallScore)" size="small">{{ h.overallScore != null ? $t('qa.ai.review.scoreSuffix', { score: h.overallScore }) : '-' }}</a-tag>
+          <Tag :color="scoreTagColor(h.overallScore)">{{ h.overallScore != null ? $t('qa.ai.review.scoreSuffix', { score: h.overallScore }) : '-' }}</Tag>
           <span v-if="i < history.length - 1 && h.overallScore != null && history[i + 1].overallScore != null"
             class="score-diff"
             :class="scoreDiffClass(h.overallScore, history[i + 1].overallScore)">
             {{ scoreDiffText(h.overallScore, history[i + 1].overallScore) }}
           </span>
-          <a-popconfirm :content="$t('qa.ai.review.deleteConfirm')" position="tr" @ok="handleDelete(h)">
-            <a-button size="mini" type="text" class="history-del-btn" @click.stop>
-              <template #icon><icon-delete /></template>
-            </a-button>
-          </a-popconfirm>
+          <Popconfirm :title="$t('qa.ai.review.deleteConfirm')" @confirm="handleDelete(h)">
+            <Button size="small" type="text" class="history-del-btn" @click.stop>
+              <template #icon><IconDelete /></template>
+            </Button>
+          </Popconfirm>
         </div>
-      </a-timeline-item>
-    </a-timeline>
+      </TimelineItem>
+    </Timeline>
 
-    <a-button v-if="hasMore" size="small" long @click="$emit('load-more')" :loading="loadingMore">
+    <Button v-if="hasMore" size="small" block @click="$emit('load-more')" :loading="loadingMore">
       {{ $t('qa.ai.review.loadMore') }}
-    </a-button>
-  </a-card>
+    </Button>
+  </Card>
 </template>
 
 <script setup lang="ts">
+import { Button, Card, Popconfirm, Tag, Timeline, TimelineItem } from 'antdv-next';
 import { IconDelete } from '@arco-design/web-vue/es/icon';
 
 defineProps<{
@@ -60,7 +61,7 @@ function handleDelete(h: any) {
 }
 
 function scoreTagColor(score: number | null | undefined) {
-  if (score == null) return 'gray';
+  if (score == null) return 'default';
   if (score >= 70) return 'green';
   if (score >= 50) return 'orange';
   return 'red';

@@ -6,23 +6,23 @@
         <div class="ec-title">{{ data?.reqCode || data?.title || $t('qa.ai.cards.casegenTitle') }}</div>
         <div v-if="data?.caseCount != null" class="ec-subtitle">{{ $t('qa.ai.cards.existingCases', { count: data.caseCount }) }}</div>
       </div>
-      <a-tag v-if="status === 'converged'" color="green" size="small">{{ $t('qa.ai.cards.statusDone') }}</a-tag>
-      <a-tag v-else-if="status === 'generating'" color="arcoblue" size="small">{{ $t('qa.ai.cards.statusGenerating') }}</a-tag>
-      <a-tag v-else-if="status === 'pending'" color="orange" size="small">{{ $t('qa.ai.cards.pendingAdopt') }}</a-tag>
+      <Tag v-if="status === 'converged'" color="green">{{ $t('qa.ai.cards.statusDone') }}</Tag>
+      <Tag v-else-if="status === 'generating'" color="blue">{{ $t('qa.ai.cards.statusGenerating') }}</Tag>
+      <Tag v-else-if="status === 'pending'" color="orange">{{ $t('qa.ai.cards.pendingAdopt') }}</Tag>
     </div>
     <!-- 状态摘要 -->
     <div v-if="statusText" class="ec-status">{{ statusText }}</div>
     <!-- 操作按钮 -->
     <div class="ec-actions">
-      <a-button v-if="!recordNo" type="primary" size="small" @click="navigate('generate')">
+      <Button v-if="!recordNo" type="primary" @click="navigate('generate')">
         {{ $t('qa.ai.cards.goGenerate') }}
-      </a-button>
-      <a-button v-else-if="status === 'converged'" size="small" @click="navigate('view')">
+      </Button>
+      <Button v-else-if="status === 'converged'" @click="navigate('view')">
         {{ $t('qa.ai.cards.viewDetail') }}
-      </a-button>
-      <a-button v-else type="primary" size="small" @click="navigate('resume')">
+      </Button>
+      <Button v-else type="primary" @click="navigate('resume')">
         {{ $t('qa.ai.cards.viewProgress') }}
-      </a-button>
+      </Button>
     </div>
   </div>
 </template>
@@ -35,6 +35,7 @@ export default { name: 'CasegenEntryCard' };
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { Button, Tag } from 'antdv-next';
 import { IconFile } from '@arco-design/web-vue/es/icon';
 import { listAiCaseRecords, getRecordState } from '@/api/MyApi/aiCase';
 
