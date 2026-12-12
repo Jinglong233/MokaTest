@@ -11,37 +11,37 @@
                 v-model:value="searchKey"
             />
           </div>
-          <div class="element-tree-actions">
-            <Popover title="新建目录" style="flex: 1;">
-              <Button @click="userAddOrUpdateFolder('新建')" style="width: 100%;">
+          <SpaceCompact block class="element-tree-actions">
+            <Tooltip title="新建目录">
+              <Button style="flex: 1" @click="userAddOrUpdateFolder('新建')">
                 <template #icon>
                   <icon-folder-add/>
                 </template>
               </Button>
-            </Popover>
-            <Popover title="新建元素" style="flex: 1;">
-              <Button @click="userAddOrUpdateElement('新建')" style="width: 100%;">
+            </Tooltip>
+            <Tooltip title="新建元素">
+              <Button style="flex: 1" @click="userAddOrUpdateElement('新建')">
                 <template #icon>
                   <icon-file/>
                 </template>
               </Button>
-            </Popover>
-            <Popover title="显示全部元素" style="flex: 1;">
-              <Button @click="allElement()" style="width: 100%;">
+            </Tooltip>
+            <Tooltip title="显示全部元素">
+              <Button style="flex: 1" @click="allElement()">
                 <template #icon>
                   <icon-select-all/>
                 </template>
               </Button>
-            </Popover>
-            <Popover :title="isExpandAll ? '展开全部目录' : '折叠全部目录'" style="flex: 1;">
-              <Button @click="handleFolderTreeExpand" style="width: 100%;">
+            </Tooltip>
+            <Tooltip :title="isExpandAll ? '展开全部目录' : '折叠全部目录'">
+              <Button style="flex: 1" @click="handleFolderTreeExpand">
                 <template #icon>
                   <icon-menu-fold v-if="isExpandAll"/>
                   <icon-menu-unfold v-if="!isExpandAll"/>
                 </template>
               </Button>
-            </Popover>
-          </div>
+            </Tooltip>
+          </SpaceCompact>
           <div class="element-tree-scroll-wrapper">
             <div class="element-tree-scroll-inner">
               <Tree :tree-data="treeData"
@@ -49,7 +49,7 @@
                       :selected-keys="[selectedFolder]"
                       :expanded-keys="expandedKeys"
                       block-node
-                      :draggable="true"
+                      :draggable="draggableConfig"
                       @drop="onDrop"
                       @select="selectFolder"
                       @update:expanded-keys="(keys) => (expandedKeys = keys)"
@@ -264,7 +264,7 @@
 import {IconFolder, IconRight} from '@/ui/icons';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import { App, Button, Card, Col, Divider, Dropdown, Form, FormItem, Input, InputSearch, Modal, Pagination, Popover, Row, Select, Table, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
+import { App, Button, Card, Col, Divider, Dropdown, Form, FormItem, Input, InputSearch, Modal, Pagination, Row, Select, SpaceCompact, Table, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
 import type { FormInstance } from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import {ElementVO} from "@/types/vo/ElementVO";
@@ -287,6 +287,9 @@ import {updateSort} from "@/api/MyApi/scene";
 
 // 当前是否全部展开
 const isExpandAll = ref(true);
+
+// 与 API 树一致：保留拖拽能力，但不显示拖拽把手图标
+const draggableConfig = { icon: false };
 
 // 目录树展开的节点
 const expandedKeys = ref<(string | number)[]>([]);
@@ -1017,11 +1020,11 @@ watch(
 }
 
 .element-folder-card :deep(.ant-card-body) {
-  padding: 12px 0;
+  padding: 16px 0;
 }
 
 .element-tree-search-wrap {
-  padding: 0 12px;
+  padding: 0 16px;
   margin-bottom: 8px;
 }
 
@@ -1032,21 +1035,21 @@ watch(
 .element-tree-actions {
   display: flex;
   width: 100%;
-  padding: 0 12px;
+  padding: 0 16px;
+  margin-bottom: 8px;
 }
 
 .element-tree-scroll-wrapper {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  margin-top: 8px;
 }
 
 .element-tree-scroll-inner {
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 0 12px;
+  padding: 0 16px;
 }
 
 .element-tree-scroll-wrapper :deep(.ant-tree-treenode) {

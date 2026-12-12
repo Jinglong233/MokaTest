@@ -21,51 +21,52 @@
                 v-model:value="searchKey"
             />
           </div>
-          <SpaceCompact class="scene-tree-actions">
-            <Popover :content="$t('scene.tree.newFolder')" style="flex: 1">
-              <Button @click="userAddOrUpdateFolder('新建')" style="width: 100%;">
+          <SpaceCompact block class="scene-tree-actions">
+            <Tooltip :title="$t('scene.tree.newFolder')">
+              <Button style="flex: 1" @click="userAddOrUpdateFolder('新建')">
                 <template #icon>
                   <icon-folder-add/>
                 </template>
               </Button>
-            </Popover>
-            <Popover :content="$t('scene.tree.newScene')" style="flex: 1">
-              <Button @click="userAddOrUpdateScene('新建')" style="width: 100%;">
+            </Tooltip>
+            <Tooltip :title="$t('scene.tree.newScene')">
+              <Button style="flex: 1" @click="userAddOrUpdateScene('新建')">
                 <template #icon>
                   <icon-file/>
                 </template>
               </Button>
-            </Popover>
-            <Popover :content="isExpandAll ? $t('scene.tree.expandAll') : $t('scene.tree.collapseAll')" style="flex: 1">
-              <Button @click="handleSceneTreeExpand" style="width: 100%;">
+            </Tooltip>
+            <Tooltip :title="isExpandAll ? $t('scene.tree.expandAll') : $t('scene.tree.collapseAll')">
+              <Button style="flex: 1" @click="handleSceneTreeExpand">
                 <template #icon>
                   <icon-menu-fold v-if="isExpandAll"/>
                   <icon-menu-unfold v-if="!isExpandAll"/>
                 </template>
               </Button>
-            </Popover>
-            <Popover :content="$t('scene.scene.export')" style="flex: 1">
-              <Button @click="openExportSceneModal" style="width: 100%;">
+            </Tooltip>
+            <Tooltip :title="$t('scene.scene.export')">
+              <Button style="flex: 1" @click="openExportSceneModal">
                 <template #icon>
                   <icon-export/>
                 </template>
               </Button>
-            </Popover>
-            <Popover :content="$t('scene.scene.import')" style="flex: 1">
-              <Button @click="importScene" style="width: 100%;">
+            </Tooltip>
+            <Tooltip :title="$t('scene.scene.import')">
+              <Button style="flex: 1" @click="importScene">
                 <template #icon>
                   <icon-import/>
                 </template>
               </Button>
-            </Popover>
+            </Tooltip>
           </SpaceCompact>
           <div class="tree-scroll-wrapper">
             <div style="height: 100%; overflow: auto;">
               <Tree :tree-data="treeData"
                     style="margin-top: 4px"
+                    block-node
                     :selected-keys="[selectedScene]"
                     v-model:expanded-keys="expandedSceneKeys"
-                    :draggable="hasSceneUpdatePermission"
+                    :draggable="draggableConfig"
                     @drop="onDrop"
                     @dragstart="isDragging = true"
                     @dragend="isDragging = false"
@@ -922,7 +923,7 @@ import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';
 import {saveBug} from '@/api/MyApi/qa';
 import {Scene} from "@/types/domain/Scene";
-import {App, Alert, Badge, Button, Card, Checkbox, Col, Divider, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Popover, Radio, RadioGroup, Row, Select, SelectOption, Space, SpaceCompact, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TreeSelect, TypographyLink, TypographyParagraph, TypographyText, Upload} from 'antdv-next';
+import {App, Alert, Badge, Button, Card, Checkbox, Col, Divider, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Radio, RadioGroup, Row, Select, SelectOption, Space, SpaceCompact, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TreeSelect, TypographyLink, TypographyParagraph, TypographyText, Upload} from 'antdv-next';
 import {
   addScene,
   cpoyScene,
@@ -1049,6 +1050,10 @@ const teamStore = useTeamStore();
 const permission = usePermission();
 
 const hasSceneUpdatePermission = computed(() => permission.hasPermission('auto:scene:update'));
+// 与 API 树一致：保留拖拽能力，但不显示拖拽把手图标
+const draggableConfig = computed<any>(() =>
+    hasSceneUpdatePermission.value ? { icon: false } : false
+);
 const hasSceneCreatePermission = computed(() => permission.hasPermission('auto:scene:create'));
 // 环境配置入口：与 ApiDebugForm 同一口径（查看环境或查看全局变量即可打开，弹窗内编辑由 update 权限自控）
 const hasEnvConfigPermission = computed(() =>
@@ -4416,17 +4421,17 @@ watch(
 }
 
 .scene-folder-card :deep(.ant-card-body) {
-  padding: 12px 0;
+  padding: 16px 0;
 }
 
 .scene-tree-search-wrap {
-  padding: 0 12px;
+  padding: 0 16px;
   margin-bottom: 8px;
 }
 
 /* 「正式场景 / AI派生场景」分组 tab */
 .scene-group-tabs {
-  padding: 0 12px;
+  padding: 0 16px;
 }
 
 .scene-group-tabs :deep(.ant-tabs-nav) {
@@ -4445,41 +4450,24 @@ watch(
 .scene-tree-actions {
   display: flex;
   width: 100%;
-  padding: 0 12px;
+  padding: 0 16px;
+  margin-bottom: 8px;
 }
 
 .tree-scroll-wrapper {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  margin-top: 8px;
 }
 
 .tree-scroll-wrapper > div {
   overflow-x: hidden !important;
   overflow-y: auto !important;
-  padding: 0 12px;
+  padding: 0 16px;
 }
 
 .tree-scroll-wrapper :deep(.ant-tree-treenode) {
   border-radius: 4px;
-}
-
-.tree-scroll-wrapper :deep(.ant-tree-treenode-selected) {
-  background-color: #e8f3ff;
-}
-
-.tree-scroll-wrapper :deep(.ant-tree-treenode-selected .ant-tree-node-content-wrapper) {
-  background-color: transparent;
-}
-
-.tree-scroll-wrapper :deep(.ant-tree-treenode:hover:not(.ant-tree-treenode-selected)) {
-  background-color: #f7f8fa;
-}
-
-/* 隐藏 Arco Tree 默认拖拽手柄 */
-.tree-scroll-wrapper :deep(.ant-tree-draggable-icon) {
-  display: none;
 }
 
 /* 左侧伸缩分隔条 */
