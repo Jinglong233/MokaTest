@@ -76,10 +76,12 @@
                 title: 'name',
                 }"
             >
+              <template #switcherIcon="node">
+                <icon-folder v-if="node.data?.sceneType === 'FOLDER'" style="font-size: 16px;"/>
+              </template>
               <template #titleRender="node">
                 <div class="scene-node-title-wrap">
-                  <icon-folder v-if="node.sceneType==='FOLDER'" style="font-size: 16px; flex-shrink: 0;"/>
-                  <icon-desktop v-else-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'"
+                  <icon-desktop v-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'"
                                 style="font-size: 16px; color: #1677ff; flex-shrink: 0;"/>
                   <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'"
                              style="font-size: 16px; color: #00b42a; flex-shrink: 0;"/>
