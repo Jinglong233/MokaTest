@@ -4,130 +4,88 @@
     <div class="main-row">
       <!-- 左侧模板分类树 -->
       <div class="side-col" :style="sideColStyle">
-        <a-card class="tree-card" size="small">
+        <Card class="tree-card" size="small">
           <template #title>
             <span>模板分类</span>
           </template>
 
           <div class="tree-search-wrap">
-            <a-input-search
-                v-model="searchKeyword"
+            <InputSearch
+                v-model:value="searchKeyword"
                 placeholder="搜索模板/文件夹"
                 allow-clear
                 class="tree-search"
             />
           </div>
 
-          <a-button-group class="tree-actions">
-            <a-tooltip content="新建文件夹" style="flex: 1">
-              <a-button v-permission="'auto:template:folder:create'" @click="handleAddFolder(0)" style="width: 100%">
+          <div class="tree-actions">
+            <Tooltip title="新建文件夹" style="flex: 1">
+              <Button @click="handleAddFolder(0)" style="width: 100%">
                 <template #icon>
                   <icon-folder-add/>
                 </template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip content="新建模板" style="flex: 1">
-              <a-button v-permission="'auto:template:create'" @click="handleAddTemplate(selectedFolderId)" style="width: 100%">
+              </Button>
+            </Tooltip>
+            <Tooltip title="新建模板" style="flex: 1">
+              <Button @click="handleAddTemplate(selectedFolderId)" style="width: 100%">
                 <template #icon>
                   <icon-plus/>
                 </template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip :content="isExpandAll ? '折叠全部' : '展开全部'" style="flex: 1">
-              <a-button @click="handleToggleExpand" style="width: 100%">
+              </Button>
+            </Tooltip>
+            <Tooltip :title="isExpandAll ? '折叠全部' : '展开全部'" style="flex: 1">
+              <Button @click="handleToggleExpand" style="width: 100%">
                 <template #icon>
                   <icon-menu-fold v-if="isExpandAll"/>
                   <icon-menu-unfold v-else/>
                 </template>
-              </a-button>
-            </a-tooltip>
-          </a-button-group>
+              </Button>
+            </Tooltip>
+          </div>
 
           <div class="tree-scroll-wrapper">
-            <a-scrollbar
-                :disable-horizontal="true"
-                :outer-style="{ height: '100%' }"
-                style="height: 100%; overflow-x: hidden; overflow-y: auto;"
-            >
-              <a-tree
-                  ref="treeRef"
-                  :data="treeDataForArco"
+            <div class="tree-scroll-inner">
+              <Tree
+                  :tree-data="treeDataForArco"
                   :fieldNames="{ key: 'id', title: 'name' }"
                   :selected-keys="selectedKeys"
-                  draggable
-                  default-expand-all
+                  :expanded-keys="expandedKeys"
+                  :draggable="true"
                   block-node
                   style="margin-top: 4px"
                   @select="handleTreeSelect"
                   @drop="handleTreeDrop"
-                  @drag-start="isDragging = true"
-                  @drag-end="isDragging = false"
+                  @dragstart="isDragging = true"
+                  @dragend="isDragging = false"
+                  @update:expanded-keys="(keys) => (expandedKeys = keys)"
               >
-                <template #drag-icon></template>
-                <template #title="nodeData">
+                <template #titleRender="nodeData">
                   <div class="tree-node-content">
                     <icon-folder v-if="nodeData.type === 'FOLDER'" style="font-size: 16px; flex-shrink: 0;"/>
                     <icon-file v-else style="color: rgb(var(--primary-6)); font-size: 16px; flex-shrink: 0;"/>
-                    <a-tooltip
-                      :content="nodeData.name"
-                      position="br"
-                      :disabled="isDragging"
-                      v-model:popup-visible="tooltipVisibleMap[nodeData.id]"
+                    <Tooltip
+                      v-if="!isDragging"
+                      :title="nodeData.name"
+                      placement="bottomRight"
+                      v-model:open="tooltipVisibleMap[nodeData.id]"
                     >
                       <span class="node-name" v-html="highlightText(nodeData.name, searchKeyword)"/>
-                    </a-tooltip>
+                    </Tooltip>
                   </div>
-                </template>
-
-                <template #extra="nodeData">
                   <span class="node-extra-actions" v-if="nodeData.id !== 0">
-                    <a-dropdown position="bottom">
-                      <a-button type="text" size="mini" class="node-extra-btn" @click.stop>
+                    <Dropdown trigger="click" placement="bottomLeft" :menu="{ items: nodeMenuItems(nodeData) }" @menu-click="(info) => handleNodeMenuClick(info.key, nodeData)">
+                      <Button type="text" size="small" class="node-extra-btn" @click.stop>
                         <template #icon>
                           <icon-more class="node-extra-icon"/>
                         </template>
-                      </a-button>
-                      <template #content v-if="nodeData.type === 'FOLDER'">
-                        <a-doption v-permission="'auto:template:folder:create'"
-                                   @click.stop="handleAddFolder(nodeData.id)"
-                        >{{ nodeData.id === 0 ? '新建文件夹' : '新建子文件夹' }}
-                        </a-doption>
-                        <a-doption v-permission="'auto:template:create'"
-                                   @click.stop="handleAddTemplate(nodeData.id)"
-                        >新建模板
-                        </a-doption>
-                        <a-doption v-permission="'auto:template:folder:update'"
-                                   @click.stop="handleEditFolder(nodeData)"
-                                   v-if="nodeData.id !== 0"
-                        >编辑
-                        </a-doption>
-                        <a-doption v-permission="'auto:template:folder:delete'"
-                                   @click.stop="handleDeleteFolder(nodeData.id)"
-                                   v-if="nodeData.id !== 0"
-                        >删除
-                        </a-doption>
-                      </template>
-                      <template #content v-else>
-                        <a-doption v-permission="'auto:template:update'"
-                                   @click.stop="handleSelectTemplate(nodeData)"
-                        >编辑
-                        </a-doption>
-                        <a-doption v-permission="'auto:template:create'"
-                                   @click.stop="handleCopyTemplate(nodeData.id)"
-                        >复制
-                        </a-doption>
-                        <a-doption v-permission="'auto:template:delete'"
-                                   @click.stop="handleDeleteTemplate(nodeData.id)"
-                        >删除
-                        </a-doption>
-                      </template>
-                    </a-dropdown>
+                      </Button>
+                    </Dropdown>
                   </span>
                 </template>
-              </a-tree>
-            </a-scrollbar>
+              </Tree>
+            </div>
           </div>
-        </a-card>
+        </Card>
       </div>
 
       <div
@@ -143,101 +101,88 @@
 
       <!-- 右侧内联编辑区 -->
       <div class="content-col">
-        <a-card class="editor-card" :title="editorTitle">
+        <Card class="editor-card" :title="editorTitle">
           <template #extra>
-            <a-space v-if="selectedTemplate">
-              <a-button type="primary" @click="handleSave">保存</a-button>
-              <a-button @click="handleCancel">取消</a-button>
-            </a-space>
+            <Space v-if="selectedTemplate">
+              <Button type="primary" @click="handleSave">保存</Button>
+              <Button @click="handleCancel">取消</Button>
+            </Space>
           </template>
 
           <div v-if="!selectedTemplate" class="editor-empty">
-            <a-empty :description="selectedFolder ? '已选择文件夹，可点击模板进行编辑' : '请选择或新建一个模板'"/>
+            <Empty :description="selectedFolder ? '已选择文件夹，可点击模板进行编辑' : '请选择或新建一个模板'"/>
           </div>
 
           <div v-else class="editor-form">
-            <a-form :model="form" layout="vertical" class="editor-form-top">
-              <a-row :gutter="24">
-                <a-col :span="12">
-                  <a-form-item label="模板名称" required>
-                    <a-input
-                        v-model="form.templateName"
+            <Form :model="form" layout="vertical" class="editor-form-top">
+              <Row :gutter="24">
+                <Col :span="12">
+                  <FormItem label="模板名称" required>
+                    <Input
+                        v-model:value="form.templateName"
                         placeholder="请输入模板名称"
-                        :max-length="100"
-                        show-word-limit
+                        :maxlength="100"
+                        show-count
                     />
-                  </a-form-item>
-                </a-col>
-                <a-col :span="12">
-                  <a-form-item label="所属文件夹">
-                    <a-tree-select
-                        v-model="form.parentId"
-                        :data="folderTreeSelectData"
+                  </FormItem>
+                </Col>
+                <Col :span="12">
+                  <FormItem label="所属文件夹">
+                    <TreeSelect
+                        v-model:value="form.parentId"
+                        :tree-data="folderTreeSelectData"
                         placeholder="请选择所属文件夹"
-                        :fieldNames="{ key: 'id', title: 'name' }"
+                        :fieldNames="{ value: 'id', label: 'name', children: 'children' }"
                         allow-clear
                     />
-                  </a-form-item>
-                </a-col>
-              </a-row>
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <a-row :gutter="24">
-                <a-col :span="12">
-                  <a-form-item label="继承自">
-                    <a-select
-                        v-model="form.extendsId"
+              <Row :gutter="24">
+                <Col :span="12">
+                  <FormItem label="继承自">
+                    <Select
+                        v-model:value="form.extendsId"
                         placeholder="不继承（可选）"
                         allow-clear
-                    >
-                      <a-option
-                          v-for="tmpl in extendableTemplateList"
-                          :key="tmpl.id"
-                          :value="tmpl.id"
-                      >
-                        {{ tmpl.templateName }}
-                      </a-option>
-                    </a-select>
-                  </a-form-item>
-                </a-col>
-              </a-row>
+                        :options="extendableTemplateOptions"
+                    />
+                  </FormItem>
+                </Col>
+              </Row>
 
-              <a-form-item label="描述">
-                <a-textarea
-                    v-model="form.description"
+              <FormItem label="描述">
+                <TextArea
+                    v-model:value="form.description"
                     placeholder="请输入描述"
-                    :max-length="500"
-                    show-word-limit
+                    :maxlength="500"
+                    show-count
                 />
-              </a-form-item>
-            </a-form>
+              </FormItem>
+            </Form>
 
-            <a-split
-                v-model:size="splitSize"
-                direction="vertical"
-                :min="0.35"
-                :max="0.75"
-                class="editor-split"
-            >
-              <template #first>
+            <Splitter class="editor-split" @resize="onSplitResize">
+              <SplitterPanel :size="`${splitSize * 100}%`" min="35%" max="75%">
                 <div class="field-rule-pane">
                   <div class="field-rule-label">
                     <span class="field-rule-label-text">字段规则</span>
                     <span class="field-rule-label-required">*</span>
                   </div>
                   <div class="field-rule-toolbar">
-                    <a-space size="mini">
-                      <a-button type="text" size="mini" @click="handleExportSchema">
+                    <Space size="small">
+                      <Button type="text" size="small" @click="handleExportSchema">
                         <template #icon>
                           <icon-export/>
                         </template>
                         导出规则
-                      </a-button>
-                      <a-button type="text" size="mini" @click="handleImportSchemaClick">
+                      </Button>
+                      <Button type="text" size="small" @click="handleImportSchemaClick">
                         <template #icon>
                           <icon-import/>
                         </template>
                         导入规则
-                      </a-button>
+                      </Button>
                       <input
                           ref="schemaFileInput"
                           type="file"
@@ -245,7 +190,7 @@
                           style="display: none;"
                           @change="handleSchemaFileChange"
                       />
-                    </a-space>
+                    </Space>
                   </div>
                   <div class="field-rule-list">
                     <MockFieldTreeNode
@@ -256,17 +201,17 @@
                     />
                   </div>
                 </div>
-              </template>
+              </SplitterPanel>
 
-              <template #second>
+              <SplitterPanel>
                 <div class="preview-section">
                   <div class="preview-section-title">
                     <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">生成预览</span>
                   </div>
-                  <a-tabs v-if="form.id" type="card" size="small">
-                    <a-tab-pane key="single" title="单条预览">
+                  <Tabs v-if="form.id" type="card" size="small">
+                    <TabPane key="single" tab="单条预览">
                       <div class="preview-tab-content">
-                        <a-button
+                        <Button
                             type="primary"
                             :loading="previewLoading"
                             @click="handleGeneratePreview"
@@ -275,7 +220,7 @@
                             <icon-play-arrow/>
                           </template>
                           生成预览
-                        </a-button>
+                        </Button>
                         <MonacoViewer
                             v-if="previewResult !== null"
                             class="preview-monaco"
@@ -284,20 +229,20 @@
                         />
                         <div v-else class="preview-placeholder">点击「生成预览」查看数据</div>
                       </div>
-                    </a-tab-pane>
-                    <a-tab-pane key="batch" title="批量生成">
+                    </TabPane>
+                    <TabPane key="batch" tab="批量生成">
                       <div class="preview-tab-content">
-                        <a-space>
-                          <a-input-number v-model="batchCount" :min="1" :max="1000" style="width: 120px"/>
-                          <a-button
+                        <Space>
+                          <InputNumber v-model:value="batchCount" :min="1" :max="1000" style="width: 120px"/>
+                          <Button
                               type="primary"
                               :disabled="!form.id"
                               :loading="batchLoading"
                               @click="handleBatchGenerate"
                           >
                             批量生成
-                          </a-button>
-                          <a-button
+                          </Button>
+                          <Button
                               :disabled="!batchResult || batchResult.length === 0"
                               @click="handleExportBatch"
                           >
@@ -305,8 +250,8 @@
                               <icon-export/>
                             </template>
                             导出 JSON
-                          </a-button>
-                          <a-button
+                          </Button>
+                          <Button
                               :disabled="!batchResult || batchResult.length === 0"
                               @click="handleExportBatchCSV"
                           >
@@ -314,8 +259,8 @@
                               <icon-export/>
                             </template>
                             导出 CSV
-                          </a-button>
-                          <a-button
+                          </Button>
+                          <Button
                               :disabled="!batchResult || batchResult.length === 0"
                               :loading="excelExportLoading"
                               @click="handleExportBatchExcel"
@@ -324,8 +269,8 @@
                               <icon-export/>
                             </template>
                             导出 Excel
-                          </a-button>
-                        </a-space>
+                          </Button>
+                        </Space>
                         <MonacoViewer
                             v-if="batchResult !== null"
                             class="preview-monaco"
@@ -334,46 +279,46 @@
                         />
                         <div v-else class="preview-placeholder">输入数量后点击批量生成</div>
                       </div>
-                    </a-tab-pane>
-                  </a-tabs>
+                    </TabPane>
+                  </Tabs>
                   <div v-else class="preview-placeholder">保存模板后可在此生成预览数据</div>
                 </div>
-              </template>
-            </a-split>
+              </SplitterPanel>
+            </Splitter>
           </div>
-        </a-card>
+        </Card>
       </div>
     </div>
 
     <!-- 文件夹编辑弹窗 -->
-    <a-modal
-        v-model:visible="folderModalVisible"
+    <Modal
+        v-model:open="folderModalVisible"
         :title="folderModalTitle"
         width="400px"
         :mask-closable="false"
         @ok="handleSaveFolder"
         @cancel="folderModalVisible = false"
     >
-      <a-form :model="folderForm" layout="vertical">
-        <a-form-item label="文件夹名称" required>
-          <a-input
-              v-model="folderForm.templateName"
+      <Form :model="folderForm" layout="vertical">
+        <FormItem label="文件夹名称" required>
+          <Input
+              v-model:value="folderForm.templateName"
               placeholder="请输入文件夹名称"
-              :max-length="100"
-              show-word-limit
+              :maxlength="100"
+              show-count
           />
-        </a-form-item>
-        <a-form-item label="父文件夹">
-          <a-tree-select
-              v-model="folderForm.parentId"
-              :data="folderTreeSelectData"
+        </FormItem>
+        <FormItem label="父文件夹">
+          <TreeSelect
+              v-model:value="folderForm.parentId"
+              :tree-data="folderTreeSelectData"
               placeholder="请选择父文件夹"
-              :fieldNames="{ key: 'id', title: 'name' }"
+              :fieldNames="{ value: 'id', label: 'name', children: 'children' }"
               allow-clear
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
   <NoProjectPlaceholder v-else/>
 </template>
@@ -386,7 +331,7 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {onBeforeRouteLeave} from 'vue-router';
-import {Message, Modal} from '@arco-design/web-vue';
+import { App, Button, Card, Col, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Row, Select, Space, Splitter, SplitterPanel, Tabs, TabPane, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
 import {
   IconExport,
   IconFile,
@@ -427,6 +372,7 @@ import useTeamStore from '@/store/modules/team';
 
 const projectStore = useProjectStore();
 const teamStore = useTeamStore();
+const { message, modal } = App.useApp();
 
 // ===== 左侧目录树：可拖拽伸缩 + 拖拽隐藏 =====
 const SIDEBAR_DEFAULT_WIDTH = 240;
@@ -494,7 +440,9 @@ const startResizeSidebar = (e: MouseEvent) => {
   document.body.style.userSelect = 'none';
 };
 
-const treeRef = ref<any>(null);
+const expandedKeys = ref<(string | number)[]>([]);
+const collectNodeKeys = (nodes: any[]): (string | number)[] =>
+    nodes.flatMap((n) => (n?.id == null ? [] : [n.id, ...(n.children ? collectNodeKeys(n.children) : [])]));
 const treeData = ref<DataTemplateTreeNode[]>([{id: 0, name: '根目录', nodeType: 'FOLDER', parentId: 0, children: []}]);
 const searchKeyword = ref('');
 const selectedKeys = ref<number[]>([]);
@@ -539,6 +487,9 @@ const templateList = ref<DataTemplate[]>([]);
 // 「继承自」下拉选项：排除当前正在编辑的模板自身，避免自引用
 const extendableTemplateList = computed(() =>
   templateList.value.filter((t) => t.id !== form.id)
+);
+const extendableTemplateOptions = computed(() =>
+  extendableTemplateList.value.map((t) => ({ label: t.templateName, value: t.id }))
 );
 
 // 右侧表单
@@ -596,7 +547,7 @@ const saveSnapshot = () => {
 const confirmDiscard = async (): Promise<boolean> => {
   if (!hasUnsavedChanges.value) return true;
   return new Promise((resolve) => {
-    Modal.confirm({
+    modal.confirm({
       title: '未保存的更改',
       content: '当前模板有未保存的更改，是否放弃？',
       okText: '放弃',
@@ -707,11 +658,11 @@ const loadTree = async () => {
     // 数据加载后，如果当前是展开状态，主动展开全部节点
     // （default-expand-all 只在初始化时生效，异步加载的数据不会自动展开）
     await nextTick();
-    if (isExpandAll.value && treeRef.value) {
-      treeRef.value.expandAll(true);
+    if (isExpandAll.value) {
+      expandedKeys.value = collectNodeKeys(treeData.value);
     }
   } catch (e) {
-    Message.error('加载模板树失败');
+    message.error('加载模板树失败');
   } finally {
     loading.value = false;
   }
@@ -755,7 +706,7 @@ const handleSelectTemplate = async (node: DataTemplateTreeNode) => {
     const data: DataTemplate = res.data;
     resetForm(data);
   } catch (e) {
-    Message.error('加载模板详情失败');
+    message.error('加载模板详情失败');
   }
 };
 
@@ -859,7 +810,7 @@ const handleSave = async (showTip = true): Promise<boolean> => {
   const projectId = projectStore.getProjectId;
   const teamId = teamStore.getTeamId;
   if (!projectId || !teamId) {
-    Message.warning('请先选择项目和团队');
+    message.warning('请先选择项目和团队');
     return false;
   }
   const payload: DataTemplate = {
@@ -871,7 +822,7 @@ const handleSave = async (showTip = true): Promise<boolean> => {
   try {
     const res: any = await saveDataTemplate(payload);
     if (showTip) {
-      Message.success('保存成功');
+      message.success('保存成功');
     }
     await loadTree();
     await loadTemplates();
@@ -893,7 +844,7 @@ const handleSave = async (showTip = true): Promise<boolean> => {
     return true;
   } catch (e: any) {
     const msg = e?.response?.data?.msg || e?.message || '保存失败';
-    Message.error(msg);
+    message.error(msg);
     return false;
   }
 };
@@ -910,7 +861,7 @@ const handleCancel = async () => {
 const handleCopyTemplate = async (id: number) => {
   try {
     const res: any = await copyDataTemplate(id);
-    Message.success('复制成功');
+    message.success('复制成功');
     await loadTree();
     await loadTemplates();
     if (res.data?.id) {
@@ -924,18 +875,18 @@ const handleCopyTemplate = async (id: number) => {
     }
   } catch (e: any) {
     const msg = e?.response?.data?.msg || e?.message || '复制失败';
-    Message.error(msg);
+    message.error(msg);
   }
 };
 
 const handleDeleteTemplate = async (id: number) => {
-  Modal.confirm({
+  modal.confirm({
     title: '确认删除',
     content: '确定删除该模板吗？删除后可在回收站恢复（如支持）。',
     onOk: async () => {
       try {
         await deleteDataTemplate(id);
-        Message.success('删除成功');
+        message.success('删除成功');
         if (form.id === id) {
           selectedTemplate.value = null;
           selectedKeys.value = [];
@@ -944,20 +895,20 @@ const handleDeleteTemplate = async (id: number) => {
         await loadTemplates();
       } catch (e: any) {
         const msg = e?.response?.data?.msg || e?.message || '删除失败';
-        Message.error(msg);
+        message.error(msg);
       }
     },
   });
 };
 
 const handleDeleteFolder = async (id: number) => {
-  Modal.confirm({
+  modal.confirm({
     title: '确认删除文件夹',
     content: '删除文件夹将同时删除其下的所有子文件夹和模板，确定继续吗？',
     onOk: async () => {
       try {
         await deleteDataTemplateFolder(id);
-        Message.success('删除成功');
+        message.success('删除成功');
         if (selectedFolder.value?.id === id) {
           selectedFolder.value = null;
           selectedKeys.value = [];
@@ -968,7 +919,7 @@ const handleDeleteFolder = async (id: number) => {
         await loadTree();
       } catch (e: any) {
         const msg = e?.response?.data?.msg || e?.message || '删除失败';
-        Message.error(msg);
+        message.error(msg);
       }
     },
   });
@@ -984,7 +935,7 @@ const handleGeneratePreview = async () => {
     const {data} = await generateData(form.id);
     previewResult.value = data;
   } catch (e) {
-    Message.error('生成预览失败');
+    message.error('生成预览失败');
   } finally {
     previewLoading.value = false;
   }
@@ -1000,7 +951,7 @@ const handleBatchGenerate = async () => {
     const {data} = await batchGenerateData(form.id, batchCount.value);
     batchResult.value = data || [];
   } catch (e) {
-    Message.error('批量生成失败');
+    message.error('批量生成失败');
   } finally {
     batchLoading.value = false;
   }
@@ -1008,7 +959,7 @@ const handleBatchGenerate = async () => {
 
 const handleExportBatch = () => {
   if (!batchResult.value) {
-    Message.warning('请先生成数据');
+    message.warning('请先生成数据');
     return;
   }
   const blob = new Blob([JSON.stringify(batchResult.value, null, 2)], {type: 'application/json'});
@@ -1031,7 +982,7 @@ const escapeCsvValue = (value: any): string => {
 
 const handleExportBatchCSV = () => {
   if (!batchResult.value || batchResult.value.length === 0) {
-    Message.warning('请先生成数据');
+    message.warning('请先生成数据');
     return;
   }
   const data = batchResult.value;
@@ -1050,7 +1001,7 @@ const handleExportBatchCSV = () => {
 
 const handleExportBatchExcel = async () => {
   if (!form.id || !batchResult.value || batchResult.value.length === 0) {
-    Message.warning('请先生成数据');
+    message.warning('请先生成数据');
     return;
   }
   excelExportLoading.value = true;
@@ -1064,10 +1015,10 @@ const handleExportBatchExcel = async () => {
     a.download = `data-template-${form.id}-${Date.now()}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
-    Message.success('导出成功');
+    message.success('导出成功');
   } catch (e: any) {
     const msg = e?.response?.data?.msg || e?.message || '导出失败';
-    Message.error(msg);
+    message.error(msg);
   } finally {
     excelExportLoading.value = false;
   }
@@ -1076,7 +1027,7 @@ const handleExportBatchExcel = async () => {
 const handleExportSchema = () => {
   const schema = form.templateSchema;
   if (!schema || !schema.children || schema.children.length === 0) {
-    Message.warning('当前没有字段规则可导出');
+    message.warning('当前没有字段规则可导出');
     return;
   }
   const blob = new Blob([JSON.stringify(schema, null, 2)], {type: 'application/json'});
@@ -1102,9 +1053,9 @@ const handleSchemaFileChange = (e: Event) => {
       const text = String(event.target?.result || '');
       const parsed = JSON.parse(text);
       form.templateSchema = migrateSchema(parsed);
-      Message.success('导入成功');
+      message.success('导入成功');
     } catch (err) {
-      Message.error('JSON 解析失败，请检查文件格式');
+      message.error('JSON 解析失败，请检查文件格式');
     } finally {
       if (schemaFileInput.value) {
         schemaFileInput.value.value = '';
@@ -1112,7 +1063,7 @@ const handleSchemaFileChange = (e: Event) => {
     }
   };
   reader.onerror = () => {
-    Message.error('读取文件失败');
+    message.error('读取文件失败');
     if (schemaFileInput.value) {
       schemaFileInput.value.value = '';
     }
@@ -1148,13 +1099,13 @@ const handleEditFolder = (node: DataTemplateTreeNode) => {
 
 const handleSaveFolder = async () => {
   if (!folderForm.value.templateName || folderForm.value.templateName.trim() === '') {
-    Message.warning('请输入文件夹名称');
+    message.warning('请输入文件夹名称');
     return;
   }
   const projectId = projectStore.getProjectId;
   const teamId = teamStore.getTeamId;
   if (!projectId || !teamId) {
-    Message.warning('请先选择项目和团队');
+    message.warning('请先选择项目和团队');
     return;
   }
   const payload: DataTemplate = {
@@ -1165,12 +1116,12 @@ const handleSaveFolder = async () => {
   };
   try {
     await saveDataTemplateFolder(payload);
-    Message.success('保存成功');
+    message.success('保存成功');
     folderModalVisible.value = false;
     await loadTree();
   } catch (e: any) {
     const msg = e?.response?.data?.msg || e?.message || '保存失败';
-    Message.error(msg);
+    message.error(msg);
   }
 };
 
@@ -1208,7 +1159,7 @@ const handleTreeDrop = async ({dragNode, dropNode, dropPosition}: any) => {
   if (dropPosition === 0) {
     // 拖入目标内部
     if (getNodeType(dropNode) !== 'FOLDER') {
-      Message.warning('只能拖入文件夹内部');
+      message.warning('只能拖入文件夹内部');
       await loadTree();
       return;
     }
@@ -1248,7 +1199,7 @@ const handleTreeDrop = async ({dragNode, dropNode, dropPosition}: any) => {
 
   // 防止文件夹拖入自身后代
   if (getNodeType(dragItem) === 'FOLDER' && isDescendantInTree(dragItem.id, dropId, newTree)) {
-    Message.warning('不能将文件夹移动到自身或其子文件夹内');
+    message.warning('不能将文件夹移动到自身或其子文件夹内');
     await loadTree();
     return;
   }
@@ -1259,12 +1210,12 @@ const handleTreeDrop = async ({dragNode, dropNode, dropPosition}: any) => {
   try {
     const res: any = await updateDataTemplateSort(newTree);
     if (res.code === 200) {
-      Message.success('排序已保存');
+      message.success('排序已保存');
       await loadTree();
     }
   } catch (e: any) {
     const msg = e?.response?.data?.msg || e?.message || '排序失败';
-    Message.error(msg);
+    message.error(msg);
     // 服务端保存失败，恢复树视图，避免视觉位置与服务端数据不一致
     await loadTree();
   }
@@ -1300,11 +1251,53 @@ const isDescendantInTree = (ancestorId: number, targetId: number, nodes: DataTem
 
 const handleToggleExpand = () => {
   isExpandAll.value = !isExpandAll.value;
-  nextTick(() => {
-    if (treeRef.value) {
-      treeRef.value.expandAll(isExpandAll.value);
-    }
-  });
+  expandedKeys.value = isExpandAll.value ? collectNodeKeys(treeData.value) : [];
+};
+
+const nodeMenuItems = (node: any) => {
+  if (getNodeType(node) === 'FOLDER') {
+    return [
+      { key: 'addFolder', label: Number(node.id) === 0 ? '新建文件夹' : '新建子文件夹' },
+      { key: 'addTemplate', label: '新建模板' },
+      ...(Number(node.id) !== 0
+        ? [
+            { key: 'editFolder', label: '编辑' },
+            { key: 'deleteFolder', label: '删除' },
+          ]
+        : []),
+    ];
+  }
+  return [
+    { key: 'edit', label: '编辑' },
+    { key: 'copy', label: '复制' },
+    { key: 'delete', label: '删除' },
+  ];
+};
+
+const handleNodeMenuClick = (key: string, node: any) => {
+  switch (key) {
+    case 'addFolder':
+      return handleAddFolder(node.id);
+    case 'addTemplate':
+      return handleAddTemplate(node.id);
+    case 'editFolder':
+      return handleEditFolder(node);
+    case 'deleteFolder':
+      return handleDeleteFolder(node.id);
+    case 'edit':
+      return handleSelectTemplate(node);
+    case 'copy':
+      return handleCopyTemplate(node.id);
+    case 'delete':
+      return handleDeleteTemplate(node.id);
+  }
+};
+
+const onSplitResize = (sizes: number[]) => {
+  const total = (sizes[0] || 0) + (sizes[1] || 0);
+  if (total > 0) {
+    splitSize.value = Number(((sizes[0] || 0) / total).toFixed(4));
+  }
 };
 
 onMounted(() => {
@@ -1396,7 +1389,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   flex-direction: column;
 }
 
-.tree-card :deep(.arco-card-body) {
+.tree-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -1428,47 +1421,28 @@ const handleKeydown = (e: KeyboardEvent) => {
   overflow: hidden;
 }
 
-.tree-scroll-wrapper :deep(.arco-scrollbar-container) {
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
+.tree-scroll-inner {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0 12px;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node) {
+.tree-scroll-wrapper :deep(.ant-tree-treenode) {
   border-radius: 4px;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node-selected) {
-  background-color: var(--color-primary-light-1);
-}
-
-.tree-scroll-wrapper :deep(.arco-tree-node-selected .arco-tree-node-title) {
-  background-color: transparent;
-}
-
-.tree-scroll-wrapper :deep(.arco-tree-node:hover:not(.arco-tree-node-selected)) {
-  background-color: var(--color-fill-1);
-}
-
-/* 隐藏 Arco Tree 默认拖拽手柄（IconDragDotVertical），保留整行拖拽能力 */
-.tree-scroll-wrapper :deep(.arco-tree-node-drag-icon) {
-  display: none;
-}
-
-/* 让标题文本区和更多操作在同一行自适应。
-   保留 min-width:0 使 flex 子项可收缩；不设置 overflow:hidden，
-   否则 Arco Tree 拖拽落点指示线（::before 在标题上下沿外侧）会被裁掉。
-   给标题加 1px 上下外边距，使相邻节点的上下指示线重合，避免切换 target 时闪烁。 */
-.tree-scroll-wrapper :deep(.arco-tree-node-title) {
+/* 让标题文本区和更多操作在同一行自适应。 */
+.tree-scroll-wrapper :deep(.ant-tree-node-content-wrapper) {
   min-width: 0;
   margin: 1px 0;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node-title-text) {
-  display: flex !important;
+.tree-scroll-wrapper :deep(.ant-tree-title) {
+  display: flex;
   align-items: center;
-  flex: 1 !important;
-  min-width: 0 !important;
+  width: 100%;
+  min-width: 0;
 }
 
 .tree-node-content {
@@ -1490,17 +1464,8 @@ const handleKeydown = (e: KeyboardEvent) => {
   min-width: 0;
 }
 
-/* a-tooltip 内部会套一层 display:inline-block 的 .arco-trigger-wrapper，
-   不处理会破坏 .tree-node-content 的 flex 布局，导致省略失效 / tooltip 定位异常。
-   让该 wrapper 参与 flex 并占满剩余宽度。 */
-.tree-node-content :deep(.arco-trigger-wrapper) {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-
 /* 更多操作默认隐藏，悬浮时绝对定位到节点标题右侧 */
-.tree-scroll-wrapper :deep(.arco-tree-node) .node-extra-actions {
+.tree-scroll-wrapper :deep(.ant-tree-treenode) .node-extra-actions {
   position: absolute;
   right: 4px;
   top: 50%;
@@ -1509,7 +1474,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   z-index: 1;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node:hover) .node-extra-actions {
+.tree-scroll-wrapper :deep(.ant-tree-treenode:hover) .node-extra-actions {
   visibility: visible;
 }
 
@@ -1598,7 +1563,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   flex-direction: column;
 }
 
-.editor-card :deep(.arco-card-body) {
+.editor-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -1636,13 +1601,13 @@ const handleKeydown = (e: KeyboardEvent) => {
 }
 
 /* split 的 pane 必须限制高度 + 隐藏溢出，内部各自处理滚动 */
-.editor-split :deep(.arco-split-pane) {
+.editor-split :deep(.ant-splitter-panel) {
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
-.editor-split :deep(.arco-split-trigger) {
+.editor-split :deep(.ant-splitter-bar) {
   background: transparent;
 }
 
@@ -1704,18 +1669,18 @@ const handleKeydown = (e: KeyboardEvent) => {
     flex-shrink: 0;
   }
 
-  :deep(.arco-tabs) {
+  :deep(.ant-tabs) {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
   }
 
-  :deep(.arco-tabs-nav) {
+  :deep(.ant-tabs-nav) {
     flex-shrink: 0;
   }
 
-  :deep(.arco-tabs-content) {
+  :deep(.ant-tabs-content-holder) {
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -1723,16 +1688,13 @@ const handleKeydown = (e: KeyboardEvent) => {
     flex-direction: column;
   }
 
-  :deep(.arco-tabs-content-list) {
+  :deep(.ant-tabs-content) {
     flex: 1;
     min-height: 0;
-  }
-
-  :deep(.arco-tabs-content-item) {
     height: 100%;
   }
 
-  :deep(.arco-tabs-pane) {
+  :deep(.ant-tabs-tabpane) {
     height: 100%;
   }
 
