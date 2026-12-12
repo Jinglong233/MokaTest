@@ -1,24 +1,23 @@
 <template>
   <div class="test-case-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testCase']" />
-    <a-tabs
-      v-model:active-key="activeMainTab"
+    <Tabs
+      v-model:activeKey="activeMainTab"
       class="case-main-tabs"
-      :lazy-load="true"
     >
-      <a-tab-pane key="case" :title="$t('qa.testCase.tab.case')">
+      <TabPane key="case" :tab="$t('qa.testCase.tab.case')">
         <div class="case-view-wrap">
           <!-- 列表/脑图 视图切换 -->
           <div class="case-view-toggle">
-            <a-radio-group :model-value="caseViewMode" type="button" size="small" @change="handleViewModeChange">
-              <a-radio value="list"><icon-list /> {{ $t('qa.testCase.view.list') }}</a-radio>
-              <a-radio value="mindmap"><icon-mind-mapping /> {{ $t('qa.testCase.view.mindmap') }}</a-radio>
-            </a-radio-group>
+            <RadioGroup :value="caseViewMode" size="small" @change="(e: any) => handleViewModeChange(e.target.value)">
+              <RadioButton value="list"><IconList /> {{ $t('qa.testCase.view.list') }}</RadioButton>
+              <RadioButton value="mindmap"><IconMindMapping /> {{ $t('qa.testCase.view.mindmap') }}</RadioButton>
+            </RadioGroup>
           </div>
         <div class="main-row">
           <!-- 左侧模块树 -->
           <div class="col side-col" :style="sideColStyle">
-            <a-card class="tree-card" size="small" :bordered="false">
+            <Card class="tree-card" size="small" :bordered="false">
               <div class="tree-scroll-wrapper">
                 <ModuleTreeManager
                   ref="moduleTreeRef"
@@ -30,18 +29,18 @@
                   @changed="handleModuleChanged"
                 >
                   <template #search-extra>
-                    <a-button
+                    <Button
                       v-permission="'qa:testcase:create'"
                       type="primary"
                       size="small"
                       @click="handleAdd"
                     >
                       {{ $t('qa.testCase.create') }}
-                    </a-button>
+                    </Button>
                   </template>
                 </ModuleTreeManager>
               </div>
-            </a-card>
+            </Card>
           </div>
           <div
             class="main-resizer"
@@ -55,43 +54,44 @@
           </div>
           <!-- 右侧列表 -->
           <div class="col content-col">
-            <a-card v-show="caseViewMode === 'list'" class="list-card" :bordered="false">
+            <Card v-show="caseViewMode === 'list'" class="list-card" :bordered="false">
               <!-- 工具栏 -->
-              <a-row :wrap="true" :gutter="[16, 12]" align="center" class="filter-grid" style="margin: 8px 0 16px;">
-                <a-col flex="280px">
+              <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 8px 0 16px;">
+                <Col flex="280px">
                   <div class="filter-field">
                     <label class="filter-label">{{ $t('qa.testCase.name') }}</label>
-                    <a-input v-model="searchKeyword" :placeholder="$t('qa.testCase.name')" allow-clear />
+                    <Input v-model:value="searchKeyword" :placeholder="$t('qa.testCase.name')" allow-clear />
                   </div>
-                </a-col>
-                <a-col flex="280px">
+                </Col>
+                <Col flex="280px">
                   <div class="filter-field">
                     <label class="filter-label">{{ $t('qa.testCase.status') }}</label>
-                    <a-select v-model="searchStatus" :placeholder="$t('qa.testCase.pleaseSelect')" allow-clear>
-                      <a-option value="DRAFT">{{ $t('qa.testCase.status.draft') }}</a-option>
-                      <a-option value="REVIEWING">{{ $t('qa.testCase.status.reviewing') }}</a-option>
-                      <a-option value="REVIEWED">{{ $t('qa.testCase.status.reviewed') }}</a-option>
-                      <a-option value="DEPRECATED">{{ $t('qa.testCase.status.deprecated') }}</a-option>
-                    </a-select>
+                    <Select
+                      v-model:value="searchStatus"
+                      :placeholder="$t('qa.testCase.pleaseSelect')"
+                      :options="statusOptions"
+                      allow-clear
+                    />
                   </div>
-                </a-col>
-                <a-col flex="280px">
+                </Col>
+                <Col flex="280px">
                   <div class="filter-field">
                     <label class="filter-label">{{ $t('qa.testCase.lastResult') }}</label>
-                    <a-select v-model="searchLastResult" :placeholder="$t('qa.testCase.pleaseSelect')" allow-clear>
-                      <a-option value="PASS">{{ $t('qa.testCase.result.pass') }}</a-option>
-                      <a-option value="FAIL">{{ $t('qa.testCase.result.fail') }}</a-option>
-                      <a-option value="BLOCK">{{ $t('qa.testCase.result.block') }}</a-option>
-                    </a-select>
+                    <Select
+                      v-model:value="searchLastResult"
+                      :placeholder="$t('qa.testCase.pleaseSelect')"
+                      :options="lastResultOptions"
+                      allow-clear
+                    />
                   </div>
-                </a-col>
-                <a-col flex="auto">
+                </Col>
+                <Col flex="auto">
                   <div class="filter-actions">
-                    <a-button type="primary" :loading="loading" @click="handleSearch">{{ $t('qa.common.search') }}</a-button>
-                    <a-button @click="handleReset">{{ $t('qa.common.reset') }}</a-button>
+                    <Button type="primary" :loading="loading" @click="handleSearch">{{ $t('qa.common.search') }}</Button>
+                    <Button @click="handleReset">{{ $t('qa.common.reset') }}</Button>
                   </div>
-                </a-col>
-              </a-row>
+                </Col>
+              </Row>
 
               <div class="table-wrapper">
                 <!-- 批量操作工具栏：常驻显示，无选中时置灰 -->
@@ -99,248 +99,198 @@
                   <span class="batch-count"
                     >{{ $t('qa.testCase.selectedCount', { count: selectedIds.length }) }}</span
                   >
-                  <a-dropdown-button
-                    size="small"
-                    type="outline"
+                  <Dropdown
                     :disabled="!selectedIds.length"
+                    trigger="click"
+                    :menu="batchMenu"
                   >
-                    {{ $t('qa.testCase.batchOperation') }}
-                    <template #icon><icon-more /></template>
-                    <template #content>
-                      <a-doption
-                        v-permission="'qa:testcase:update'"
-                        :disabled="!selectedIds.length"
-                        @click="
-                          moveModalVisible = true;
-                          loadMoveModuleTree();
+                    <Button size="small" :disabled="!selectedIds.length">
+                      {{ $t('qa.testCase.batchOperation') }}
+                      <template #icon><IconMore /></template>
+                    </Button>
+                  </Dropdown>
+                </div>
+                <Table
+                  :data-source="testCaseList"
+                  :columns="columns"
+                  :loading="loading"
+                  :pagination="paginationConfig"
+                  row-key="id"
+                  :row-selection="rowSelection"
+                  :scroll="{ x: '125%', y: tableScrollY }"
+                >
+                  <template #bodyCell="{ column, record }">
+                    <template v-if="column.key === 'caseCode'">
+                      <span
+                        class="case-name-link"
+                        @click="handlePreview(record)"
+                      >
+                        {{ record.caseCode }}
+                      </span>
+                    </template>
+                    <template v-else-if="column.key === 'caseName'">
+                      <Input
+                        v-if="isEditing(record, 'caseName')"
+                        v-model:value="draftValue"
+                        size="small"
+                        autofocus
+                        :maxlength="100"
+                        @press-enter="commitEdit(record, 'caseName')"
+                        @blur="onNameBlur(record)"
+                        @keydown.esc.stop="cancelEdit"
+                      />
+                      <Tooltip
+                        v-else
+                        :title="record.caseName"
+                        placement="top"
+                      >
+                        <span
+                          class="cell-display"
+                          :class="{ 'inline-editable': canInlineEdit }"
+                          @click="startEdit(record, 'caseName')"
+                        >
+                          {{ record.caseName }}
+                        </span>
+                      </Tooltip>
+                    </template>
+                    <template v-else-if="column.key === 'priority'">
+                      <Select
+                        v-if="isEditing(record, 'priority')"
+                        v-model:value="draftValue"
+                        size="small"
+                        style="width: 90px"
+                        :default-open="true"
+                        :options="priorityOptions"
+                        @change="commitEdit(record, 'priority')"
+                        @dropdown-visible-change="onEditPopupClose"
+                      />
+                      <Tag
+                        v-else
+                        :color="toAntColor(priorityColor(record.priority))"
+                        :class="{ 'inline-editable': canInlineEdit }"
+                        @click="startEdit(record, 'priority')"
+                        >{{ record.priority }}</Tag
+                      >
+                    </template>
+                    <template v-else-if="column.key === 'lastResult'">
+                      <Tooltip
+                        v-if="record.lastResult"
+                        :title="
+                          record.lastExecuteTime
+                            ? $t('qa.testCase.executeTimeAt', { time: record.lastExecuteTime })
+                            : $t('qa.testCase.noExecuteTime')
                         "
                       >
-                        <template #icon><icon-to-right /></template>
-                        {{ $t('qa.testCase.moveToModule') }}
-                      </a-doption>
-                      <a-doption
-                        v-permission="'qa:testcase:delete'"
-                        :disabled="!selectedIds.length"
-                        @click="handleBatchDeleteClick"
-                      >
-                        <template #icon><icon-delete /></template>
-                        <span style="color: #f53f3f">{{ $t('qa.testCase.batchDelete') }}</span>
-                      </a-doption>
+                        <Tag
+                          :color="toAntColor(lastResultColor(record.lastResult))"
+                          >{{ lastResultText(record.lastResult) }}</Tag
+                        >
+                      </Tooltip>
+                      <span v-else style="color: #86909c">-</span>
                     </template>
-                  </a-dropdown-button>
-                </div>
-                <a-table
-                  :data="testCaseList"
-                  :loading="loading"
-                  :pagination="pagination"
-                  row-key="id"
-                  :selected-keys="selectedIds"
-                  :row-selection="{
-                    type: 'checkbox',
-                    showCheckedAll: true,
-                    onlyCurrent: true,
-                  }"
-                  :sticky-header="true"
-                  :scroll="{
-                    x: '125%',
-                    y: '100%',
-                  }"
-                  @page-change="handlePageChange"
-                  @page-size-change="handlePageSizeChange"
-                  @selection-change="onSelectionChange"
-                  :columns="columns"
-                >
-                  <template #caseCode="{ record }">
-                    <span
-                      class="case-name-link"
-                      @click="handlePreview(record)"
-                    >
-                      {{ record.caseCode }}
-                    </span>
-                  </template>
-                  <template #caseName="{ record }">
-                    <a-input
-                      v-if="isEditing(record, 'caseName')"
-                      v-model="draftValue"
-                      size="small"
-                      autofocus
-                      :max-length="100"
-                      @press-enter="commitEdit(record, 'caseName')"
-                      @blur="onNameBlur(record)"
-                      @keydown.esc.stop="cancelEdit"
-                    />
-                    <a-tooltip
-                      v-else
-                      :content="record.caseName"
-                      position="top"
-                    >
+                    <template v-else-if="column.key === 'status'">
+                      <Tag
+                        :color="toAntColor(statusColor(record.status))"
+                        >{{ statusText(record.status) }}</Tag
+                      >
+                    </template>
+                    <template v-else-if="column.key === 'moduleName'">
+                      <TreeSelect
+                        v-if="isEditing(record, 'moduleId')"
+                        v-model:value="draftValue"
+                        :tree-data="inlineModuleTree"
+                        :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
+                        :placeholder="$t('qa.testCase.selectModule')"
+                        allow-clear
+                        size="small"
+                        style="width: 100%"
+                        :default-open="true"
+                        :tree-default-expand-all="true"
+                        @change="commitEdit(record, 'moduleId')"
+                        @dropdown-visible-change="onEditPopupClose"
+                      />
                       <span
+                        v-else
                         class="cell-display"
                         :class="{ 'inline-editable': canInlineEdit }"
-                        @click="startEdit(record, 'caseName')"
+                        @click="startEdit(record, 'moduleId')"
                       >
-                        {{ record.caseName }}
+                        <span v-if="record.moduleName">{{
+                          record.moduleName
+                        }}</span>
+                        <span v-else style="color: #86909c">-</span>
                       </span>
-                    </a-tooltip>
-                  </template>
-                  <template #priority="{ record }">
-                    <a-select
-                      v-if="isEditing(record, 'priority')"
-                      v-model="draftValue"
-                      size="small"
-                      style="width: 90px"
-                      default-popup-visible
-                      @change="commitEdit(record, 'priority')"
-                      @popup-visible-change="onEditPopupClose"
-                    >
-                      <a-option value="P0">P0</a-option>
-                      <a-option value="P1">P1</a-option>
-                      <a-option value="P2">P2</a-option>
-                    </a-select>
-                    <a-tag
-                      v-else
-                      :color="priorityColor(record.priority)"
-                      size="small"
-                      :class="{ 'inline-editable': canInlineEdit }"
-                      @click="startEdit(record, 'priority')"
-                      >{{ record.priority }}</a-tag
-                    >
-                  </template>
-                  <template #lastResult="{ record }">
-                    <a-tooltip
-                      v-if="record.lastResult"
-                      :content="
-                        record.lastExecuteTime
-                          ? $t('qa.testCase.executeTimeAt', { time: record.lastExecuteTime })
-                          : $t('qa.testCase.noExecuteTime')
-                      "
-                    >
-                      <a-tag
-                        :color="lastResultColor(record.lastResult)"
+                    </template>
+                    <template v-else-if="column.key === 'tags'">
+                      <Select
+                        v-if="isEditing(record, 'tags')"
+                        v-model:value="draftValue"
+                        mode="tags"
+                        :placeholder="$t('qa.testCase.tagsPlaceholder')"
+                        allow-clear
                         size="small"
-                        >{{ lastResultText(record.lastResult) }}</a-tag
+                        style="width: 100%"
+                        @change="commitTags(record)"
+                        @blur="onTagsBlur(record)"
+                        @keydown.esc.stop="cancelEdit"
+                      />
+                      <span
+                        v-else
+                        class="cell-display"
+                        :class="{ 'inline-editable': canInlineEdit }"
+                        @click="startEdit(record, 'tags')"
                       >
-                    </a-tooltip>
-                    <span v-else style="color: #86909c">-</span>
-                  </template>
-                  <template #status="{ record }">
-                    <a-tag
-                      :color="statusColor(record.status)"
-                      size="small"
-                      >{{ statusText(record.status) }}</a-tag
-                    >
-                  </template>
-                  <template #moduleName="{ record }">
-                    <a-tree-select
-                      v-if="isEditing(record, 'moduleId')"
-                      v-model="draftValue"
-                      :data="inlineModuleTree"
-                      :field-names="{ key: 'id', title: 'moduleName' }"
-                      :placeholder="$t('qa.testCase.selectModule')"
-                      allow-clear
-                      size="small"
-                      style="width: 100%"
-                      default-popup-visible
-                      @change="commitEdit(record, 'moduleId')"
-                      @popup-visible-change="onEditPopupClose"
-                    />
-                    <span
-                      v-else
-                      class="cell-display"
-                      :class="{ 'inline-editable': canInlineEdit }"
-                      @click="startEdit(record, 'moduleId')"
-                    >
-                      <span v-if="record.moduleName">{{
-                        record.moduleName
+                        <Tooltip
+                          v-if="record.tags"
+                          :title="record.tags"
+                          placement="top"
+                        >
+                          <span>{{ record.tags }}</span>
+                        </Tooltip>
+                        <span v-else style="color: #86909c">-</span>
+                      </span>
+                    </template>
+                    <template v-else-if="column.key === 'updateUserName'">
+                      <span v-if="record.updateUserName">{{
+                        record.updateUserName
                       }}</span>
                       <span v-else style="color: #86909c">-</span>
-                    </span>
-                  </template>
-                  <template #tags="{ record }">
-                    <a-input-tag
-                      v-if="isEditing(record, 'tags')"
-                      v-model="draftValue"
-                      :placeholder="$t('qa.testCase.tagsPlaceholder')"
-                      allow-clear
-                      size="small"
-                      style="width: 100%"
-                      @change="commitTags(record)"
-                      @blur="cancelEdit"
-                      @keydown.esc.stop="cancelEdit"
-                    />
-                    <span
-                      v-else
-                      class="cell-display"
-                      :class="{ 'inline-editable': canInlineEdit }"
-                      @click="startEdit(record, 'tags')"
-                    >
-                      <a-tooltip
-                        v-if="record.tags"
-                        :content="record.tags"
-                        position="top"
-                      >
-                        <span>{{ record.tags }}</span>
-                      </a-tooltip>
+                    </template>
+                    <template v-else-if="column.key === 'createUserName'">
+                      <span v-if="record.createUserName">{{
+                        record.createUserName
+                      }}</span>
                       <span v-else style="color: #86909c">-</span>
-                    </span>
+                    </template>
+                    <template v-else-if="column.key === 'operations'">
+                      <Space :size="0">
+                        <Button
+                          v-for="op in visibleOps(record)"
+                          :key="op.key"
+                          v-permission="op.permission"
+                          type="text"
+                          size="small"
+                          :danger="op.danger"
+                          :disabled="op.disabled"
+                          @click="op.handler(record)"
+                        >
+                          {{ op.label }}
+                        </Button>
+                        <Dropdown
+                          v-if="permittedOverflowOps(record).length"
+                          trigger="click"
+                          :menu="overflowMenu(record)"
+                        >
+                          <Button type="text" size="small">
+                            ...
+                          </Button>
+                        </Dropdown>
+                      </Space>
+                    </template>
                   </template>
-                  <template #updateUserName="{ record }">
-                    <span v-if="record.updateUserName">{{
-                      record.updateUserName
-                    }}</span>
-                    <span v-else style="color: #86909c">-</span>
-                  </template>
-                  <template #createUserName="{ record }">
-                    <span v-if="record.createUserName">{{
-                      record.createUserName
-                    }}</span>
-                    <span v-else style="color: #86909c">-</span>
-                  </template>
-                  <template #operations="{ record }">
-                    <a-space :size="0">
-                      <a-button
-                        v-for="op in visibleOps(record)"
-                        :key="op.key"
-                        v-permission="op.permission"
-                        type="text"
-                        size="small"
-                        :status="op.danger ? 'danger' : undefined"
-                        :disabled="op.disabled"
-                        @click="op.handler(record)"
-                      >
-                        {{ op.label }}
-                      </a-button>
-                      <a-dropdown
-                        v-if="overflowOps(record).length"
-                        trigger="click"
-                      >
-                        <a-button type="text" size="small">
-                          ...
-                        </a-button>
-                        <template #content>
-                          <a-doption
-                            v-for="op in overflowOps(record)"
-                            :key="op.key"
-                            v-permission="op.permission"
-                            :disabled="op.disabled"
-                            @click="guardAndRun(op, record)"
-                          >
-                            <span
-                              :style="
-                                op.danger
-                                  ? 'color: rgb(var(--danger-6))'
-                                  : ''
-                              "
-                              >{{ op.label }}</span
-                            >
-                          </a-doption>
-                        </template>
-                      </a-dropdown>
-                    </a-space>
-                  </template>
-                </a-table>
+                </Table>
               </div>
-            </a-card>
+            </Card>
             <!-- 脑图视图：根节点跟随左侧模块选中状态；双击节点编辑 -->
             <CaseLibMindMap
               v-if="caseViewMode === 'mindmap'"
@@ -353,13 +303,13 @@
           </div>
         </div>
         </div>
-      </a-tab-pane>
-      <a-tab-pane key="review" :title="$t('qa.testCase.tab.review')">
+      </TabPane>
+      <TabPane key="review" :tab="$t('qa.testCase.tab.review')">
         <div class="review-tab-body">
           <ReviewList embedded />
         </div>
-      </a-tab-pane>
-    </a-tabs>
+      </TabPane>
+    </Tabs>
 
     <!-- 用例详情抽屉（MS v3：详情/关联需求/关联用例/关联缺陷/执行历史/操作日志/变更历史/评论） -->
     <CaseDetailDrawer
@@ -371,21 +321,21 @@
     />
 
     <!-- 批量移动模块弹窗 -->
-    <a-modal
-      v-model:visible="moveModalVisible"
+    <Modal
+      v-model:open="moveModalVisible"
       :title="$t('qa.testCase.moveToModule')"
       :width="480"
-      :ok-loading="moveLoading"
+      :confirm-loading="moveLoading"
       @ok="handleBatchMove"
     >
       <div style="padding: 4px 0">
         <div class="move-label"
           >{{ $t('qa.testCase.targetModule') }} <span style="color: #f53f3f">*</span></div
         >
-        <a-tree-select
-          v-model="moveTargetModuleId"
-          :data="moveModuleTree"
-          :field-names="{ key: 'id', title: 'moduleName' }"
+        <TreeSelect
+          v-model:value="moveTargetModuleId"
+          :tree-data="moveModuleTree"
+          :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
           :placeholder="$t('qa.testCase.selectTargetModule')"
           allow-clear
           style="width: 100%; margin-bottom: 12px"
@@ -394,7 +344,7 @@
           {{ $t('qa.testCase.moveHint', { count: selectedIds.length }) }}
         </p>
       </div>
-    </a-modal>
+    </Modal>
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -405,16 +355,36 @@
 </script>
 
 <script setup lang="ts">
-  import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue';
+  import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick, h } from 'vue';
   import { useRouter, useRoute } from 'vue-router';
   import { useDirtyGuard, confirmIfDirty } from '@/hooks/useDirtyGuard';
-  import { Message, Modal } from '@arco-design/web-vue';
+  import {
+    App,
+    Button,
+    Card,
+    Col,
+    Dropdown,
+    Input,
+    Modal,
+    RadioButton,
+    RadioGroup,
+    Row,
+    Select,
+    Space,
+    Table,
+    Tabs,
+    TabPane,
+    Tag,
+    Tooltip,
+    TreeSelect,
+  } from 'antdv-next';
   import {
     IconPlus,
     IconDelete,
     IconDown,
     IconRight,
     IconToRight,
+    IconMore,
   } from '@arco-design/web-vue/es/icon';
   import Breadcrumb from '@/components/breadcrumb/index.vue';
   import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
@@ -441,6 +411,7 @@
   const permissionStore = usePermissionStore();
   const hasPerm = (code: string) => permissionStore.hasPermission(code);
   const { t } = useI18n();
+  const { message, modal } = App.useApp();
 
   const projectStore = useProjectStore();
   const router = useRouter();
@@ -451,28 +422,33 @@
 
   // 主表列定义
   const columns = computed(() => [
-    { title: t('qa.testCase.code'), dataIndex: 'caseCode', width: 120, ellipsis: true, tooltip: true, slotName: 'caseCode' },
-    { title: t('qa.testCase.name'), dataIndex: 'caseName', width: 200, ellipsis: true, tooltip: true, slotName: 'caseName' },
-    { title: t('qa.testCase.priorityLevel'), dataIndex: 'priority', width: 80, slotName: 'priority' },
-    { title: t('qa.testCase.lastResult'), dataIndex: 'lastResult', width: 100, slotName: 'lastResult' },
-    { title: t('qa.testCase.status'), dataIndex: 'status', width: 90, slotName: 'status' },
-    { title: t('qa.testCase.module'), dataIndex: 'moduleName', ellipsis: true, tooltip: true, slotName: 'moduleName' },
-    { title: t('qa.testCase.tags'), dataIndex: 'tags', width: 120, ellipsis: true, tooltip: true, slotName: 'tags' },
-    { title: t('qa.testCase.updateUser'), dataIndex: 'updateUserName', width: 100, ellipsis: true, tooltip: true, slotName: 'updateUserName' },
-    { title: t('qa.testCase.createUser'), dataIndex: 'createUserName', width: 100, ellipsis: true, tooltip: true, slotName: 'createUserName' },
-    { title: t('qa.testCase.updateTime'), dataIndex: 'updateTime', width: 180, ellipsis: true, tooltip: true },
-    { title: t('qa.common.operation'), width: 200, fixed: 'right' as const, slotName: 'operations' },
+    { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 120, ellipsis: true },
+    { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', width: 200, ellipsis: true },
+    { title: t('qa.testCase.priorityLevel'), dataIndex: 'priority', key: 'priority', width: 80 },
+    { title: t('qa.testCase.lastResult'), dataIndex: 'lastResult', key: 'lastResult', width: 100 },
+    { title: t('qa.testCase.status'), dataIndex: 'status', key: 'status', width: 90 },
+    { title: t('qa.testCase.module'), dataIndex: 'moduleName', key: 'moduleName', ellipsis: true },
+    { title: t('qa.testCase.tags'), dataIndex: 'tags', key: 'tags', width: 120, ellipsis: true },
+    { title: t('qa.testCase.updateUser'), dataIndex: 'updateUserName', key: 'updateUserName', width: 100, ellipsis: true },
+    { title: t('qa.testCase.createUser'), dataIndex: 'createUserName', key: 'createUserName', width: 100, ellipsis: true },
+    { title: t('qa.testCase.updateTime'), dataIndex: 'updateTime', key: 'updateTime', width: 180, ellipsis: true },
+    { title: t('qa.common.operation'), key: 'operations', width: 200, fixed: 'right' as const },
   ]);
 
   // 浏览器窗口宽度（弹窗宽度、侧栏最大宽度等都跟随它自适应）
   const windowWidth = ref(window.innerWidth);
+  const windowHeight = ref(window.innerHeight);
   const handleWindowResize = () => {
     windowWidth.value = window.innerWidth;
+    windowHeight.value = window.innerHeight;
   };
   onMounted(() => window.addEventListener('resize', handleWindowResize));
   onBeforeUnmount(() =>
     window.removeEventListener('resize', handleWindowResize)
   );
+
+  // 表格滚动区高度：视口减去页头/筛选区/批量栏/分页等固定高度，保证表头与分页固定
+  const tableScrollY = computed(() => Math.max(320, windowHeight.value - 430));
 
   // 脑图未保存拦截（路由离开 + 浏览器刷新/关闭）
   useDirtyGuard(() => caseViewMode.value === 'mindmap' && !!caseMindmapRef.value?.isDirty?.(), t('qa.testCase.mindmap.dirtyLeave'));
@@ -567,13 +543,25 @@
     document.body.style.userSelect = 'none';
   };
 
-  // 用于渲染 dropdownRender 插槽中的 VNode
-  const VNodeRenderer = {
-    props: ['vnodes'],
-    render(this: { vnodes: any }) {
-      return this.vnodes;
-    },
-  };
+  const statusOptions = computed(() => [
+    { value: 'DRAFT', label: t('qa.testCase.status.draft') },
+    { value: 'REVIEWING', label: t('qa.testCase.status.reviewing') },
+    { value: 'REVIEWED', label: t('qa.testCase.status.reviewed') },
+    { value: 'DEPRECATED', label: t('qa.testCase.status.deprecated') },
+  ]);
+  const lastResultOptions = computed(() => [
+    { value: 'PASS', label: t('qa.testCase.result.pass') },
+    { value: 'FAIL', label: t('qa.testCase.result.fail') },
+    { value: 'BLOCK', label: t('qa.testCase.result.block') },
+  ]);
+  const priorityOptions = [
+    { value: 'P0', label: 'P0' },
+    { value: 'P1', label: 'P1' },
+    { value: 'P2', label: 'P2' },
+  ];
+
+  // Arco 预设色名 → antd Tag 预设色名（antd 无 gray，用 default）
+  const toAntColor = (color: string) => (color === 'gray' ? 'default' : color);
 
   const loading = ref(false);
   const activeMainTab = ref((route.query.tab as string) || 'case');
@@ -616,11 +604,11 @@
   };
 
   const handleBatchDeleteClick = () => {
-    Modal.warning({
+    modal.confirm({
       title: t('qa.testCase.batchDelete'),
       content: t('qa.testCase.batchDeleteConfirm', { count: selectedIds.value.length }),
-      hideCancel: false,
       okText: t('qa.common.delete'),
+      okButtonProps: { danger: true },
       onOk: handleBatchDelete,
     });
   };
@@ -629,7 +617,7 @@
     try {
       const res: any = await batchDeleteTestCase(selectedIds.value);
       if (res.code === 200) {
-        Message.success(t('qa.testCase.batchDeleteSuccess', { count: selectedIds.value.length }));
+        message.success(t('qa.testCase.batchDeleteSuccess', { count: selectedIds.value.length }));
         selectedIds.value = [];
         await loadData();
       }
@@ -639,8 +627,9 @@
   };
 
   const handleBatchMove = async () => {
+    moveModalVisible.value = false;
     if (moveTargetModuleId.value === undefined) {
-      Message.warning(t('qa.testCase.selectTargetModule'));
+      message.warning(t('qa.testCase.selectTargetModule'));
       return;
     }
     moveLoading.value = true;
@@ -650,7 +639,7 @@
         moveTargetModuleId.value
       );
       if (res.code === 200) {
-        Message.success(t('qa.testCase.moveSuccess', { count: selectedIds.value.length }));
+        message.success(t('qa.testCase.moveSuccess', { count: selectedIds.value.length }));
         selectedIds.value = [];
         moveModalVisible.value = false;
         moveTargetModuleId.value = undefined;
@@ -672,10 +661,29 @@
     current: 1,
     pageSize: 10,
     total: 0,
-    showTotal: true,
-    showPageSize: true,
-    pageSizeOptions: [10, 20, 50, 100],
   });
+
+  const paginationConfig = computed(() => ({
+    current: pagination.value.current,
+    pageSize: pagination.value.pageSize,
+    total: pagination.value.total,
+    showSizeChanger: true,
+    pageSizeOptions: ['10', '20', '50', '100'],
+    showTotal: (total: number) => `共 ${total} 条`,
+    onChange: (page: number, pageSize: number) => {
+      if (pageSize !== pagination.value.pageSize) {
+        handlePageSizeChange(pageSize);
+      } else {
+        handlePageChange(page);
+      }
+    },
+  }));
+
+  const rowSelection = computed(() => ({
+    type: 'checkbox' as const,
+    selectedRowKeys: selectedIds.value,
+    onChange: (keys: (string | number)[]) => onSelectionChange(keys),
+  }));
 
   const moduleTreeRef = ref<any>(null);
 
@@ -853,7 +861,7 @@
     if (field === 'caseName') {
       value = (value || '').trim();
       if (!value) {
-        Message.warning(t('qa.testCase.nameRequired'));
+        message.warning(t('qa.testCase.nameRequired'));
         cancelEdit();
         return;
       }
@@ -914,6 +922,16 @@
     await saveInline(record, 'tags', draftValue.value);
   };
 
+  // 失焦延迟退出编辑态：先让 change 事件完成保存，再关闭编辑
+  const onTagsBlur = (record: any) => {
+    setTimeout(async () => {
+      if (isEditing(record, 'tags')) {
+        await commitTags(record);
+        cancelEdit();
+      }
+    }, 150);
+  };
+
   const parseTags = (tags: any): string[] => {
     if (Array.isArray(tags)) return tags;
     if (typeof tags === 'string' && tags.trim())
@@ -958,7 +976,7 @@
     try {
       const res: any = await updateTestCase(payload);
       if (res.code === 200) {
-        Message.success(t('qa.testCase.saved'));
+        message.success(t('qa.testCase.saved'));
         if (field === 'caseName') record.caseName = value;
         if (field === 'priority') record.priority = value;
         if (field === 'tags') record.tags = payload.tags;
@@ -968,7 +986,7 @@
         }
         record.updateTime = formatNow();
       } else {
-        Message.error(res.msg || t('qa.testCase.saveFailed'));
+        message.error(res.msg || t('qa.testCase.saveFailed'));
       }
     } catch (e) {
       console.error(e);
@@ -1007,7 +1025,7 @@
     try {
       const res: any = await deleteTestCase(id);
       if (res.code === 200) {
-        Message.success(t('qa.testCase.deleteSuccess'));
+        message.success(t('qa.testCase.deleteSuccess'));
         // 后台刷新，不阻塞 UI
         Promise.all([loadData(), moduleTreeRef.value?.loadData()]);
       }
@@ -1021,7 +1039,7 @@
     try {
       const res: any = await getTestCaseDetail(record.id);
       if (res.code !== 200 || !res.data) {
-        Message.error(t('qa.testCase.getDetailFailed'));
+        message.error(t('qa.testCase.getDetailFailed'));
         return;
       }
       const src = res.data;
@@ -1041,15 +1059,15 @@
       };
       const saveRes: any = await saveTestCase(copy);
       if (saveRes.code === 200) {
-        Message.success(t('qa.testCase.copySuccess'));
+        message.success(t('qa.testCase.copySuccess'));
         // 后台刷新，不阻塞 UI
         Promise.all([loadData(), moduleTreeRef.value?.loadData()]);
       } else {
-        Message.error(saveRes.msg || t('qa.testCase.copyFailed'));
+        message.error(saveRes.msg || t('qa.testCase.copyFailed'));
       }
     } catch (e) {
       console.error(e);
-      Message.error(t('qa.testCase.copyFailed'));
+      message.error(t('qa.testCase.copyFailed'));
     }
   };
 
@@ -1063,13 +1081,12 @@
     handler: (record: any) => void;
   }
   const confirmDelete = (record: any) => {
-    Modal.confirm({
+    modal.confirm({
       title: t('qa.testCase.deleteTitle'),
       content: t('qa.testCase.deleteConfirm', { name: record.caseName }),
       okText: t('qa.testCase.deleteConfirmOk'),
-      okButtonProps: { status: 'danger' },
+      okButtonProps: { danger: true },
       cancelText: t('qa.testCase.deleteCancelThink'),
-      hideCancel: false,
       onOk: async () => {
         await handleDelete(record.id);
       },
@@ -1099,6 +1116,45 @@
   // 平铺规则：前2个固定平铺，其余进「更多」
   const visibleOps = (record: any) => opsFor(record).slice(0, 2);
   const overflowOps = (record: any) => opsFor(record).slice(2);
+  const permittedOverflowOps = (record: any) =>
+    overflowOps(record).filter((op) => !op.permission || hasPerm(op.permission));
+  const overflowMenu = (record: any) => ({
+    items: permittedOverflowOps(record).map((op) => ({
+      key: op.key,
+      disabled: op.disabled,
+      label: h(
+        'span',
+        op.danger ? { style: 'color: #f53f3f' } : undefined,
+        op.label
+      ),
+      onClick: () => guardAndRun(op, record),
+    })),
+  });
+  const batchMenu = computed(() => ({
+    items: [
+      hasPerm('qa:testcase:update') && {
+        key: 'move',
+        icon: h(IconToRight),
+        disabled: !selectedIds.value.length,
+        label: t('qa.testCase.moveToModule'),
+        onClick: () => {
+          moveModalVisible.value = true;
+          loadMoveModuleTree();
+        },
+      },
+      hasPerm('qa:testcase:delete') && {
+        key: 'delete',
+        icon: h(IconDelete),
+        disabled: !selectedIds.value.length,
+        label: h(
+          'span',
+          { style: 'color: #f53f3f' },
+          t('qa.testCase.batchDelete')
+        ),
+        onClick: handleBatchDeleteClick,
+      },
+    ].filter(Boolean),
+  }));
   const guardAndRun = (op: CaseOp, record: any) => {
     if (op.disabled) return;
     op.handler(record);
@@ -1171,9 +1227,9 @@
           activeDetailTab.value = '';
           previewVisible.value = true;
         } else {
-          Message.warning(t('qa.testCase.notFoundOrDeleted'));
+          message.warning(t('qa.testCase.notFoundOrDeleted'));
         }
-      }).catch(() => Message.warning(t('qa.testCase.notFoundOrDeleted')));
+      }).catch(() => message.warning(t('qa.testCase.notFoundOrDeleted')));
     }
   });
 
@@ -1233,19 +1289,19 @@
     overflow: hidden;
   }
 
-  .case-main-tabs :deep(.arco-tabs-content) {
+  .case-main-tabs :deep(.ant-tabs-content-holder) {
     flex: 1;
     min-height: 0;
     padding-top: 8px;
     overflow: hidden;
   }
 
-  .case-main-tabs :deep(.arco-tabs-content-list),
-  .case-main-tabs :deep(.arco-tabs-pane) {
+  .case-main-tabs :deep(.ant-tabs-content),
+  .case-main-tabs :deep(.ant-tabs-tabpane) {
     height: 100%;
   }
 
-  .case-main-tabs :deep(.arco-tabs-pane) {
+  .case-main-tabs :deep(.ant-tabs-tabpane) {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -1286,7 +1342,7 @@
     flex-direction: column;
   }
 
-  .tree-card :deep(.arco-card-body) {
+  .tree-card :deep(.ant-card-body) {
     flex: 1;
     height: 100%;
     min-height: 0;
@@ -1302,48 +1358,8 @@
     overflow: hidden;
   }
 
-  .tree-scroll-wrapper :deep(.arco-scrollbar-container) {
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
+  .tree-scroll-wrapper :deep(.module-list-scrollbar) {
     padding-right: 12px;
-  }
-
-  .tree-scroll-wrapper :deep(.arco-tree-node) {
-    border-radius: 4px;
-  }
-
-  .tree-scroll-wrapper :deep(.arco-tree-node-selected) {
-    background-color: var(--color-primary-light-1);
-  }
-
-  .tree-scroll-wrapper :deep(.arco-tree-node-selected .arco-tree-node-title) {
-    background-color: transparent;
-  }
-
-  .tree-scroll-wrapper
-    :deep(.arco-tree-node:hover:not(.arco-tree-node-selected)) {
-    background-color: var(--color-fill-1);
-  }
-
-  .tree-scroll-wrapper :deep(.arco-tree-node-title-text) {
-    display: flex !important;
-    align-items: center;
-    flex: 1 !important;
-    min-width: 0 !important;
-  }
-
-  /* 更多操作默认隐藏，悬浮时绝对定位到节点标题右侧 */
-  .tree-scroll-wrapper :deep(.arco-tree-node) .node-extra-actions {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    visibility: hidden;
-    z-index: 1;
-  }
-
-  .tree-scroll-wrapper :deep(.arco-tree-node:hover) .node-extra-actions {
-    visibility: visible;
   }
 
   /* 左侧伸缩分隔条 */
@@ -1415,7 +1431,7 @@
     flex-direction: column;
   }
 
-  .list-card :deep(.arco-card-body) {
+  .list-card :deep(.ant-card-body) {
     flex: 1;
     height: 100%;
     min-height: 0;
@@ -1430,8 +1446,8 @@
     align-items: center;
     gap: 8px;
 
-    :deep(.arco-input-wrapper),
-    :deep(.arco-select-view) {
+    :deep(.ant-input-affix-wrapper),
+    :deep(.ant-select) {
       flex: 1;
       min-width: 0;
     }
@@ -1451,7 +1467,7 @@
     gap: 8px;
     align-items: center;
 
-    :deep(.arco-btn) {
+    :deep(.ant-btn) {
       min-width: 72px;
     }
   }
@@ -1469,17 +1485,17 @@
   }
 
   /* 表格撑满容器，表体滚动，分页固定底部 */
-  .table-wrapper :deep(.arco-table) {
+  .table-wrapper :deep(.ant-table-wrapper) {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
   }
-  .table-wrapper :deep(.arco-table-body) {
+  .table-wrapper :deep(.ant-table-body) {
     flex: 1;
     overflow-y: auto;
   }
-  .table-wrapper :deep(.arco-table-pagination) {
+  .table-wrapper :deep(.ant-pagination) {
     flex-shrink: 0;
   }
 
@@ -1525,12 +1541,12 @@
   }
 
   /* 用例详情预览抽屉 */
-  .case-preview-drawer :deep(.arco-drawer-body) {
+  .case-preview-drawer :deep(.ant-drawer-body) {
     padding: 0;
     overflow: hidden;
   }
 
-  .case-preview-drawer :deep(.arco-drawer-footer) {
+  .case-preview-drawer :deep(.ant-drawer-footer) {
     padding: 12px 20px;
     border-top: 1px solid var(--color-border-2);
     text-align: right;
@@ -1563,32 +1579,32 @@
   .preview-card {
     margin-bottom: 16px;
 
-    :deep(.arco-card-header) {
+    :deep(.ant-card-head) {
       padding: 12px 16px;
       border-bottom: 1px solid var(--color-border-2);
     }
 
-    :deep(.arco-card-body) {
+    :deep(.ant-card-body) {
       padding: 16px;
     }
   }
 
-  .meta-card :deep(.arco-descriptions-item) {
+  .meta-card :deep(.ant-descriptions-item) {
     padding-bottom: 8px;
   }
 
-  .meta-card :deep(.arco-descriptions-item-label) {
+  .meta-card :deep(.ant-descriptions-item-label) {
     color: var(--color-text-3);
     font-size: 12px;
   }
 
-  .meta-card :deep(.arco-descriptions-item-value) {
+  .meta-card :deep(.ant-descriptions-item-content) {
     color: var(--color-text-1);
     font-size: 13px;
     font-weight: 500;
   }
 
-  .precondition-card :deep(.arco-card-body) {
+  .precondition-card :deep(.ant-card-body) {
     background: #f7faff;
   }
 
@@ -1719,7 +1735,7 @@
   }
 
   /* 行 hover 时，所有可编辑字段同时显示背景提示 */
-  :deep(.arco-table-tr):hover .inline-editable {
+  :deep(.ant-table-row):hover .inline-editable {
     background: var(--color-fill-2);
   }
 
@@ -1797,24 +1813,24 @@
   }
   .qa-edit-modal {
     // 弹窗高度跟随浏览器窗口自适应（宽度由 modalWidth 计算属性控制）
-    :deep(.arco-modal) {
+    :deep(.ant-modal) {
       height: 86vh;
       display: flex;
       flex-direction: column;
     }
 
-    :deep(.arco-modal-header) {
+    :deep(.ant-modal-header) {
       flex-shrink: 0;
     }
 
-    :deep(.arco-modal-body) {
+    :deep(.ant-modal-body) {
       padding: 0;
       flex: 1 1 0;
       min-height: 0;
       overflow: hidden;
     }
 
-    :deep(.arco-modal-footer) {
+    :deep(.ant-modal-footer) {
       flex-shrink: 0;
     }
   }
@@ -1850,7 +1866,7 @@
   }
 
   /* 预览抽屉 tabs */
-  .preview-tabs :deep(.arco-tabs-content) {
+  .preview-tabs :deep(.ant-tabs-content-holder) {
     padding-top: 4px;
   }
 

@@ -1,20 +1,20 @@
 <template>
   <div class="test-case-edit-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testCase', isEdit ? 'qa.testCase.edit' : 'qa.testCase.add']"/>
-    <a-card class="edit-card" :bordered="false" :title="isEdit ? $t('qa.testCase.edit') : $t('qa.testCase.add')">
+    <Card class="edit-card" :bordered="false" :title="isEdit ? $t('qa.testCase.edit') : $t('qa.testCase.add')">
       <template #extra>
-        <a-space>
-          <a-button @click="handleCancel">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button v-if="!isEdit" :loading="savingContinue" @click="handleSaveAndContinue">{{ $t('qa.testCase.saveAndContinue') }}</a-button>
-          <a-button type="primary" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>
+          <Button v-if="!isEdit" :loading="savingContinue" @click="handleSaveAndContinue">{{ $t('qa.testCase.saveAndContinue') }}</Button>
+          <Button type="primary" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</Button>
+        </Space>
       </template>
       <TestCaseForm
           ref="formRef"
           :id="editId"
           @saved="handleSaved"
       />
-    </a-card>
+    </Card>
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -29,6 +29,7 @@ import {ref, computed} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
+import { Button, Card, Space } from 'antdv-next';
 import TestCaseForm from '../components/TestCaseForm.vue';
 import {useProjectStore} from '@/store';
 import {useDirtyGuard} from '@/hooks/useDirtyGuard';
@@ -108,7 +109,7 @@ const handleCancel = () => {
   flex-direction: column;
 }
 
-.edit-card :deep(.arco-card-body) {
+.edit-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
   min-height: 0;

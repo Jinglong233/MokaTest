@@ -1,20 +1,20 @@
 <template>
   <div class="test-case-form" :class="{ 'slim-mode': slim }">
-    <a-form :model="formData" layout="vertical">
-      <a-row :gutter="20" class="form-row">
+    <Form :model="formData" layout="vertical">
+      <Row :gutter="20" class="form-row">
         <!-- 左侧主栏：用例内容 -->
-        <a-col :xs="24" :lg="slim ? 24 : 16" class="main-col">
-          <a-card class="main-card" :bordered="false">
-            <a-form-item v-if="!slim" :label="$t('qa.testCase.name')" required class="title-form-item">
-              <a-input
-                v-model="formData.caseName"
+        <Col :xs="24" :lg="slim ? 24 : 16" class="main-col">
+          <Card class="main-card" :bordered="false">
+            <FormItem v-if="!slim" :label="$t('qa.testCase.name')" required class="title-form-item">
+              <Input
+                v-model:value="formData.caseName"
                 :placeholder="$t('qa.testCase.namePlaceholder')"
                 class="title-input"
                 allow-clear
               />
-            </a-form-item>
+            </FormItem>
 
-            <a-form-item v-if="fieldVis('preCondition')" :label="$t('qa.testCase.preCondition')" class="precondition-item">
+            <FormItem v-if="fieldVis('preCondition')" :label="$t('qa.testCase.preCondition')" class="precondition-item">
               <RichEditor
                 v-model="formData.preCondition"
                 :placeholder="$t('qa.testCase.preConditionPlaceholder')"
@@ -22,7 +22,7 @@
                 :auto-height="slim"
                 @uploaded="handleUploadedFile"
               />
-            </a-form-item>
+            </FormItem>
 
             <div class="steps-area">
               <div class="steps-area-label">{{ $t('qa.testCase.steps') }}</div>
@@ -54,75 +54,76 @@
                       <span class="step-number">{{ index + 1 }}</span>
                     </div>
                     <div class="col-step">
-                      <a-textarea
-                        v-model="step.step"
+                      <TextArea
+                        v-model:value="step.step"
                         :placeholder="$t('qa.testCase.stepN', { index: index + 1 })"
                         :auto-size="{ minRows: 1, maxRows: 6 }"
                       />
                     </div>
                     <div class="col-expected">
-                      <a-textarea
-                        v-model="step.expected"
+                      <TextArea
+                        v-model:value="step.expected"
                         :placeholder="$t('qa.testCase.expected')"
                         :auto-size="{ minRows: 1, maxRows: 6 }"
                       />
                     </div>
                     <div class="col-actions">
-                      <a-button
+                      <Button
                         v-permission="'qa:testcase:update'"
                         type="text"
-                        size="mini"
+                        size="small"
                         @click="copyStep(index)"
                       >
                         <icon-copy />
-                      </a-button>
-                      <a-button
+                      </Button>
+                      <Button
                         v-permission="'qa:testcase:update'"
                         type="text"
-                        status="danger"
-                        size="mini"
+                        size="small"
+                        :danger="true"
                         :disabled="stepList.length <= 1"
                         @click="removeStep(index)"
                       >
                         <icon-delete />
-                      </a-button>
+                      </Button>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <a-button v-permission="'qa:testcase:update'" type="dashed" long class="add-step-btn" @click="addStep">
-                <icon-plus /> {{ $t('qa.testCase.addStep') }}
-              </a-button>
+              <Button v-permission="'qa:testcase:update'" type="dashed" block class="add-step-btn" @click="addStep">
+                <template #icon><icon-plus /></template>
+                {{ $t('qa.testCase.addStep') }}
+              </Button>
             </div>
-          </a-card>
-        </a-col>
+          </Card>
+        </Col>
 
         <!-- 右侧副栏：属性字段（平铺，不再按卡片分组；slim 模式隐藏，字段在列表行内修改） -->
-        <a-col v-if="!slim" :xs="24" :lg="8" class="side-col">
-          <a-scrollbar class="side-scrollbar">
-            <a-form-item v-if="fieldVis('moduleId')" :label="$t('qa.testCase.module')" required>
-              <a-tree-select
-                v-model="formData.moduleId"
-                :data="moduleTreeData"
-                :fieldNames="{ key: 'id', title: 'moduleName' }"
+        <Col v-if="!slim" :xs="24" :lg="8" class="side-col">
+          <div class="side-scrollbar">
+            <FormItem v-if="fieldVis('moduleId')" :label="$t('qa.testCase.module')" required>
+              <TreeSelect
+                v-model:value="formData.moduleId"
+                :tree-data="moduleTreeData"
+                :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
                 :placeholder="$t('qa.testCase.selectModule')"
               />
-            </a-form-item>
+            </FormItem>
 
-            <a-form-item v-if="fieldVis('requirementId')" :label="$t('qa.testCase.relatedRequirement')">
-              <a-select
-                v-model="formData.requirementIds"
-                multiple
-                allow-search
+            <FormItem v-if="fieldVis('requirementId')" :label="$t('qa.testCase.relatedRequirement')">
+              <Select
+                v-model:value="formData.requirementIds"
+                mode="multiple"
+                show-search
                 :filter-option="false"
+                :options="requirementSelectOptions"
                 :placeholder="$t('qa.testCase.searchRequirementPlaceholder')"
                 @search="handleSearchRequirement"
                 @dropdown-visible-change="handleRequirementDropdownVisibleChange"
-                @dropdown-reach-bottom="loadMoreRequirement"
+                @popup-scroll="handleRequirementPopupScroll"
               >
-                <a-option v-for="req in requirementOptions" :key="req.id" :value="req.id">{{ req.reqCode }} - {{ req.title }}</a-option>
-                <template #dropdownRender="{ menuNode: menu }">
+                <template #popupRender="menu">
                   <div>
                     <VNodeRenderer :vnodes="menu" />
                     <div v-if="requirementPage.hasMore" style="padding: 8px; text-align: center; color: #86909c;">
@@ -133,37 +134,27 @@
                     </div>
                   </div>
                 </template>
-              </a-select>
-            </a-form-item>
+              </Select>
+            </FormItem>
 
-            <a-form-item v-if="fieldVis('priority')" :label="$t('qa.testCase.priorityLevel')" required>
-              <a-select v-model="formData.priority" :placeholder="$t('qa.testCase.pleaseSelect')">
-                <a-option value="P0">
-                  <span class="priority-dot" style="background: #f53f3f;" />P0
-                </a-option>
-                <a-option value="P1">
-                  <span class="priority-dot" style="background: #ff7d00;" />P1
-                </a-option>
-                <a-option value="P2">
-                  <span class="priority-dot" style="background: #165dff;" />P2
-                </a-option>
-              </a-select>
-            </a-form-item>
+            <FormItem v-if="fieldVis('priority')" :label="$t('qa.testCase.priorityLevel')" required>
+              <Select v-model:value="formData.priority" :placeholder="$t('qa.testCase.pleaseSelect')" :options="priorityOptions" />
+            </FormItem>
 
-            <a-form-item v-if="fieldVis('tags')" :label="$t('qa.testCase.tags')" style="margin-bottom: 0;">
-              <a-input-tag v-model="formData.tags" :placeholder="$t('qa.testCase.tagsPlaceholder')" allow-clear />
-            </a-form-item>
-          </a-scrollbar>
-        </a-col>
-      </a-row>
-    </a-form>
+            <FormItem v-if="fieldVis('tags')" :label="$t('qa.testCase.tags')" style="margin-bottom: 0;">
+              <Select v-model:value="formData.tags" mode="tags" :placeholder="$t('qa.testCase.tagsPlaceholder')" allow-clear />
+            </FormItem>
+          </div>
+        </Col>
+      </Row>
+    </Form>
   </div>
 </template>
 
 <script setup lang="ts">
-import {ref, watch, onMounted, computed} from 'vue';
+import {ref, watch, onMounted, computed, h} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {App, Button, Card, Col, Form, FormItem, Input, Row, Select, TextArea, TreeSelect} from 'antdv-next';
 import {
   IconPlus,
   IconDragDotVertical,
@@ -195,6 +186,7 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const projectStore = useProjectStore();
 const projectConfigStore = useProjectConfigStore();
@@ -266,6 +258,44 @@ const moduleTreeData = ref<any[]>([{id: 0, moduleName: t('qa.testCase.allCases')
 
 const requirementOptions = ref<any[]>([]);
 const requirementPage = ref({ current: 1, pageSize: 20, hasMore: true, keyword: '', loading: false });
+
+const requirementSelectOptions = computed(() =>
+  requirementOptions.value.map((req: any) => ({
+    value: req.id,
+    label: `${req.reqCode} - ${req.title}`
+  }))
+);
+
+const priorityOptions = computed(() => [
+  {
+    value: 'P0',
+    label: h('span', [
+      h('span', {class: 'priority-dot', style: 'background: #f53f3f;'}),
+      'P0'
+    ])
+  },
+  {
+    value: 'P1',
+    label: h('span', [
+      h('span', {class: 'priority-dot', style: 'background: #ff7d00;'}),
+      'P1'
+    ])
+  },
+  {
+    value: 'P2',
+    label: h('span', [
+      h('span', {class: 'priority-dot', style: 'background: #165dff;'}),
+      'P2'
+    ])
+  }
+]);
+
+const handleRequirementPopupScroll = (e: Event) => {
+  const el = e.target as HTMLElement;
+  if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 4) {
+    loadMoreRequirement();
+  }
+};
 
 const loadModuleTree = async () => {
   if (!projectStore.getProjectId) return;
@@ -459,15 +489,15 @@ const removeStep = (index: number) => {
 
 const save = async () => {
   if (!formData.value.caseName) {
-    Message.warning(t('qa.testCase.namePlaceholder'));
+    message.warning(t('qa.testCase.namePlaceholder'));
     return false;
   }
   if (formData.value.moduleId === undefined || formData.value.moduleId === null || formData.value.moduleId === '') {
-    Message.warning(t('qa.testCase.selectModule'));
+    message.warning(t('qa.testCase.selectModule'));
     return false;
   }
   if (!formData.value.priority) {
-    Message.warning(t('qa.testCase.priorityRequired'));
+    message.warning(t('qa.testCase.priorityRequired'));
     return false;
   }
   const payload = {...formData.value};
@@ -485,7 +515,7 @@ const save = async () => {
     const api = isEdit.value ? updateTestCase : saveTestCase;
     const res: any = await api(payload);
     if (res.code === 200) {
-      Message.success(t('qa.testCase.saveSuccess'));
+      message.success(t('qa.testCase.saveSuccess'));
       // 计算并删除被移除的富文本图片
       const currentFileIds = new Set<string>();
       extractFileIds(formData.value.preCondition).forEach(id => currentFileIds.add(id));
@@ -575,18 +605,18 @@ onMounted(() => {
 .test-case-form {
   height: 100%;
 
-  > :deep(.arco-form) {
+  > :deep(.ant-form) {
     height: 100%;
   }
 
-  :deep(.arco-form-item-label) {
+  :deep(.ant-form-item-label) {
     font-weight: 500;
     color: var(--color-text-2);
     line-height: 24px;
     margin-bottom: 2px;
   }
 
-  :deep(.arco-form-item) {
+  :deep(.ant-form-item) {
     margin-bottom: 12px;
   }
 }
@@ -605,7 +635,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 
-  :deep(.arco-card-body) {
+  :deep(.ant-card-body) {
     flex: 1 1 0;
     min-height: 0;
     display: flex;
@@ -614,7 +644,7 @@ onMounted(() => {
   }
 
   // 左侧主栏 label 前置竖向蓝条
-  :deep(.arco-form-item-label),
+  :deep(.ant-form-item-label),
   .steps-area-label {
     position: relative;
     padding-left: 10px;
@@ -694,7 +724,7 @@ onMounted(() => {
 
   // a-scrollbar 开启 inheritAttrs:false，外部 class/style 会落在内部滚动容器上，
   // 这里统一用 :deep 直接控制组件根节点，保证宽度稳定
-  :deep(.arco-scrollbar) {
+  .side-scrollbar {
     width: 100%;
   }
 }
@@ -805,11 +835,11 @@ onMounted(() => {
   .side-col {
     margin-top: 0;
 
-    :deep(.arco-scrollbar) {
+    .side-scrollbar {
       height: 100%;
     }
 
-    :deep(.arco-scrollbar-container) {
+    :deep(.side-scrollbar) {
       height: 100%;
       overflow-y: auto;
     }
@@ -821,14 +851,14 @@ onMounted(() => {
 // 改为高度由内容自然撑开，步骤区给个上限在区域内滚动
 .slim-mode {
   &,
-  > :deep(.arco-form),
+  > :deep(.ant-form),
   .form-row,
   .main-col,
   .main-card {
     height: auto;
   }
 
-  .main-card :deep(.arco-card-body) {
+  .main-card :deep(.ant-card-body) {
     flex: none;
   }
 
@@ -837,7 +867,7 @@ onMounted(() => {
     border: none;
     box-shadow: none;
 
-    :deep(.arco-card-body) {
+    :deep(.ant-card-body) {
       padding: 0;
     }
   }
@@ -862,7 +892,7 @@ onMounted(() => {
 // 取消 100% 高度接力，改由内容自然撑开，弹窗内容区整体滚动
 @media (max-width: 1199px) {
   .test-case-form,
-  .test-case-form > :deep(.arco-form),
+  .test-case-form > :deep(.ant-form),
   .form-row,
   .main-col,
   .side-col,

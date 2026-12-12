@@ -1,154 +1,141 @@
 <template>
   <div class="module-tree-manager">
     <div v-if="showSearch" class="module-list-search-wrap">
-      <a-input-search
-        v-model="searchKey"
+      <InputSearch
+        v-model:value="searchKey"
         placeholder="输入模块名称筛选"
         class="module-list-search"
       />
       <slot name="search-extra" />
     </div>
-    <a-button-group v-if="showActions" class="module-list-actions">
-      <a-popover
-        :title="isExpandAll ? '展开全部' : '折叠全部'"
+    <div v-if="showActions" class="module-list-actions">
+      <Popover
+        :content="isExpandAll ? '展开全部' : '折叠全部'"
+        placement="top"
         style="flex: 1"
       >
-        <a-button style="width: 100%" @click="handleTreeExpand">
+        <Button style="width: 100%" @click="handleTreeExpand">
           <template #icon>
-            <icon-menu-fold v-if="isExpandAll" />
-            <icon-menu-unfold v-if="!isExpandAll" />
+            <IconMenuFold v-if="isExpandAll" />
+            <IconMenuUnfold v-if="!isExpandAll" />
           </template>
-        </a-button>
-      </a-popover>
-      <a-popover title="新建根模块" style="flex: 1">
-        <a-button
+        </Button>
+      </Popover>
+      <Popover content="新建根模块" placement="top" style="flex: 1">
+        <Button
           v-permission="'qa:module:create'"
           style="width: 100%"
           @click="handleAddSub({ id: 0, moduleName: '' })"
         >
           <template #icon>
-            <icon-plus />
+            <IconPlus />
           </template>
-        </a-button>
-      </a-popover>
-    </a-button-group>
+        </Button>
+      </Popover>
+    </div>
     <div class="module-list-scrollbar">
-      <a-scrollbar
-        :disable-horizontal="true"
-        :outer-style="{ height: '100%' }"
-        style="height: 100%; overflow-x: hidden; overflow-y: auto"
+      <Skeleton v-if="loading" active :title="false" :paragraph="{ rows: 10 }" class="tree-skeleton" />
+      <Tree
+        v-show="!loading"
+        ref="moduleTreeRef"
+        :tree-data="displayTreeData"
+        :field-names="{ key: 'id', title: 'moduleName', children: 'children' }"
+        :draggable="!searchKey"
+        block-node
+        :selected-keys="selectedKeys"
+        v-model:expanded-keys="expandedKeys"
+        @select="onTreeSelect"
+        @drop="handleTreeDrop"
+        @dragstart="isDragging = true"
+        @dragend="isDragging = false"
       >
-        <a-skeleton v-if="loading" :animation="true" class="tree-skeleton">
-          <a-skeleton-line :rows="10" :widths="['100%']" />
-        </a-skeleton>
-        <a-tree
-          v-show="!loading"
-          ref="moduleTreeRef"
-          :data="displayTreeData"
-          :field-names="{ key: 'id', title: 'moduleName' }"
-          :draggable="!searchKey"
-          block-node
-          :selected-keys="selectedKeys"
-          :default-expand-all="defaultExpandAll"
-          @select="handleSelect"
-          @drop="handleTreeDrop"
-          @drag-start="isDragging = true"
-          @drag-end="isDragging = false"
-        >
-          <template #drag-icon> </template>
-          <template #title="nodeData">
-            <a-tooltip
-              :content="nodeData.moduleName"
-              position="top"
-              :disabled="isDragging"
+        <template #titleRender="nodeData">
+          <div class="tree-node-title">
+            <Tooltip
+              :title="nodeData.moduleName"
+              placement="top"
+              :open="isDragging ? false : undefined"
             >
-              <div class="tree-node-title">
-                <icon-apps
+              <div class="tree-node-main">
+                <IconApps
                   v-if="nodeData.id === 0"
-                  style="font-size: 12px; color: var(--color-text-3); flex-shrink: 0"
+                  style="font-size: 12px; color: #86909c; flex-shrink: 0"
                 />
-                <icon-folder
+                <IconFolder
                   v-else
-                  style="font-size: 12px; color: var(--color-text-3); flex-shrink: 0"
+                  style="font-size: 12px; color: #86909c; flex-shrink: 0"
                 />
                 <span class="tree-node-name">{{ nodeData.moduleName }}</span>
                 <span class="tree-node-count">{{ nodeData.totalCaseCount ?? nodeData.caseCount ?? 0 }}</span>
               </div>
-            </a-tooltip>
-          </template>
-          <template #extra="nodeData">
+            </Tooltip>
             <span class="node-extra-actions">
-              <a-dropdown position="bottom">
-                <a-button type="text" size="mini" class="node-extra-btn">
+              <Dropdown trigger="hover" placement="bottom" :menu="nodeMenu(nodeData)">
+                <Button type="text" size="small" class="node-extra-btn" @click.stop>
                   <template #icon>
-                    <icon-more class="node-extra-icon" />
+                    <IconMore class="node-extra-icon" />
                   </template>
-                </a-button>
-                <template #content>
-                  <a-doption
-                    v-permission="'qa:module:create'"
-                    @click.stop="handleAddSub(nodeData)"
-                    >{{ nodeData.id === 0 ? '新增根模块' : '新增子模块' }}</a-doption
-                  >
-                  <a-doption
-                    v-if="nodeData.id !== 0"
-                    v-permission="'qa:module:update'"
-                    @click.stop="handleEdit(nodeData)"
-                    >编辑</a-doption
-                  >
-                  <a-doption
-                    v-if="nodeData.id !== 0"
-                    v-permission="'qa:module:delete'"
-                    @click.stop="handleDeleteConfirm(nodeData.id)"
-                    >删除</a-doption
-                  >
-                </template>
-              </a-dropdown>
+                </Button>
+              </Dropdown>
             </span>
-          </template>
-        </a-tree>
-      </a-scrollbar>
+          </div>
+        </template>
+      </Tree>
     </div>
 
     <!-- 新增/编辑弹窗 -->
-    <a-modal
-      v-model:visible="modalVisible"
+    <Modal
+      v-model:open="modalVisible"
       :title="modalTitle"
-      width="480px"
+      :width="480"
       :mask-closable="false"
       @ok="handleSave"
       @cancel="modalVisible = false"
     >
-      <a-form :model="formData" layout="vertical">
-        <a-form-item label="模块名称" required>
-          <a-input v-model="formData.moduleName" placeholder="请输入模块名称" />
-        </a-form-item>
-        <a-form-item label="父模块">
-          <a-tree-select
-            v-model="formData.parentId"
-            :data="parentModuleTreeData"
-            :field-names="{ key: 'id', title: 'moduleName' }"
+      <Form :model="formData" layout="vertical">
+        <FormItem label="模块名称" required>
+          <Input v-model:value="formData.moduleName" placeholder="请输入模块名称" />
+        </FormItem>
+        <FormItem label="父模块">
+          <TreeSelect
+            v-model:value="formData.parentId"
+            :tree-data="parentModuleTreeData"
+            :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
             placeholder="不选则为根模块"
             allow-clear
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, nextTick } from 'vue';
-import { Message, Modal } from '@arco-design/web-vue';
+import {
+  App,
+  Button,
+  Dropdown,
+  Form,
+  FormItem,
+  Input,
+  InputSearch,
+  Modal,
+  Popover,
+  Skeleton,
+  Tooltip,
+  Tree,
+  TreeSelect,
+} from 'antdv-next';
 import {
   IconFolder,
-    IconApps,
+  IconApps,
   IconMenuFold,
   IconMenuUnfold,
   IconMore,
   IconPlus,
 } from '@arco-design/web-vue/es/icon';
-import { useProjectStore } from '@/store';
+import { usePermissionStore, useProjectStore } from '@/store';
 import {
   getQaModuleList,
   saveQaModule,
@@ -181,7 +168,9 @@ const emit = defineEmits<{
   (e: 'changed', type: 'add' | 'update' | 'delete' | 'sort', payload?: any): void;
 }>();
 
+const { message, modal } = App.useApp();
 const projectStore = useProjectStore();
+const permissionStore = usePermissionStore();
 
 const loading = ref(false);
 const moduleList = ref<any[]>([]);
@@ -194,7 +183,8 @@ const currentEditId = ref<number | null>(null);
 
 const searchKey = ref('');
 const moduleTreeRef = ref();
-const isExpandAll = ref(false);
+const isExpandAll = ref(props.defaultExpandAll);
+const expandedKeys = ref<any[]>([]);
 const isDragging = ref(false);
 
 // 加载模块列表
@@ -301,19 +291,70 @@ const parentModuleTreeData = computed(() => {
   ];
 });
 
-// 展开/折叠全部
-const handleTreeExpand = () => {
-  const newExpandState = !isExpandAll.value;
-  isExpandAll.value = newExpandState;
-  nextTick(() => {
-    if (moduleTreeRef.value) {
-      moduleTreeRef.value.expandAll(newExpandState);
-    }
+const collectKeyTree = (nodes: any[], out: any[] = []): any[] => {
+  nodes.forEach((node) => {
+    out.push(node.id);
+    if (node.children?.length) collectKeyTree(node.children, out);
   });
+  return out;
 };
+
+// 展开/折叠全部（antd Tree 用受控 expandedKeys 替代 Arco 的 expandAll 实例方法）
+const setExpandAll = (state: boolean) => {
+  isExpandAll.value = state;
+  expandedKeys.value = state ? collectKeyTree(displayTreeData.value) : [];
+};
+
+const handleTreeExpand = () => {
+  setExpandAll(!isExpandAll.value);
+};
+
+// 树数据变化（加载完成 / 搜索过滤）时，若处于展开态则同步展开新节点
+watch(displayTreeData, (data) => {
+  if (isExpandAll.value) expandedKeys.value = collectKeyTree(data);
+});
 
 const handleSelect = (selectedKeys: any[], nodeData: any) => {
   emit('select', selectedKeys, nodeData);
+};
+
+const onTreeSelect = (keys: any[], info: any) => {
+  handleSelect(keys, info?.node?.dataRef ?? info?.node);
+};
+
+const nodeMenu = (nodeData: any) => {
+  const items: any[] = [];
+  if (permissionStore.hasPermission('qa:module:create')) {
+    items.push({
+      key: 'add',
+      label: nodeData.id === 0 ? '新增根模块' : '新增子模块',
+      onClick: ({ domEvent }: any) => {
+        domEvent?.stopPropagation();
+        handleAddSub(nodeData);
+      },
+    });
+  }
+  if (nodeData.id !== 0 && permissionStore.hasPermission('qa:module:update')) {
+    items.push({
+      key: 'edit',
+      label: '编辑',
+      onClick: ({ domEvent }: any) => {
+        domEvent?.stopPropagation();
+        handleEdit(nodeData);
+      },
+    });
+  }
+  if (nodeData.id !== 0 && permissionStore.hasPermission('qa:module:delete')) {
+    items.push({
+      key: 'delete',
+      label: '删除',
+      onClick: ({ domEvent }: any) => {
+        domEvent?.stopPropagation();
+        handleDeleteConfirm(nodeData.id);
+      },
+    });
+  }
+  return { items };
 };
 
 const handleAddSub = (record: any) => {
@@ -338,15 +379,16 @@ const handleEdit = (record: any) => {
 };
 
 const handleSave = async () => {
+  // Arco Modal 点确定即关闭；保持同样行为
+  modalVisible.value = false;
   if (!formData.value.moduleName || formData.value.moduleName.trim() === '') {
-    Message.warning('请输入模块名称');
+    message.warning('请输入模块名称');
     return;
   }
   try {
     const res: any = await saveQaModule(formData.value);
     if (res.code === 200) {
-      Message.success('保存成功');
-      modalVisible.value = false;
+      message.success('保存成功');
       await loadData();
       emit('changed', isEdit.value ? 'update' : 'add', { ...formData.value });
     }
@@ -359,7 +401,7 @@ const handleDelete = async (id: number) => {
   try {
     const res: any = await deleteQaModule(id);
     if (res.code === 200) {
-      Message.success('删除成功');
+      message.success('删除成功');
       await loadData();
       emit('changed', 'delete', { id });
     }
@@ -369,13 +411,12 @@ const handleDelete = async (id: number) => {
 };
 
 const handleDeleteConfirm = (id: number) => {
-  Modal.warning({
+  modal.confirm({
     title: '确认删除？',
     content:
       '删除后，模块将不再可见；关联的需求/Bug/用例将失去模块归属，子模块将变为根模块。',
     cancelText: '取消',
     okText: '确认',
-    hideCancel: false,
     onOk: async () => {
       await handleDelete(id);
     },
@@ -392,10 +433,15 @@ const collectDescendantIds = (node: any): number[] => {
   return ids;
 };
 
-const handleTreeDrop = async ({ dragNode, dropNode, dropPosition }: any) => {
-  // Arco Tree drop 事件返回原始数据字段（id/moduleName），不是 fieldNames 映射后的 key/title
+const handleTreeDrop = async (info: any) => {
+  const dragNode = info.dragNode?.dataRef ?? info.dragNode;
+  const dropNode = info.node?.dataRef ?? info.node;
   const moduleId = Number(dragNode.id);
   const dropNodeId = Number(dropNode.id);
+
+  // antd dropPosition 为节点内索引，换算成 Arco 语义：-1 前、1 后、0 内部
+  const dropPos = String(info.node?.pos ?? '0-0').split('-');
+  const dropPosition = info.dropPosition - Number(dropPos[dropPos.length - 1]);
 
   // 计算目标父节点ID
   let targetParentId: number;
@@ -409,14 +455,14 @@ const handleTreeDrop = async ({ dragNode, dropNode, dropPosition }: any) => {
 
   // 不能把自己拖到自己里面
   if (moduleId === targetParentId) {
-    Message.warning('不能将模块移动到自身内部');
+    message.warning('不能将模块移动到自身内部');
     return;
   }
 
   // 不能把自己拖到后代节点里
   const descendantIds = collectDescendantIds(dragNode);
   if (descendantIds.includes(targetParentId)) {
-    Message.warning('不能将模块移动到其子模块下');
+    message.warning('不能将模块移动到其子模块下');
     return;
   }
 
@@ -459,7 +505,7 @@ const handleTreeDrop = async ({ dragNode, dropNode, dropPosition }: any) => {
       targetIndex
     );
     if (res.code === 200) {
-      Message.success('排序已保存');
+      message.success('排序已保存');
       await loadData();
       emit('changed', 'sort', { moduleId, targetParentId, targetIndex });
     }
@@ -472,12 +518,7 @@ watch(
   () => searchKey.value,
   (val) => {
     if (val) {
-      isExpandAll.value = true;
-      nextTick(() => {
-        if (moduleTreeRef.value) {
-          moduleTreeRef.value.expandAll(true);
-        }
-      });
+      setExpandAll(true);
     }
   }
 );
@@ -485,10 +526,7 @@ watch(
 onMounted(() => {
   loadData().then(() => {
     if (props.defaultExpandAll) {
-      isExpandAll.value = true;
-      nextTick(() => {
-        moduleTreeRef.value?.expandAll?.(true);
-      });
+      setExpandAll(true);
     }
   });
 });
@@ -505,10 +543,7 @@ watch(
 defineExpose({
   loadData,
   expandAll: (state: boolean) => {
-    isExpandAll.value = state;
-    nextTick(() => {
-      moduleTreeRef.value?.expandAll?.(state);
-    });
+    nextTick(() => setExpandAll(state));
   },
 });
 </script>
@@ -545,12 +580,8 @@ defineExpose({
 .module-list-scrollbar {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-}
-
-.module-list-scrollbar :deep(.arco-scrollbar-container) {
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0 4px;
 }
 
@@ -558,74 +589,59 @@ defineExpose({
   padding: 16px 4px;
 }
 
-:deep(.arco-tree-node) {
+:deep(.ant-tree) {
+  background: transparent;
+}
+
+:deep(.ant-tree-treenode) {
+  width: 100%;
+  padding: 0;
   border-radius: 4px;
 }
 
-:deep(.arco-tree-node-selected) {
-  background-color: var(--color-primary-light-1);
-}
-
-:deep(.arco-tree-node-selected .arco-tree-node-title) {
-  background-color: transparent;
-}
-
-:deep(.arco-tree-node:hover:not(.arco-tree-node-selected)) {
-  background-color: var(--color-fill-1);
-}
-
-/* 隐藏 Arco Tree 默认拖拽手柄，避免占位；整个节点标题区域可拖动 */
-:deep(.arco-tree-node-drag-icon) {
+/* 隐藏拖拽手柄占位；整个节点标题区域可拖动 */
+:deep(.ant-tree-draggable-icon) {
   display: none;
 }
 
-/* 展开/折叠 switcher 样式 */
-:deep(.arco-tree-node-switcher) {
+:deep(.ant-tree-switcher) {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 18px;
   min-width: 18px;
   margin-right: 2px;
+  line-height: normal;
 }
 
-:deep(.arco-tree-node-switcher-icon) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-:deep(.arco-tree-node-is-leaf .arco-tree-node-switcher) {
-  width: 18px;
-}
-
-:deep(.arco-tree-node-switcher:hover) {
-  color: rgb(var(--primary-6));
-}
-
-/* 保留 min-width:0，确保 flex 子项可以收缩；不设置 overflow:hidden，
-   否则 Arco Tree 拖拽落点指示线（::before 在标题上下沿外侧）会被裁掉 */
-:deep(.arco-tree-node-title) {
+:deep(.ant-tree-node-content-wrapper) {
   min-width: 0;
-  margin: 1px 0;
+  flex: 1;
 }
 
-:deep(.arco-tree-node-title-text) {
-  display: flex !important;
-  align-items: center;
-  flex: 1 !important;
-  min-width: 0 !important;
+:deep(.ant-tree-title) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
 }
 
 .tree-node-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  margin: 1px 0;
+  padding-right: 24px;
+}
+
+.tree-node-main {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 1;
   min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  padding-right: 24px;
 }
 
 .tree-node-name {
@@ -639,22 +655,22 @@ defineExpose({
 .tree-node-count {
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   margin-left: 2px;
   font-variant-numeric: tabular-nums;
 }
 
 /* 更多操作默认隐藏，悬浮时绝对定位到节点标题右侧 */
-:deep(.arco-tree-node) .node-extra-actions {
+.node-extra-actions {
   position: absolute;
-  right: 4px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   visibility: hidden;
   z-index: 1;
 }
 
-:deep(.arco-tree-node:hover) .node-extra-actions {
+:deep(.ant-tree-treenode:hover) .node-extra-actions {
   visibility: visible;
 }
 
@@ -663,7 +679,7 @@ defineExpose({
 }
 
 .node-extra-icon {
-  color: rgb(var(--primary-6));
+  color: #2f6bff;
   font-size: 12px;
 }
 </style>

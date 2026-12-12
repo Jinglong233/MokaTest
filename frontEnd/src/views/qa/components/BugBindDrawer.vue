@@ -1,68 +1,58 @@
 <template>
   <!-- 关联已有BUG抽屉：搜索 + 分页 + 复选，确定后按差量绑定/解绑 planCaseId -->
-  <a-drawer
-    :visible="visible"
+  <Drawer
+    :open="props.visible"
     title="关联已有BUG"
     :width="680"
-    :footer="true"
-    :body-style="{ minHeight: '450px' }"
-    @cancel="handleCancel"
+    :styles="{ body: { minHeight: '450px' } }"
+    @close="handleCancel"
   >
-    <a-input-search
-      v-model="keyword"
+    <InputSearch
+      v-model:value="keyword"
       placeholder="搜索缺陷标题/编号"
       allow-clear
       style="width: 280px; margin-bottom: 12px"
       @search="handleSearch"
-      @clear="handleSearch"
+      @change="(e: any) => { if (!e.target.value) handleSearch(); }"
     />
-    <a-table
-      :selected-keys="selected"
-      :data="list"
+    <Table
+      :data-source="list"
+      :columns="columns"
       :loading="loading"
-      :pagination="pagination"
-      :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
+      :pagination="paginationConfig"
+      :row-selection="rowSelection"
       :scroll="{ y: 400 }"
       row-key="id"
       size="small"
-      @page-change="handlePageChange"
-      @selection-change="(keys: any[]) => (selected = keys)"
     >
-      <template #columns>
-        <a-table-column title="编号" :width="110">
-          <template #cell="{ record }">{{ record.bugCode }}</template>
-        </a-table-column>
-        <a-table-column title="标题" data-index="title" :ellipsis="true" />
-        <a-table-column title="状态" :width="90">
-          <template #cell="{ record }">
-            <a-tag size="small" :color="bugStatusColor(record.status)">{{ bugStatusText(record.status) }}</a-tag>
-          </template>
-        </a-table-column>
-        <a-table-column title="关联状态" :width="120">
-          <template #cell="{ record }">
-            <a-tag v-if="record.planCaseId && record.planCaseId !== planCaseId" size="small" color="orange">已关联其他计划用例</a-tag>
-            <a-tag v-else-if="record.planCaseId" size="small" color="green">已关联本用例</a-tag>
-            <span v-else style="color: #86909c">未关联</span>
-          </template>
-        </a-table-column>
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'bugCode'">{{ record.bugCode }}</template>
+        <template v-else-if="column.key === 'status'">
+          <Tag :color="bugStatusColor(record.status)">{{ bugStatusText(record.status) }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'bindStatus'">
+          <Tag v-if="record.planCaseId && record.planCaseId !== planCaseId" color="orange">已关联其他计划用例</Tag>
+          <Tag v-else-if="record.planCaseId" color="green">已关联本用例</Tag>
+          <span v-else style="color: #86909c">未关联</span>
+        </template>
       </template>
-      <template #empty>
-        <a-empty description="没有匹配的缺陷" />
+      <template #emptyText>
+        <Empty description="没有匹配的缺陷" />
       </template>
-    </a-table>
+    </Table>
     <div class="bug-bind-tip">勾选「已关联其他计划用例」的缺陷，保存后原关联会被替换为本用例</div>
     <template #footer>
-      <a-space>
-        <a-button @click="handleCancel">取消</a-button>
-        <a-button type="primary" :loading="saving" @click="handleOk">确定</a-button>
-      </a-space>
+      <Space>
+        <Button @click="handleCancel">取消</Button>
+        <Button type="primary" :loading="saving" @click="handleOk">确定</Button>
+      </Space>
     </template>
-  </a-drawer>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { Message } from '@arco-design/web-vue';
+import { ref, watch, computed } from 'vue';
+import { App, Button, Drawer, Empty, InputSearch, Space, Table, Tag } from 'antdv-next';
 import { getBugList, bindBugPlanCase } from '@/api/MyApi/qa';
 import { useProjectStore } from '@/store';
 
@@ -77,6 +67,7 @@ const emit = defineEmits<{
   saved: [];
 }>();
 
+const { message } = App.useApp();
 const projectStore = useProjectStore();
 
 const saving = ref(false);
@@ -84,14 +75,35 @@ const loading = ref(false);
 const keyword = ref('');
 const list = ref<any[]>([]);
 const selected = ref<number[]>([]);
-const pagination = ref({ current: 1, pageSize: 10, total: 0, showTotal: true });
+const pagination = ref({ current: 1, pageSize: 10, total: 0 });
+
+const columns = [
+  { key: 'bugCode', title: '编号', width: 110 },
+  { key: 'title', title: '标题', dataIndex: 'title', ellipsis: true },
+  { key: 'status', title: '状态', width: 90 },
+  { key: 'bindStatus', title: '关联状态', width: 120 },
+];
+
+const paginationConfig = computed(() => ({
+  current: pagination.value.current,
+  pageSize: pagination.value.pageSize,
+  total: pagination.value.total,
+  showTotal: (n: number) => `共 ${n} 条`,
+  onChange: handlePageChange,
+}));
+
+const rowSelection = computed(() => ({
+  type: 'checkbox' as const,
+  selectedRowKeys: selected.value,
+  onChange: (keys: any[]) => (selected.value = keys),
+}));
 
 const bugStatusText = (s: string) => ({
   NEW: '新建', CONFIRMED: '已确认', FIXING: '修复中', FIXED: '已修复', VERIFIED: '已验证', CLOSED: '已关闭', REJECTED: '已驳回',
 } as Record<string, string>)[s] || s || '-';
 const bugStatusColor = (s: string) => ({
-  NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'gray', REJECTED: 'gray',
-} as Record<string, string>)[s] || 'gray';
+  NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'default', REJECTED: 'default',
+} as Record<string, string>)[s] || 'default';
 
 // 打开时重置并加载（预选当前页中 planCaseId 匹配的缺陷）
 watch(() => props.visible, (v) => {
@@ -149,12 +161,12 @@ const handleOk = async () => {
       ...toBind.map((id) => bindBugPlanCase(id, props.planCaseId)),
       ...toUnbind.map((id) => bindBugPlanCase(id, null)),
     ]);
-    Message.success('关联缺陷已更新');
+    message.success('关联缺陷已更新');
     handleCancel();
     emit('saved');
   } catch (e) {
     console.error(e);
-    Message.error('关联失败，请重试');
+    message.error('关联失败，请重试');
   } finally {
     saving.value = false;
   }

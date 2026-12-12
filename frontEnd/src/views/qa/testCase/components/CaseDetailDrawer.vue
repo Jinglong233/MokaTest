@@ -1,12 +1,10 @@
 <template>
-  <a-drawer
-    :visible="visible"
+  <Drawer
+    :open="visible"
     :width="fullScreen ? '100%' : 860"
     :mask-closable="true"
-    :footer="!!props.autoEdit || tabKey === 'comments'"
-    :hide-cancel="true"
     class="case-detail-drawer"
-    @cancel="close"
+    @close="close"
   >
     <template #title>
       <div class="dd-title-wrap">
@@ -16,21 +14,21 @@
         <div v-else class="dd-header-line">
         <span class="dd-code">{{ detail.caseCode }}</span>
 
-        <a-input
+        <Input
           v-if="headerEditField === 'caseName'"
-          v-model="headerEditDraft"
+          v-model:value="headerEditDraft"
           size="small"
           class="dd-name-input"
           autofocus
-          :max-length="100"
+          :maxlength="100"
           @press-enter="commitHeaderEdit('caseName')"
           @blur="commitHeaderEdit('caseName')"
           @keydown.esc.stop="headerEditField = null"
         />
-        <a-tooltip
+        <Tooltip
           v-else
-          :content="detail.caseName"
-          position="bottom"
+          :title="detail.caseName"
+          placement="bottom"
           :disabled="!detail.caseName"
         >
           <span
@@ -40,37 +38,33 @@
             @dblclick="startHeaderEdit('caseName')"
             >{{ detail.caseName || '-' }}</span
           >
-        </a-tooltip>
+        </Tooltip>
 
-        <a-select
+        <Select
           v-if="headerEditField === 'priority'"
-          v-model="headerEditDraft"
+          v-model:value="headerEditDraft"
           size="small"
           style="width: 90px"
-          default-popup-visible
+          :default-open="true"
+          :options="priorityOptions"
           @change="commitHeaderEdit('priority')"
-          @popup-visible-change="onHeaderPopupClose"
-        >
-          <a-option value="P0">P0</a-option>
-          <a-option value="P1">P1</a-option>
-          <a-option value="P2">P2</a-option>
-        </a-select>
-        <a-tag
+          @dropdown-visible-change="onHeaderPopupClose"
+        />
+        <Tag
           v-else-if="fieldVis('priority')"
-          :color="priorityColor(detail.priority)"
-          size="small"
+          :color="toAntColor(priorityColor(detail.priority))"
           :class="{ editable: canUpdateCase }"
           :title="canUpdateCase ? $t('qa.testCase.dblClickEdit') : ''"
           @dblclick="startHeaderEdit('priority')"
-          >{{ detail.priority }}</a-tag
+          >{{ detail.priority }}</Tag
         >
 
-        <a-tag :color="statusColor(detail.status)" size="small">{{
+        <Tag :color="toAntColor(statusColor(detail.status))">{{
           statusText(detail.status)
-        }}</a-tag>
+        }}</Tag>
       </div>
         <!-- 全屏切换按钮 -->
-        <a-button
+        <Button
           type="text"
           size="small"
           class="dd-fullscreen-btn"
@@ -80,11 +74,11 @@
             <icon-fullscreen v-if="!fullScreen" />
             <icon-fullscreen-exit v-else />
           </template>
-        </a-button>
+        </Button>
       </div>
     </template>
     <template #default>
-      <a-spin :loading="detailLoading" style="width: 100%; height: 100%">
+      <Spin :spinning="detailLoading" style="width: 100%; height: 100%">
         <!-- 纯编辑模式：无 tab，直接展示完整表单 -->
         <div v-if="props.autoEdit" class="dd-body dd-edit-only">
           <TestCaseForm
@@ -95,25 +89,24 @@
         </div>
         <!-- 默认模式：完整 tab 布局 -->
         <div v-else class="dd-body">
-          <a-tabs
-            v-model:active-key="tabKey"
+          <Tabs
+            v-model:activeKey="tabKey"
             type="line"
             class="dd-tabs"
             @change="handleTabChange"
           >
             <!-- ========== 详情 ========== -->
-            <a-tab-pane key="info" :title="$t('qa.testCase.tab.info')">
+            <TabPane key="info" :tab="$t('qa.testCase.tab.info')">
               <!-- 查看态 -->
               <template v-if="!editing">
                 <div class="info-toolbar">
-                  <a-button
+                  <Button
                     v-permission="'qa:testcase:update'"
-                    type="outline"
                     size="small"
                     @click="startEdit"
                   >
                     <template #icon><icon-edit /></template>{{ $t('qa.testCase.actionEdit') }}
-                  </a-button>
+                  </Button>
                 </div>
                 <template v-if="fieldVis('preCondition')">
                   <div class="dd-section-title">{{ $t('qa.testCase.preCondition') }}</div>
@@ -126,42 +119,37 @@
                   <div v-else class="pre-condition-empty">{{ $t('qa.testCase.emptyText') }}</div>
                 </template>
                 <div class="dd-section-title">{{ $t('qa.testCase.steps') }}</div>
-                <a-table
+                <Table
                   v-if="detailSteps.length"
-                  :data="detailSteps"
+                  :data-source="detailSteps"
+                  :columns="stepColumns"
                   :pagination="false"
                   size="small"
                   row-key="index"
-                  :bordered="{ cell: true }"
+                  :bordered="true"
                 >
-                  <template #columns>
-                    <a-table-column title="#" :width="50" align="center">
-                      <template #cell="{ rowIndex }">
-                        <span class="step-no">{{ rowIndex + 1 }}</span>
-                      </template>
-                    </a-table-column>
-                    <a-table-column :title="$t('qa.testCase.step')">
-                      <template #cell="{ record }">
-                        <div
-                          class="rich-text-preview"
-                          v-html="renderHtml(record.step, '-')"
-                        ></div>
-                      </template>
-                    </a-table-column>
-                    <a-table-column :title="$t('qa.testCase.expected')">
-                      <template #cell="{ record }">
-                        <div
-                          class="rich-text-preview"
-                          v-html="renderHtml(record.expected, '-')"
-                        ></div>
-                      </template>
-                    </a-table-column>
+                  <template #bodyCell="{ column, record, index }">
+                    <template v-if="column.key === 'index'">
+                      <span class="step-no">{{ index + 1 }}</span>
+                    </template>
+                    <template v-else-if="column.key === 'step'">
+                      <div
+                        class="rich-text-preview"
+                        v-html="renderHtml(record.step, '-')"
+                      ></div>
+                    </template>
+                    <template v-else-if="column.key === 'expected'">
+                      <div
+                        class="rich-text-preview"
+                        v-html="renderHtml(record.expected, '-')"
+                      ></div>
+                    </template>
                   </template>
-                </a-table>
-                <a-empty v-else :description="$t('qa.testCase.noSteps')" />
+                </Table>
+                <Empty v-else :description="$t('qa.testCase.noSteps')" />
 
                 <!-- 底部元信息：编号/创建人等非编辑项，淡灰色展示 -->
-                <a-divider />
+                <Divider />
                 <div class="meta-footer">
                   <div
                     v-for="item in infoItems"
@@ -178,16 +166,16 @@
               <template v-else>
                 <div class="info-toolbar">
                   <span class="editing-tip">{{ $t('qa.testCase.editing') }}</span>
-                  <a-space>
-                    <a-button size="small" @click="cancelEdit">{{ $t('qa.common.cancel') }}</a-button>
-                    <a-button
+                  <Space>
+                    <Button size="small" @click="cancelEdit">{{ $t('qa.common.cancel') }}</Button>
+                    <Button
                       type="primary"
                       size="small"
                       :loading="editSaving"
                       @click="saveEdit"
-                      >{{ props.confirmText || $t('qa.common.save') }}</a-button
+                      >{{ props.confirmText || $t('qa.common.save') }}</Button
                     >
-                  </a-space>
+                  </Space>
                 </div>
                 <TestCaseForm
                   ref="editFormRef"
@@ -196,149 +184,130 @@
                   @saved="handleSaved"
                 />
               </template>
-            </a-tab-pane>
+            </TabPane>
 
             <!-- ========== 关联需求 ========== -->
-            <a-tab-pane key="req">
-              <template #title
+            <TabPane key="req">
+              <template #tab
                 >{{ $t('qa.testCase.tab.req') }}
                 <span v-if="requirementList.length" class="tab-count">{{
                   requirementList.length
                 }}</span></template
               >
               <div v-if="canUpdateCase" class="tab-toolbar req-bind-bar">
-                <a-button type="outline" size="small" @click="openReqModal">
+                <Button size="small" @click="openReqModal">
                   <template #icon><icon-plus /></template>
                   {{ $t('qa.testCase.selectRequirements') }}
-                </a-button>
+                </Button>
                 <span class="req-bind-tip"
                   >{{ $t('qa.testCase.reqBindTip', { count: caseReqIds.length }) }}</span
                 >
               </div>
-              <a-table
+              <Table
                 v-if="requirementList.length"
-                :data="requirementList"
+                :data-source="requirementList"
+                :columns="requirementColumns"
                 :pagination="false"
                 size="small"
                 row-key="id"
               >
-                <template #columns>
-                  <a-table-column :title="$t('qa.testCase.colCode')" :width="120">
-                    <template #cell="{ record }">{{ record.reqCode }}</template>
-                  </a-table-column>
-                  <a-table-column :title="$t('qa.testCase.reqName')">
-                    <template #cell="{ record }">
-                      <a-link @click="goRequirement(record)">{{
-                        record.title
-                      }}</a-link>
-                    </template>
-                  </a-table-column>
-                  <a-table-column :title="$t('qa.testCase.status')" :width="100">
-                    <template #cell="{ record }">
-                      <a-tag size="small" color="arcoblue">{{
-                        reqStatusText(record.status)
-                      }}</a-tag>
-                    </template>
-                  </a-table-column>
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'reqCode'">{{ record.reqCode }}</template>
+                  <template v-else-if="column.key === 'title'">
+                    <TypographyLink @click="goRequirement(record)">{{
+                      record.title
+                    }}</TypographyLink>
+                  </template>
+                  <template v-else-if="column.key === 'status'">
+                    <Tag color="blue">{{
+                      reqStatusText(record.status)
+                    }}</Tag>
+                  </template>
                 </template>
-              </a-table>
-              <a-empty v-else :description="$t('qa.testCase.noRequirement')" />
-            </a-tab-pane>
+              </Table>
+              <Empty v-else :description="$t('qa.testCase.noRequirement')" />
+            </TabPane>
 
             <!-- ========== 关联用例（自动化实现） ========== -->
-            <a-tab-pane key="rel">
-              <template #title
+            <TabPane key="rel">
+              <template #tab
                 >{{ $t('qa.testCase.tab.rel') }}
                 <span v-if="bindList.length" class="tab-count">{{
                   bindList.length
                 }}</span></template
               >
               <div class="tab-toolbar rel-bind-bar">
-                <a-radio-group v-model="relType" type="button" size="small">
-                  <a-radio value="ALL">{{ $t('qa.common.all') }}</a-radio>
-                  <a-radio value="API_CASE">{{ $t('qa.testCase.apiCase') }}</a-radio>
-                  <a-radio value="UI_SCENE">{{ $t('qa.testCase.uiScene') }}</a-radio>
-                </a-radio-group>
-                <a-button
+                <RadioGroup v-model:value="relType" size="small">
+                  <RadioButton value="ALL">{{ $t('qa.common.all') }}</RadioButton>
+                  <RadioButton value="API_CASE">{{ $t('qa.testCase.apiCase') }}</RadioButton>
+                  <RadioButton value="UI_SCENE">{{ $t('qa.testCase.uiScene') }}</RadioButton>
+                </RadioGroup>
+                <Button
                   v-permission="'qa:testcase:update'"
-                  type="outline"
                   size="small"
                   @click="openAutoModal"
                 >
                   <template #icon><icon-plus /></template>
                   {{ $t('qa.testCase.bindAuto') }}
-                </a-button>
+                </Button>
               </div>
-              <a-table
-                :data="filteredBindList"
+              <Table
+                :data-source="filteredBindList"
+                :columns="bindColumns"
                 :loading="relLoading"
                 :pagination="false"
                 size="small"
                 row-key="id"
               >
-                <template #columns>
-                  <a-table-column :title="$t('qa.testCase.colType')" :width="90">
-                    <template #cell="{ record }">
-                      <a-tag
-                        size="small"
-                        :color="
-                          record.autoType === 'API_CASE' ? 'arcoblue' : 'purple'
-                        "
-                      >
-                        {{
-                          record.autoType === 'API_CASE'
-                            ? $t('qa.testCase.apiCase')
-                            : $t('qa.testCase.uiScene')
-                        }}
-                      </a-tag>
-                    </template>
-                  </a-table-column>
-                  <a-table-column :title="$t('qa.testCase.colName')" data-index="autoName" />
-                  <a-table-column :title="$t('qa.testCase.bindRemark')" data-index="bindRemark">
-                    <template #cell="{ record }">{{
-                      record.bindRemark || '-'
-                    }}</template>
-                  </a-table-column>
-                  <a-table-column
-                    :title="$t('qa.testCase.bindTime')"
-                    data-index="createTime"
-                    :width="150"
-                  />
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'autoType'">
+                    <Tag
+                      :color="record.autoType === 'API_CASE' ? 'blue' : 'purple'"
+                    >
+                      {{
+                        record.autoType === 'API_CASE'
+                          ? $t('qa.testCase.apiCase')
+                          : $t('qa.testCase.uiScene')
+                      }}
+                    </Tag>
+                  </template>
+                  <template v-else-if="column.key === 'bindRemark'">{{
+                    record.bindRemark || '-'
+                  }}</template>
                 </template>
-                <template #empty>
-                  <a-empty :description="$t('qa.testCase.noAuto')" />
+                <template #emptyText>
+                  <Empty :description="$t('qa.testCase.noAuto')" />
                 </template>
-              </a-table>
-            </a-tab-pane>
+              </Table>
+            </TabPane>
 
             <!-- ========== 关联缺陷 ========== -->
-            <a-tab-pane key="bug">
-              <template #title
+            <TabPane key="bug">
+              <template #tab
                 >{{ $t('qa.testCase.tab.bug') }}
                 <span v-if="bugList.length + planBugList.length" class="tab-count">{{
                   bugList.length + planBugList.length
                 }}</span></template
               >
-              <a-radio-group v-model="bugTabMode" type="button" size="small" style="margin-bottom: 10px">
-                <a-radio value="direct">{{ $t('qa.testCase.bugDirect') }}</a-radio>
-                <a-radio value="plan">{{ $t('qa.testPlan.title') }}</a-radio>
-              </a-radio-group>
+              <RadioGroup v-model:value="bugTabMode" size="small" style="margin-bottom: 10px">
+                <RadioButton value="direct">{{ $t('qa.testCase.bugDirect') }}</RadioButton>
+                <RadioButton value="plan">{{ $t('qa.testPlan.title') }}</RadioButton>
+              </RadioGroup>
               <!-- 直接关联：本 tab 内关联/新增；测试计划：执行中关联（只读），两区共用一张表 -->
               <div v-if="bugTabMode === 'direct'" class="tab-toolbar rel-bind-bar">
                 <span class="req-bind-tip"
                   >{{ $t('qa.testCase.bugDirectTip') }}</span
                 >
-                <a-space>
-                  <a-button
+                <Space>
+                  <Button
                     v-permission="'qa:bug:update'"
-                    type="outline"
                     size="small"
                     @click="openBugBindModal"
                   >
                     <template #icon><icon-link /></template>
                     {{ $t('qa.testCase.bindExistingBug') }}
-                  </a-button>
-                  <a-button
+                  </Button>
+                  <Button
                     v-permission="'qa:bug:create'"
                     type="primary"
                     size="small"
@@ -346,77 +315,60 @@
                   >
                     <template #icon><icon-plus /></template>
                     {{ $t('qa.testCase.newBug') }}
-                  </a-button>
-                </a-space>
+                  </Button>
+                </Space>
               </div>
-              <a-table
-                :data="bugTabMode === 'direct' ? bugList : planBugList"
+              <Table
+                :data-source="bugTabMode === 'direct' ? bugList : planBugList"
+                :columns="bugColumns"
                 :loading="bugLoading"
                 :pagination="false"
                 size="small"
                 row-key="id"
               >
-                <template #columns>
-                  <a-table-column :title="$t('qa.testCase.colCode')" :width="110">
-                    <template #cell="{ record }">{{ record.bugCode }}</template>
-                  </a-table-column>
-                  <a-table-column :title="$t('qa.bug.name')">
-                    <template #cell="{ record }">
-                      <a-link @click="goBug(record)">{{ record.title }}</a-link>
-                    </template>
-                  </a-table-column>
-                  <a-table-column :title="$t('qa.bug.severity')" :width="90">
-                    <template #cell="{ record }">
-                      <a-tag
-                        size="small"
-                        :color="bugSeverityColor(record.severity)"
-                        >{{ bugSeverityText(record.severity) }}</a-tag
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'bugCode'">{{ record.bugCode }}</template>
+                  <template v-else-if="column.key === 'title'">
+                    <TypographyLink @click="goBug(record)">{{ record.title }}</TypographyLink>
+                  </template>
+                  <template v-else-if="column.key === 'severity'">
+                    <Tag
+                      :color="toAntColor(bugSeverityColor(record.severity))"
+                      >{{ bugSeverityText(record.severity) }}</Tag
+                    >
+                  </template>
+                  <template v-else-if="column.key === 'status'">
+                    <Tag
+                      :color="toAntColor(bugStatusColor(record.status))"
+                      >{{ bugStatusText(record.status) }}</Tag
+                    >
+                  </template>
+                  <template v-else-if="column.key === 'actions'">
+                    <Popconfirm
+                      :title="$t('qa.testCase.unbindBugConfirm')"
+                      @confirm="handleUnbindBug(record)"
+                    >
+                      <Button type="text" size="small" :danger="true"
+                        >{{ $t('qa.testCase.unbind') }}</Button
                       >
-                    </template>
-                  </a-table-column>
-                  <a-table-column :title="$t('qa.testCase.status')" :width="90">
-                    <template #cell="{ record }">
-                      <a-tag
-                        size="small"
-                        :color="bugStatusColor(record.status)"
-                        >{{ bugStatusText(record.status) }}</a-tag
-                      >
-                    </template>
-                  </a-table-column>
-                  <a-table-column
-                    v-if="bugTabMode === 'direct' && hasPerm('qa:bug:update')"
-                    :title="$t('qa.common.operation')"
-                    :width="70"
-                    align="center"
-                  >
-                    <template #cell="{ record }">
-                      <a-popconfirm
-                        :content="$t('qa.testCase.unbindBugConfirm')"
-                        type="warning"
-                        @ok="handleUnbindBug(record)"
-                      >
-                        <a-button type="text" size="small" status="danger"
-                          >{{ $t('qa.testCase.unbind') }}</a-button
-                        >
-                      </a-popconfirm>
-                    </template>
-                  </a-table-column>
+                    </Popconfirm>
+                  </template>
                 </template>
-                <template #empty>
-                  <a-empty :description="bugTabMode === 'direct' ? $t('qa.testCase.noBugDirect') : $t('qa.testCase.noBugPlan')" />
+                <template #emptyText>
+                  <Empty :description="bugTabMode === 'direct' ? $t('qa.testCase.noBugDirect') : $t('qa.testCase.noBugPlan')" />
                 </template>
-              </a-table>
-            </a-tab-pane>
+              </Table>
+            </TabPane>
 
             <!-- ========== 操作日志 ========== -->
-            <a-tab-pane key="logs">
-              <template #title
+            <TabPane key="logs">
+              <template #tab
                 >{{ $t('qa.testCase.tab.logs') }}
                 <span v-if="groupedOperationLogs.length" class="tab-count">{{
                   groupedOperationLogs.length
                 }}</span></template
               >
-              <a-alert
+              <Alert
                 v-if="lastReviewRejected"
                 type="warning"
                 class="reject-alert"
@@ -428,23 +380,23 @@
                     >{{ $t('qa.testCase.rejectComment', { comment: operationLogList[0].comment }) }}</div
                   >
                 </template>
-              </a-alert>
-              <a-timeline
+              </Alert>
+              <Timeline
                 v-if="groupedOperationLogs.length > 0"
                 class="oplog-timeline"
               >
-                <a-timeline-item
+                <TimelineItem
                   v-for="group in groupedOperationLogs"
                   :key="group.id"
                 >
+                  <template #content>
                   <div class="oplog-head">
                     <span class="oplog-operator">{{
                       group.operatorName || $t('qa.testCase.userPrefix') + group.operatorId
                     }}</span>
-                    <a-tag
-                      :color="operationColor(group.operation)"
-                      size="small"
-                      >{{ operationText(group.operation) }}</a-tag
+                    <Tag
+                      :color="toAntColor(operationColor(group.operation))"
+                      >{{ operationText(group.operation) }}</Tag
                     >
                     <span class="oplog-time">{{ group.operateTime }}</span>
                   </div>
@@ -472,13 +424,13 @@
                   </template>
                   <!-- 同一次操作的多处字段变更：聚合为一条，可展开 -->
                   <div v-else class="oplog-multi">
-                    <a-link @click="toggleLogGroup(group.id)">
+                    <TypographyLink @click="toggleLogGroup(group.id)">
                       {{
                         expandedLogGroups.has(group.id)
                           ? $t('qa.testCase.collapse')
                           : $t('qa.testCase.expandChanges', { count: group.changes.length })
                       }}
-                    </a-link>
+                    </TypographyLink>
                     <template v-if="expandedLogGroups.has(group.id)">
                       <div
                         v-for="log in group.changes"
@@ -502,14 +454,15 @@
                   <div v-if="group.comment" class="oplog-comment">{{
                     group.comment
                   }}</div>
-                </a-timeline-item>
-              </a-timeline>
-              <a-empty v-else :description="$t('qa.testCase.noLogs')" />
-            </a-tab-pane>
+                  </template>
+                </TimelineItem>
+              </Timeline>
+              <Empty v-else :description="$t('qa.testCase.noLogs')" />
+            </TabPane>
 
             <!-- ========== 评审记录（投票事件流，逐票留痕） ========== -->
-            <a-tab-pane key="review">
-              <template #title
+            <TabPane key="review">
+              <template #tab
                 >{{ $t('qa.testCase.tab.reviewHistory') }}
                 <span v-if="reviewHistory.length" class="tab-count">{{
                   reviewHistory.length
@@ -521,13 +474,13 @@
                   :key="idx"
                   class="vote-item"
                 >
-                  <a-avatar
+                  <Avatar
                     :size="32"
-                    :image-url="h.reviewerAvatar || undefined"
+                    :src="h.reviewerAvatar || undefined"
                     class="vote-avatar"
                   >
                     {{ (h.reviewerName || '#').slice(0, 1) }}
-                  </a-avatar>
+                  </Avatar>
                   <div class="vote-main">
                     <div class="vote-name-line">
                       <span class="vote-name">{{
@@ -542,21 +495,20 @@
                     }}</div>
                     <div class="vote-time">{{ h.reviewTime || '' }}</div>
                   </div>
-                  <a-tag
+                  <Tag
                     class="vote-result"
-                    size="small"
-                    :color="voteConclusionColor(h.conclusion)"
+                    :color="toAntColor(voteConclusionColor(h.conclusion))"
                   >
                     {{ voteConclusionText(h.conclusion) }}
-                  </a-tag>
+                  </Tag>
                 </div>
               </template>
-              <a-empty v-else :description="$t('qa.testCase.noReview')" />
-            </a-tab-pane>
+              <Empty v-else :description="$t('qa.testCase.noReview')" />
+            </TabPane>
 
             <!-- ========== 评论（二级回复 + @提及） ========== -->
-            <a-tab-pane key="comments" class="comment-pane">
-              <template #title
+            <TabPane key="comments" class="comment-pane">
+              <template #tab
                 >{{ $t('qa.testCase.tab.comments') }}
                 <span v-if="commentList.length" class="tab-count">{{
                   commentList.length
@@ -572,10 +524,10 @@
                     class="comment-item"
                     :class="{ 'comment-flash': flashCommentId === cmt.id }"
                   >
-                    <a-avatar
+                    <Avatar
                       class="comment-avatar"
                       :size="32"
-                      :image-url="cmt.createUserAvatar || undefined"
+                      :src="cmt.createUserAvatar || undefined"
                       :style="
                         cmt.createUserAvatar
                           ? {}
@@ -583,7 +535,7 @@
                       "
                       >{{
                         cmt.createUserAvatar ? '' : avatarText(commentName(cmt))
-                      }}</a-avatar
+                      }}</Avatar
                     >
                     <div class="comment-main">
                       <div class="comment-head">
@@ -593,15 +545,15 @@
                           v-if="hasPerm('qa:testcase:update')"
                           class="comment-actions"
                         >
-                          <a-link @click="startReply(cmt, null)">{{ $t('qa.testCase.reply') }}</a-link>
+                          <TypographyLink @click="startReply(cmt, null)">{{ $t('qa.testCase.reply') }}</TypographyLink>
                           <template v-if="cmt.createUserId === currentUserId">
-                            <a-link @click="startEditComment(cmt)">{{ $t('qa.testCase.actionEdit') }}</a-link>
-                            <a-popconfirm
-                              :content="$t('qa.testCase.deleteCommentConfirm')"
-                              @ok="handleDeleteComment(cmt)"
+                            <TypographyLink @click="startEditComment(cmt)">{{ $t('qa.testCase.actionEdit') }}</TypographyLink>
+                            <Popconfirm
+                              :title="$t('qa.testCase.deleteCommentConfirm')"
+                              @confirm="handleDeleteComment(cmt)"
                             >
-                              <a-link status="danger">{{ $t('qa.common.delete') }}</a-link>
-                            </a-popconfirm>
+                              <TypographyLink type="danger">{{ $t('qa.common.delete') }}</TypographyLink>
+                            </Popconfirm>
                           </template>
                         </div>
                       </div>
@@ -611,8 +563,8 @@
                       >
                         <RichEditor v-model="editingContent" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.testCase.editCommentPlaceholder')" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
                         <div class="edit-actions">
-                          <a-button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(cmt)">{{ $t('qa.common.save') }}</a-button>
-                          <a-link @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</a-link>
+                          <Button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(cmt)">{{ $t('qa.common.save') }}</Button>
+                          <TypographyLink @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</TypographyLink>
                         </div>
                       </div>
                       <RichEditor v-else :model-value="cmt.content" readonly />
@@ -630,10 +582,10 @@
                             class="reply-item"
                             :class="{ 'comment-flash': flashCommentId === reply.id }"
                           >
-                            <a-avatar
+                            <Avatar
                               class="comment-avatar"
                               :size="24"
-                              :image-url="reply.createUserAvatar || undefined"
+                              :src="reply.createUserAvatar || undefined"
                               :style="
                                 reply.createUserAvatar
                                   ? {}
@@ -647,7 +599,7 @@
                                 reply.createUserAvatar
                                   ? ''
                                   : avatarText(commentName(reply))
-                              }}</a-avatar
+                              }}</Avatar
                             >
                             <div class="comment-main">
                               <div class="comment-head">
@@ -658,21 +610,21 @@
                                   v-if="hasPerm('qa:testcase:update')"
                                   class="comment-actions"
                                 >
-                                  <a-link @click="startReply(cmt, reply)"
-                                    >{{ $t('qa.testCase.reply') }}</a-link
+                                  <TypographyLink @click="startReply(cmt, reply)"
+                                    >{{ $t('qa.testCase.reply') }}</TypographyLink
                                   >
                                   <template
                                     v-if="reply.createUserId === currentUserId"
                                   >
-                                    <a-link @click="startEditComment(reply)"
-                                      >{{ $t('qa.testCase.actionEdit') }}</a-link
+                                    <TypographyLink @click="startEditComment(reply)"
+                                      >{{ $t('qa.testCase.actionEdit') }}</TypographyLink
                                     >
-                                    <a-popconfirm
-                                      :content="$t('qa.testCase.deleteReplyConfirm')"
-                                      @ok="handleDeleteComment(reply)"
+                                    <Popconfirm
+                                      :title="$t('qa.testCase.deleteReplyConfirm')"
+                                      @confirm="handleDeleteComment(reply)"
                                     >
-                                      <a-link status="danger">{{ $t('qa.common.delete') }}</a-link>
-                                    </a-popconfirm>
+                                      <TypographyLink type="danger">{{ $t('qa.common.delete') }}</TypographyLink>
+                                    </Popconfirm>
                                   </template>
                                 </div>
                               </div>
@@ -682,8 +634,8 @@
                               >
                                 <RichEditor v-model="editingContent" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.testCase.editCommentPlaceholder')" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
                                 <div class="edit-actions">
-                                  <a-button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(reply)">{{ $t('qa.common.save') }}</a-button>
-                                  <a-link @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</a-link>
+                                  <Button type="primary" size="small" :loading="commentSaving" @click="saveEditComment(reply)">{{ $t('qa.common.save') }}</Button>
+                                  <TypographyLink @click="editingCommentId = null">{{ $t('qa.common.cancel') }}</TypographyLink>
                                 </div>
                               </div>
                               <RichEditor v-else :model-value="reply.content" readonly />
@@ -712,139 +664,123 @@
                       <div v-if="replyParentId === cmt.id" class="reply-input">
                         <RichEditor v-model="replyContent" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.testCase.replyTo', { name: replyTargetName })" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
                         <div class="reply-actions">
-                          <a-button type="primary" size="small" :loading="commentSaving" @click="handleSaveReply(cmt)">{{ $t('qa.testCase.reply') }}</a-button>
-                          <a-link @click="cancelReply">{{ $t('qa.common.cancel') }}</a-link>
+                          <Button type="primary" size="small" :loading="commentSaving" @click="handleSaveReply(cmt)">{{ $t('qa.testCase.reply') }}</Button>
+                          <TypographyLink @click="cancelReply">{{ $t('qa.common.cancel') }}</TypographyLink>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <a-empty v-else :description="$t('qa.testCase.noComments')" class="comment-empty" />
+                <Empty v-else :description="$t('qa.testCase.noComments')" class="comment-empty" />
               </div>
 
-            </a-tab-pane>
-          </a-tabs>
+            </TabPane>
+          </Tabs>
         </div>
-      </a-spin>
+      </Spin>
     </template>
 
-    <template #footer>
+    <template v-if="!!props.autoEdit || tabKey === 'comments'" #footer>
       <div v-if="tabKey === 'comments'" v-permission="'qa:testcase:update'" class="comment-input-bar">
-        <a-input v-if="!commentEditorActive" v-model="newComment" :placeholder="$t('qa.testCase.commentPlaceholder')" allow-clear @focus="commentEditorActive = true" />
+        <Input v-if="!commentEditorActive" v-model:value="newComment" :placeholder="$t('qa.testCase.commentPlaceholder')" allow-clear @focus="commentEditorActive = true" />
         <template v-else>
           <RichEditor v-model="newComment" auto-height mention :mention-list="mentionOptions" :placeholder="$t('qa.testCase.commentPlaceholderFull')" @keydown="handleCommentKeydown" @mention-trigger="handleMentionSearch('')" @mention="onMentionSelect" />
           <div class="comment-input-actions">
-            <a-button type="primary" size="small" :loading="commentSaving" @click="handleSaveComment">{{ $t('qa.testCase.publish') }}</a-button>
-            <a-button size="small" @click="commentEditorActive = false; newComment = ''">{{ $t('qa.common.cancel') }}</a-button>
+            <Button type="primary" size="small" :loading="commentSaving" @click="handleSaveComment">{{ $t('qa.testCase.publish') }}</Button>
+            <Button size="small" @click="commentEditorActive = false; newComment = ''">{{ $t('qa.common.cancel') }}</Button>
           </div>
         </template>
       </div>
       <div v-else-if="props.autoEdit" class="dd-footer">
-        <a-button @click="cancelEdit">{{ $t('qa.common.cancel') }}</a-button>
-        <a-button type="primary" :loading="editSaving" @click="saveEdit">{{ props.confirmText || $t('qa.common.save') }}</a-button>
+        <Button @click="cancelEdit">{{ $t('qa.common.cancel') }}</Button>
+        <Button type="primary" :loading="editSaving" @click="saveEdit">{{ props.confirmText || $t('qa.common.save') }}</Button>
       </div>
       <div v-else class="dd-footer">
-        <a-button @click="close">{{ $t('qa.testCase.close') }}</a-button>
+        <Button @click="close">{{ $t('qa.testCase.close') }}</Button>
       </div>
     </template>
-  </a-drawer>
+  </Drawer>
 
   <!-- 关联需求选择弹窗：搜索 + 分页列表 + 复选 -->
-  <a-modal
-    v-model:visible="reqModalVisible"
+  <Modal
+    v-model:open="reqModalVisible"
     :title="$t('qa.testCase.selectRequirements')"
-    width="680px"
-    :ok-loading="reqModalSaving"
-    :body-style="{ minHeight: '450px' }"
+    :width="680"
+    :confirm-loading="reqModalSaving"
+    :styles="{ body: { minHeight: '450px' } }"
     @ok="handleReqModalOk"
   >
     <div class="req-modal-body">
-      <a-input-search
-        v-model="reqModalKeyword"
+      <InputSearch
+        v-model:value="reqModalKeyword"
         :placeholder="$t('qa.testCase.searchReqPlaceholder')"
         allow-clear
         style="width: 280px; margin-bottom: 12px"
         @search="handleReqModalSearch"
-        @clear="handleReqModalSearch"
+        @change="(e: any) => { if (!e.target.value) handleReqModalSearch(); }"
       />
-      <a-table
-        :selected-keys="reqModalSelected"
-        :data="reqModalList"
+      <Table
+        :data-source="reqModalList"
+        :columns="reqModalColumns"
         :loading="reqModalLoading"
-        :pagination="reqModalPagination"
-        :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
+        :pagination="reqModalPaginationConfig"
+        :row-selection="reqModalRowSelection"
         :scroll="{ y: 360 }"
         row-key="id"
         size="small"
-        @page-change="handleReqModalPageChange"
-        @selection-change="onReqModalSelectionChange"
       >
-        <template #columns>
-          <a-table-column :title="$t('qa.testCase.colCode')" :width="110">
-            <template #cell="{ record }">{{ record.reqCode }}</template>
-          </a-table-column>
-          <a-table-column
-            :title="$t('qa.testCase.reqName')"
-            data-index="title"
-            :ellipsis="true"
-          />
-          <a-table-column :title="$t('qa.testCase.status')" :width="90">
-            <template #cell="{ record }">
-              <a-tag size="small" color="arcoblue">{{
-                reqStatusText(record.status)
-              }}</a-tag>
-            </template>
-          </a-table-column>
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'reqCode'">{{ record.reqCode }}</template>
+          <template v-else-if="column.key === 'status'">
+            <Tag color="blue">{{
+              reqStatusText(record.status)
+            }}</Tag>
+          </template>
         </template>
-        <template #empty>
-          <a-empty :description="$t('qa.testCase.noMatchedReq')" />
+        <template #emptyText>
+          <Empty :description="$t('qa.testCase.noMatchedReq')" />
         </template>
-      </a-table>
+      </Table>
     </div>
-  </a-modal>
+  </Modal>
 
   <!-- 关联自动化选择弹窗：类型切换 + 搜索 + 复选，确定后按差量绑定/解绑 -->
-  <a-modal
-    v-model:visible="autoModalVisible"
+  <Modal
+    v-model:open="autoModalVisible"
     :title="$t('qa.testCase.bindAuto')"
-    width="640px"
-    :ok-loading="autoModalSaving"
-    :body-style="{ minHeight: '450px' }"
+    :width="640"
+    :confirm-loading="autoModalSaving"
+    :styles="{ body: { minHeight: '450px' } }"
     @ok="handleAutoModalOk"
   >
     <div class="auto-modal-bar">
-      <a-radio-group
-        v-model="autoModalType"
-        type="button"
+      <RadioGroup
+        v-model:value="autoModalType"
         size="small"
         @change="handleAutoTypeChange"
       >
-        <a-radio value="API_CASE">{{ $t('qa.testCase.apiCase') }}</a-radio>
-        <a-radio value="UI_SCENE">{{ $t('qa.testCase.uiScene') }}</a-radio>
-      </a-radio-group>
-      <a-input-search
-        v-model="autoModalKeyword"
+        <RadioButton value="API_CASE">{{ $t('qa.testCase.apiCase') }}</RadioButton>
+        <RadioButton value="UI_SCENE">{{ $t('qa.testCase.uiScene') }}</RadioButton>
+      </RadioGroup>
+      <InputSearch
+        v-model:value="autoModalKeyword"
         :placeholder="$t('qa.testCase.searchName')"
         allow-clear
         style="width: 240px"
       />
     </div>
-    <a-table
-      :selected-keys="autoModalSelected"
-      :data="filteredAutoOptions"
+    <Table
+      :data-source="filteredAutoOptions"
+      :columns="autoModalColumns"
       :loading="autoModalLoading"
-      :pagination="{ pageSize: 10, showTotal: true }"
-      :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
+      :pagination="autoModalPaginationConfig"
+      :row-selection="autoModalRowSelection"
       :scroll="{ y: 360 }"
       row-key="id"
       size="small"
-      @selection-change="onAutoSelectionChange"
     >
-      <template #columns>
-        <a-table-column :title="$t('qa.testCase.colName')" data-index="name" :ellipsis="true" />
-      </template>
-      <template #empty>
-        <a-empty
+      <template #emptyText>
+        <Empty
           :description="
             autoModalType === 'API_CASE'
               ? $t('qa.testCase.noApiCase')
@@ -852,85 +788,76 @@
           "
         />
       </template>
-    </a-table>
-  </a-modal>
+    </Table>
+  </Modal>
 
   <!-- 关联已有缺陷弹窗：搜索 + 分页 + 复选，确定后差量绑定/解绑 -->
-  <a-modal
-    v-model:visible="bugBindModalVisible"
+  <Modal
+    v-model:open="bugBindModalVisible"
     :title="$t('qa.testCase.bindExistingBug')"
-    width="680px"
-    :ok-loading="bugBindSaving"
-    :body-style="{ minHeight: '450px' }"
+    :width="680"
+    :confirm-loading="bugBindSaving"
+    :styles="{ body: { minHeight: '450px' } }"
     @ok="handleBugBindOk"
   >
-    <a-input-search
-      v-model="bugBindKeyword"
+    <InputSearch
+      v-model:value="bugBindKeyword"
       :placeholder="$t('qa.testCase.searchBugPlaceholder')"
       allow-clear
       style="width: 280px; margin-bottom: 12px"
       @search="handleBugBindSearch"
-      @clear="handleBugBindSearch"
+      @change="(e: any) => { if (!e.target.value) handleBugBindSearch(); }"
     />
-    <a-table
-      :selected-keys="bugBindSelected"
-      :data="bugBindList"
+    <Table
+      :data-source="bugBindList"
+      :columns="bugBindColumns"
       :loading="bugBindLoading"
-      :pagination="bugBindPagination"
-      :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
+      :pagination="bugBindPaginationConfig"
+      :row-selection="bugBindRowSelection"
       :scroll="{ y: 360 }"
       row-key="id"
       size="small"
-      @page-change="handleBugBindPageChange"
-      @selection-change="onBugBindSelectionChange"
     >
-      <template #columns>
-        <a-table-column :title="$t('qa.testCase.colCode')" :width="110">
-          <template #cell="{ record }">{{ record.bugCode }}</template>
-        </a-table-column>
-        <a-table-column :title="$t('qa.bug.name')" data-index="title" :ellipsis="true" />
-        <a-table-column :title="$t('qa.testCase.bindStatus')" :width="110">
-          <template #cell="{ record }">
-            <a-tag
-              v-if="record.testCaseId && record.testCaseId !== props.caseId"
-              size="small"
-              color="orange"
-              >{{ $t('qa.testCase.bugLinkedOther') }}</a-tag
-            >
-            <a-tag v-else-if="record.testCaseId" size="small" color="green"
-              >{{ $t('qa.testCase.bugLinkedThis') }}</a-tag
-            >
-            <span v-else style="color: #86909c">{{ $t('qa.testCase.bugNotLinked') }}</span>
-          </template>
-        </a-table-column>
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'bugCode'">{{ record.bugCode }}</template>
+        <template v-else-if="column.key === 'bindStatus'">
+          <Tag
+            v-if="record.testCaseId && record.testCaseId !== props.caseId"
+            color="orange"
+            >{{ $t('qa.testCase.bugLinkedOther') }}</Tag
+          >
+          <Tag v-else-if="record.testCaseId" color="green"
+            >{{ $t('qa.testCase.bugLinkedThis') }}</Tag
+          >
+          <span v-else style="color: #86909c">{{ $t('qa.testCase.bugNotLinked') }}</span>
+        </template>
       </template>
-      <template #empty>
-        <a-empty :description="$t('qa.testCase.noMatchedBug')" />
+      <template #emptyText>
+        <Empty :description="$t('qa.testCase.noMatchedBug')" />
       </template>
-    </a-table>
+    </Table>
     <div class="bug-bind-tip"
       >{{ $t('qa.testCase.bugBindTip') }}</div
     >
-  </a-modal>
+  </Modal>
 
   <!-- 新增缺陷抽屉（复用 BUG 表单，创建后自动关联当前用例） -->
-  <a-drawer
-    :visible="newBugVisible"
+  <Drawer
+    :open="newBugVisible"
     :width="newBugFullScreen ? '100%' : 920"
-    :footer="true"
     :mask-closable="true"
-    :body-style="{ padding: '0', height: '100%', overflow: 'hidden' }"
-    @cancel="newBugVisible = false"
+    :styles="{ body: { padding: '0', height: '100%', overflow: 'hidden' } }"
+    @close="newBugVisible = false"
   >
     <template #title>
       <div class="drawer-title-wrap">
         <span>{{ $t('qa.testCase.newBug') }}</span>
-        <a-button type="text" size="small" class="dd-fullscreen-btn" @click="newBugFullScreen = !newBugFullScreen">
+        <Button type="text" size="small" class="dd-fullscreen-btn" @click="newBugFullScreen = !newBugFullScreen">
           <template #icon>
             <icon-fullscreen v-if="!newBugFullScreen" />
             <icon-fullscreen-exit v-else />
           </template>
-        </a-button>
+        </Button>
       </div>
     </template>
     <div class="new-bug-body">
@@ -943,20 +870,45 @@
       />
     </div>
     <template #footer>
-      <a-space>
-        <a-button @click="newBugVisible = false">{{ $t('qa.common.cancel') }}</a-button>
-        <a-button :loading="newBugSavingContinue" @click="handleNewBugSaveContinue">{{ $t('qa.testCase.saveAndContinue') }}</a-button>
-        <a-button type="primary" :loading="newBugSaving" @click="handleNewBugSave">{{ $t('qa.common.save') }}</a-button>
-      </a-space>
+      <Space>
+        <Button @click="newBugVisible = false">{{ $t('qa.common.cancel') }}</Button>
+        <Button :loading="newBugSavingContinue" @click="handleNewBugSaveContinue">{{ $t('qa.testCase.saveAndContinue') }}</Button>
+        <Button type="primary" :loading="newBugSaving" @click="handleNewBugSave">{{ $t('qa.common.save') }}</Button>
+      </Space>
     </template>
-  </a-drawer>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
   import { computed, ref, watch, nextTick } from 'vue';
   import { useRouter } from 'vue-router';
   import { useI18n } from 'vue-i18n';
-  import { Message } from '@arco-design/web-vue';
+  import {
+    Alert,
+    App,
+    Avatar,
+    Button,
+    Divider,
+    Drawer,
+    Empty,
+    Input,
+    InputSearch,
+    Modal,
+    Popconfirm,
+    RadioButton,
+    RadioGroup,
+    Select,
+    Space,
+    Spin,
+    Table,
+    Tabs,
+    TabPane,
+    Tag,
+    Timeline,
+    TimelineItem,
+    Tooltip,
+    TypographyLink,
+  } from 'antdv-next';
   import { useProjectStore, useUserStore } from '@/store';
   import { usePermissionStore } from '@/store';
   import useProjectConfigStore from '@/store/modules/projectConfig';
@@ -1001,6 +953,7 @@
 
   const router = useRouter();
   const { t } = useI18n();
+  const { message } = App.useApp();
   const projectStore = useProjectStore();
   const userStore = useUserStore();
   const permissionStore = usePermissionStore();
@@ -1017,17 +970,84 @@
 
   const detailSteps = computed(() => {
     const steps = detail.value?.testSteps;
-    if (Array.isArray(steps)) return steps;
-    if (typeof steps === 'string') {
-      try {
-        const parsed = JSON.parse(steps);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    }
-    return [];
+    const list = Array.isArray(steps)
+      ? steps
+      : typeof steps === 'string'
+        ? (() => {
+            try {
+              const parsed = JSON.parse(steps);
+              return Array.isArray(parsed) ? parsed : [];
+            } catch {
+              return [];
+            }
+          })()
+        : [];
+    return list.map((s: any, i: number) => ({ ...s, index: i }));
   });
+
+  const priorityOptions = [
+    { value: 'P0', label: 'P0' },
+    { value: 'P1', label: 'P1' },
+    { value: 'P2', label: 'P2' },
+  ];
+
+  // Arco 预设色名 → antd Tag 预设色名
+  const toAntColor = (color: string) =>
+    ({ arcoblue: 'blue', orangered: 'volcano', gray: 'default' }[color] ||
+      color);
+
+  const stepColumns = computed(() => [
+    { title: '#', key: 'index', width: 50, align: 'center' as const },
+    { title: t('qa.testCase.step'), key: 'step' },
+    { title: t('qa.testCase.expected'), key: 'expected' },
+  ]);
+
+  const requirementColumns = computed(() => [
+    { title: t('qa.testCase.colCode'), key: 'reqCode', width: 120 },
+    { title: t('qa.testCase.reqName'), key: 'title' },
+    { title: t('qa.testCase.status'), key: 'status', width: 100 },
+  ]);
+
+  const bindColumns = computed(() => [
+    { title: t('qa.testCase.colType'), key: 'autoType', width: 90 },
+    { title: t('qa.testCase.colName'), dataIndex: 'autoName', key: 'autoName' },
+    { title: t('qa.testCase.bindRemark'), key: 'bindRemark' },
+    { title: t('qa.testCase.bindTime'), dataIndex: 'createTime', key: 'createTime', width: 150 },
+  ]);
+
+  const bugColumns = computed(() => {
+    const cols: any[] = [
+      { title: t('qa.testCase.colCode'), key: 'bugCode', width: 110 },
+      { title: t('qa.bug.name'), key: 'title' },
+      { title: t('qa.bug.severity'), key: 'severity', width: 90 },
+      { title: t('qa.testCase.status'), key: 'status', width: 90 },
+    ];
+    if (bugTabMode.value === 'direct' && hasPerm('qa:bug:update')) {
+      cols.push({
+        title: t('qa.common.operation'),
+        key: 'actions',
+        width: 70,
+        align: 'center',
+      });
+    }
+    return cols;
+  });
+
+  const reqModalColumns = computed(() => [
+    { title: t('qa.testCase.colCode'), key: 'reqCode', width: 110 },
+    { title: t('qa.testCase.reqName'), dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('qa.testCase.status'), key: 'status', width: 90 },
+  ]);
+
+  const autoModalColumns = computed(() => [
+    { title: t('qa.testCase.colName'), dataIndex: 'name', key: 'name', ellipsis: true },
+  ]);
+
+  const bugBindColumns = computed(() => [
+    { title: t('qa.testCase.colCode'), key: 'bugCode', width: 110 },
+    { title: t('qa.bug.name'), dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('qa.testCase.bindStatus'), key: 'bindStatus', width: 110 },
+  ]);
 
   // 底部元信息：编号/等级在抽屉头部已展示，这里只放头部没有的非编辑项
   // 前置条件是否有有效内容（纯空段落视为无）
@@ -1094,11 +1114,11 @@
       });
       if (res.code === 200) {
         detail.value[field] = value;
-        Message.success(t('qa.testCase.saved'));
+        message.success(t('qa.testCase.saved'));
         operationLogLoaded.value = false;
         emit('refresh');
       } else {
-        Message.error(res.msg || t('qa.testCase.saveFailed'));
+        message.error(res.msg || t('qa.testCase.saveFailed'));
       }
     } catch (e) {
       console.error(e);
@@ -1259,7 +1279,7 @@
 
   const saveEditComment = async (cmt: any) => {
     if (isEmptyRichContent(editingContent.value)) {
-      Message.warning(t('qa.testCase.commentEmpty'));
+      message.warning(t('qa.testCase.commentEmpty'));
       return;
     }
     const content = editingContent.value.trim();
@@ -1271,11 +1291,11 @@
     try {
       const res: any = await updateTestCaseComment({ id: cmt.id, content });
       if (res.code === 200) {
-        Message.success(t('qa.testCase.updated'));
+        message.success(t('qa.testCase.updated'));
         editingCommentId.value = null;
         loadComments(props.caseId as number);
       } else {
-        Message.error(res.msg || t('qa.testCase.updateFailed'));
+        message.error(res.msg || t('qa.testCase.updateFailed'));
       }
     } catch (e) {
       console.error(e);
@@ -1361,7 +1381,7 @@
 
   const handleSaveReply = async (top: any) => {
     if (isEmptyRichContent(replyContent.value)) {
-      Message.warning(t('qa.testCase.replyEmpty'));
+      message.warning(t('qa.testCase.replyEmpty'));
       return;
     }
     const ok = await doSaveComment(replyContent.value.trim(), top.id);
@@ -1545,7 +1565,6 @@
     current: 1,
     pageSize: 10,
     total: 0,
-    showTotal: true,
   });
 
   const openReqModal = () => {
@@ -1590,6 +1609,7 @@
   };
 
   const handleReqModalOk = async () => {
+    reqModalVisible.value = false;
     reqModalSaving.value = true;
     try {
       await handleBindRequirement(reqModalSelected.value);
@@ -1609,14 +1629,14 @@
         requirementIds: joined,
       });
       if (res.code === 200) {
-        Message.success(t('qa.testCase.reqUpdated'));
+        message.success(t('qa.testCase.reqUpdated'));
         detail.value.requirementIds = joined;
         detail.value.requirementId = ids[0] ?? null;
         requirementList.value = [];
         if (ids.length) loadRequirement();
         emit('refresh');
       } else {
-        Message.error(res.msg || t('qa.testCase.operationFailed'));
+        message.error(res.msg || t('qa.testCase.operationFailed'));
       }
     } catch (e) {
       console.error(e);
@@ -1679,6 +1699,7 @@
   };
 
   const handleAutoModalOk = async () => {
+    autoModalVisible.value = false;
     if (!props.caseId) return;
     autoModalSaving.value = true;
     try {
@@ -1694,14 +1715,14 @@
       ];
       if (tasks.length) {
         await Promise.all(tasks);
-        Message.success(t('qa.testCase.autoUpdated'));
+        message.success(t('qa.testCase.autoUpdated'));
         relLoaded.value = false;
         await loadBindList(props.caseId);
         emit('refresh');
       }
     } catch (e) {
       console.error(e);
-      Message.error(t('qa.testCase.saveRetryFailed'));
+      message.error(t('qa.testCase.saveRetryFailed'));
     } finally {
       autoModalSaving.value = false;
     }
@@ -1721,7 +1742,6 @@
     current: 1,
     pageSize: 10,
     total: 0,
-    showTotal: true,
   });
 
   const openBugBindModal = () => {
@@ -1771,6 +1791,7 @@
   };
 
   const handleBugBindOk = async () => {
+    bugBindModalVisible.value = false;
     if (!props.caseId) return;
     bugBindSaving.value = true;
     try {
@@ -1784,14 +1805,14 @@
       ];
       if (tasks.length) {
         await Promise.all(tasks);
-        Message.success(t('qa.testCase.bugUpdated'));
+        message.success(t('qa.testCase.bugUpdated'));
         bugLoaded.value = false;
         await loadBugs(props.caseId);
         emit('refresh');
       }
     } catch (e) {
       console.error(e);
-      Message.error(t('qa.testCase.saveRetryFailed'));
+      message.error(t('qa.testCase.saveRetryFailed'));
     } finally {
       bugBindSaving.value = false;
     }
@@ -1802,12 +1823,12 @@
     try {
       const res: any = await unbindBugCase(record.id, props.caseId as number);
       if (res.code === 200) {
-        Message.success(t('qa.testCase.unbound'));
+        message.success(t('qa.testCase.unbound'));
         bugLoaded.value = false;
         if (props.caseId) await loadBugs(props.caseId);
         emit('refresh');
       } else {
-        Message.error(res.msg || t('qa.testCase.unbindFailed'));
+        message.error(res.msg || t('qa.testCase.unbindFailed'));
       }
     } catch (e) {
       console.error(e);
@@ -1961,7 +1982,7 @@
 
   const handleSaveComment = async () => {
     if (isEmptyRichContent(newComment.value)) {
-      Message.warning(t('qa.testCase.commentEmpty'));
+      message.warning(t('qa.testCase.commentEmpty'));
       return;
     }
     const ok = await doSaveComment(newComment.value.trim(), 0);
@@ -1985,11 +2006,11 @@
           : undefined,
       });
       if (res.code === 200) {
-        Message.success(parentId ? t('qa.testCase.replySuccess') : t('qa.testCase.commentSuccess'));
+        message.success(parentId ? t('qa.testCase.replySuccess') : t('qa.testCase.commentSuccess'));
         loadComments(props.caseId as number);
         return true;
       }
-      Message.error(res.msg || t('qa.testCase.commentFailed'));
+      message.error(res.msg || t('qa.testCase.commentFailed'));
       return false;
     } catch (e) {
       console.error(e);
@@ -2003,7 +2024,7 @@
     try {
       const res: any = await deleteTestCaseComment(cmt.id);
       if (res.code === 200) {
-        Message.success(t('qa.testCase.deleted'));
+        message.success(t('qa.testCase.deleted'));
         loadComments(props.caseId as number);
       }
     } catch (e) {
@@ -2127,17 +2148,51 @@
     if (field === 'status') return statusText(String(value));
     return String(value);
   };
+
+  const reqModalRowSelection = computed(() => ({
+    type: 'checkbox' as const,
+    selectedRowKeys: reqModalSelected.value,
+    onChange: (keys: (string | number)[]) => onReqModalSelectionChange(keys),
+  }));
+  const reqModalPaginationConfig = computed(() => ({
+    current: reqModalPagination.value.current,
+    pageSize: reqModalPagination.value.pageSize,
+    total: reqModalPagination.value.total,
+    showTotal: (total: number) => `共 ${total} 条`,
+    onChange: handleReqModalPageChange,
+  }));
+  const bugBindRowSelection = computed(() => ({
+    type: 'checkbox' as const,
+    selectedRowKeys: bugBindSelected.value,
+    onChange: (keys: (string | number)[]) => onBugBindSelectionChange(keys),
+  }));
+  const bugBindPaginationConfig = computed(() => ({
+    current: bugBindPagination.value.current,
+    pageSize: bugBindPagination.value.pageSize,
+    total: bugBindPagination.value.total,
+    showTotal: (total: number) => `共 ${total} 条`,
+    onChange: handleBugBindPageChange,
+  }));
+  const autoModalRowSelection = computed(() => ({
+    type: 'checkbox' as const,
+    selectedRowKeys: autoModalSelected.value,
+    onChange: (keys: (string | number)[]) => onAutoSelectionChange(keys),
+  }));
+  const autoModalPaginationConfig = computed(() => ({
+    pageSize: 10,
+    showTotal: (total: number) => `共 ${total} 条`,
+  }));
 </script>
 
 <style scoped>
   /* 抽屉整体布局：body 固定高度不滚，各 tab 内容区自己滚动（tab 导航始终固定） */
-  .case-detail-drawer :deep(.arco-drawer-body) {
+  .case-detail-drawer :deep(.ant-drawer-body) {
     overflow: hidden;
     display: flex;
     flex-direction: column;
   }
-  .case-detail-drawer :deep(.arco-spin),
-  .case-detail-drawer :deep(.arco-spin-children) {
+  .case-detail-drawer :deep(.ant-spin-nested-loading),
+  .case-detail-drawer :deep(.ant-spin-container) {
     height: 100%;
   }
   .dd-body {
@@ -2157,16 +2212,16 @@
     display: flex;
     flex-direction: column;
   }
-  .dd-tabs :deep(.arco-tabs-content) {
+  .dd-tabs :deep(.ant-tabs-content-holder) {
     flex: 1 1 0;
     min-height: 0;
   }
-  .dd-tabs :deep(.arco-tabs-content-list) {
+  .dd-tabs :deep(.ant-tabs-content) {
     height: 100%;
   }
   /* 覆盖 arco 默认的 height:0/height:auto 规则，每个 tab 页撑满并自己滚动 */
-  .dd-tabs :deep(.arco-tabs-content-item),
-  .dd-tabs :deep(.arco-tabs-content-item.arco-tabs-content-item-active) {
+  .dd-tabs :deep(.ant-tabs-tabpane),
+  .dd-tabs :deep(.ant-tabs-tabpane.ant-tabs-tabpane-active) {
     height: 100%;
     overflow-y: auto;
   }
@@ -2215,7 +2270,7 @@
     font-weight: 600;
   }
   /* 名称超长时优先压缩名称，等级/状态标签保持完整 */
-  .dd-header-line :deep(.arco-tag) {
+  .dd-header-line :deep(.ant-tag) {
     flex-shrink: 0;
   }
   .dd-code {
@@ -2511,7 +2566,7 @@
   .reply-item:hover .comment-actions {
     opacity: 1;
   }
-  .comment-actions :deep(.arco-link) {
+  .comment-actions :deep(.ant-typography) {
     font-size: 12px;
   }
   .comment-text {

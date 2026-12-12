@@ -12,8 +12,8 @@
     </div>
     <!-- 画布右上角浮动工具栏 -->
     <div class="lib-mindmap-toolbar">
-      <a-button type="primary" size="small" :disabled="!dirty" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</a-button>
-      <a-button size="small" :disabled="!dirty" @click="handleReset">{{ $t('qa.testCase.mindmap.discard') }}</a-button>
+      <Button type="primary" size="small" :disabled="!dirty" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</Button>
+      <Button size="small" :disabled="!dirty" @click="handleReset">{{ $t('qa.testCase.mindmap.discard') }}</Button>
       <span v-if="dirty" class="hint dirty-hint">{{ $t('qa.testCase.mindmap.dirtyHint') }}</span>
       <span v-if="loadingDetail" class="hint loading">{{ $t('qa.testCase.mindmap.loadingDetail') }}</span>
     </div>
@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import {ref, onMounted, onBeforeUnmount, nextTick, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message, Modal} from '@arco-design/web-vue';
+import {App, Button} from 'antdv-next';
 import MindMap from 'simple-mind-map/dist/simpleMindMap.esm.min.js';
 import 'simple-mind-map/dist/simpleMindMap.esm.min.css';
 import {
@@ -42,6 +42,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 const mapRef = ref<HTMLElement>();
 let mind: any = null;
@@ -655,7 +656,7 @@ async function handleAddPrecondition(node: any) {
   if (uid.startsWith('new-case-')) {
     const hasPre = (node.nodeData.children || []).some((c: any) => String(c.data?.uid || '').startsWith('new-pre-'));
     if (hasPre) {
-      Message.warning(t('qa.testCase.mindmap.preExists'));
+      message.warning(t('qa.testCase.mindmap.preExists'));
       return;
     }
     insertEditableChild(node, `new-pre-${Date.now()}`);
@@ -667,7 +668,7 @@ async function handleAddPrecondition(node: any) {
   const children = node.nodeData.children || [];
   const hasPreOnTree = children.some((c: any) => String(c.data?.uid || '').startsWith('pre-') || String(c.data?.uid || '').startsWith('new-pre-'));
   if (hasPreOnTree) {
-    Message.warning(t('qa.testCase.mindmap.preExists'));
+    message.warning(t('qa.testCase.mindmap.preExists'));
     return;
   }
   if (!children.length) {
@@ -676,7 +677,7 @@ async function handleAddPrecondition(node: any) {
       if (res.code === 200 && res.data) {
         caseDetailMap.set(caseId, res.data);
         if (stripHtml(res.data.preCondition)) {
-          Message.warning(t('qa.testCase.mindmap.preExists'));
+          message.warning(t('qa.testCase.mindmap.preExists'));
           return;
         }
       }
@@ -721,10 +722,10 @@ function handleDeleteNode(node: any, uid: string) {
   if (uid.startsWith('mod-')) {
     // 仅空模块可删除（含未保存的临时子节点也算非空）
     if ((node.nodeData.children || []).length > 0) {
-      Message.warning(t('qa.testCase.mindmap.moduleNotEmpty'));
+      message.warning(t('qa.testCase.mindmap.moduleNotEmpty'));
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: t('qa.testCase.mindmap.deleteModuleTitle'),
       content: t('qa.testCase.mindmap.deleteModuleConfirm'),
       onOk: () => {
@@ -736,7 +737,7 @@ function handleDeleteNode(node: any, uid: string) {
     return;
   }
   if (uid.startsWith('case-')) {
-    Modal.confirm({
+    modal.confirm({
       title: t('qa.testCase.mindmap.deleteCaseTitle'),
       content: t('qa.testCase.mindmap.deleteCaseConfirm'),
       onOk: () => {
@@ -790,7 +791,7 @@ function onTextEditEnd(node: any) {
     if (!text) {
       // 模块名不允许为空：还原为基线文本
       mind?.renderer?.setNodeText?.(node, textSnapshot.get(uid) || '');
-      Message.warning(t('qa.testCase.mindmap.moduleNameRequired'));
+      message.warning(t('qa.testCase.mindmap.moduleNameRequired'));
       return;
     }
     modRenames.set(Number(uid.replace('mod-', '')), text);
@@ -818,7 +819,7 @@ function onDataChange() {
           if (!value) {
             // 模块名不允许为空：还原为基线文本
             mind.renderer?.setNodeText?.(n, textSnapshot.get(uid));
-            Message.warning(t('qa.testCase.mindmap.moduleNameRequired'));
+            message.warning(t('qa.testCase.mindmap.moduleNameRequired'));
           } else {
             modRenames.set(Number(uid.replace('mod-', '')), value);
           }
@@ -883,7 +884,7 @@ function onBeforeDragEnd({overlapNodeUid, prevNodeUid, nextNodeUid, beingDragNod
   lastDragUid = dragUid;
   const allowed = validateDrag(dragUid, overlapNodeUid || '', prevNodeUid || '', nextNodeUid || '');
   if (!allowed) {
-    Message.warning(t('qa.testCase.mindmap.dragNotAllowed'));
+    message.warning(t('qa.testCase.mindmap.dragNotAllowed'));
   }
   return !allowed; // 返回 true 取消拖拽
 }
@@ -1059,7 +1060,7 @@ async function handleSave() {
 
     const emptyCreate = creates.find(c => !c.name);
     if (emptyCreate) {
-      Message.warning(t('qa.testCase.mindmap.emptyCreateWarning'));
+      message.warning(t('qa.testCase.mindmap.emptyCreateWarning'));
       return;
     }
 
@@ -1080,12 +1081,12 @@ async function handleSave() {
     for (const c of creates.filter(x => x.type === 'mod')) {
       const parentId = resolveModId(c.parentUid);
       if (parentId === undefined) {
-        Message.error(t('qa.testCase.mindmap.parentNotSaved', {name: c.name}));
+        message.error(t('qa.testCase.mindmap.parentNotSaved', {name: c.name}));
         return;
       }
       const res: any = await saveQaModule({projectId: props.projectId, parentId, moduleType: 'CASE', moduleName: c.name});
       if (res.code !== 200 || !res.data) {
-        Message.error(t('qa.testCase.mindmap.moduleCreateFailed', {name: c.name}));
+        message.error(t('qa.testCase.mindmap.moduleCreateFailed', {name: c.name}));
         return;
       }
       modIdMap.set(c.uid, res.data);
@@ -1122,7 +1123,7 @@ async function handleSave() {
         status: 'DRAFT',
       });
       if (res.code !== 200 || !res.data) {
-        Message.error(t('qa.testCase.mindmap.caseCreateFailed', {name: c.name}));
+        message.error(t('qa.testCase.mindmap.caseCreateFailed', {name: c.name}));
         return;
       }
       // 默认子节点（前置条件/步骤/预期结果）有实际内容时补充保存
@@ -1154,7 +1155,7 @@ async function handleSave() {
       if (caseDeletes.has(caseId)) continue;
       const ok = await saveTouchedCase(caseId);
       if (!ok) {
-        Message.error(t('qa.testCase.mindmap.caseSaveFailed', {id: caseId}));
+        message.error(t('qa.testCase.mindmap.caseSaveFailed', {id: caseId}));
         return;
       }
     }
@@ -1193,18 +1194,18 @@ async function handleSave() {
       await sortTestCase(ids);
     }
 
-    Message.success(t('qa.testCase.saveSuccess'));
+    message.success(t('qa.testCase.saveSuccess'));
     await rebuild();
   } catch (e) {
     console.error(e);
-    Message.error(t('qa.testCase.saveRetryFailed'));
+    message.error(t('qa.testCase.saveRetryFailed'));
   } finally {
     saving.value = false;
   }
 }
 
 function handleReset() {
-  Modal.confirm({
+  modal.confirm({
     title: t('qa.testCase.mindmap.discard'),
     content: t('qa.testCase.mindmap.discardConfirm'),
     onOk: () => rebuild(),
