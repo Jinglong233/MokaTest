@@ -1,102 +1,107 @@
 <template>
-  <a-modal
-    :visible="visible"
+  <Modal
+    :open="visible"
     :title="$t('api.swagger.title')"
-    title-align="start"
     :mask-closable="false"
-    :esc-to-close="false"
+    :keyboard="false"
+    :confirm-loading="loading"
     @ok="handleSubmit"
     @cancel="handleClose"
-    @update:visible="(v) => emit('update:visible', v)"
-    :ok-loading="loading"
-    :ok-text="result ? t('api.common.confirm') : t('api.swagger.startImport')"
-    :hide-cancel="result !== null"
+    @update:open="(v: boolean) => emit('update:visible', v)"
   >
-    <a-spin :loading="loading" :tip="$t('api.swagger.importing')">
+    <template #footer>
+      <template v-if="result">
+        <Button type="primary" @click="handleClose">{{ t('api.common.confirm') }}</Button>
+      </template>
+      <template v-else>
+        <Button @click="handleClose">{{ t('qa.common.cancel') }}</Button>
+        <Button type="primary" :loading="loading" @click="handleSubmit">{{ t('api.swagger.startImport') }}</Button>
+      </template>
+    </template>
+    <Spin :spinning="loading" :tip="$t('api.swagger.importing')">
       <template v-if="!result">
-        <a-tabs v-model:active-key="activeTab" type="rounded">
-          <a-tab-pane key="file" :title="$t('api.swagger.tabFile')">
-            <a-form :model="formState" layout="vertical">
-              <a-form-item :label="$t('api.swagger.fileLabel')" required>
-                <a-upload
+        <Tabs v-model:active-key="activeTab">
+          <TabPane key="file" :tab="$t('api.swagger.tabFile')">
+            <Form :model="formState" layout="vertical">
+              <FormItem :label="$t('api.swagger.fileLabel')" required>
+                <Upload
                   :auto-upload="false"
-                  :limit="1"
+                  :max-count="1"
                   accept=".json,.yaml,.yml"
+                  :show-upload-list="false"
+                  :before-upload="() => false"
                   @change="handleFileChange"
                 >
-                  <template #upload-button>
-                    <a-button>
-                      <template #icon><icon-upload /></template>
-                      {{ $t('api.swagger.chooseFile') }}
-                    </a-button>
-                  </template>
-                </a-upload>
+                  <Button>
+                    <template #icon><icon-upload /></template>
+                    {{ $t('api.swagger.chooseFile') }}
+                  </Button>
+                </Upload>
                 <div v-if="fileName" class="file-name">{{ $t('api.swagger.fileSelected', {name: fileName}) }}</div>
-              </a-form-item>
-            </a-form>
-          </a-tab-pane>
-          <a-tab-pane key="url" :title="$t('api.swagger.tabUrl')">
-            <a-form :model="formState" layout="vertical">
-              <a-form-item label="Swagger URL" required>
-                <a-input
-                  v-model="url"
+              </FormItem>
+            </Form>
+          </TabPane>
+          <TabPane key="url" :tab="$t('api.swagger.tabUrl')">
+            <Form :model="formState" layout="vertical">
+              <FormItem label="Swagger URL" required>
+                <Input
+                  :value="url"
                   placeholder="https://petstore.swagger.io/v2/swagger.json"
                   allow-clear
+                  @update:value="(val: string) => (url = val)"
                 />
-              </a-form-item>
-            </a-form>
-          </a-tab-pane>
-        </a-tabs>
+              </FormItem>
+            </Form>
+          </TabPane>
+        </Tabs>
 
-        <a-form :model="formState" layout="vertical" class="import-options">
-          <a-form-item :label="$t('api.swagger.targetFolder')">
-            <a-tree-select
-              v-model="parentId"
-              :data="folderList"
+        <Form :model="formState" layout="vertical" class="import-options">
+          <FormItem :label="$t('api.swagger.targetFolder')">
+            <TreeSelect
+              :value="parentId"
+              :tree-data="folderList"
               :placeholder="$t('api.swagger.targetFolderPlaceholder')"
-              :field-names="{ key: 'id', title: 'apiName' }"
+              :field-names="{ label: 'apiName', value: 'id' }"
               allow-clear
+              style="width: 100%"
+              @update:value="(val: number) => (parentId = val)"
             />
-          </a-form-item>
-          <a-form-item :label="$t('api.swagger.groupByTags')">
-            <a-switch v-model="groupByTags" />
+          </FormItem>
+          <FormItem :label="$t('api.swagger.groupByTags')">
+            <Switch :checked="groupByTags" @change="(val: boolean) => (groupByTags = val)" />
             <span class="switch-tip">{{ $t('api.swagger.groupByTagsTip') }}</span>
-          </a-form-item>
-          <a-form-item :label="$t('api.swagger.overwrite')">
-            <a-switch v-model="overwrite" />
+          </FormItem>
+          <FormItem :label="$t('api.swagger.overwrite')">
+            <Switch :checked="overwrite" @change="(val: boolean) => (overwrite = val)" />
             <span class="switch-tip">{{ $t('api.swagger.overwriteTip') }}</span>
-          </a-form-item>
-        </a-form>
+          </FormItem>
+        </Form>
       </template>
 
       <template v-else>
-        <a-alert type="success" :title="$t('api.swagger.done')">
-          <template #content>
+        <Alert type="success" :message="$t('api.swagger.done')" show-icon>
+          <template #description>
             {{ $t('api.swagger.doneContent', {interfaceCount: result.interfaceCount, overwrittenCount: result.overwrittenCount, folderCount: result.folderCount, skippedCount: result.skippedCount}) }}
           </template>
-        </a-alert>
-        <a-table
+        </Alert>
+        <Table
           v-if="result.skippedCount > 0"
           class="skipped-table"
-          :data="result.skipped"
+          :data-source="result.skipped || []"
           :pagination="false"
           size="small"
           :bordered="true"
-        >
-          <template #columns>
-            <a-table-column :title="$t('api.swagger.colPath')" data-index="path" />
-            <a-table-column :title="$t('api.swagger.colMethod')" data-index="method" :width="80" />
-            <a-table-column :title="$t('api.swagger.colReason')" data-index="reason" />
-          </template>
-        </a-table>
+          :columns="skippedColumns"
+          :row-key="(r: any) => r.path + r.method"
+        />
       </template>
-    </a-spin>
-  </a-modal>
+    </Spin>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { Message } from '@arco-design/web-vue';
+import { Alert, App, Button, Form, FormItem, Input, Modal, Spin, Switch, Table, TabPane, Tabs, TreeSelect, Upload } from 'antdv-next';
 import { IconUpload } from '@arco-design/web-vue/es/icon';
 import { importSwagger } from '@/api/MyApi/apiInterface';
 import { ApiFolderTreeVO } from '@/types/domain/api/vo/ApiFolderTreeVO';
@@ -106,6 +111,7 @@ import useTeamStore from '@/store/modules/team';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = defineProps<{
   visible: boolean;
@@ -130,7 +136,7 @@ const overwrite = ref(false);
 const loading = ref(false);
 const result = ref<SwaggerImportResultVO | null>(null);
 
-// 用于 a-form 绑定，避免单个字段校验
+// 用于 Form 绑定，避免单个字段校验
 const formState = reactive({
   activeTab,
   url,
@@ -138,6 +144,12 @@ const formState = reactive({
   groupByTags,
   overwrite,
 });
+
+const skippedColumns = computed(() => [
+  { title: t('api.swagger.colPath'), dataIndex: 'path' },
+  { title: t('api.swagger.colMethod'), dataIndex: 'method', width: 80 },
+  { title: t('api.swagger.colReason'), dataIndex: 'reason' },
+]);
 
 const reset = () => {
   activeTab.value = 'file';
@@ -159,9 +171,9 @@ watch(
   }
 );
 
-const handleFileChange = (fileList: any[]) => {
-  const item = fileList?.[0];
-  file.value = item?.file || null;
+const handleFileChange = (info: any) => {
+  const item = info?.fileList?.[info.fileList.length - 1] || info?.file;
+  file.value = item?.originFileObj || null;
 };
 
 const handleSubmit = async () => {
@@ -171,11 +183,11 @@ const handleSubmit = async () => {
   }
 
   if (activeTab.value === 'file' && !file.value) {
-    Message.error(t('api.swagger.fileRequired'));
+    message.error(t('api.swagger.fileRequired'));
     return;
   }
   if (activeTab.value === 'url' && !url.value.trim()) {
-    Message.error(t('api.swagger.urlRequired'));
+    message.error(t('api.swagger.urlRequired'));
     return;
   }
 
@@ -196,13 +208,13 @@ const handleSubmit = async () => {
     const res: any = await importSwagger(formData);
     if (res.code === 200) {
       result.value = res.data as SwaggerImportResultVO;
-      Message.success(t('api.swagger.importSuccess'));
+      message.success(t('api.swagger.importSuccess'));
       emit('success');
     } else {
-      Message.error(res.msg || t('api.swagger.importFailed'));
+      message.error(res.msg || t('api.swagger.importFailed'));
     }
   } catch (err: any) {
-    Message.error(err?.response?.data?.msg || err?.message || t('api.swagger.importError'));
+    message.error(err?.response?.data?.msg || err?.message || t('api.swagger.importError'));
   } finally {
     loading.value = false;
   }

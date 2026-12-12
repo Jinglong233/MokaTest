@@ -1,77 +1,131 @@
 <template>
   <div class="sql-assertion-table">
-    <a-table :columns="columns" :data="tableData" bordered :pagination="false" size="small">
-      <template #status="{ record }">
-        <a-switch
-            size="small"
-            :checked-value="false"
-            :unchecked-value="true"
-            v-model="record.disabled"
-            :disabled="disabled"
-            @change="onDataChange"
-        />
+    <Table :columns="columns" :data-source="tableData" bordered :pagination="false" size="small" :row-key="getRowKey">
+      <template #bodyCell="{ column, record, index }">
+        <template v-if="column.key === 'status'">
+          <Switch
+              size="small"
+              :checked="!record.disabled"
+              :disabled="disabled"
+              @change="(val: boolean) => { record.disabled = !val; onDataChange(); }"
+          />
+        </template>
+        <template v-else-if="column.key === 'columnName'">
+          <Input
+              :value="record.columnName"
+              :placeholder="$t('api.sqlAssertion.columnNamePlaceholder')"
+              size="small"
+              :disabled="disabled"
+              @update:value="(val: string) => { record.columnName = val; onDataChange(); }"
+          />
+        </template>
+        <template v-else-if="column.key === 'jsonPath'">
+          <Tooltip :title="$t('api.sqlAssertion.jsonPathTip')" placement="top">
+            <Input
+                :value="record.jsonPath"
+                :placeholder="$t('api.sqlAssertion.jsonPathPlaceholder')"
+                size="small"
+                :disabled="disabled"
+                @update:value="(val: string) => { record.jsonPath = val; onDataChange(); }"
+            />
+          </Tooltip>
+        </template>
+        <template v-else-if="column.key === 'condition'">
+          <Select
+              :value="record.condition"
+              :placeholder="$t('api.sqlAssertion.conditionPlaceholder')"
+              size="small"
+              :disabled="disabled"
+              :options="conditionOptions"
+              style="width: 100%"
+              @change="(val: string) => { record.condition = val; onDataChange(); }"
+          />
+        </template>
+        <template v-else-if="column.key === 'expectedValue'">
+          <Input
+              :value="record.expectedValue"
+              :placeholder="$t('api.sqlAssertion.expectedValuePlaceholder')"
+              size="small"
+              :disabled="disabled"
+              @update:value="(val: string) => { record.expectedValue = val; onDataChange(); }"
+          />
+        </template>
+        <template v-else-if="column.key === 'rowIndex'">
+          <InputNumber
+              :value="record.rowIndex"
+              :min="0"
+              placeholder="0"
+              size="small"
+              :disabled="disabled"
+              style="width: 100%"
+              @change="(val: number | null) => { record.rowIndex = val as number; onDataChange(); }"
+          />
+        </template>
+        <template v-else-if="column.key === 'description'">
+          <Input
+              :value="record.description"
+              :placeholder="$t('api.sqlAssertion.descPlaceholder')"
+              size="small"
+              :disabled="disabled"
+              @update:value="(val: string) => { record.description = val; onDataChange(); }"
+          />
+        </template>
+        <template v-else-if="column.key === 'operation'">
+          <Popconfirm
+              :title="$t('api.sqlAssertion.confirmDelete')"
+              placement="left"
+              @confirm="deleteRow(index)"
+          >
+            <Button type="text" danger size="small" :disabled="disabled">{{ $t('qa.common.delete') }}</Button>
+          </Popconfirm>
+        </template>
       </template>
-      <template #columnName="{ record }">
-        <a-input v-model="record.columnName" :placeholder="$t('api.sqlAssertion.columnNamePlaceholder')" size="small" :disabled="disabled" @input="onDataChange" />
-      </template>
-      <template #jsonPath="{ record }">
-        <a-tooltip :content="$t('api.sqlAssertion.jsonPathTip')" position="top">
-          <a-input v-model="record.jsonPath" :placeholder="$t('api.sqlAssertion.jsonPathPlaceholder')" size="small" :disabled="disabled" @input="onDataChange" />
-        </a-tooltip>
-      </template>
-      <template #condition="{ record }">
-        <a-select v-model="record.condition" :placeholder="$t('api.sqlAssertion.conditionPlaceholder')" size="small" :disabled="disabled" @change="onDataChange" style="width: 100%">
-          <a-option value="EQUALS">{{ $t('api.condition.equals') }}</a-option>
-          <a-option value="NOT_EQUALS">{{ $t('api.condition.notEquals') }}</a-option>
-          <a-option value="CONTAINS">{{ $t('api.condition.contains') }}</a-option>
-          <a-option value="NOT_CONTAINS">{{ $t('api.condition.notContains') }}</a-option>
-          <a-option value="GT">{{ $t('api.condition.gt') }}</a-option>
-          <a-option value="LT">{{ $t('api.condition.lt') }}</a-option>
-          <a-option value="GE">{{ $t('api.condition.ge') }}</a-option>
-          <a-option value="LE">{{ $t('api.condition.le') }}</a-option>
-          <a-option value="REGULAR">{{ $t('api.condition.regex') }}</a-option>
-        </a-select>
-      </template>
-      <template #expectedValue="{ record }">
-        <a-input v-model="record.expectedValue" :placeholder="$t('api.sqlAssertion.expectedValuePlaceholder')" size="small" :disabled="disabled" @input="onDataChange" />
-      </template>
-      <template #rowIndex="{ record }">
-        <a-input-number v-model="record.rowIndex" :min="0" placeholder="0" size="small" :disabled="disabled" @change="onDataChange" style="width: 100%" />
-      </template>
-      <template #description="{ record }">
-        <a-input v-model="record.description" :placeholder="$t('api.sqlAssertion.descPlaceholder')" size="small" :disabled="disabled" @input="onDataChange" />
-      </template>
-      <template #operation="{ rowIndex }">
-        <a-popconfirm :content="$t('api.sqlAssertion.confirmDelete')" position="left" @ok="deleteRow(rowIndex)">
-          <a-button type="text" status="danger" size="small" :disabled="disabled">{{ $t('qa.common.delete') }}</a-button>
-        </a-popconfirm>
-      </template>
-    </a-table>
-    <a-button type="dashed" long :disabled="disabled" @click="addRow" class="add-btn">{{ $t('api.sqlAssertion.add') }}</a-button>
+    </Table>
+    <Button type="dashed" block :disabled="disabled" @click="addRow" class="add-btn">{{ $t('api.sqlAssertion.add') }}</Button>
   </div>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {Button, Input, InputNumber, Popconfirm, Select, Switch, Table, Tooltip} from 'antdv-next'
 import {SqlAssertion} from '@/types/domain/api/requestModel/SqlAssertion'
 
 const {t} = useI18n()
 
+const conditionOptions = computed(() => [
+  {label: t('api.condition.equals'), value: 'EQUALS'},
+  {label: t('api.condition.notEquals'), value: 'NOT_EQUALS'},
+  {label: t('api.condition.contains'), value: 'CONTAINS'},
+  {label: t('api.condition.notContains'), value: 'NOT_CONTAINS'},
+  {label: t('api.condition.gt'), value: 'GT'},
+  {label: t('api.condition.lt'), value: 'LT'},
+  {label: t('api.condition.ge'), value: 'GE'},
+  {label: t('api.condition.le'), value: 'LE'},
+  {label: t('api.condition.regex'), value: 'REGULAR'},
+])
+
 const columns = computed(() => [
-  {title: t('api.sqlAssertion.colEnabled'), slotName: 'status', width: '60px'},
-  {title: t('api.sqlAssertion.colField'), slotName: 'columnName'},
-  {title: t('api.sqlAssertion.colJsonPath'), slotName: 'jsonPath', width: '150px'},
-  {title: t('api.sqlAssertion.colCondition'), slotName: 'condition', width: '110px'},
-  {title: t('api.sqlAssertion.colValue'), slotName: 'expectedValue'},
-  {title: t('api.sqlAssertion.colRowIndex'), slotName: 'rowIndex', width: '80px'},
-  {title: t('api.sqlAssertion.colDesc'), slotName: 'description'},
-  {title: t('qa.common.operation'), slotName: 'operation', width: '70px'}
+  {title: t('api.sqlAssertion.colEnabled'), key: 'status', width: '60px'},
+  {title: t('api.sqlAssertion.colField'), key: 'columnName'},
+  {title: t('api.sqlAssertion.colJsonPath'), key: 'jsonPath', width: '150px'},
+  {title: t('api.sqlAssertion.colCondition'), key: 'condition', width: '110px'},
+  {title: t('api.sqlAssertion.colValue'), key: 'expectedValue'},
+  {title: t('api.sqlAssertion.colRowIndex'), key: 'rowIndex', width: '80px'},
+  {title: t('api.sqlAssertion.colDesc'), key: 'description'},
+  {title: t('qa.common.operation'), key: 'operation', width: '70px'}
 ])
 
 const props = defineProps<{ disabled?: boolean }>()
 const tableData = ref<SqlAssertion[]>([])
 const emit = defineEmits(['change', 'count'])
+
+const rowKeyMap = new WeakMap<SqlAssertion, number>()
+let rowKeySeq = 0
+const getRowKey = (record: SqlAssertion) => {
+  if (!rowKeyMap.has(record)) rowKeyMap.set(record, ++rowKeySeq)
+  return rowKeyMap.get(record) as number
+}
 
 const meaningfulCount = computed(() => tableData.value.filter(r => r.columnName?.trim()).length)
 watch(meaningfulCount, (n) => emit('count', n), {immediate: true})
@@ -114,6 +168,6 @@ defineExpose({setData, getData, validateAll})
 
 <style scoped>
 .sql-assertion-table { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
-.sql-assertion-table :deep(.arco-table) { flex: 1; min-height: 0; }
+.sql-assertion-table :deep(.ant-table-wrapper) { flex: 1; min-height: 0; }
 .add-btn { margin-top: 8px; flex-shrink: 0; }
 </style>

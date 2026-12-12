@@ -1,43 +1,43 @@
 <template>
-  <a-modal
-      v-model:visible="visible"
+  <Modal
+      v-model:open="visible"
       :title="$t('api.template.insertTitle')"
+      :ok-button-props="{ disabled: !canInsert }"
       @ok="handleOk"
       @cancel="handleCancel"
-      :ok-button-props="{ disabled: !canInsert }"
   >
-    <a-spin :loading="loading" :tip="$t('api.common.loading')">
-      <a-form :model="form" layout="vertical">
-        <a-form-item :label="$t('api.template.selectTemplate')" field="templateId" required>
-          <a-select v-model="form.templateId" :placeholder="$t('api.template.selectPlaceholder')">
-            <a-option v-for="item in templateList" :key="item.id" :value="item.id"
-            >{{ item.templateName }}
-            </a-option>
-          </a-select>
-        </a-form-item>
+    <Spin :spinning="loading" :description="$t('api.common.loading')">
+      <Form :model="form" layout="vertical">
+        <FormItem :label="$t('api.template.selectTemplate')" name="templateId" required>
+          <Select
+              v-model:value="form.templateId"
+              :placeholder="$t('api.template.selectPlaceholder')"
+              :options="templateOptions"
+          />
+        </FormItem>
 
-        <a-form-item :label="$t('api.template.genMode')">
-          <a-radio-group v-model="form.mode">
-            <a-radio value="single">{{ $t('api.template.single') }}</a-radio>
-            <a-radio v-if="allowBatch !== false" value="batch">{{ $t('api.template.batch') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
+        <FormItem :label="$t('api.template.genMode')">
+          <RadioGroup v-model:value="form.mode">
+            <Radio value="single">{{ $t('api.template.single') }}</Radio>
+            <Radio v-if="allowBatch !== false" value="batch">{{ $t('api.template.batch') }}</Radio>
+          </RadioGroup>
+        </FormItem>
 
-        <a-form-item v-if="form.mode === 'batch'" :label="$t('api.template.count')">
-          <a-input-number v-model="form.count" :min="1" :max="1000"/>
-        </a-form-item>
+        <FormItem v-if="form.mode === 'batch'" :label="$t('api.template.count')">
+          <InputNumber v-model:value="form.count" :min="1" :max="1000"/>
+        </FormItem>
 
-        <a-form-item :label="$t('api.template.preview')">
-          <a-input v-model="previewExpression" readonly/>
-        </a-form-item>
-      </a-form>
-    </a-spin>
-  </a-modal>
+        <FormItem :label="$t('api.template.preview')">
+          <Input :value="previewExpression" readonly/>
+        </FormItem>
+      </Form>
+    </Spin>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import {computed, reactive, ref, watch} from 'vue';
-import {Message} from '@arco-design/web-vue';
+import {App, Form, FormItem, Input, InputNumber, Modal, Radio, RadioGroup, Select, Spin} from 'antdv-next';
 import {useI18n} from 'vue-i18n';
 import {DataTemplate} from '@/types/domain/api/DataTemplate';
 import {getDataTemplateList} from '@/api/MyApi/dataTemplate';
@@ -49,6 +49,7 @@ interface Props {
 }
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const props = defineProps<Props>();
 const emit = defineEmits<{
@@ -73,6 +74,10 @@ const form = reactive({
 
 const canInsert = computed(() => !!form.templateId);
 
+const templateOptions = computed(() =>
+  templateList.value.map((item) => ({label: item.templateName, value: item.id}))
+);
+
 const previewExpression = computed(() => {
   if (!form.templateId) return '';
   if (form.mode === 'batch') {
@@ -89,7 +94,7 @@ const loadTemplates = async () => {
     const {data} = await getDataTemplateList(projectId);
     templateList.value = data || [];
   } catch (e) {
-    Message.error(t('api.template.loadFailed'));
+    message.error(t('api.template.loadFailed'));
   } finally {
     loading.value = false;
   }

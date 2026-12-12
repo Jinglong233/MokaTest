@@ -2,26 +2,24 @@
   <template v-if="hasQuickInput">
     <!-- 固定值 -->
     <template v-if="rule.ruleType === 'fixed'">
-      <a-select
+      <Select
         v-if="rule.fieldType === 'BOOLEAN'"
-        class="short-input"
-        :model-value="rule.fixedValue"
+        :value="rule.fixedValue"
         :placeholder="$t('api.mock.fixedValuePlaceholder')"
-        size="mini"
+        size="small"
         :disabled="disabled"
+        :options="[{label: 'true', value: 'true'}, {label: 'false', value: 'false'}]"
+        :style="{ width: '120px' }"
         @change="(v) => updateField('fixedValue', v as string)"
-      >
-        <a-option value="true">true</a-option>
-        <a-option value="false">false</a-option>
-      </a-select>
-      <a-input
+      />
+      <Input
         v-else
-        class="short-input"
-        :model-value="rule.fixedValue"
+        :value="rule.fixedValue"
         :placeholder="$t('api.mock.mockDataPlaceholder')"
-        size="mini"
+        size="small"
         :disabled="disabled"
-        @update:model-value="(v) => updateField('fixedValue', v)"
+        :style="{ width: '120px', minWidth: '80px' }"
+        @update:value="(v) => updateField('fixedValue', v)"
       />
     </template>
   </template>
@@ -29,6 +27,7 @@
 
 <script setup lang="ts">
   import { computed } from 'vue';
+  import { Input, Select } from 'antdv-next';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
 
   interface Props {
@@ -53,17 +52,3 @@
     emit('update-field', field, value);
   }
 </script>
-
-<style scoped>
-  :deep(.short-input) {
-    width: 120px !important;
-    min-width: 80px !important;
-  }
-
-  :deep(.short-input .arco-input-wrapper),
-  :deep(.short-input .arco-select),
-  :deep(.short-input .arco-input-number) {
-    width: 120px !important;
-    min-width: 80px !important;
-  }
-</style>

@@ -4,15 +4,15 @@
     <div class="form-toolbar">
       <!-- 场景模式下步骤名称已承载命名，接口名显示隐藏，避免重复占一行 -->
       <div class="toolbar-name" v-if="mode !== 'scene'">
-        <a-input
+        <Input
             v-if="nameEditing"
             ref="nameInputRef"
-            v-model="localFormData.apiName"
+            :value="localFormData.apiName"
             :placeholder="$t('api.form.namePlaceholder')"
-            :max-length="50"
-            show-word-limit
+            :maxlength="50"
+            show-count
             :disabled="disabled"
-            @input="onApiNameInput"
+            @update:value="(val: string) => { localFormData.apiName = val; onApiNameInput(val); }"
             @blur="handleNameBlur"
             @keydown.enter="(e: any) => (e.target as HTMLInputElement)?.blur()"
             @keydown.esc="cancelNameEdit"
@@ -29,47 +29,43 @@
         </div>
       </div>
       <div class="toolbar-actions" v-if="mode !== 'scene'">
-        <a-button v-permission="'auto:api:update'" type="primary" size="small" @click="saveData">{{ $t('qa.common.save') }}</a-button>
+        <Button v-permission="'auto:api:update'" type="primary" size="small" @click="saveData">{{ $t('qa.common.save') }}</Button>
         <template v-if="mode === 'case'">
-          <a-button v-permission="'auto:api:execute'" type="primary" :status="isDdlStatement ? 'danger' : 'success'" size="small" @click="sendData">{{ $t('api.form.send') }}{{ isDdlStatement ? ' (DDL)' : '' }}</a-button>
+          <Button v-permission="'auto:api:execute'" type="primary" :danger="isDdlStatement" size="small" @click="sendData">{{ $t('api.form.send') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
         </template>
         <template v-else-if="mode !== 'scene'">
-          <a-button v-if="hasApiUpdatePermission && hasApiExecutePermission" type="primary" :status="isDdlStatement ? 'danger' : 'normal'" size="small" @click="saveAndDebugApi">{{ isSqlMode ? $t('api.form.saveAndExecute') : $t('api.form.saveAndDebug') }}{{ isDdlStatement ? ' (DDL)' : '' }}</a-button>
-          <a-button v-if="!isSqlMode" v-permission="'auto:api:create'" type="outline" size="small" @click="saveAsCase">{{ $t('api.form.saveAsCase') }}</a-button>
+          <Button v-if="hasApiUpdatePermission && hasApiExecutePermission" type="primary" :danger="isDdlStatement" size="small" @click="saveAndDebugApi">{{ isSqlMode ? $t('api.form.saveAndExecute') : $t('api.form.saveAndDebug') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
+          <Button v-if="!isSqlMode" v-permission="'auto:api:create'" ghost size="small" @click="saveAsCase">{{ $t('api.form.saveAsCase') }}</Button>
         </template>
       </div>
       <!-- 场景模式：服务地址下拉 + 单步调试入口合并为一行（紧凑布局，不保存，直接按当前表单配置发送） -->
       <div class="toolbar-actions scene-actions" v-else>
         <template v-if="!isSqlMode">
-          <a-select
+          <Select
               v-if="currentEnv.serve && currentEnv.serve.length > 0"
-              v-model="localFormData.envInfo.serve.id"
-              @change="onServeChange"
+              :value="localFormData.envInfo.serve.id"
+              @change="(val: any) => onServeChange(val)"
               allow-clear
               :placeholder="$t('api.form.selectServe')"
               :disabled="disabled"
               class="serve-select"
+              :options="currentEnv.serve.map((serve: any) => ({ value: serve.id, label: serve.address ? $t('api.form.serveOption', {name: serve.name, address: serve.address}) : serve.name, name: serve.name, address: serve.address }))"
           >
-            <a-option
-                v-for="serve in currentEnv.serve"
-                :key="serve.id"
-                :value="serve.id"
-                :label="serve.address ? $t('api.form.serveOption', {name: serve.name, address: serve.address}) : serve.name"
-            >
+            <template #option="opt">
               <div class="serve-option">
-                <span class="serve-option-name">{{ serve.name }}</span>
-                <span class="serve-option-address">{{ serve.address }}</span>
+                <span class="serve-option-name">{{ opt.name }}</span>
+                <span class="serve-option-address">{{ opt.address }}</span>
               </div>
-            </a-option>
-          </a-select>
-          <a-select
+            </template>
+          </Select>
+          <Select
               v-else-if="currentEnv.id"
               disabled
               :placeholder="$t('api.form.noServeInEnv')"
               class="serve-select"
           />
         </template>
-        <a-button v-permission="'auto:api:execute'" type="primary" :status="isDdlStatement ? 'danger' : 'success'" size="small" @click="sendData">{{ $t('api.form.send') }}{{ isDdlStatement ? ' (DDL)' : '' }}</a-button>
+        <Button v-permission="'auto:api:execute'" type="primary" :danger="isDdlStatement" size="small" @click="sendData">{{ $t('api.form.send') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
       </div>
     </div>
 
@@ -78,52 +74,42 @@
     <div class="env-serve-row" v-if="mode !== 'scene' || isSqlMode">
       <!-- 环境选择（场景模式不显示） -->
       <template v-if="mode !== 'scene'">
-        <a-select
-            v-model="currentEnv.id"
-            @change="onEnvChange"
-            @clear="clearCurrentEnv"
+        <Select
+            :value="currentEnv.id"
+            @change="(val: any) => (val == null ? clearCurrentEnv() : onEnvChange(val))"
             allow-clear
             :disabled="disabled"
             :placeholder="$t('api.form.selectEnv')"
             style="width: 200px; flex-shrink: 0;"
-        >
-          <a-option v-for="env in envList" :value="env.id" :key="env.id">{{
-              env.envName
-            }}
-          </a-option>
-        </a-select>
-        <a-tooltip :content="$t('api.form.envConfig')">
-          <a-button v-if="mode !== 'case' && hasEnvConfigPermission" type="text" shape="circle" size="small" @click="openEnvConfig">
+            :options="envList.map((env: any) => ({ label: env.envName, value: env.id }))"
+        />
+        <Tooltip :title="$t('api.form.envConfig')">
+          <Button v-if="mode !== 'case' && hasEnvConfigPermission" type="text" size="small" @click="openEnvConfig">
             <icon-settings/>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </template>
       <!-- HTTP 模式：服务地址下拉 -->
       <template v-if="!isSqlMode">
-      <a-select
+      <Select
           v-if="currentEnv.serve && currentEnv.serve.length > 0"
-          v-model="localFormData.envInfo.serve.id"
-          @change="onServeChange"
+          :value="localFormData.envInfo.serve.id"
+          @change="(val: any) => onServeChange(val)"
           allow-clear
           :placeholder="mode === 'scene' ? $t('api.form.selectServe') : $t('api.form.selectServeShort')"
           :disabled="disabled"
           class="serve-select"
+          :options="currentEnv.serve.map((serve: any) => ({ value: serve.id, label: serve.address ? $t('api.form.serveOption', {name: serve.name, address: serve.address}) : serve.name, name: serve.name, address: serve.address }))"
       >
-        <a-option
-            v-for="serve in currentEnv.serve"
-            :key="serve.id"
-            :value="serve.id"
-            :label="serve.address ? $t('api.form.serveOption', {name: serve.name, address: serve.address}) : serve.name"
-        >
+        <template #option="opt">
           <div class="serve-option">
-            <span class="serve-option-name">{{ serve.name }}</span>
-            <span class="serve-option-address">{{ serve.address }}</span>
+            <span class="serve-option-name">{{ opt.name }}</span>
+            <span class="serve-option-address">{{ opt.address }}</span>
           </div>
-        </a-option
-        >
-      </a-select>
+        </template>
+      </Select>
       <!-- 已选环境但未配置服务地址：显示禁用态占位，避免下拉凭空消失误以为没有该功能 -->
-      <a-select
+      <Select
           v-else-if="currentEnv.id"
           disabled
           :placeholder="$t('api.form.noServeInEnv')"
@@ -132,30 +118,26 @@
       </template>
       <!-- SQL 模式：数据库连接下拉（选项为当前环境 dbs，与服务下拉同一交互模式） -->
       <template v-else>
-        <a-select
+        <Select
             v-if="envDatabaseList.length > 0"
-            v-model="sqlConfig.dbConnectionName"
-            @change="onSqlConfigChange"
+            :value="sqlConfig.dbConnectionName"
+            @change="(val: any) => { sqlConfig.dbConnectionName = val; onSqlConfigChange(); }"
             allow-clear
             :placeholder="$t('api.form.selectDb')"
             :disabled="disabled"
             class="serve-select"
+            :options="envDatabaseList.map((db: any) => ({ value: db.name, label: db.name, name: db.name, address: db.ip + ':' + db.port + '/' + db.dbName }))"
         >
-          <a-option
-              v-for="db in envDatabaseList"
-              :key="db.name"
-              :value="db.name"
-              :label="db.name"
-          >
+          <template #option="opt">
             <div class="serve-option">
-              <span class="serve-option-name">{{ db.name }}</span>
-              <span class="serve-option-address">{{ db.ip }}:{{ db.port }}/{{ db.dbName }}</span>
+              <span class="serve-option-name">{{ opt.name }}</span>
+              <span class="serve-option-address">{{ opt.address }}</span>
             </div>
-          </a-option>
-        </a-select>
+          </template>
+        </Select>
         <!-- 已选环境但未配置数据库连接：禁用态占位 -->
 
-        <a-select
+        <Select
             v-else-if="currentEnv.id"
             disabled
             :placeholder="$t('api.form.noDbInEnv')"
@@ -171,36 +153,29 @@
     <!-- 请求信息：响应式工具栏 (HTTP 模式) -->
     <div class="request-toolbar" v-if="!isSqlMode">
       <div class="url-input-bar">
-        <a-select
-            v-model="localFormData.requestMethod"
-            @change="onDataChange"
+        <Select
+            :value="localFormData.requestMethod"
+            @change="(val: any) => { localFormData.requestMethod = val; onDataChange(); }"
             :disabled="disabled"
             :style="{ width: '80px' }"
             class="method-select"
-        >
-          <a-option
-              v-for="method in Object.values(RequestMethod)"
-              :key="method"
-              :value="method"
-          >{{ method }}
-          </a-option
-          >
-        </a-select>
+            :options="Object.values(RequestMethod).map((m: any) => ({ label: m, value: m }))"
+        />
         <div class="url-divider" />
         <!-- 选中服务后显示服务地址（只读）；路径写完整 URL 时隐藏（执行时绝对路径优先，避免误导） -->
         <template v-if="showBaseUrlChip">
           <span class="base-url-chip" :title="localFormData.envInfo?.baseUrl">{{ localFormData.envInfo?.baseUrl }}</span>
           <div class="url-divider" />
         </template>
-        <a-input
-            v-model="localFormData.requestPath"
+        <Input
+            :value="localFormData.requestPath"
             placeholder="/api/xxx"
             :disabled="disabled"
-            @input="onDataChange"
+            @update:value="(val: string) => { localFormData.requestPath = val; onDataChange(); }"
             @blur="handlePathBlur"
             class="path-input"
         />
-        <a-button
+        <Button
             type="text"
             size="small"
             :disabled="disabled"
@@ -208,128 +183,128 @@
             class="curl-import-btn"
         >
           {{ $t('api.form.importCurl') }}
-        </a-button>
+        </Button>
       </div>
     </div>
 
     <!-- 内层 Tab：请求参数 -->
-    <a-tabs v-model:active-key="innerActiveTab" class="inner-tabs">
-      <a-tab-pane key="header" v-if="!isSqlMode">
-        <template #title>Header<span v-if="headerCount > 0" class="tab-count">{{ headerCount }}</span></template>
+    <Tabs v-model:activeKey="innerActiveTab" class="inner-tabs">
+      <TabPane key="header" v-if="!isSqlMode">
+        <template #tab>Header<span v-if="headerCount > 0" class="tab-count">{{ headerCount }}</span></template>
         <ParameterTable ref="headerTableRef" context="header" :disabled="disabled" @change="onDataChange" @count="(n: number) => (headerCount = n)"/>
-      </a-tab-pane>
-      <a-tab-pane key="cookie" v-if="!isSqlMode">
-        <template #title>Cookie<span v-if="cookieCount > 0" class="tab-count">{{ cookieCount }}</span></template>
+      </TabPane>
+      <TabPane key="cookie" v-if="!isSqlMode">
+        <template #tab>Cookie<span v-if="cookieCount > 0" class="tab-count">{{ cookieCount }}</span></template>
         <ParameterTable ref="cookieTableRef" context="cookie" :disabled="disabled" @change="onDataChange" @count="(n: number) => (cookieCount = n)"/>
-      </a-tab-pane>
-      <a-tab-pane key="query" v-if="!isSqlMode">
-        <template #title>Query<span v-if="queryCount > 0" class="tab-count">{{ queryCount }}</span></template>
+      </TabPane>
+      <TabPane key="query" v-if="!isSqlMode">
+        <template #tab>Query<span v-if="queryCount > 0" class="tab-count">{{ queryCount }}</span></template>
         <ParameterTable ref="queryTableRef" context="query" :disabled="disabled" @change="onDataChange" @count="(n: number) => (queryCount = n)"/>
-      </a-tab-pane>
+      </TabPane>
       <!-- 鉴权配置 -->
-      <a-tab-pane key="auth" v-if="!isSqlMode">
-        <template #title>{{ $t('api.form.tabAuth') }}</template>
+      <TabPane key="auth" v-if="!isSqlMode">
+        <template #tab>{{ $t('api.form.tabAuth') }}</template>
         <div class="auth-panel">
-          <a-form :model="localFormData.authConfig" layout="horizontal" auto-label-width>
-            <a-form-item :label="$t('api.form.authType')">
-              <a-radio-group
-                  v-model="localFormData.authConfig.authType"
+          <Form :model="localFormData.authConfig" layout="horizontal">
+            <FormItem :label="$t('api.form.authType')">
+              <RadioGroup
+                  :value="localFormData.authConfig.authType"
                   :disabled="disabled"
-                  @change="onDataChange"
+                  @change="(e: any) => { localFormData.authConfig.authType = e.target.value; onDataChange(); }"
               >
-                <a-radio :value="AuthType.NONE">{{ $t('api.form.authNone') }}</a-radio>
-                <a-radio :value="AuthType.BEARER">Bearer Token</a-radio>
-                <a-radio :value="AuthType.BASIC">Basic Auth</a-radio>
-                <a-radio :value="AuthType.API_KEY">API Key</a-radio>
-              </a-radio-group>
-            </a-form-item>
+                <Radio :value="AuthType.NONE">{{ $t('api.form.authNone') }}</Radio>
+                <Radio :value="AuthType.BEARER">Bearer Token</Radio>
+                <Radio :value="AuthType.BASIC">Basic Auth</Radio>
+                <Radio :value="AuthType.API_KEY">API Key</Radio>
+              </RadioGroup>
+            </FormItem>
             <template v-if="localFormData.authConfig.authType === AuthType.BEARER">
-              <a-form-item label="Token">
-                <a-input
-                    v-model="localFormData.authConfig.token"
+              <FormItem label="Token">
+                <Input
+                    :value="localFormData.authConfig.token"
                     :placeholder="$t('api.form.varPlaceholder')"
                     :disabled="disabled"
-                    @input="onDataChange"
                     allow-clear
+                    @update:value="(val: string) => { localFormData.authConfig.token = val; onDataChange(); }"
                 />
-              </a-form-item>
+              </FormItem>
               <div class="auth-preview">{{ $t('api.form.authPreviewBearer') }}</div>
             </template>
             <template v-else-if="localFormData.authConfig.authType === AuthType.BASIC">
-              <a-form-item :label="$t('api.form.username')">
-                <a-input
-                    v-model="localFormData.authConfig.username"
+              <FormItem :label="$t('api.form.username')">
+                <Input
+                    :value="localFormData.authConfig.username"
                     :placeholder="$t('api.form.varPlaceholder')"
                     :disabled="disabled"
-                    @input="onDataChange"
                     allow-clear
+                    @update:value="(val: string) => { localFormData.authConfig.username = val; onDataChange(); }"
                 />
-              </a-form-item>
-              <a-form-item :label="$t('api.form.password')">
-                <a-input-password
-                    v-model="localFormData.authConfig.password"
+              </FormItem>
+              <FormItem :label="$t('api.form.password')">
+                <InputPassword
+                    :value="localFormData.authConfig.password"
                     :placeholder="$t('api.form.varPlaceholder')"
                     :disabled="disabled"
-                    @input="onDataChange"
                     allow-clear
+                    @update:value="(val: string) => { localFormData.authConfig.password = val; onDataChange(); }"
                 />
-              </a-form-item>
+              </FormItem>
               <div class="auth-preview">{{ $t('api.form.authPreviewBasic') }}</div>
             </template>
             <template v-else-if="localFormData.authConfig.authType === AuthType.API_KEY">
-              <a-form-item :label="$t('api.param.colName')">
-                <a-input
-                    v-model="localFormData.authConfig.keyName"
+              <FormItem :label="$t('api.param.colName')">
+                <Input
+                    :value="localFormData.authConfig.keyName"
                     :placeholder="$t('api.form.apiKeyPlaceholder')"
                     :disabled="disabled"
-                    @input="onDataChange"
                     allow-clear
+                    @update:value="(val: string) => { localFormData.authConfig.keyName = val; onDataChange(); }"
                 />
-              </a-form-item>
-              <a-form-item :label="$t('api.param.colValue')">
-                <a-input
-                    v-model="localFormData.authConfig.keyValue"
+              </FormItem>
+              <FormItem :label="$t('api.param.colValue')">
+                <Input
+                    :value="localFormData.authConfig.keyValue"
                     :placeholder="$t('api.form.varPlaceholder')"
                     :disabled="disabled"
-                    @input="onDataChange"
                     allow-clear
+                    @update:value="(val: string) => { localFormData.authConfig.keyValue = val; onDataChange(); }"
                 />
-              </a-form-item>
-              <a-form-item :label="$t('api.form.keyIn')">
-                <a-radio-group
-                    v-model="localFormData.authConfig.keyIn"
+              </FormItem>
+              <FormItem :label="$t('api.form.keyIn')">
+                <RadioGroup
+                    :value="localFormData.authConfig.keyIn"
                     :disabled="disabled"
-                    @change="onDataChange"
+                    @change="(e: any) => { localFormData.authConfig.keyIn = e.target.value; onDataChange(); }"
                 >
-                  <a-radio value="header">Header</a-radio>
-                  <a-radio value="query">Query</a-radio>
-                </a-radio-group>
-              </a-form-item>
+                  <Radio value="header">Header</Radio>
+                  <Radio value="query">Query</Radio>
+                </RadioGroup>
+              </FormItem>
             </template>
-          </a-form>
+          </Form>
           <div class="auth-tip">{{ $t('api.form.authTip') }}</div>
         </div>
-      </a-tab-pane>
+      </TabPane>
       <!-- HTTP Body 模式 -->
-      <a-tab-pane key="body" v-if="!isSqlMode && localFormData.body">
-        <template #title>Body<span v-if="bodyCount > 0" class="tab-count">{{ bodyCount }}</span></template>
+      <TabPane key="body" v-if="!isSqlMode && localFormData.body">
+        <template #tab>Body<span v-if="bodyCount > 0" class="tab-count">{{ bodyCount }}</span></template>
         <div class="body-mode-panel">
-          <a-radio-group
-              v-model="localFormData.body.mode"
-              @change="onDataChange"
+          <RadioGroup
+              :value="localFormData.body.mode"
+              @change="(e: any) => { localFormData.body.mode = e.target.value; onDataChange(); }"
               style="margin-bottom: 16px"
               :disabled="disabled"
           >
-            <a-radio
+            <Radio
                 v-for="modeValue in Object.values(BodyMode)"
                 :key="modeValue"
                 :value="modeValue"
             >
               {{ modeValue.toLowerCase() }}
-            </a-radio>
-          </a-radio-group>
+            </Radio>
+          </RadioGroup>
           <template v-if="localFormData.body?.mode === BodyMode.NONE">
-            <a-empty class="body-empty" :description="$t('api.form.noBody')"/>
+            <Empty class="body-empty" :description="$t('api.form.noBody')"/>
           </template>
           <template v-if="localFormData.body?.mode === BodyMode.FORM_DATA">
             <ParameterTable ref="formDataRef" context="formData" :disabled="disabled" :allow-file-type="true" @change="onDataChange" @count="(n: number) => (formDataCount = n)"/>
@@ -340,16 +315,16 @@
             <ParameterTable ref="xWwwFormUrlencodedRef" context="xWwwFormUrlencoded" :disabled="disabled" @change="onDataChange" @count="(n: number) => (urlencodedCount = n)"/>
           </template>
           <template v-if="localFormData.body?.mode === BodyMode.JSON">
-            <a-radio-group
-                v-model="bodyJsonSource"
-                type="button"
+            <RadioGroup
+                :value="bodyJsonSource"
                 size="small"
                 style="margin-bottom: 12px"
                 :disabled="disabled"
+                @change="(e: any) => (bodyJsonSource = e.target.value)"
             >
-              <a-radio value="RAW">{{ $t('api.form.rawJson') }}</a-radio>
-              <a-radio value="SCHEMA">{{ $t('api.form.bindSchema') }}</a-radio>
-            </a-radio-group>
+              <RadioButton value="RAW">{{ $t('api.form.rawJson') }}</RadioButton>
+              <RadioButton value="SCHEMA">{{ $t('api.form.bindSchema') }}</RadioButton>
+            </RadioGroup>
             <ResponseSchemaPanel
                 v-if="bodyJsonSource === 'SCHEMA'"
                 v-model="localFormData.body.schemaBinding"
@@ -374,50 +349,48 @@
             />
           </template>
         </div>
-      </a-tab-pane>
+      </TabPane>
       <!-- SQL 编辑器模式 -->
-      <a-tab-pane key="sql" v-if="isSqlMode">
-        <template #title>SQL</template>
-        <a-alert
+      <TabPane key="sql" v-if="isSqlMode">
+        <template #tab>SQL</template>
+        <Alert
             v-if="multiStatementInfo"
             type="warning"
-            size="small"
             show-icon
             style="margin-bottom: 8px;"
-            :title="$t('api.form.multiStmtTitle')"
+            :message="$t('api.form.multiStmtTitle')"
         >
           {{ $t('api.form.multiStmtContent', {count: multiStatementInfo}) }}
-        </a-alert>
-        <a-alert
+        </Alert>
+        <Alert
             v-else-if="isDdlStatement"
             type="warning"
-            size="small"
             show-icon
             style="margin-bottom: 8px;"
-            :title="$t('api.form.ddlTitle')"
+            :message="$t('api.form.ddlTitle')"
         >
           {{ $t('api.form.ddlContent') }}
-        </a-alert>
+        </Alert>
         <BodyCodeEditor
             v-model="sqlConfig.sql"
             lang="sql"
             :disabled="disabled"
             @change="onSqlConfigChange"
         />
-      </a-tab-pane>
+      </TabPane>
       <!-- SQL 数据库连接配置 -->
-      <a-tab-pane key="database" v-if="isSqlMode">
-        <template #title>{{ $t('api.result.database') }}</template>
+      <TabPane key="database" v-if="isSqlMode">
+        <template #tab>{{ $t('api.result.database') }}</template>
         <div class="sql-db-panel">
           <!-- 当前生效连接：步骤级覆盖优先，其次环境连接（连接选择已上移至环境同行） -->
           <div class="sql-db-effective">
             <span class="sql-db-effective-label">{{ $t('api.form.currentEffective') }}</span>
             <template v-if="dbOverrideActive">
-              <a-tag color="orange" size="small">{{ $t('api.form.stepOverride') }}</a-tag>
+              <Tag color="orange">{{ $t('api.form.stepOverride') }}</Tag>
               <span>{{ sqlConfig.dbConfig.dataBaseType || 'MYSQL' }} {{ sqlConfig.dbConfig.ip }}:{{ sqlConfig.dbConfig.port }}/{{ sqlConfig.dbConfig.dbName || '-' }}</span>
             </template>
             <template v-else-if="selectedDbInfo">
-              <a-tag color="blue" size="small">{{ $t('api.form.envConnection') }}</a-tag>
+              <Tag color="blue">{{ $t('api.form.envConnection') }}</Tag>
               <span>{{ $t('api.form.dbInfo', {name: selectedDbInfo.name, info: selectedDbInfo.ip + ':' + selectedDbInfo.port + '/' + selectedDbInfo.dbName}) }}</span>
             </template>
             <span v-else class="sql-db-effective-empty">{{ $t('api.form.noDbConfigured') }}</span>
@@ -430,150 +403,158 @@
           <div class="sql-db-divider">
             <span>{{ $t('api.form.stepOverrideTip') }}</span>
           </div>
-          <a-form layout="horizontal" :model="sqlConfig.dbConfig" class="sql-db-form">
-            <a-form-item :label="$t('api.form.dbType')">
-              <a-select v-model="sqlConfig.dbConfig.dataBaseType" :placeholder="$t('api.form.dbType')" :disabled="disabled" @change="onSqlConfigChange" allow-clear>
-                <a-option v-for="t in SUPPORTED_DATA_BASE_TYPES" :key="t" :value="t">{{ t }}</a-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item :label="$t('api.form.ipAddress')">
-              <a-input v-model="sqlConfig.dbConfig.ip" placeholder="127.0.0.1" :disabled="disabled" @input="onSqlConfigChange" />
-            </a-form-item>
-            <a-form-item :label="$t('api.form.port')">
-              <a-input v-model="sqlConfig.dbConfig.port" placeholder="3306" :disabled="disabled" @input="onSqlConfigChange" />
-            </a-form-item>
-            <a-form-item :label="$t('api.form.dbName')">
-              <a-input v-model="sqlConfig.dbConfig.dbName" :placeholder="$t('api.form.dbNamePlaceholder')" :disabled="disabled" @input="onSqlConfigChange" />
-            </a-form-item>
-            <a-form-item :label="$t('api.form.username')">
-              <a-input v-model="sqlConfig.dbConfig.userName" placeholder="root" :disabled="disabled" @input="onSqlConfigChange" />
-            </a-form-item>
-            <a-form-item :label="$t('api.form.password')">
-              <a-input-password v-model="sqlConfig.dbConfig.password" :placeholder="$t('api.form.passwordPlaceholder')" :disabled="disabled" @input="onSqlConfigChange" />
-            </a-form-item>
-            <a-form-item>
-              <a-button type="outline" size="small" :loading="testDbLoading" :disabled="disabled || !canTestConnection" @click="testDbConnection">{{ $t('api.form.testConnection') }}</a-button>
-            </a-form-item>
-          </a-form>
+          <Form layout="horizontal" :model="sqlConfig.dbConfig" class="sql-db-form">
+            <FormItem :label="$t('api.form.dbType')">
+              <Select
+                :value="sqlConfig.dbConfig.dataBaseType"
+                :placeholder="$t('api.form.dbType')"
+                :disabled="disabled"
+                allow-clear
+                :options="SUPPORTED_DATA_BASE_TYPES.map((x: string) => ({ label: x, value: x }))"
+                @change="(val: any) => { sqlConfig.dbConfig.dataBaseType = val; onSqlConfigChange(); }"
+              />
+            </FormItem>
+            <FormItem :label="$t('api.form.ipAddress')">
+              <Input :value="sqlConfig.dbConfig.ip" placeholder="127.0.0.1" :disabled="disabled" @update:value="(val: string) => { sqlConfig.dbConfig.ip = val; onSqlConfigChange(); }" />
+            </FormItem>
+            <FormItem :label="$t('api.form.port')">
+              <Input :value="sqlConfig.dbConfig.port" placeholder="3306" :disabled="disabled" @update:value="(val: string) => { sqlConfig.dbConfig.port = val; onSqlConfigChange(); }" />
+            </FormItem>
+            <FormItem :label="$t('api.form.dbName')">
+              <Input :value="sqlConfig.dbConfig.dbName" :placeholder="$t('api.form.dbNamePlaceholder')" :disabled="disabled" @update:value="(val: string) => { sqlConfig.dbConfig.dbName = val; onSqlConfigChange(); }" />
+            </FormItem>
+            <FormItem :label="$t('api.form.username')">
+              <Input :value="sqlConfig.dbConfig.userName" placeholder="root" :disabled="disabled" @update:value="(val: string) => { sqlConfig.dbConfig.userName = val; onSqlConfigChange(); }" />
+            </FormItem>
+            <FormItem :label="$t('api.form.password')">
+              <InputPassword :value="sqlConfig.dbConfig.password" :placeholder="$t('api.form.passwordPlaceholder')" :disabled="disabled" @update:value="(val: string) => { sqlConfig.dbConfig.password = val; onSqlConfigChange(); }" />
+            </FormItem>
+            <FormItem>
+              <Button ghost size="small" :loading="testDbLoading" :disabled="disabled || !canTestConnection" @click="testDbConnection">{{ $t('api.form.testConnection') }}</Button>
+            </FormItem>
+          </Form>
         </div>
-      </a-tab-pane>
-      <a-tab-pane v-if="!isSqlMode" key="extraction">
-        <template #title>{{ $t('api.form.tabExtraction') }}<span v-if="extractionCount > 0" class="tab-count">{{ extractionCount }}</span></template>
+      </TabPane>
+      <TabPane v-if="!isSqlMode" key="extraction">
+        <template #tab>{{ $t('api.form.tabExtraction') }}<span v-if="extractionCount > 0" class="tab-count">{{ extractionCount }}</span></template>
         <ExtractionTable ref="extractionTableRef" :disabled="disabled" @change="onDataChange" @count="(n: number) => (extractionCount = n)"/>
-      </a-tab-pane>
-      <a-tab-pane v-if="isSqlMode" key="extraction">
-        <template #title>{{ $t('api.form.tabExtraction') }}<span v-if="sqlExtractionCount > 0" class="tab-count">{{ sqlExtractionCount }}</span></template>
+      </TabPane>
+      <TabPane v-if="isSqlMode" key="extraction">
+        <template #tab>{{ $t('api.form.tabExtraction') }}<span v-if="sqlExtractionCount > 0" class="tab-count">{{ sqlExtractionCount }}</span></template>
         <SqlExtractionTable ref="sqlExtractionTableRef" :disabled="disabled" @change="onSqlExtractionChange" @count="(n: number) => (sqlExtractionCount = n)"/>
-      </a-tab-pane>
-      <a-tab-pane v-if="!isSqlMode" key="assert">
-        <template #title>{{ $t('api.form.tabAssert') }}<span v-if="assertionCount > 0" class="tab-count">{{ assertionCount }}</span></template>
+      </TabPane>
+      <TabPane v-if="!isSqlMode" key="assert">
+        <template #tab>{{ $t('api.form.tabAssert') }}<span v-if="assertionCount > 0" class="tab-count">{{ assertionCount }}</span></template>
         <AssertionTable ref="assertionTableRef" :disabled="disabled" @change="onDataChange" @count="(n: number) => (assertionCount = n)"/>
-      </a-tab-pane>
-      <a-tab-pane v-if="isSqlMode" key="assert">
-        <template #title>{{ $t('api.form.tabAssert') }}<span v-if="sqlAssertionCount > 0" class="tab-count">{{ sqlAssertionCount }}</span></template>
+      </TabPane>
+      <TabPane v-if="isSqlMode" key="assert">
+        <template #tab>{{ $t('api.form.tabAssert') }}<span v-if="sqlAssertionCount > 0" class="tab-count">{{ sqlAssertionCount }}</span></template>
         <SqlAssertionTable ref="sqlAssertionTableRef" :disabled="disabled" @change="onSqlAssertionChange" @count="(n: number) => (sqlAssertionCount = n)"/>
-      </a-tab-pane>
-      <a-tab-pane key="preScript" v-if="!isSqlMode">
-        <template #title>{{ $t('api.form.tabPreScript') }}<span v-if="preScriptCount > 0" class="tab-count">{{ preScriptCount }}</span></template>
+      </TabPane>
+      <TabPane key="preScript" v-if="!isSqlMode">
+        <template #tab>{{ $t('api.form.tabPreScript') }}<span v-if="preScriptCount > 0" class="tab-count">{{ preScriptCount }}</span></template>
         <ScriptListPanel
             v-model="localFormData.preScript"
             script-type="pre"
             :disabled="disabled"
             @change="onDataChange"
         />
-      </a-tab-pane>
-      <a-tab-pane key="postScript" v-if="!isSqlMode">
-        <template #title>{{ $t('api.form.tabPostScript') }}<span v-if="postScriptCount > 0" class="tab-count">{{ postScriptCount }}</span></template>
+      </TabPane>
+      <TabPane key="postScript" v-if="!isSqlMode">
+        <template #tab>{{ $t('api.form.tabPostScript') }}<span v-if="postScriptCount > 0" class="tab-count">{{ postScriptCount }}</span></template>
         <ScriptListPanel
             v-model="localFormData.postScript"
             script-type="post"
             :disabled="disabled"
             @change="onDataChange"
         />
-      </a-tab-pane>
-      <a-tab-pane key="mock" v-if="!isSqlMode" title="Mock">
+      </TabPane>
+      <TabPane key="mock" v-if="!isSqlMode" tab="Mock">
         <MockConfigPanel
             v-model="localFormData.mockResponse"
             :response-schema="localFormData.responseSchema"
             :disabled="disabled"
             @change="onDataChange"
         />
-      </a-tab-pane>
-      <a-tab-pane key="responseSchema" v-if="!isSqlMode" :title="$t('api.form.tabResponseSchema')">
+      </TabPane>
+      <TabPane key="responseSchema" v-if="!isSqlMode" :tab="$t('api.form.tabResponseSchema')">
         <ResponseSchemaPanel
             v-model="localFormData.responseSchema"
             :disabled="disabled"
             @change="onDataChange"
         />
-      </a-tab-pane>
-      <a-tab-pane key="responseExamples" v-if="!isSqlMode">
-        <template #title>{{ $t('api.form.tabResponseExamples') }}<span v-if="responseExampleCount > 0" class="tab-count">{{ responseExampleCount }}</span></template>
+      </TabPane>
+      <TabPane key="responseExamples" v-if="!isSqlMode">
+        <template #tab>{{ $t('api.form.tabResponseExamples') }}<span v-if="responseExampleCount > 0" class="tab-count">{{ responseExampleCount }}</span></template>
         <ApiResponseExamplesPanel
           :examples="localFormData.responseExamples"
           :disabled="disabled"
           @update:examples="(val) => { localFormData.responseExamples = val; onDataChange(); }"
         />
-      </a-tab-pane>
-    </a-tabs>
+      </TabPane>
+    </Tabs>
 
     <EvnConfig v-if="mode !== 'case'" v-model="envConfigVisible" :team-id="teamStore.getTeamId"></EvnConfig>
 
     <!-- 保存为用例弹窗 -->
-    <a-modal
-        v-model:visible="caseNameModalVisible"
+    <Modal
+        v-model:open="caseNameModalVisible"
         :title="$t('api.form.saveAsCase')"
         @ok="handleConfirmSaveAsCase"
         @cancel="caseNameModalVisible = false"
         :ok-button-props="{ disabled: !caseNameValid }"
     >
-      <a-form :model="caseNameForm" layout="vertical">
-        <a-form-item
-            field="caseName"
+      <Form :model="caseNameForm" layout="vertical">
+        <FormItem
+            name="caseName"
             :label="$t('api.case.colName')"
             :rules="[
               { required: true, message: t('api.form.caseNameRequired') },
-              { maxLength: 50, message: t('api.form.caseNameTooLong') },
-              { match: /^[\u4e00-\u9fa5a-zA-Z0-9_\-.\s()\uff08\uff09]+$/, message: t('api.form.caseNameInvalid') }
+              { max: 50, message: t('api.form.caseNameTooLong') },
+              { pattern: /^[\u4e00-\u9fa5a-zA-Z0-9_\-.\s()\uff08\uff09]+$/, message: t('api.form.caseNameInvalid') }
             ]"
             :validate-trigger="['change', 'input']"
         >
-          <a-input
-              v-model="caseNameForm.caseName"
+          <Input
+              :value="caseNameForm.caseName"
               :placeholder="$t('api.form.caseNamePlaceholder')"
-              :max-length="50"
-              show-word-limit
+              :maxlength="50"
+              show-count
               allow-clear
-              @input="onCaseNameInput"
+              @update:value="(val: string) => { caseNameForm.caseName = val; onCaseNameInput(val); }"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- cURL 导入弹窗 -->
-    <a-modal
-        v-model:visible="curlModalVisible"
+    <Modal
+        v-model:open="curlModalVisible"
         :title="$t('api.form.importCurl')"
-        @before-ok="handleCurlImport"
-        @cancel="curlModalVisible = false"
-        :ok-button-props="{ disabled: !curlText.trim() }"
-        width="680px"
+        :width="680"
     >
-      <a-textarea
-          v-model="curlText"
+      <template #footer>
+        <Button @click="curlModalVisible = false">{{ $t('qa.common.cancel') }}</Button>
+        <Button type="primary" :disabled="!curlText.trim()" @click="handleCurlConfirm">{{ $t('api.common.confirm') }}</Button>
+      </template>
+      <TextArea
+          :value="curlText"
           :placeholder="$t('api.form.curlPlaceholder')"
           :auto-size="{ minRows: 8, maxRows: 16 }"
           allow-clear
+          @update:value="(val: string) => (curlText = val)"
       />
-      <a-alert type="info" style="margin-top: 12px;" :show-icon="false">
+      <Alert type="info" style="margin-top: 12px;" :show-icon="false">
         {{ $t('api.form.curlTip') }}
-      </a-alert>
-    </a-modal>
+      </Alert>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import {computed, nextTick, onMounted, reactive, ref, watch} from 'vue';
 import {IconSettings} from '@arco-design/web-vue/es/icon';
+import {Alert, App, Button, Empty, Form, FormItem, Input, InputPassword, Modal, Radio, RadioButton, RadioGroup, Select, Tabs, TabPane, Tag, TextArea, Tooltip} from 'antdv-next';
 import ParameterTable from './ParameterTable.vue';
 import ExtractionTable from './ExtractionTable.vue';
 import SqlExtractionTable from './SqlExtractionTable.vue';
@@ -602,7 +583,6 @@ import useTeamStore from '@/store/modules/team';
 import usePermission from '@/hooks/permission';
 import {Environment} from '@/types/domain/api/Environment';
 import {getEnvList, testDbConnectionApi} from '@/api/MyApi/environment';
-import {Message} from '@arco-design/web-vue';
 import {RequestExecuteInfo} from '@/types/domain/api/requestModel/RequestExecuteInfo';
 import {RequestParameter} from '@/types/domain/api/requestModel/RequestParameter';
 import {ResponseSchema} from '@/types/domain/api/requestModel/ResponseSchema';
@@ -633,6 +613,7 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const localFormData = ref<AddApiInterfaceDTO>(
     new AddApiInterfaceDTO(ApiNodeType.INTERFACE)
@@ -782,12 +763,12 @@ const validateSqlSingleStatement = (): boolean => {
   if (!isSqlMode.value) return true;
   const sql = (sqlConfig.sql || '').trim();
   if (!sql) {
-    Message.warning({ content: t('api.form.sqlRequired'), duration: 3000 });
+    message.warning({ content: t('api.form.sqlRequired'), duration: 3 });
     return false;
   }
   const count = multiStatementInfo.value;
   if (count) {
-    Message.warning({
+    message.warning({
       content: t('api.form.multiStmtContent', {count}),
       duration: 4000,
     });
@@ -868,7 +849,7 @@ const canTestConnection = computed(() => {
 const testDbConnection = async () => {
   const db = sqlConfig.dbConfig;
   if (!db.ip || !db.port || !db.userName) {
-    Message.warning(t('api.form.dbFieldsRequired'));
+    message.warning(t('api.form.dbFieldsRequired'));
     return;
   }
   testDbLoading.value = true;
@@ -884,12 +865,12 @@ const testDbConnection = async () => {
       charset: db.charset || 'utf8mb4',
     });
     if (data.success) {
-      Message.success(t('api.form.connectSuccess', {version: data.dbVersion || '', latency: data.latencyMs}));
+      message.success(t('api.form.connectSuccess', {version: data.dbVersion || '', latency: data.latencyMs}));
     } else {
-      Message.error(data.message || t('api.form.connectFailed'));
+      message.error(data.message || t('api.form.connectFailed'));
     }
   } catch (e: any) {
-    Message.error(e?.response?.data?.msg || e?.message || t('api.form.connectFailed'));
+    message.error(e?.response?.data?.msg || e?.message || t('api.form.connectFailed'));
   } finally {
     testDbLoading.value = false;
   }
@@ -1209,7 +1190,7 @@ const handleNameBlur = () => {
   if (!nameEditing.value) return;
   const name = (localFormData.value.apiName || '').trim();
   if (!name) {
-    Message.warning(t('api.form.nameRequired'));
+    message.warning(t('api.form.nameRequired'));
     localFormData.value.apiName = nameBeforeEdit.value;
     nameEditing.value = false;
     return;
@@ -1283,7 +1264,7 @@ const handlePathBlur = () => {
     queryTableRef.value?.setData([...existingParams, ...newParams]);
     // \u5207\u6362\u5230 Query \u6807\u7b7e\u9875\uff0c\u8ba9\u7528\u6237\u770b\u5230\u89e3\u6790\u7ed3\u679c
     innerActiveTab.value = 'query';
-    Message.info({
+    message.info({
       content: t('api.form.queryExtracted', {count: newParams.length}),
       duration: 2500,
     });
@@ -1295,16 +1276,16 @@ const handlePathBlur = () => {
 const validateApiName = (): boolean => {
   const apiName = localFormData.value.apiName?.trim();
   if (!apiName) {
-    Message.error({ content: t('api.form.nameRequired'), duration: 2000 });
+    message.error({ content: t('api.form.nameRequired'), duration: 2 });
     return false;
   }
   if (apiName.length > 50) {
-    Message.error({ content: t('api.form.nameTooLong'), duration: 2000 });
+    message.error({ content: t('api.form.nameTooLong'), duration: 2 });
     return false;
   }
   const regex = /^[\u4e00-\u9fa5a-zA-Z0-9_\-.\s()\uff08\uff09]+$/;
   if (!regex.test(apiName)) {
-    Message.error({ content: t('api.form.nameInvalid'), duration: 3000 });
+    message.error({ content: t('api.form.nameInvalid'), duration: 3 });
     return false;
   }
   return true;
@@ -1313,11 +1294,11 @@ const validateApiName = (): boolean => {
 const validateRequestPath = (): boolean => {
   const requestPath = localFormData.value.requestPath?.trim();
   if (!requestPath) {
-    Message.error({ content: t('api.form.pathRequired'), duration: 2000 });
+    message.error({ content: t('api.form.pathRequired'), duration: 2 });
     return false;
   }
   if (requestPath.length > 500) {
-    Message.error({ content: t('api.form.pathTooLong'), duration: 2000 });
+    message.error({ content: t('api.form.pathTooLong'), duration: 2 });
     return false;
   }
   return true;
@@ -1335,7 +1316,7 @@ const validateParameters = (): boolean => {
     if (item.ref.value?.validateAll) {
       const result = item.ref.value.validateAll();
       if (!result.valid) {
-        Message.error({ content: t('api.form.paramValidateFailed', {label: item.label, msg: result.message}), duration: 3000 });
+        message.error({ content: t('api.form.paramValidateFailed', {label: item.label, msg: result.message}), duration: 3 });
         return false;
       }
     }
@@ -1348,7 +1329,7 @@ const validateExtractions = (): boolean => {
   if (ref) {
     const result = ref.validateAll();
     if (!result.valid) {
-      Message.error({ content: result.message, duration: 3000 });
+      message.error({ content: result.message, duration: 3 });
       return false;
     }
   }
@@ -1360,7 +1341,7 @@ const validateAssertions = (): boolean => {
   if (ref) {
     const result = ref.validateAll();
     if (!result.valid) {
-      Message.error({ content: result.message, duration: 3000 });
+      message.error({ content: result.message, duration: 3 });
       return false;
     }
   }
@@ -1515,7 +1496,7 @@ const onEnvChange = (envId: any) => {
 const envConfigVisible = ref(false);
 const openEnvConfig = () => {
   if (!hasEnvConfigPermission.value) {
-    Message.warning(t('api.form.noEnvPermission'));
+    message.warning(t('api.form.noEnvPermission'));
     return;
   }
   envConfigVisible.value = true;
@@ -1534,6 +1515,14 @@ const curlText = ref('');
 const openCurlModal = () => {
   curlText.value = '';
   curlModalVisible.value = true;
+};
+
+const handleCurlConfirm = () => {
+  handleCurlImport((closed: boolean) => {
+    if (closed) {
+      curlModalVisible.value = false;
+    }
+  });
 };
 
 /**
@@ -1813,7 +1802,7 @@ const parseCurl = (cmd: string) => {
 const handleCurlImport = (done: (closed: boolean) => void) => {
   const cmd = curlText.value.trim();
   if (!cmd) {
-    Message.warning({ content: t('api.form.curlRequired'), duration: 2000 });
+    message.warning({ content: t('api.form.curlRequired'), duration: 2 });
     done(false);
     return;
   }
@@ -1821,7 +1810,7 @@ const handleCurlImport = (done: (closed: boolean) => void) => {
   try {
     const parsed = parseCurl(cmd);
     if (!parsed.url) {
-      Message.error({ content: t('api.form.curlParseFailed'), duration: 3000 });
+      message.error({ content: t('api.form.curlParseFailed'), duration: 3 });
       done(false);
       return;
     }
@@ -1887,7 +1876,7 @@ const handleCurlImport = (done: (closed: boolean) => void) => {
         body.xWwwFormUrlencoded = formParams;
         nextTick(() => xWwwFormUrlencodedRef.value?.setData(formParams));
       } else if (contentType.includes('multipart/form-data')) {
-        Message.info({ content: t('api.form.curlMultipartTip'), duration: 3000 });
+        message.info({ content: t('api.form.curlMultipartTip'), duration: 3 });
       } else {
         // 未识别 Content-Type 时按 JSON/文本兜底
         body.mode = BodyMode.JSON;
@@ -1898,12 +1887,12 @@ const handleCurlImport = (done: (closed: boolean) => void) => {
     }
 
     curlText.value = '';
-    Message.success({ content: t('api.form.curlSuccess'), duration: 2000 });
+    message.success({ content: t('api.form.curlSuccess'), duration: 2 });
     onDataChange();
     done(true);
   } catch (e) {
     console.error(e);
-    Message.error({ content: t('api.form.curlFailed'), duration: 3000 });
+    message.error({ content: t('api.form.curlFailed'), duration: 3 });
     done(false);
   }
 };
@@ -1921,7 +1910,7 @@ const onCaseNameInput = (value: string) => {
 
 const saveAsCase = () => {
   if (!localFormData.value.id) {
-    Message.error({ content: t('api.form.apiNotSaved'), duration: 3000 });
+    message.error({ content: t('api.form.apiNotSaved'), duration: 3 });
     return;
   }
   if (!validateApiName()) return;
@@ -1943,16 +1932,16 @@ const saveAsCase = () => {
 const handleConfirmSaveAsCase = () => {
   const name = caseNameForm.caseName?.trim();
   if (!name) {
-    Message.error({ content: t('api.form.caseNameRequired'), duration: 2000 });
+    message.error({ content: t('api.form.caseNameRequired'), duration: 2 });
     return;
   }
   if (name.length > 50) {
-    Message.error({ content: t('api.form.caseNameTooLong'), duration: 2000 });
+    message.error({ content: t('api.form.caseNameTooLong'), duration: 2 });
     return;
   }
   const regex = /^[\u4e00-\u9fa5a-zA-Z0-9_\-.\s()\uff08\uff09]+$/;
   if (!regex.test(name)) {
-    Message.error({ content: t('api.form.caseNameInvalid'), duration: 3000 });
+    message.error({ content: t('api.form.caseNameInvalid'), duration: 3 });
     return;
   }
 
@@ -2110,14 +2099,14 @@ defineExpose({
   box-shadow: 0 0 0 2px var(--color-primary-light-2);
 }
 
-.url-input-bar :deep(.arco-select-view),
-.url-input-bar :deep(.arco-input-wrapper) {
+.url-input-bar :deep(.ant-select-selector),
+.url-input-bar :deep(.ant-input-affix-wrapper) {
   border: none;
   border-radius: 0;
   background: transparent;
 }
 
-.url-input-bar :deep(.arco-input-wrapper .arco-input) {
+.url-input-bar :deep(.ant-input) {
   background: transparent;
 }
 
@@ -2188,31 +2177,31 @@ defineExpose({
   vertical-align: middle;
 }
 
-.inner-tabs :deep(.arco-tabs) {
+.inner-tabs :deep(.ant-tabs) {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.inner-tabs :deep(.arco-tabs-nav) {
+.inner-tabs :deep(.ant-tabs-nav) {
   flex-shrink: 0;
   margin-bottom: 8px;
 }
 
-.inner-tabs :deep(.arco-tabs-content) {
+.inner-tabs :deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
   padding: 0;
 }
 
-.inner-tabs :deep(.arco-tabs-pane) {
+.inner-tabs :deep(.ant-tabs-tabpane) {
   height: 100%;
   padding: 0;
   overflow: hidden;
 }
 
-:deep(.arco-tabs-content-list) {
+:deep(.ant-tabs-body-holder) {
   height: 100%;
 }
 
@@ -2224,7 +2213,7 @@ defineExpose({
   overflow: hidden;
 }
 
-.body-mode-panel > .arco-radio-group {
+.body-mode-panel > .ant-radio-group {
   flex-shrink: 0;
   margin-bottom: 12px;
 }
@@ -2308,7 +2297,7 @@ defineExpose({
 }
 
 .sql-db-form {
-  :deep(.arco-form-item) {
+  :deep(.ant-form-item) {
     margin-bottom: 12px;
   }
 }

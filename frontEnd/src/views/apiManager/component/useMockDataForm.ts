@@ -6,7 +6,7 @@ import {getDataTemplateList} from '@/api/MyApi/dataTemplate';
 import {generateMock} from '@/api/MyApi/mock';
 import useProjectStore from '@/store/modules/project';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {App} from 'antdv-next';
 import i18n from '@/locale';
 
 export interface UseMockDataFormOptions {
@@ -129,6 +129,7 @@ function applyMockConfigToForm(form: any, config?: MockConfig) {
 export function useMockDataForm(options: UseMockDataFormOptions = {}) {
   const {parameterType, mockConfig} = options;
   const {t} = useI18n();
+  const {message} = App.useApp();
   const projectStore = useProjectStore();
   const mockCategories = computed(() => buildMockCategories(t));
   const templateList = ref<DataTemplate[]>([]);
@@ -347,7 +348,7 @@ export function useMockDataForm(options: UseMockDataFormOptions = {}) {
       const {data} = await getDataTemplateList(projectId);
       templateList.value = data || [];
     } catch (e) {
-      Message.error(t('api.template.loadFailed'));
+      message.error(t('api.template.loadFailed'));
     } finally {
       templateLoading.value = false;
     }

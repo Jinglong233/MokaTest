@@ -15,20 +15,16 @@
     </div>
     <div class="mock-rule-body"
     >
-      <a-tree
+      <Tree
         ref="treeRef"
-        v-model:expanded-keys="expandedKeys"
-        :data="treeData"
+        v-model:expandedKeys="expandedKeys"
+        :tree-data="treeData"
         :draggable="!disabled"
         block-node
-        :field-names="{ key: 'key', title: 'title' }"
-        :allow-drop="(allowDrop as any)"
-        @drag-start="onDragStart"
-        @drop="onDrop"
+        :allow-drop="onAllowDrop"
+        @dragstart="({ event, node }: any) => onDragStart(event, node)"
+        @drop="onAntDrop"
       >
-        <template #drag-icon>
-          <span></span>
-        </template>
         <template #title="node"
         >
           <MockFieldRuleItem
@@ -47,13 +43,14 @@
             @delete="deleteNode(node.key)"
           />
         </template>
-      </a-tree>
+      </Tree>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, watch, computed } from 'vue';
+  import { Tree } from 'antdv-next';
   import type { TreeNodeData } from '@arco-design/web-vue/es/tree/interface';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { DataTemplate } from '@/types/domain/api/DataTemplate';
@@ -377,6 +374,23 @@
   }
 
   // 拖拽排序/移动：支持同级排序、跨父节点平移、拖入 Object/Array 容器
+  function onAntDrop(info: any) {
+    const { event, dragNode, dropNode, dropPosition, dropToGap } = info;
+    let pos: number;
+    if (!dropToGap) {
+      pos = 0;
+    } else {
+      const siblings = findParent(treeData.value, dropNode.key) || treeData.value;
+      const idx = siblings.findIndex((n) => n.key === dropNode.key);
+      pos = dropPosition <= idx ? -1 : 1;
+    }
+    onDrop({ e: event, dragNode, dropNode, dropPosition: pos });
+  }
+
+  function onAllowDrop({ dropNode, dropToGap }: any): boolean {
+    return allowDrop({ dropNode, dropPosition: dropToGap ? -1 : 0 });
+  }
+
   function onDrop({
     e,
     dragNode,
@@ -552,20 +566,20 @@
   }
 
   /* 让 a-tree 容器撑满宽度 */
-  .mock-rule-body :deep(.arco-tree) {
+  .mock-rule-body :deep(.ant-tree) {
     width: 100% !important;
     box-sizing: border-box;
     display: block;
   }
 
-  .mock-rule-body :deep(.arco-tree-list) {
+  .mock-rule-body :deep(.ant-tree-list) {
     width: 100%;
     box-sizing: border-box;
     padding: 0;
     margin: 0;
   }
 
-  .mock-rule-body :deep(.arco-tree-node) {
+  .mock-rule-body :deep(.ant-tree-treenode) {
     padding: 0;
     line-height: inherit;
     width: 100%;
@@ -574,19 +588,19 @@
   }
 
   /* 隐藏缩进块，让所有节点不论层级都对齐到同一位置 */
-  .mock-rule-body :deep(.arco-tree-node-indent) {
+  .mock-rule-body :deep(.ant-tree-indent) {
     display: none;
   }
 
   /* switcher 固定 24px（icon 12 + margin 12）*/
-  .mock-rule-body :deep(.arco-tree-node-switcher) {
+  .mock-rule-body :deep(.ant-tree-switcher) {
     width: 12px;
     margin-right: 12px;
     flex-shrink: 0;
   }
 
   /* title 撑满剩余空间（Arco 的 title-block 用 content-box 会导致宽度异常，强制改 border-box）*/
-  .mock-rule-body :deep(.arco-tree-node-title) {
+  .mock-rule-body :deep(.ant-tree-node-content-wrapper) {
     margin-left: 0;
     padding: 0;
     flex: 1 1 0;
@@ -596,7 +610,7 @@
   }
 
   /* title-text 是 span，默认 inline，强制 block 撑满 title */
-  .mock-rule-body :deep(.arco-tree-node-title-text) {
+  .mock-rule-body :deep(.ant-tree-title) {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -663,15 +677,15 @@
   }
 
   /* a-tree 样式调整 */
-  .mock-rule-body :deep(.arco-tree-node-title:hover) {
+  .mock-rule-body :deep(.ant-tree-node-content-wrapper:hover) {
     background: transparent;
   }
 
-  .mock-rule-body :deep(.arco-tree-node-selected .arco-tree-node-title) {
+  .mock-rule-body :deep(.ant-tree-treenode-selected .ant-tree-node-content-wrapper) {
     background: transparent;
   }
 
-  .mock-rule-body :deep(.arco-tree-node-drag-over) {
+  .mock-rule-body :deep(.ant-tree-treenode-dragover, .mock-rule-body :deep(.ant-tree-treenode-drop-over)) {
     background: #e8f3ff;
   }
 </style>

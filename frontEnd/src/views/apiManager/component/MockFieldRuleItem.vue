@@ -17,50 +17,38 @@
     <!-- 字段名 -->
     <div class="col-name">
       <span v-if="isRoot" class="root-label">{{ rootLabel || $t('api.responseSchema.rootLabel') }}</span>
-      <a-input
+      <Input
         v-else
-        :model-value="rule.fieldName"
+        :value="rule.fieldName"
         :placeholder="$t('api.mockField.namePlaceholder')"
-        size="mini"
+        size="small"
         :disabled="disabled"
-        @update:model-value="(v) => updateField('fieldName', v)"
+        @update:value="(v: string) => updateField('fieldName', v)"
       />
     </div>
 
     <!-- 类型 -->
     <div class="col-type">
-      <a-select
-        :model-value="rule.fieldType"
+      <Select
+        :value="rule.fieldType"
         :placeholder="$t('api.mockField.typePlaceholder')"
-        size="mini"
+        size="small"
         :disabled="disabled"
         class="type-select"
+        :options="fieldTypeOptions"
         @change="(v) => onFieldTypeChange(v as string)"
-      >
-        <a-option
-          v-for="opt in fieldTypeOptions"
-          :key="opt.value"
-          :value="opt.value"
-          >{{ opt.label }}</a-option
-        >
-      </a-select>
+      />
       <!-- 当数据类型为“数据模板”时，类型列内联显示模板选择下拉 -->
-      <a-select
+      <Select
         v-if="rule.fieldType === 'TEMPLATE'"
-        :model-value="rule.templateId"
+        :value="rule.templateId"
         :placeholder="$t('api.template.selectTemplate')"
-        size="mini"
+        size="small"
         :disabled="disabled"
         class="template-select"
+        :options="availableTemplateList.map(tmpl => ({ label: tmpl.templateName, value: tmpl.id }))"
         @change="(v) => updateField('templateId', v as number)"
-      >
-        <a-option
-          v-for="tmpl in availableTemplateList"
-          :key="tmpl.id"
-          :value="tmpl.id"
-          >{{ tmpl.templateName }}</a-option
-        >
-      </a-select>
+      />
     </div>
 
     <!-- 必填 * -->
@@ -87,14 +75,14 @@
     <div class="col-rule">
       <!-- 对象 -->
       <template v-if="rule.fieldType === 'OBJECT'">
-        <a-tag size="small" color="arcoblue">Object</a-tag>
+        <Tag color="blue">Object</Tag>
       </template>
 
       <!-- 数据模板引用：Mock 值由所选模板决定，这里禁用占位 -->
       <template v-else-if="rule.fieldType === 'TEMPLATE'">
-        <a-input
+        <Input
           :placeholder="$t('api.mockField.templatePlaceholder')"
-          size="mini"
+          size="small"
           disabled
           class="template-mock-placeholder"
         />
@@ -102,18 +90,18 @@
 
       <!-- 数组 -->
       <template v-else-if="rule.fieldType === 'ARRAY'">
-        <a-tag size="small" color="arcoblue">Array[]</a-tag>
+        <Tag color="blue">Array[]</Tag>
       </template>
 
       <!-- 标量 -->
       <template v-else-if="!isRoot">
-        <a-cascader
-          v-model="selectedCategoryPath"
+        <Cascader
+          v-model:value="selectedCategoryPath"
           :options="cascaderOptions"
           :placeholder="$t('api.mockField.rulePlaceholder')"
-          size="mini"
+          size="small"
           :disabled="disabled"
-          allow-search
+          show-search
           style="width: 200px"
         />
         <RuleParams
@@ -126,12 +114,12 @@
 
     <!-- 描述 -->
     <div class="col-desc">
-      <a-input
-        :model-value="rule.description"
+      <Input
+        :value="rule.description"
         :placeholder="$t('api.sqlAssertion.descPlaceholder')"
-        size="mini"
+        size="small"
         :disabled="disabled"
-        @update:model-value="(v) => updateField('description', v)"
+        @update:value="(v: string) => updateField('description', v)"
       />
     </div>
 
@@ -146,52 +134,53 @@
 
     <!-- 操作 -->
     <div class="col-ops">
-      <a-space size="mini">
-        <a-tooltip :content="$t('api.mockField.addChild')">
-          <a-button
+      <Space :size="4">
+        <Tooltip :title="$t('api.mockField.addChild')">
+          <Button
             v-if="canAddChild"
             type="text"
-            size="mini"
+            size="small"
             :disabled="disabled"
             @click="$emit('add-child')"
           >
             <template #icon>
               <icon-plus-circle />
             </template>
-          </a-button>
-        </a-tooltip>
-        <a-tooltip v-if="!isRoot" :content="$t('api.mockField.addSibling')">
-          <a-button
+          </Button>
+        </Tooltip>
+        <Tooltip v-if="!isRoot" :title="$t('api.mockField.addSibling')">
+          <Button
             type="text"
-            size="mini"
+            size="small"
             :disabled="disabled"
             @click="$emit('add-sibling')"
           >
             <template #icon>
               <icon-plus />
             </template>
-          </a-button>
-        </a-tooltip>
-        <a-tooltip v-if="!isRoot" :content="$t('qa.common.delete')">
-          <a-button
+          </Button>
+        </Tooltip>
+        <Tooltip v-if="!isRoot" :title="$t('qa.common.delete')">
+          <Button
             type="text"
-            status="danger"
-            size="mini"
+            danger
+            size="small"
             :disabled="disabled"
             @click="$emit('delete')"
           >
             <template #icon>
               <icon-minus-circle />
             </template>
-          </a-button>
-        </a-tooltip>
-      </a-space>
+          </Button>
+        </Tooltip>
+      </Space>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
   import { computed } from 'vue';
+  import { Button, Cascader, Input, Select, Space, Tag, Tooltip } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import {
     IconPlusCircle,
@@ -538,9 +527,11 @@
     justify-content: flex-end;
   }
 
-  :deep(.arco-input-wrapper),
-  :deep(.arco-select),
-  :deep(.arco-input-number) {
+  :deep(.ant-input),
+  :deep(.ant-input-affix-wrapper),
+  :deep(.ant-select),
+  :deep(.ant-cascader),
+  :deep(.ant-input-number) {
     width: 100%;
   }
 </style>

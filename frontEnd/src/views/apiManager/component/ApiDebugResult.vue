@@ -2,40 +2,40 @@
   <div ref="rootRef" style="height: 100%; display: flex; flex-direction: column; min-width: 0; overflow: hidden;">
     <!-- ========== 请求未发送成功（仅 HTTP）：只展示错误详情 ========== -->
     <template v-if="isRequestError && !isSqlApi">
-      <a-alert type="error" :title="$t('api.result.requestFailed')" style="margin-bottom: 16px; flex-shrink: 0">
-        <a-typography-text type="danger" style="font-size: 14px; white-space: pre-wrap; word-break: break-all">
+      <Alert type="error" :message="$t('api.result.requestFailed')" style="margin-bottom: 16px; flex-shrink: 0">
+        <TypographyText type="danger" style="font-size: 14px; white-space: pre-wrap; word-break: break-all">
           {{ props.debugResult?.errorMessage || $t('api.result.unknownError') }}
-        </a-typography-text>
-      </a-alert>
+        </TypographyText>
+      </Alert>
 
       <!-- 请求信息（用于排查问题） -->
-      <a-card :title="$t('api.result.requestInfo')" size="small" style="flex-shrink: 0; margin-bottom: 12px">
-        <a-descriptions :column="1" size="small">
-          <a-descriptions-item :label="$t('api.result.requestUrl')">
-            <a-typography-text copyable style="word-break: break-all">
+      <Card :title="$t('api.result.requestInfo')" size="small" style="flex-shrink: 0; margin-bottom: 12px">
+        <Descriptions :column="1" size="small">
+          <DescriptionsItem :label="$t('api.result.requestUrl')">
+            <TypographyText copyable style="word-break: break-all">
               {{ props.debugResult?.requestUrl || '-' }}
-            </a-typography-text>
-          </a-descriptions-item>
-          <a-descriptions-item :label="$t('api.result.requestMethod')">
-            <a-tag>{{ props.debugResult?.requestMethod || '-' }}</a-tag>
-          </a-descriptions-item>
-        </a-descriptions>
-      </a-card>
+            </TypographyText>
+          </DescriptionsItem>
+          <DescriptionsItem :label="$t('api.result.requestMethod')">
+            <Tag>{{ props.debugResult?.requestMethod || '-' }}</Tag>
+          </DescriptionsItem>
+        </Descriptions>
+      </Card>
 
       <!-- 请求头 -->
-      <a-card v-if="hasRequestHeaders" :title="$t('api.result.requestHeaders')" size="small" style="flex-shrink: 0; margin-bottom: 12px">
-        <a-descriptions :column="1" size="small">
-          <a-descriptions-item v-for="(value, key) in props.debugResult?.requestHeaders" :key="key" :label="key">
+      <Card v-if="hasRequestHeaders" :title="$t('api.result.requestHeaders')" size="small" style="flex-shrink: 0; margin-bottom: 12px">
+        <Descriptions :column="1" size="small">
+          <DescriptionsItem v-for="(value, key) in props.debugResult?.requestHeaders" :key="key" :label="key">
             {{ value }}
-          </a-descriptions-item>
-        </a-descriptions>
-      </a-card>
+          </DescriptionsItem>
+        </Descriptions>
+      </Card>
 
       <!-- 请求体 -->
-      <a-card v-if="props.debugResult?.requestBody" :title="$t('api.result.requestBody')" size="small"
+      <Card v-if="props.debugResult?.requestBody" :title="$t('api.result.requestBody')" size="small"
               style="flex-shrink: 0; margin-bottom: 12px">
         <pre class="request-body" style="max-height: 30vh">{{ formatRequestBody(props.debugResult?.requestBody) }}</pre>
-      </a-card>
+      </Card>
     </template>
 
     <!-- ========== 正常请求/已发送：展示完整 tabs ========== -->
@@ -45,7 +45,7 @@
            style="display: flex; align-items: center; gap: 20px; padding: 6px 12px; margin-bottom: 8px; background: var(--color-fill-2); border-radius: 4px; flex-shrink: 0; font-size: 13px;">
         <span style="display: inline-flex; align-items: center; gap: 6px;">
           <span style="color: var(--color-text-3);">{{ $t('api.mockConfig.statusCode') }}</span>
-          <a-tag :color="statusColor" size="small">{{ statusCode != null ? statusCode : '-' }}</a-tag>
+          <Tag :color="statusColor">{{ statusCode != null ? statusCode : '-' }}</Tag>
         </span>
         <span style="display: inline-flex; align-items: center; gap: 6px;">
           <span style="color: var(--color-text-3);">{{ $t('api.result.duration') }}</span>
@@ -63,24 +63,30 @@
           <span class="content-type-tag">{{ responseContentType }}</span>
         </span>
       </div>
-      <a-tabs :default-active-key="isSqlApi ? 0 : 1" style="flex: 1; min-height: 0">
+      <Tabs :defaultActiveKey="isSqlApi ? 0 : 1" style="flex: 1; min-height: 0">
         <!-- SQL 执行元信息：tab 行最右侧 -->
-        <template #extra>
+        <template #rightExtra>
           <span v-if="isSqlApi && !isRequestError" class="sql-exec-meta">
-            <a-dropdown v-if="sqlTableData.length > 0" trigger="hover" @select="copySqlResult">
-              <a-button type="text" size="mini">
+            <Dropdown
+                v-if="sqlTableData.length > 0"
+                trigger="hover"
+                :menu="{
+                  items: [
+                    { key: 'json', label: $t('api.result.copyJson') },
+                    { key: 'csv', label: $t('api.result.copyCsv') }
+                  ],
+                  onClick: (info: any) => copySqlResult(info.key)
+                }"
+            >
+              <Button type="text" size="small">
                 <template #icon><icon-copy /></template>
                 {{ $t('api.result.copy') }}
-              </a-button>
-              <template #content>
-                <a-doption value="json">{{ $t('api.result.copyJson') }}</a-doption>
-                <a-doption value="csv">{{ $t('api.result.copyCsv') }}</a-doption>
-              </template>
-            </a-dropdown>
-            <a-button v-if="sqlTableData.length > 0" type="text" size="mini" :loading="exportingExcel" @click="exportSqlResultExcel">
+              </Button>
+            </Dropdown>
+            <Button v-if="sqlTableData.length > 0" type="text" size="small" :loading="exportingExcel" @click="exportSqlResultExcel">
               <template #icon><icon-download /></template>
               {{ $t('api.result.exportExcel') }}
-            </a-button>
+            </Button>
             <template v-if="isDmlExecuted">{{ $t('api.result.affectedRows', {count: sqlAffectedRows}) }}</template>
             <template v-else-if="sqlRowCount != null">
               {{ $t('api.result.totalRows', {count: sqlRowCount}) }}<template v-if="sqlTruncated">{{ $t('api.result.truncated') }}</template>
@@ -89,37 +95,37 @@
           </span>
         </template>
         <!-- SQL 执行结果：查询展示结果表格，DML/DDL 展示影响行数，失败展示错误详情 -->
-        <a-tab-pane v-if="isSqlApi" :key="0" :title="$t('api.result.execResult')">
+        <TabPane v-if="isSqlApi" :key="0" :title="$t('api.result.execResult')">
           <!-- 执行失败 -->
           <template v-if="isRequestError">
-            <a-alert type="error" :title="$t('api.result.sqlFailed')" style="margin-bottom: 16px;">
-              <a-typography-text type="danger" style="font-size: 14px; white-space: pre-wrap; word-break: break-all">
+            <Alert type="error" :message="$t('api.result.sqlFailed')" style="margin-bottom: 16px;">
+              <TypographyText type="danger" style="font-size: 14px; white-space: pre-wrap; word-break: break-all">
                 {{ props.debugResult?.errorMessage || $t('api.result.unknownError') }}
-              </a-typography-text>
-            </a-alert>
-            <a-card v-if="props.debugResult?.requestUrl" :title="$t('api.result.requestInfo')" size="small" style="margin-bottom: 12px">
-              <a-descriptions :column="1" size="small">
-                <a-descriptions-item :label="$t('api.result.database')">
-                  <a-typography-text copyable style="word-break: break-all">
+              </TypographyText>
+            </Alert>
+            <Card v-if="props.debugResult?.requestUrl" :title="$t('api.result.requestInfo')" size="small" style="margin-bottom: 12px">
+              <Descriptions :column="1" size="small">
+                <DescriptionsItem :label="$t('api.result.database')">
+                  <TypographyText copyable style="word-break: break-all">
                     {{ props.debugResult?.requestUrl }}
-                  </a-typography-text>
-                </a-descriptions-item>
-                <a-descriptions-item :label="$t('api.result.requestMethod')">
-                  <a-tag>{{ props.debugResult?.requestMethod || 'SQL' }}</a-tag>
-                </a-descriptions-item>
-              </a-descriptions>
-            </a-card>
-            <a-card v-if="failedSql" :title="$t('api.result.executedSql')" size="small" style="margin-bottom: 12px">
+                  </TypographyText>
+                </DescriptionsItem>
+                <DescriptionsItem :label="$t('api.result.requestMethod')">
+                  <Tag>{{ props.debugResult?.requestMethod || 'SQL' }}</Tag>
+                </DescriptionsItem>
+              </Descriptions>
+            </Card>
+            <Card v-if="failedSql" :title="$t('api.result.executedSql')" size="small" style="margin-bottom: 12px">
               <pre class="request-body" style="max-height: 30vh">{{ failedSql }}</pre>
-            </a-card>
+            </Card>
           </template>
           <!-- DML / DDL -->
           <div v-else-if="isDmlExecuted" style="padding: 12px;">
-            <a-result status="success" :title="$t('api.result.execSuccess')">
-              <template #subtitle>
+            <Result status="success" :title="$t('api.result.execSuccess')">
+              <template #subTitle>
                 {{ $t('api.result.affectedRowsPrefix') }} <span style="font-weight: 600; color: rgb(var(--primary-6));">{{ sqlAffectedRows }}</span> {{ $t('api.result.affectedRowsSuffix') }}
               </template>
-            </a-result>
+            </Result>
           </div>
           <!-- 查询：vxe-table 虚拟滚动，大数据量下只渲染可视区 -->
           <template v-else>
@@ -137,7 +143,7 @@
                   auto-resize
                   border
                   show-overflow
-                  size="mini"
+                  size="small"
                   class="sql-result-vxe"
               >
                 <vxe-column
@@ -150,10 +156,10 @@
                 />
               </vxe-table>
             </div>
-            <a-empty v-else :description="$t('api.result.noData')"/>
+            <Empty v-else :description="$t('api.result.noData')"/>
           </template>
-        </a-tab-pane>
-        <a-tab-pane v-if="!isSqlApi" :key="1" :title="$t('api.result.realtimeResponse')">
+        </TabPane>
+        <TabPane v-if="!isSqlApi" :key="1" :title="$t('api.result.realtimeResponse')">
           <ResponseViewer
               :content="props.debugResult?.bodyAsString"
               :content-type="responseContentType"
@@ -161,57 +167,57 @@
               :raw-body="props.debugResult?.rawBody"
               show-download
           />
-        </a-tab-pane>
-        <a-tab-pane v-if="!isSqlApi" :key="2" :title="$t('api.result.requestHeaders')">
-          <a-descriptions :column="1">
-            <a-descriptions-item v-for="(value, key) in props.debugResult?.requestHeaders" :key="key" :label="key">
+        </TabPane>
+        <TabPane v-if="!isSqlApi" :key="2" :title="$t('api.result.requestHeaders')">
+          <Descriptions :column="1">
+            <DescriptionsItem v-for="(value, key) in props.debugResult?.requestHeaders" :key="key" :label="key">
               {{ value }}
-            </a-descriptions-item>
-          </a-descriptions>
-        </a-tab-pane>
-        <a-tab-pane v-if="!isSqlApi" :key="3" :title="$t('api.result.requestBody')">
+            </DescriptionsItem>
+          </Descriptions>
+        </TabPane>
+        <TabPane v-if="!isSqlApi" :key="3" :title="$t('api.result.requestBody')">
           <pre class="request-body">{{ formatRequestBody(props.debugResult?.requestBody) }}</pre>
-        </a-tab-pane>
-        <a-tab-pane v-if="!isSqlApi" :key="4" :title="$t('api.result.responseHeaders')">
-          <a-descriptions :column="1">
-            <a-descriptions-item v-for="(value, key) in props.debugResult?.responseHeaders" :key="key" :label="key">
+        </TabPane>
+        <TabPane v-if="!isSqlApi" :key="4" :title="$t('api.result.responseHeaders')">
+          <Descriptions :column="1">
+            <DescriptionsItem v-for="(value, key) in props.debugResult?.responseHeaders" :key="key" :label="key">
               {{ value }}
-            </a-descriptions-item>
-          </a-descriptions>
-        </a-tab-pane>
-        <a-tab-pane :key="5">
-          <template #title>
-            <a-badge :count="assertBadge.count" :offset="[10, -2]" :dot-style="{ background: assertBadge.color }">{{ $t('api.result.assertResult') }}</a-badge>
+            </DescriptionsItem>
+          </Descriptions>
+        </TabPane>
+        <TabPane :key="5">
+          <template #tab>
+            <Badge :count="assertBadge.count" :offset="[10, -2]" :color="assertBadge.color">{{ $t('api.result.assertResult') }}</Badge>
           </template>
           <template v-if="hasAssertionResults">
             <div class="assert-summary">
-              <a-space>
-                <a-tag color="green">{{ $t('api.result.passed') }}: {{ assertPassCount }}</a-tag>
-                <a-tag color="red">{{ $t('api.result.failed') }}: {{ assertFailCount }}</a-tag>
-              </a-space>
+              <Space>
+                <Tag color="green">{{ $t('api.result.passed') }}: {{ assertPassCount }}</Tag>
+                <Tag color="red">{{ $t('api.result.failed') }}: {{ assertFailCount }}</Tag>
+              </Space>
             </div>
-            <a-table :columns="assertColumns" :data="assertData" bordered :pagination="false"/>
+            <Table :columns="assertColumns" :data-source="assertData" bordered :pagination="false" :row-key="(r: any, i: number) => i"/>
           </template>
           <template v-else>
-            <a-empty :description="$t('api.result.noAssert')"/>
+            <Empty :description="$t('api.result.noAssert')"/>
           </template>
-        </a-tab-pane>
-        <a-tab-pane :key="6">
-          <template #title>
-            <a-badge :count="extractBadge.count" :offset="[10, -2]" :dot-style="{ background: extractBadge.color }">
+        </TabPane>
+        <TabPane :key="6">
+          <template #tab>
+            <Badge :count="extractBadge.count" :offset="[10, -2]" :color="extractBadge.color">
               {{ $t('api.result.extractResult') }}
-            </a-badge>
+            </Badge>
           </template>
           <template v-if="hasExtractedVariables">
-            <a-table :columns="extractionColumns" :data="extractionData" bordered :pagination="false"/>
+            <Table :columns="extractionColumns" :data-source="extractionData" bordered :pagination="false" :row-key="(r: any, i: number) => i"/>
           </template>
           <template v-else>
-            <a-empty :description="$t('api.result.noExtract')"/>
+            <Empty :description="$t('api.result.noExtract')"/>
           </template>
-        </a-tab-pane>
-        <a-tab-pane :key="7">
-          <template #title>
-            <a-badge :count="unmatchedVars.length" :offset="[10, -2]">{{ $t('api.result.varTrack') }}</a-badge>
+        </TabPane>
+        <TabPane :key="7">
+          <template #tab>
+            <Badge :count="unmatchedVars.length" :offset="[10, -2]">{{ $t('api.result.varTrack') }}</Badge>
           </template>
           <template v-if="hasVariableTrack">
             <!-- 变量来源 -->
@@ -219,13 +225,13 @@
                  v-if="variableTrack.variableSources && Object.keys(variableTrack.variableSources).length > 0">
               <div class="track-section-title">{{ $t('api.result.varSources', {count: Object.keys(variableTrack.variableSources).length}) }}
               </div>
-              <a-table :columns="sourceColumns" :data="sourceData" bordered :pagination="false" size="small"/>
+              <Table :columns="sourceColumns" :data-source="sourceData" bordered :pagination="false" size="small" :row-key="(r: any, i: number) => i"/>
             </div>
 
             <!-- 替换记录 -->
             <div class="track-section" v-if="trackReplaceRecords.length > 0">
               <div class="track-section-title">{{ $t('api.result.replaceRecords', {count: trackReplaceRecords.length}) }}</div>
-              <a-table :columns="trackColumns" :data="trackReplaceRecords" bordered :pagination="false" size="small"/>
+              <Table :columns="trackColumns" :data-source="trackReplaceRecords" bordered :pagination="false" size="small" :row-key="(r: any, i: number) => i"/>
             </div>
 
             <!-- 未匹配变量 -->
@@ -234,25 +240,25 @@
               <div class="track-section-title" style="color: #f5222d">
                 {{ $t('api.result.unmatchedVars', {count: variableTrack.unmatchedVariables.length}) }}
               </div>
-              <a-space wrap>
-                <a-tag v-for="varName in variableTrack.unmatchedVariables" :key="varName" color="red">{{
+              <Space wrap>
+                <Tag v-for="varName in variableTrack.unmatchedVariables" :key="varName" color="red">{{
                     varName
                   }}
-                </a-tag>
-              </a-space>
+                </Tag>
+              </Space>
             </div>
 
             <!-- 提取变量 -->
             <div class="track-section" v-if="hasExtractedVariables">
               <div class="track-section-title">{{ $t('api.result.extractedVars') }}</div>
-              <a-table :columns="extractionColumns" :data="extractionData" bordered :pagination="false" size="small"/>
+              <Table :columns="extractionColumns" :data-source="extractionData" bordered :pagination="false" size="small" :row-key="(r: any, i: number) => i"/>
             </div>
           </template>
           <template v-else>
-            <a-empty :description="$t('api.result.noVarReplace')"/>
+            <Empty :description="$t('api.result.noVarReplace')"/>
           </template>
-        </a-tab-pane>
-        <a-tab-pane :key="8" :title="$t('api.result.console')">
+        </TabPane>
+        <TabPane :key="8" :title="$t('api.result.console')">
           <template v-if="hasConsoleLogs">
             <div class="console-logs">
               <div
@@ -267,26 +273,27 @@
           </template>
           <template v-if="hasScriptAssertions">
             <div class="track-section-title" style="margin-top: 16px">{{ $t('api.result.scriptAssert') }}</div>
-            <a-table :columns="scriptAssertColumns" :data="scriptAssertData" bordered :pagination="false" size="small"/>
+            <Table :columns="scriptAssertColumns" :data-source="scriptAssertData" bordered :pagination="false" size="small" :row-key="(r: any, i: number) => i"/>
           </template>
           <template v-if="!hasConsoleLogs && !hasScriptAssertions">
-            <a-empty :description="$t('api.result.noLogs')"></a-empty>
+            <Empty :description="$t('api.result.noLogs')"></Empty>
           </template>
-        </a-tab-pane>
-      </a-tabs>
+        </TabPane>
+      </Tabs>
     </template>
   </div>
 </template>
 <script setup lang="ts">
 import ResponseViewer from "@/views/apiManager/component/ResponseViewer.vue";
 import {computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
-import {Message} from "@arco-design/web-vue";
+import {Alert, App, Badge, Button, Card, Descriptions, DescriptionsItem, Dropdown, Empty, Result, Space, Table, TabPane, Tabs, Tag, Tooltip, TypographyText} from "antdv-next";
 import {VxeTable, VxeColumn} from 'vxe-table';
 import 'vxe-table/lib/style.css';
 import {ApiType} from "@/types/domain/api/apiEnum/ApiType";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const props = defineProps<{
   debugResult: any;
@@ -476,9 +483,9 @@ const exportSqlResultExcel = async () => {
     const pad = (n: number) => String(n).padStart(2, '0');
     const fileName = `${t('api.result.fileName')}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.xlsx`;
     XLSX.writeFile(book, fileName);
-    Message.success({content: t('api.result.exportedRows', {count: rows.length}), duration: 2000});
+    message.success({content: t('api.result.exportedRows', {count: rows.length}), duration: 2});
   } catch (e) {
-    Message.error({content: t('api.result.exportFailed'), duration: 2000});
+    message.error({content: t('api.result.exportFailed'), duration: 2});
   } finally {
     exportingExcel.value = false;
   }
@@ -501,7 +508,7 @@ const copySqlResult = async (format: string | number | Record<string, any> | und
   }
   try {
     await navigator.clipboard.writeText(text);
-    Message.success({content: t('api.result.copiedRows', {count: rows.length, format: format === 'csv' ? 'CSV' : 'JSON'}), duration: 2000});
+    message.success({content: t('api.result.copiedRows', {count: rows.length, format: format === 'csv' ? 'CSV' : 'JSON'}), duration: 2});
   } catch {
     // 非安全上下文（http 内网）降级：隐藏 textarea + execCommand
     const ta = document.createElement('textarea');
@@ -513,9 +520,9 @@ const copySqlResult = async (format: string | number | Record<string, any> | und
     const ok = document.execCommand('copy');
     document.body.removeChild(ta);
     if (ok) {
-      Message.success({content: t('api.result.copiedRows', {count: rows.length, format: format === 'csv' ? 'CSV' : 'JSON'}), duration: 2000});
+      message.success({content: t('api.result.copiedRows', {count: rows.length, format: format === 'csv' ? 'CSV' : 'JSON'}), duration: 2});
     } else {
-      Message.error({content: t('api.result.copyFailed'), duration: 2000});
+      message.error({content: t('api.result.copyFailed'), duration: 2});
     }
   }
 };
@@ -630,7 +637,7 @@ const assertColumns = computed(() => [
     title: t('api.param.colStatus'),
     dataIndex: 'success',
     width: '10%',
-    render: ({record}: any) => {
+    customRender: ({record}: any) => {
       return record.success
           ? h('span', {style: {color: '#52c41a'}}, t('api.result.passMark'))
           : h('span', {style: {color: '#f5222d'}}, t('api.result.failMark'));
@@ -644,13 +651,13 @@ const assertColumns = computed(() => [
     title: t('api.result.colActualValue'),
     dataIndex: 'actualValue',
     width: '30%',
-    render: ({record}: any) => {
+    customRender: ({record}: any) => {
       const value = record.actualValue;
       if (!value || value === '-') return h('span', '-');
       // 超过 60 个字符则截断，hover 时显示完整内容
       const display = value.length > 60 ? value.substring(0, 60) + '...' : value;
       if (value.length > 60) {
-        return h('a-tooltip', {content: value, position: 'top'}, {
+        return h(Tooltip, {title: value, placement: 'top'}, {
           default: () => h('span', {class: 'actual-value'}, display)
         });
       }
@@ -806,7 +813,7 @@ const scriptAssertColumns = computed(() => [
     title: t('api.param.colStatus'),
     dataIndex: 'success',
     width: '15%',
-    render: ({record}: any) => {
+    customRender: ({record}: any) => {
       return record.success
           ? h('span', {style: {color: '#52c41a'}}, t('api.result.passMark'))
           : h('span', {style: {color: '#f5222d'}}, t('api.result.failMark'));
@@ -826,10 +833,10 @@ const scriptAssertData = computed(() => {
 <style scoped lang="less">
 /* 横向截断：tabs 是根 flex 容器的子项，宽表格（多列 SQL 结果）会把 min-width:auto 的
    flex 项撑破容器；全链 min-width:0 后由 vxe-table 自身的 scroll-x 接管横向滚动 */
-:deep(.arco-tabs) {
+:deep(.ant-tabs) {
   min-width: 0;
 }
-:deep(.arco-tabs-content) {
+:deep(.ant-tabs-content-holder) {
   min-width: 0;
 }
 
@@ -864,28 +871,28 @@ const scriptAssertData = computed(() => {
 }
 
 /* 让 Tabs 组件充满父容器高度 */
-:deep(.arco-tabs) {
+:deep(.ant-tabs) {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-:deep(.arco-tabs-content) {
+:deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
 }
 
-:deep(.arco-tabs-content-list) {
+:deep(.ant-tabs-body-holder), :deep(.ant-tabs-content-list) {
   height: 100%;
 }
 
 /* Arco 默认 content-item 是 height:0/active 时 height:auto，百分比高度链在这里断掉，
    显式 100% 后 pane 才能填满 tabs 内容区 */
-:deep(.arco-tabs-content-item) {
+:deep(.ant-tabs-tabpane), :deep(.ant-tabs-content-item) {
   height: 100%;
 }
 
-:deep(.arco-tabs-pane) {
+:deep(.ant-tabs-tabpane), :deep(.ant-tabs-pane) {
   height: 100%;
   overflow: auto;
 }

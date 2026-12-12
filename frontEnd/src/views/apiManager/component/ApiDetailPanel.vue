@@ -1,8 +1,8 @@
 <template>
   <div class="api-debug-panel">
     <!-- 外层 Tab：调试 | 用例列表（SQL 接口无用例列表，仅剩一个 Tab，隐藏 Tab 条直接展示内容） -->
-    <a-tabs v-model:active-key="outerActiveTab" class="outer-tabs" :class="{ 'sql-single-tab': isSqlMode }">
-      <a-tab-pane key="debug" :title="$t('api.detail.tabDebug')">
+    <Tabs v-model:activeKey="outerActiveTab" class="outer-tabs" :class="{ 'sql-single-tab': isSqlMode }">
+      <TabPane key="debug" :tab="$t('api.detail.tabDebug')">
         <ApiDebugForm
             ref="apiDebugFormRef"
             v-model="localFormData"
@@ -14,26 +14,25 @@
             @save-and-debug="(data) => emit('saveAndDebug', data)"
             @save-as-case="(data) => emit('saveAsCase', data)"
         />
-      </a-tab-pane>
-      <a-tab-pane v-if="!isSqlMode" key="caseList" :title="$t('api.detail.tabCaseList')">
+      </TabPane>
+      <TabPane v-if="!isSqlMode" key="caseList" :tab="$t('api.detail.tabCaseList')">
         <div style="display: flex; justify-content: flex-end; margin-bottom: 8px">
-          <a-button
+          <Button
               v-if="hasApiCreatePermission && localFormData.id"
-              type="outline"
               size="small"
               @click="aiModalRef?.open()"
           >
             <template #icon><icon-robot/></template>
             {{ $t('api.detail.aiGenerateCase') }}
-          </a-button>
+          </Button>
         </div>
         <ApiCaseList
             ref="apiCaseListRef"
             :source-id="localFormData.id"
             @edit-case="handleEditCase"
         />
-      </a-tab-pane>
-    </a-tabs>
+      </TabPane>
+    </Tabs>
 
     <!-- AI 生成用例弹窗（聊天式） -->
     <AiGenerateChatModal
@@ -44,22 +43,21 @@
     />
 
     <!-- 用例编辑抽屉 -->
-    <a-drawer
-        v-model:visible="caseDrawerVisible"
-        :width="1100"
-        :footer="false"
+    <Drawer
+        v-model:open="caseDrawerVisible"
+        :size="1100"
         :title="$t('api.detail.editCase')"
-        unmount-on-close
+        destroy-on-hidden
     >
-      <a-spin
+      <Spin
           class="case-drawer-spin"
           style="height: 100%"
-          :loading="caseDebugLoading"
-          :tip="$t('api.detail.debugging')"
+          :spinning="caseDebugLoading"
+          :description="$t('api.detail.debugging')"
       >
         <div class="case-drawer-content">
-          <a-split direction="vertical" :min="0.4" :max="0.8" style="height: 100%">
-            <template #first>
+          <Splitter vertical style="height: 100%">
+            <SplitterPanel min="40%" max="80%">
               <ApiDebugForm
                   ref="caseDebugFormRef"
                   v-model="editingCaseData"
@@ -69,17 +67,17 @@
                   @save="handleCaseSave"
                   @send="handleCaseSend"
               />
-            </template>
-            <template #second>
+            </SplitterPanel>
+            <SplitterPanel>
               <div class="case-debug-result-wrapper">
                 <ApiDebugResult v-if="caseDebugResult" :debug-result="caseDebugResult"/>
-                <a-empty v-else :description="$t('api.detail.debugResultHint')"/>
+                <Empty v-else :description="$t('api.detail.debugResultHint')"/>
               </div>
-            </template>
-          </a-split>
+            </SplitterPanel>
+          </Splitter>
         </div>
-      </a-spin>
-    </a-drawer>
+      </Spin>
+    </Drawer>
   </div>
 </template>
 
@@ -93,7 +91,7 @@ import {ApiRequest} from '@/types/domain/api/ApiRequest';
 import {AddApiInterfaceDTO} from '@/types/domain/api/dto/AddApiInterfaceDTO';
 import {ApiNodeType} from '@/types/domain/api/apiEnum/ApiNodeType';
 import {ApiType} from '@/types/domain/api/apiEnum/ApiType';
-import {Message} from "@arco-design/web-vue";
+import {App, Button, Drawer, Empty, Spin, Splitter, SplitterPanel, TabPane, Tabs} from 'antdv-next';
 import {saveApi, debug} from '@/api/MyApi/apiInterface';
 import {useProjectStore} from '@/store';
 import useTeamStore from '@/store/modules/team';
@@ -101,6 +99,7 @@ import usePermission from '@/hooks/permission';
 import {useI18n} from 'vue-i18n';
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const permission = usePermission();
 const hasApiUpdatePermission = computed(() => permission.hasPermission('auto:api:update'));
@@ -202,33 +201,33 @@ const handleCaseSave = async () => {
 
   const res = await saveApi(saveData);
   if (res.code === 200) {
-    Message.success({ content: t('api.detail.saveCaseSuccess'), duration: 2000 });
+    message.success({ content: t('api.detail.saveCaseSuccess'), duration: 2 });
     // 刷新用例列表
     apiCaseListRef.value?.refreshCases();
     // 关闭抽屉
     caseDrawerVisible.value = false;
   } else {
-    Message.error({ content: res.msg || t('api.detail.saveCaseFailed'), duration: 2000 });
+    message.error({ content: res.msg || t('api.detail.saveCaseFailed'), duration: 2 });
   }
 };
 
 // 发送用例（调试用例，不保存）
 const handleCaseSend = async (data: AddApiInterfaceDTO) => {
   if (!data.id) {
-    Message.error({ content: t('api.detail.caseNotSaved'), duration: 2000 });
+    message.error({ content: t('api.detail.caseNotSaved'), duration: 2 });
     return;
   }
   caseDebugLoading.value = true;
   try {
     const res = await debug(data.id);
     if (res.code === 200) {
-      Message.success({ content: t('api.common.debugSuccess'), duration: 2000 });
+      message.success({ content: t('api.common.debugSuccess'), duration: 2 });
       caseDebugResult.value = res.data;
     } else {
-      Message.error({ content: res.msg || t('api.common.debugFailed'), duration: 2000 });
+      message.error({ content: res.msg || t('api.common.debugFailed'), duration: 2 });
     }
   } catch (e) {
-    Message.error({ content: t('api.common.debugError'), duration: 2000 });
+    message.error({ content: t('api.common.debugError'), duration: 2 });
   } finally {
     caseDebugLoading.value = false;
   }
@@ -260,13 +259,7 @@ defineExpose({
   min-height: 0;
 }
 
-.outer-tabs :deep(.arco-tabs) {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.outer-tabs :deep(.arco-tabs-nav) {
+.outer-tabs :deep(.ant-tabs-nav) {
   flex-shrink: 0;
   margin-bottom: 8px;
 }
@@ -274,40 +267,36 @@ defineExpose({
 /* SQL 接口只有一个 Tab（用例列表不适用），隐藏外层 Tab 条，内容区自动占满。
    注意必须用 > 只匹配外层直接子级的 nav：内层 ApiDebugForm 里还有一排 Tab（数据库/关联提取/断言），
    用后代选择器会把它们一起隐藏 */
-.outer-tabs.sql-single-tab :deep(> .arco-tabs-nav) {
+.outer-tabs.sql-single-tab :deep(> .ant-tabs-nav) {
   display: none;
 }
 
-.outer-tabs :deep(.arco-tabs-content) {
+.outer-tabs :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 0;
 }
 
-.outer-tabs :deep(.arco-tabs-pane) {
+.outer-tabs :deep(.ant-tabs-body) {
   height: 100%;
-  padding: 0;
   overflow: hidden;
 }
 
-:deep(.arco-tabs-content-list) {
+.outer-tabs :deep(.ant-tabs-content) {
   height: 100%;
+  overflow: hidden;
+  padding: 0;
 }
 
 /* 用例编辑抽屉内容 */
 .case-drawer-spin {
   height: 100%;
+}
+
+.case-drawer-spin :deep(.ant-spin-container) {
+  height: 100%;
   display: flex;
   flex-direction: column;
-}
-
-.case-drawer-spin :deep(.arco-spin) {
-  height: 100%;
-}
-
-.case-drawer-spin :deep(.arco-spin-mask) {
-  position: absolute;
 }
 
 .case-drawer-content {

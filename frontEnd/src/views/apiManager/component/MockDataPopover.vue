@@ -24,16 +24,16 @@
         @refresh-preview="refreshPreview"
     />
     <div class="popover-footer">
-      <a-space>
-        <a-button type="primary" size="small" :disabled="!canInsert" @click="handleInsert">{{ $t('api.mock.insert') }}</a-button>
-        <a-button size="small" @click="handleCancel">{{ $t('qa.common.cancel') }}</a-button>
-      </a-space>
+      <Space>
+        <Button type="primary" size="small" :disabled="!canInsert" @click="handleInsert">{{ $t('api.mock.insert') }}</Button>
+        <Button size="small" @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>
+      </Space>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import {ParameterType} from '@/types/domain/api/apiEnum/ParameterType';
+import {Button, Space} from 'antdv-next';import {ParameterType} from '@/types/domain/api/apiEnum/ParameterType';
 import {MockConfig} from '@/types/domain/api/requestModel/MockConfig';
 import MockDataForm from './MockDataForm.vue';
 import {useMockDataForm} from './useMockDataForm';

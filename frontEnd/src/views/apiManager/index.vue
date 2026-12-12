@@ -2,21 +2,21 @@
   <div class="api-manager-page" :class="{ 'focus-mode': focusMode }">
     <div v-if="!focusMode" class="page-header">
       <Breadcrumb :items="['menu.interfaceTest', 'menu.interfaceTest.apiList']" />
-      <a-tooltip :content="$t('api.page.enterFocus')">
-        <a-button type="text" size="small" class="focus-btn" @click="focusMode = true">
+      <Tooltip :title="$t('api.page.enterFocus')">
+        <Button type="text" size="small" class="focus-btn" @click="focusMode = true">
           <template #icon>
             <icon-fullscreen />
           </template>
-        </a-button>
-      </a-tooltip>
+        </Button>
+      </Tooltip>
     </div>
-    <a-tooltip v-else :content="$t('api.page.exitFocus')">
-      <a-button type="primary" size="small" class="focus-exit-btn" @click="focusMode = false">
+    <Tooltip v-else :title="$t('api.page.exitFocus')">
+      <Button type="primary" size="small" class="focus-exit-btn" @click="focusMode = false">
         <template #icon>
           <icon-fullscreen-exit />
         </template>
-      </a-button>
-    </a-tooltip>
+      </Button>
+    </Tooltip>
     <div class="api-manager-row">
       <div class="api-manager-col api-manager-side-col" :style="sideColStyle">
         <ApiListSide
@@ -37,8 +37,8 @@
         <span v-else class="resizer-line" />
       </div>
       <div class="api-manager-col api-manager-content-col">
-        <a-spin class="api-manager-spin" :loading="loading" :tip="$t('api.detail.debugging')">
-          <a-card class="api-manager-card">
+        <Spin class="api-manager-spin" :spinning="loading" :tip="$t('api.detail.debugging')">
+          <Card class="api-manager-card">
             <ApiTabs
                 v-if="tabList.length > 0"
                 ref="apiTabsRef"
@@ -76,9 +76,9 @@
                       {{ $t('api.page.backToResponse') }}
                     </span>
                     <div class="bar-meta" v-if="currentDebugResult">
-                      <a-tag :color="resultStatusColor" size="small">
+                      <Tag :color="resultStatusColor">
                         {{ resultStatusCode != null ? resultStatusCode : (resultIsError ? $t('api.page.errorTag') : '-') }}
-                      </a-tag>
+                      </Tag>
                       <span v-if="resultTimeMs != null" class="meta-item">{{ resultTimeMs }} ms</span>
                       <span v-if="resultSize" class="meta-item">{{ resultSize }}</span>
                     </div>
@@ -89,13 +89,13 @@
                   <template v-else>
                     <div class="response-resizer" @mousedown="startResize">
                       <span class="resizer-grip" />
-                      <a-tooltip :content="$t('api.page.collapseResponse')">
+                      <Tooltip :title="$t('api.page.collapseResponse')">
                         <icon-down
                             class="resizer-collapse"
                             @mousedown.stop
                             @click.stop="collapseResponse"
                         />
-                      </a-tooltip>
+                      </Tooltip>
                     </div>
                     <div class="debug-result-region" :style="{ height: responseHeight + 'px' }">
                       <ApiDebugResult :debug-result="currentDebugResult" :api-type="tabDataMap[activeKey]?.apiType"/>
@@ -131,8 +131,8 @@
                 </div>
               </div>
             </div>
-          </a-card>
-        </a-spin>
+          </Card>
+        </Spin>
       </div>
     </div>
   </div>
@@ -145,6 +145,7 @@
 
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref, watch} from 'vue';
+import {App, Button, Card, Spin, Tag, Tooltip} from 'antdv-next';
 import ApiListSide from '@/views/apiManager/component/ApiListSide.vue';
 import ApiTabs from '@/views/apiManager/component/ApiTabs.vue';
 import ApiDetailPanel from '@/views/apiManager/component/ApiDetailPanel.vue';
@@ -158,7 +159,6 @@ import {getEnvList} from '@/api/MyApi/environment';
 import {Environment} from '@/types/domain/api/Environment';
 import {debug, getApiById} from '@/api/MyApi/apiInterface';
 import {saveApi, saveCase} from '../../api/MyApi/apiInterface';
-import {Message} from '@arco-design/web-vue';
 import {IconRight, IconCode, IconStorage} from '@arco-design/web-vue/es/icon';
 import ApiDebugResult from "@/views/apiManager/component/ApiDebugResult.vue";
 import Breadcrumb from '@/components/breadcrumb/index.vue';
@@ -175,6 +175,7 @@ interface TabItem extends ApiRequest {
 
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const {loading, setLoading} = useLoading(false);
 const teamStore = useTeamStore();
@@ -203,11 +204,11 @@ const resultIsError = computed(() => currentDebugResult.value?.status === 'error
 const resultStatusCode = computed(() => currentDebugResult.value?.statusCode);
 const resultStatusColor = computed(() => {
   const c = resultStatusCode.value;
-  if (c == null) return resultIsError.value ? 'red' : 'gray';
+  if (c == null) return resultIsError.value ? 'red' : 'default';
   if (c >= 200 && c < 300) return 'green';
   if (c >= 300 && c < 400) return 'orange';
   if (c >= 400) return 'red';
-  return 'gray';
+  return 'default';
 });
 const resultTimeMs = computed(() => currentDebugResult.value?.responseTimeMs);
 const resultSize = computed(() => {
@@ -465,9 +466,8 @@ const handleSaveTab = async (tab: TabItem) => {
           : savedData.parentId;
   const res = await saveApi(savedData);
   if (res.code == 200) {
-    Message.success({
-      content: t('api.common.saveSuccess'),
-      duration: 2000,
+    message.success({ content: t('api.common.saveSuccess'),
+      duration: 2,
     });
     // 获取接口的详细信息
     const {data} = await getApiById(res.data);
@@ -544,9 +544,8 @@ const saveAndDebugApi = async (tab: TabItem, formData?: AddApiInterfaceDTO) => {
   try {
     const res = await debug(resSave.data);
     if (res.code == 200) {
-      Message.success({
-        content: t('api.common.debugSuccess'),
-        duration: 2000,
+      message.success({ content: t('api.common.debugSuccess'),
+        duration: 2,
       });
       tabDebugResultMap[activeKey.value] = res.data;
     }
@@ -563,7 +562,7 @@ const saveAndDebugApi = async (tab: TabItem, formData?: AddApiInterfaceDTO) => {
 const handleSaveAsCase = async (tab: TabItem, data: AddApiInterfaceDTO) => {
   // 确保有来源接口ID
   if (!data.sourceDratId) {
-    Message.error({ content: t('api.page.saveApiFirst'), duration: 2000 });
+    message.error({ content: t('api.page.saveApiFirst'), duration: 2 });
     return;
   }
   // 深拷贝数据，避免修改原接口数据
@@ -575,9 +574,9 @@ const handleSaveAsCase = async (tab: TabItem, data: AddApiInterfaceDTO) => {
   caseData.teamId = useTeamStore().getTeamId ?? undefined;
   const res = await saveCase(caseData);
   if (res.code == 200) {
-    Message.success({ content: t('api.detail.saveCaseSuccess'), duration: 2000 });
+    message.success({ content: t('api.detail.saveCaseSuccess'), duration: 2 });
   } else {
-    Message.error({ content: res.msg || t('api.detail.saveCaseFailed'), duration: 2000 });
+    message.error({ content: res.msg || t('api.detail.saveCaseFailed'), duration: 2 });
   }
 };
 
@@ -748,7 +747,15 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   flex: 1;
   height: 100%;
 
-  :deep(.arco-spin-mask) {
+  :deep(.ant-spin-container) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+  }
+
+  :deep(.ant-spin-mask) {
     z-index: 100;
   }
 }
@@ -761,7 +768,7 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   border-radius: 0;
   border: none;
 
-  :deep(.arco-card-body) {
+  :deep(.ant-card-body) {
     padding: 0;
     flex: 1;
     display: flex;

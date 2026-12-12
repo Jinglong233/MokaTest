@@ -1,97 +1,103 @@
 <template>
-  <a-form :model="form" layout="vertical">
-    <a-form-item :label="$t('api.mock.dataType')" field="type" required>
-      <a-cascader
-          v-model="selectedCategoryPath"
+  <Form :model="form" layout="vertical">
+    <FormItem :label="$t('api.mock.dataType')" name="type" required>
+      <Cascader
+          v-model:value="selectedCategoryPath"
           :options="mockCategories"
           :placeholder="$t('api.mock.dataTypePlaceholder')"
-          @change="onTypeChange"
       />
       <template #extra>
         <span class="preview-expression">{{ previewExpression }}</span>
       </template>
-    </a-form-item>
+    </FormItem>
 
-    <a-form-item v-if="showLocale" :label="$t('api.mock.locale')" field="locale">
-      <a-select v-model="form.locale" :placeholder="$t('api.common.pleaseSelect')">
-        <a-option value="zh">{{ $t('api.mock.localeZh') }}</a-option>
-        <a-option value="en">{{ $t('api.mock.localeEn') }}</a-option>
-      </a-select>
-    </a-form-item>
+    <FormItem v-if="showLocale" :label="$t('api.mock.locale')" name="locale">
+      <Select
+          v-model:value="form.locale"
+          :placeholder="$t('api.common.pleaseSelect')"
+          :options="[
+            {label: $t('api.mock.localeZh'), value: 'zh'},
+            {label: $t('api.mock.localeEn'), value: 'en'},
+          ]"
+      />
+    </FormItem>
 
-    <a-form-item v-if="showCaseType" :label="$t('api.mock.caseType')" field="caseType">
-      <a-select v-model="form.caseType" :placeholder="$t('api.common.pleaseSelect')">
-        <a-option value="lower">{{ $t('api.mock.caseLower') }}</a-option>
-        <a-option value="upper">{{ $t('api.mock.caseUpper') }}</a-option>
-        <a-option value="number">{{ $t('api.mock.caseNumber') }}</a-option>
-        <a-option value="mixed">{{ $t('api.mock.caseMixed') }}</a-option>
-      </a-select>
-    </a-form-item>
+    <FormItem v-if="showCaseType" :label="$t('api.mock.caseType')" name="caseType">
+      <Select
+          v-model:value="form.caseType"
+          :placeholder="$t('api.common.pleaseSelect')"
+          :options="[
+            {label: $t('api.mock.caseLower'), value: 'lower'},
+            {label: $t('api.mock.caseUpper'), value: 'upper'},
+            {label: $t('api.mock.caseNumber'), value: 'number'},
+            {label: $t('api.mock.caseMixed'), value: 'mixed'},
+          ]"
+      />
+    </FormItem>
 
-    <a-form-item v-if="showMinMax" :label="$t('api.mock.min')" field="min">
-      <a-input-number v-model="form.min" :placeholder="$t('api.mock.min')"/>
-    </a-form-item>
+    <FormItem v-if="showMinMax" :label="$t('api.mock.min')" name="min">
+      <InputNumber v-model:value="form.min" :placeholder="$t('api.mock.min')"/>
+    </FormItem>
 
-    <a-form-item v-if="showMinMax" :label="$t('api.mock.max')" field="max">
-      <a-input-number v-model="form.max" :placeholder="$t('api.mock.max')"/>
-    </a-form-item>
+    <FormItem v-if="showMinMax" :label="$t('api.mock.max')" name="max">
+      <InputNumber v-model:value="form.max" :placeholder="$t('api.mock.max')"/>
+    </FormItem>
 
-    <a-form-item v-if="showScale" :label="$t('api.mock.scale')" field="scale">
-      <a-input-number v-model="form.scale" :min="0" :max="10" :placeholder="$t('api.mock.scale')"/>
-    </a-form-item>
+    <FormItem v-if="showScale" :label="$t('api.mock.scale')" name="scale">
+      <InputNumber v-model:value="form.scale" :min="0" :max="10" :placeholder="$t('api.mock.scale')"/>
+    </FormItem>
 
-    <a-form-item v-if="showLength" :label="$t('api.mock.length')" field="length">
-      <a-input-number v-model="form.length" :min="1" :max="1000" :placeholder="$t('api.mock.lengthPlaceholder')"/>
-    </a-form-item>
+    <FormItem v-if="showLength" :label="$t('api.mock.length')" name="length">
+      <InputNumber v-model:value="form.length" :min="1" :max="1000" :placeholder="$t('api.mock.lengthPlaceholder')"/>
+    </FormItem>
 
-    <a-form-item v-if="showFormat" :label="$t('api.mock.format')" field="format">
-      <a-select
-          v-model="form.format"
+    <FormItem v-if="showFormat" :label="$t('api.mock.format')" name="format">
+      <AutoComplete
+          v-model:value="form.format"
           :placeholder="$t('api.mock.formatPlaceholder')"
-          allow-create
+          :options="formatPresets"
           allow-clear
-      >
-        <a-option v-for="fmt in formatPresets" :key="fmt.value" :value="fmt.value">{{ fmt.label }}</a-option>
-      </a-select>
-    </a-form-item>
+      />
+    </FormItem>
 
-    <a-form-item v-if="showChoices" :label="$t('api.mock.choices')" field="choices">
-      <a-input v-model="form.choices" :placeholder="$t('api.mock.choicesPlaceholder')"/>
-    </a-form-item>
+    <FormItem v-if="showChoices" :label="$t('api.mock.choices')" name="choices">
+      <Input v-model:value="form.choices" :placeholder="$t('api.mock.choicesPlaceholder')"/>
+    </FormItem>
 
-    <a-form-item v-if="showFixed" :label="$t('api.mock.fixedValue')" field="fixedValue" required>
-      <a-input v-model="form.fixedValue" :placeholder="$t('api.mock.fixedValueInputPlaceholder')"/>
-    </a-form-item>
+    <FormItem v-if="showFixed" :label="$t('api.mock.fixedValue')" name="fixedValue" required>
+      <Input v-model:value="form.fixedValue" :placeholder="$t('api.mock.fixedValueInputPlaceholder')"/>
+    </FormItem>
 
-    <a-form-item v-if="showTemplate" :label="$t('api.template.selectTemplate')" field="templateId" required>
-      <a-select v-model="form.templateId" :placeholder="$t('api.template.selectPlaceholder')" :loading="templateLoading">
-        <a-option v-for="item in templateList" :key="item.id" :value="item.id"
-        >{{ item.templateName }}
-        </a-option>
-      </a-select>
-    </a-form-item>
+    <FormItem v-if="showTemplate" :label="$t('api.template.selectTemplate')" name="templateId" required>
+      <Select
+          v-model:value="form.templateId"
+          :placeholder="$t('api.template.selectPlaceholder')"
+          :loading="templateLoading"
+          :options="templateList.map((item) => ({label: item.templateName, value: item.id}))"
+      />
+    </FormItem>
 
-    <a-form-item :label="$t('api.mock.previewResult')">
-      <a-input :model-value="previewResult" readonly :loading="previewLoading" :placeholder="$t('api.mock.generating')"
-      >
+    <FormItem :label="$t('api.mock.previewResult')">
+      <Input :value="previewResult" readonly :placeholder="$t('api.mock.generating')">
         <template #suffix>
-          <a-button
+          <Button
               type="text"
-              size="mini"
+              size="small"
               :loading="previewLoading"
               :disabled="previewLoading"
               @click="emit('refreshPreview')"
           >
             {{ $t('api.common.refresh') }}
-          </a-button>
+          </Button>
         </template>
-      </a-input>
-    </a-form-item>
-  </a-form>
+      </Input>
+    </FormItem>
+  </Form>
 </template>
 
 <script setup lang="ts">
 import {computed} from 'vue';
+import {AutoComplete, Button, Cascader, Form, FormItem, Input, InputNumber, Select} from 'antdv-next';
 import {ParameterType} from '@/types/domain/api/apiEnum/ParameterType';
 import {DataTemplate} from '@/types/domain/api/DataTemplate';
 import {MockCategory} from './useMockDataForm';

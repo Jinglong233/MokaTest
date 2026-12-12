@@ -1,84 +1,79 @@
 <template>
   <div class="mock-config-panel">
-    <a-row :gutter="16" style="margin-bottom: 16px">
-      <a-col :span="6">
-        <a-space>
+    <Row :gutter="16" style="margin-bottom: 16px">
+      <Col :span="6">
+        <Space>
           <span>{{ $t('api.mockConfig.enabled') }}</span>
-          <a-switch
-            v-model="localMockResponse.enabled"
+          <Switch
+            :checked="localMockResponse.enabled"
             :disabled="disabled"
-            @update:model-value="onDataChange"
+            @change="(val: boolean) => { localMockResponse.enabled = val; onDataChange(); }"
           />
-        </a-space>
-      </a-col>
-      <a-col :span="6">
-        <a-space>
+        </Space>
+      </Col>
+      <Col :span="6">
+        <Space>
           <span>{{ $t('api.mockConfig.statusCode') }}</span>
-          <a-input-number
-            v-model="localMockResponse.statusCode"
+          <InputNumber
+            :value="localMockResponse.statusCode"
             :min="100"
             :max="999"
             :disabled="disabled"
-            @change="onDataChange"
+            @change="(val: number | null) => { localMockResponse.statusCode = val as number; onDataChange(); }"
           />
-        </a-space>
-      </a-col>
-      <a-col :span="6">
-        <a-space>
+        </Space>
+      </Col>
+      <Col :span="6">
+        <Space>
           <span>{{ $t('api.mockConfig.delay') }}</span>
-          <a-input-number
-            v-model="localMockResponse.delayMs"
+          <InputNumber
+            :value="localMockResponse.delayMs"
             :min="0"
             :max="60000"
             :disabled="disabled"
-            @change="onDataChange"
+            @change="(val: number | null) => { localMockResponse.delayMs = val as number; onDataChange(); }"
           />
-        </a-space>
-      </a-col>
-    </a-row>
+        </Space>
+      </Col>
+    </Row>
 
-    <a-row :gutter="16" class="mock-content-row">
-      <a-col :span="14" class="mock-left">
-        <a-tabs class="mock-inner-tabs">
-          <a-tab-pane key="header" :title="$t('api.mockConfig.responseHeader')">
+    <Row :gutter="16" class="mock-content-row">
+      <Col :span="14" class="mock-left">
+        <Tabs v-model:active-key="activeTab" class="mock-inner-tabs">
+          <TabPane key="header" :tab="$t('api.mockConfig.responseHeader')">
             <ParameterTable
               ref="headerTableRef"
               context="mockHeader"
               :disabled="disabled"
               @change="onDataChange"
             />
-          </a-tab-pane>
-          <a-tab-pane key="body" :title="$t('api.mockConfig.responseBody')">
+          </TabPane>
+          <TabPane key="body" :tab="$t('api.mockConfig.responseBody')">
             <div class="mock-body-follow">
-              <a-alert v-if="hasResponseSchema" type="info">
-                {{ $t('api.mockConfig.schemaFollowTip') }}
-              </a-alert>
-              <a-alert v-else type="warning">
-                {{ $t('api.mockConfig.noSchemaTip') }}
-              </a-alert>
+              <Alert v-if="hasResponseSchema" type="info" :message="$t('api.mockConfig.schemaFollowTip')" />
+              <Alert v-else type="warning" :message="$t('api.mockConfig.noSchemaTip')" />
             </div>
-          </a-tab-pane>
-        </a-tabs>
-      </a-col>
+          </TabPane>
+        </Tabs>
+      </Col>
 
-      <a-col :span="10" class="mock-right">
-        <a-card :title="$t('api.mockConfig.preview')" size="small" class="preview-card"
-        >
+      <Col :span="10" class="mock-right">
+        <Card :title="$t('api.mockConfig.preview')" size="small" class="preview-card">
           <template #extra>
-            <a-button
+            <Button
               type="primary"
               size="small"
               :loading="previewLoading"
               @click="loadPreview"
             >{{ $t('api.mockConfig.regenerate') }}
-            </a-button>
+            </Button>
           </template>
           <pre class="preview-code">{{
               previewResult || $t('api.mockConfig.previewPlaceholder')
             }}</pre>
-        </a-card>
-      </a-col>
-    </a-row>
+        </Card>
+      </Col>
+    </Row>
   </div>
 </template>
 
@@ -90,7 +85,7 @@
     ref,
     watch,
   } from 'vue';
-  import { Message } from '@arco-design/web-vue';
+  import { Alert, App, Button, Card, Col, InputNumber, Row, Space, Switch, TabPane, Tabs } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import ParameterTable from './ParameterTable.vue';
   import { MockResponse } from '@/types/domain/api/requestModel/MockResponse';
@@ -98,6 +93,7 @@
   import { previewResponseSchema } from '@/api/MyApi/mock';
 
   const { t } = useI18n();
+  const { message } = App.useApp();
 
   const props = defineProps<{
     modelValue?: MockResponse;
@@ -115,6 +111,7 @@
   const headerTableRef = ref();
   const previewLoading = ref(false);
   const previewResult = ref('');
+  const activeTab = ref('header');
 
   const hasResponseSchema = computed(() => {
     const rs = props.responseSchema;
@@ -165,7 +162,7 @@
       }
     } catch (e) {
       previewResult.value = '';
-      Message.error(t('api.mockConfig.previewFailed'));
+      message.error(t('api.mockConfig.previewFailed'));
     } finally {
       previewLoading.value = false;
     }
@@ -211,13 +208,19 @@
     flex-direction: column;
   }
 
-  .mock-inner-tabs :deep(.arco-tabs-content) {
+  .mock-inner-tabs :deep(.ant-tabs-content-holder),
+  .mock-inner-tabs :deep(.ant-tabs-body-holder) {
     flex: 1;
     min-height: 0;
+  }
+
+  .mock-inner-tabs :deep(.ant-tabs-content),
+  .mock-inner-tabs :deep(.ant-tabs-body) {
+    height: 100%;
     padding: 0;
   }
 
-  .mock-inner-tabs :deep(.arco-tabs-pane) {
+  .mock-inner-tabs :deep(.ant-tabs-tabpane) {
     height: 100%;
     padding: 0;
   }
@@ -232,7 +235,7 @@
     flex-direction: column;
   }
 
-  .preview-card :deep(.arco-card-body) {
+  .preview-card :deep(.ant-card-body) {
     flex: 1;
     min-height: 0;
   }

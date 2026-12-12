@@ -2,19 +2,19 @@
   <div class="monaco-viewer">
     <!-- 工具栏（可由父级通过 showToolbar=false 关闭，改由父级工具栏统一承载） -->
     <div v-if="showToolbar" class="toolbar">
-      <a-button
-        size="mini"
+      <Button
+        size="small"
         :disabled="!['json', 'html', 'xml', 'css', 'javascript'].includes(lang || '')"
         @click="formatDocument"
       >
         <template #icon><icon-brush /></template>
         {{ $t('api.editor.format') }}
-      </a-button>
+      </Button>
     </div>
     <!-- Monaco 容器 -->
     <div ref="editorContainerRef" class="editor-container">
       <div v-if="loading" class="editor-loading">
-        <a-spin />
+        <Spin />
         <span class="editor-loading-text">{{ $t('api.editor.loading') }}</span>
       </div>
     </div>
@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
   import {ref, onMounted, onBeforeUnmount, watch, computed} from 'vue';
-  import {Message} from '@arco-design/web-vue';
+  import {App, Button, Spin} from 'antdv-next';
   import {useI18n} from 'vue-i18n';
   import {IconBrush} from '@arco-design/web-vue/es/icon';
   import beautify from 'js-beautify';
@@ -37,6 +37,7 @@
   }
 
   const {t} = useI18n();
+  const {message} = App.useApp();
 
   const props = withDefaults(defineProps<Props>(), {showToolbar: true});
 
@@ -79,9 +80,9 @@
         return;
       }
       editor.setValue(formatted);
-      Message.success({content: t('api.editor.formatSuccess'), duration: 1500});
+      message.success({content: t('api.editor.formatSuccess'), duration: 1.5});
     } catch (e) {
-      Message.warning({content: t('api.editor.formatFailed'), duration: 2000});
+      message.warning({content: t('api.editor.formatFailed'), duration: 2});
     }
   };
 
@@ -115,7 +116,7 @@
       monaco = await loadMonaco();
     } catch (e: any) {
       loading.value = false;
-      Message.error({content: e?.message || t('api.editor.loadFailed'), duration: 3000});
+      message.error({content: e?.message || t('api.editor.loadFailed'), duration: 3});
       return;
     }
     if (!editorContainerRef.value) return;

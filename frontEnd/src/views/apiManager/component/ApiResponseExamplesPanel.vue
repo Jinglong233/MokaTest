@@ -1,7 +1,7 @@
 <template>
   <div class="response-examples-panel">
     <div class="response-examples-toolbar">
-      <a-button
+      <Button
         v-if="!disabled"
         type="primary"
         size="small"
@@ -9,17 +9,17 @@
       >
         <template #icon><icon-plus /></template>
         {{ $t('api.respExample.add') }}
-      </a-button>
+      </Button>
     </div>
 
-    <a-empty v-if="!displayExamples.length" :description="$t('api.respExample.empty')" />
+    <Empty v-if="!displayExamples.length" :description="$t('api.respExample.empty')" />
     <template v-else>
-      <a-tabs v-model:active-key="activeKey" type="line" class="response-tabs">
-        <a-tab-pane
+      <Tabs v-model:activeKey="activeKey" type="line" class="response-tabs">
+        <TabPane
           v-for="(item, index) in displayExamples"
           :key="item._key"
         >
-          <template #title>
+          <template #tab>
             <span
               class="example-tab-title"
               :draggable="!disabled"
@@ -37,53 +37,52 @@
           </template>
           <div class="response-form">
             <div class="response-form-row">
-              <a-form-item :label="$t('api.mockConfig.statusCode')" class="compact-form-item status-code-form-item">
-                <a-input-number
-                  v-model="item.statusCode"
+              <FormItem :label="$t('api.mockConfig.statusCode')" class="compact-form-item status-code-form-item">
+                <InputNumber
+                  :value="item.statusCode"
                   :min="100"
                   :max="599"
                   :disabled="disabled"
-                  :hide-button="true"
-                  @change="onChange"
+                  :controls="false"
                   class="status-code-input"
+                  @change="(val: number | null) => { item.statusCode = val as number; onChange(); }"
                 />
-              </a-form-item>
-              <a-form-item label="Content-Type" class="compact-form-item content-type-form-item">
-                <a-select
-                  v-model="item.contentType"
+              </FormItem>
+              <FormItem label="Content-Type" class="compact-form-item content-type-form-item">
+                <AutoComplete
+                  :value="item.contentType"
                   :placeholder="$t('api.common.pleaseSelect')"
                   :disabled="disabled"
                   :options="contentTypeOptions"
-                  allow-create
-                  @change="onChange"
                   class="content-type-select"
+                  @update:value="(val: string) => { item.contentType = val; onChange(); }"
                 />
-              </a-form-item>
-              <a-form-item :label="$t('api.sqlAssertion.colDesc')" class="compact-form-item description-form-item">
-                <a-input
-                  v-model="item.description"
+              </FormItem>
+              <FormItem :label="$t('api.sqlAssertion.colDesc')" class="compact-form-item description-form-item">
+                <Input
+                  :value="item.description"
                   :placeholder="$t('api.respExample.descPlaceholder')"
                   :disabled="disabled"
-                  @input="onChange"
                   class="description-input"
+                  @update:value="(val: string) => { item.description = val; onChange(); }"
                 />
-              </a-form-item>
-              <a-button
+              </FormItem>
+              <Button
                 v-if="!disabled"
                 type="text"
-                status="danger"
+                danger
                 size="small"
                 @click="removeExample(item)"
               >
                 <template #icon><icon-delete /></template>
                 {{ $t('qa.common.delete') }}
-              </a-button>
+              </Button>
             </div>
           </div>
 
           <div class="response-section">
             <div class="section-title">{{ $t('api.mockConfig.responseHeader') }}</div>
-            <a-scrollbar
+            <div
               v-if="item.headers?.length"
               style="height: 180px; overflow: auto;"
             >
@@ -93,41 +92,41 @@
                   :key="hIndex"
                   class="header-row"
                 >
-                  <a-input
-                    v-model="header.name"
+                  <Input
+                    :value="header.name"
                     :placeholder="$t('api.respExample.headerName')"
                     :disabled="disabled"
-                    @input="onChange"
                     class="header-input"
+                    @update:value="(val: string) => { header.name = val; onChange(); }"
                   />
-                  <a-input
-                    v-model="header.value"
+                  <Input
+                    :value="header.value"
                     :placeholder="$t('api.respExample.headerValue')"
                     :disabled="disabled"
-                    @input="onChange"
                     class="header-input"
+                    @update:value="(val: string) => { header.value = val; onChange(); }"
                   />
-                  <a-button
+                  <Button
                     v-if="!disabled"
                     type="text"
-                    size="mini"
-                    status="danger"
+                    size="small"
+                    danger
                     @click="removeHeader(item, hIndex)"
                   >
                     <template #icon><icon-delete /></template>
-                  </a-button>
+                  </Button>
                 </div>
               </div>
-            </a-scrollbar>
-            <a-button
+            </div>
+            <Button
               v-if="!disabled"
               type="text"
-              size="mini"
+              size="small"
               @click="addHeader(item)"
             >
               <template #icon><icon-plus /></template>
               {{ $t('api.respExample.addHeader') }}
-            </a-button>
+            </Button>
           </div>
 
           <div class="response-section response-body-section">
@@ -142,14 +141,15 @@
               />
             </div>
           </div>
-        </a-tab-pane>
-      </a-tabs>
+        </TabPane>
+      </Tabs>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { AutoComplete, Button, Empty, FormItem, Input, InputNumber, TabPane, Tabs } from 'antdv-next';
 import { IconPlus, IconDelete } from '@arco-design/web-vue/es/icon';
 import { ApiResponseExample } from '@/types/domain/api/requestModel/ApiResponseExample';
 import { RequestParameter } from '@/types/domain/api/requestModel/RequestParameter';
@@ -345,7 +345,7 @@ const handleDragEnd = () => {
   min-height: 0;
 }
 
-.response-tabs :deep(.arco-tabs-content) {
+.response-tabs :deep(.ant-tabs-content-holder) {
   padding: 12px 0 0 0;
 }
 
@@ -363,7 +363,7 @@ const handleDragEnd = () => {
   margin-bottom: 0;
 }
 
-.compact-form-item :deep(.arco-form-item-label) {
+.compact-form-item :deep(.ant-form-item-label) {
   padding-bottom: 4px;
   font-size: 12px;
 }
@@ -437,7 +437,7 @@ const handleDragEnd = () => {
   overflow: hidden;
 }
 
-.mini-empty :deep(.arco-empty-description) {
+.mini-empty :deep(.ant-empty-description) {
   color: var(--color-text-3);
   font-size: 12px;
 }

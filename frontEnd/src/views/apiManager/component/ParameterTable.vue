@@ -1,200 +1,203 @@
 <template>
   <div class="parameter-table">
     <div class="parameter-table-scroll">
-      <a-table :columns="columns" :data="tableData" bordered :pagination="false">
-        <template #status="{ record, rowIndex }">
-          <a-switch
-              size="small"
-              :checked-value="false"
-              :unchecked-value="true"
-              v-model="record.disabled"
-              :disabled="disabled"
-              @change="onDataChange"
-          />
-        </template>
-        <template #name="{ record, rowIndex }">
-          <a-select
-              v-if="isHeaderLikeContext"
-              v-model="record.name"
-              :placeholder="$t('api.param.namePlaceholder')"
-              allow-create
-              allow-search
-              :disabled="disabled"
-              :options="commonHeaderOptions"
-              @change="onDataChange"
-          />
-          <a-input
-              v-else
-              v-model="record.name"
-              :placeholder="$t('api.param.namePlaceholder')"
-              :max-length="50"
-              show-word-limit
-              :disabled="disabled"
-              @input="(val: string) => onNameInput(record, val)"
-          />
-        </template>
-        <template #type="{ record }">
-          <a-select
-              v-model="record.type"
-              size="small"
-              :disabled="disabled"
-              :style="{ width: '100%' }"
-              @change="() => onTypeChange(record)"
-          >
-            <a-option v-for="opt in typeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}
-            </a-option>
-          </a-select>
-        </template>
-        <template #value="{ record, rowIndex }">
-          <div v-if="isMockPlaceholder(record)" class="mock-placeholder-cell">
-            <a-tag
-                class="mock-placeholder-tag"
-                :closable="!disabled"
-                @click="openMockPopover(rowIndex)"
-                @close="clearMockConfig(record)"
-            >
-              {{ getMockPlaceholderLabel(record) }}
-            </a-tag>
-          </div>
-          <div v-else-if="isFileType(record)" class="file-cell">
-            <a-button
-                type="text"
-                size="mini"
-                :loading="fileUploading && selectedRowIndex === rowIndex"
-                :disabled="disabled"
-                @click="openFileSelector(rowIndex)"
-            >
-              {{ record.value ? $t('api.param.reselectFile') : $t('api.param.selectFile') }}
-            </a-button>
-            <span v-if="record.value" class="file-name" :title="getFileName(record.value)">
-              {{ getFileName(record.value) }}
-            </span>
-          </div>
-          <div v-else-if="isBooleanType(record)" class="complex-cell">
-            <a-switch
-                :model-value="record.value === 'true'"
-                :disabled="disabled"
+      <Table
+          :columns="columns"
+          :data-source="tableData"
+          :bordered="true"
+          :pagination="false"
+          :row-key="getRowKey"
+      >
+        <template #bodyCell="{ column, record, index }">
+          <template v-if="column.key === 'status'">
+            <Switch
                 size="small"
-                @change="(val: string | number | boolean, _ev: Event) => onBooleanChange(record, val)"
-            />
-            <ParameterMockActions
-                :record="record"
-                :visible="mockPopoverVisibleMap[rowIndex]"
+                :checked="!record.disabled"
                 :disabled="disabled"
-                @update:visible="(val: boolean) => mockPopoverVisibleMap[rowIndex] = val"
-                @select="(config: MockConfig) => onMockDataSelect(record, config, rowIndex)"
-                @cancel="closeMockPopover(rowIndex)"
+                @change="(val: boolean) => { record.disabled = !val; onDataChange(); }"
             />
-          </div>
-          <ExprSuggestInput
-              v-else-if="isIntegerType(record) || isNumberType(record)"
-              :model-value="record.value"
-              :placeholder="isIntegerType(record) ? $t('api.param.integerPlaceholder') : $t('api.param.numberPlaceholder')"
-              :disabled="disabled"
-              @update:model-value="(val: string) => { record.value = val; onDataChange(); }"
-          >
-            <template #suffix>
-              <ParameterMockActions
-                  :record="record"
-                  :visible="mockPopoverVisibleMap[rowIndex]"
-                  :disabled="disabled"
-                  @update:visible="(val: boolean) => mockPopoverVisibleMap[rowIndex] = val"
-                  @select="(config: MockConfig) => onMockDataSelect(record, config, rowIndex)"
-                  @cancel="closeMockPopover(rowIndex)"
-              />
-            </template>
-          </ExprSuggestInput>
-          <a-textarea
-              v-else-if="isJsonType(record)"
-              v-model="record.value"
-              :disabled="disabled"
-              :placeholder="$t('api.param.jsonPlaceholder')"
-              :auto-size="{ minRows: 1, maxRows: 4 }"
-              @input="onDataChange"
-          />
-          <div v-else-if="isArrayType(record)" class="array-cell">
-            <div
-                v-for="(item, index) in getArrayDisplayValue(record)"
-                :key="index"
-                class="array-item"
-            >
-              <a-input
-                  :model-value="item"
-                  :placeholder="$t('api.param.itemPlaceholder')"
-                  :disabled="disabled"
-                  size="mini"
-                  @input="(val: string) => onArrayItemChange(record, index, val)"
+          </template>
+          <template v-else-if="column.key === 'name'">
+            <AutoComplete
+                v-if="isHeaderLikeContext"
+                :value="record.name"
+                :placeholder="$t('api.param.namePlaceholder')"
+                :disabled="disabled"
+                :options="commonHeaderOptions"
+                style="width: 100%"
+                @update:value="(val: string) => { record.name = val; onDataChange(); }"
+            />
+            <Input
+                v-else
+                :value="record.name"
+                :placeholder="$t('api.param.namePlaceholder')"
+                :maxlength="50"
+                show-count
+                :disabled="disabled"
+                @update:value="(val: string) => { record.name = val; onNameInput(record, val); }"
+            />
+          </template>
+          <template v-else-if="column.key === 'type'">
+            <Select
+                :value="record.type"
+                size="small"
+                :disabled="disabled"
+                :options="typeOptions"
+                :style="{ width: '100%' }"
+                @change="(val: ParameterType) => { record.type = val; onTypeChange(record); }"
+            />
+          </template>
+          <template v-else-if="column.key === 'value'">
+            <div v-if="isMockPlaceholder(record)" class="mock-placeholder-cell">
+              <Tag
+                  class="mock-placeholder-tag"
+                  :closable="!disabled"
+                  @click="openMockPopover(index)"
+                  @close="clearMockConfig(record)"
               >
-                <template #suffix>
-                  <ParameterMockActions
-                      :record="record"
-                      :visible="arrayItemMockVisibleMap[getArrayItemMockKey(rowIndex, index)]"
-                      :disabled="disabled"
-                      @update:visible="(val: boolean) => arrayItemMockVisibleMap[getArrayItemMockKey(rowIndex, index)] = val"
-                      @select="(config: MockConfig) => onArrayItemMockSelect(record, config, index, rowIndex)"
-                      @cancel="closeArrayItemMockPopover(rowIndex, index)"
-                  />
-                </template>
-              </a-input>
-              <a-button
-                  type="text"
-                  size="mini"
-                  :disabled="disabled"
-                  @click="addArrayItem(record, index)"
-              >
-                <template #icon>
-                  <icon-plus />
-                </template>
-              </a-button>
-              <a-button
-                  v-if="getArrayDisplayValue(record).length > 1"
-                  type="text"
-                  size="mini"
-                  status="danger"
-                  :disabled="disabled"
-                  @click="removeArrayItem(record, index)"
-              >
-                <template #icon>
-                  <icon-close />
-                </template>
-              </a-button>
+                {{ getMockPlaceholderLabel(record) }}
+              </Tag>
             </div>
-          </div>
-          <ExprSuggestInput
-              v-else
-              :model-value="record.value"
-              :placeholder="$t('api.param.valuePlaceholder')"
-              :disabled="disabled"
-              @update:model-value="(val: string) => { record.value = val; onDataChange(); }"
-          >
-            <template #suffix>
+            <div v-else-if="isFileType(record)" class="file-cell">
+              <Button
+                  type="text"
+                  size="small"
+                  :loading="fileUploading && selectedRowIndex === index"
+                  :disabled="disabled"
+                  @click="openFileSelector(index)"
+              >
+                {{ record.value ? $t('api.param.reselectFile') : $t('api.param.selectFile') }}
+              </Button>
+              <span v-if="record.value" class="file-name" :title="getFileName(record.value)">
+                {{ getFileName(record.value) }}
+              </span>
+            </div>
+            <div v-else-if="isBooleanType(record)" class="complex-cell">
+              <Switch
+                  :checked="record.value === 'true'"
+                  :disabled="disabled"
+                  size="small"
+                  @change="(val: string | number | boolean) => onBooleanChange(record, val)"
+              />
               <ParameterMockActions
                   :record="record"
-                  :visible="mockPopoverVisibleMap[rowIndex]"
+                  :visible="mockPopoverVisibleMap[index]"
                   :disabled="disabled"
-                  @update:visible="(val: boolean) => mockPopoverVisibleMap[rowIndex] = val"
-                  @select="(config: MockConfig) => onMockDataSelect(record, config, rowIndex)"
-                  @cancel="closeMockPopover(rowIndex)"
+                  @update:visible="(val: boolean) => mockPopoverVisibleMap[index] = val"
+                  @select="(config: MockConfig) => onMockDataSelect(record, config, index)"
+                  @cancel="closeMockPopover(index)"
+              />
+            </div>
+            <ExprSuggestInput
+                v-else-if="isIntegerType(record) || isNumberType(record)"
+                :model-value="record.value"
+                :placeholder="isIntegerType(record) ? $t('api.param.integerPlaceholder') : $t('api.param.numberPlaceholder')"
+                :disabled="disabled"
+                @update:model-value="(val: string) => { record.value = val; onDataChange(); }"
+            >
+              <template #suffix>
+                <ParameterMockActions
+                    :record="record"
+                    :visible="mockPopoverVisibleMap[index]"
+                    :disabled="disabled"
+                    @update:visible="(val: boolean) => mockPopoverVisibleMap[index] = val"
+                    @select="(config: MockConfig) => onMockDataSelect(record, config, index)"
+                    @cancel="closeMockPopover(index)"
                 />
-            </template>
-          </ExprSuggestInput>
+              </template>
+            </ExprSuggestInput>
+            <TextArea
+                v-else-if="isJsonType(record)"
+                :value="record.value"
+                :disabled="disabled"
+                :placeholder="$t('api.param.jsonPlaceholder')"
+                :auto-size="{ minRows: 1, maxRows: 4 }"
+                @update:value="(val: string) => { record.value = val; onDataChange(); }"
+            />
+            <div v-else-if="isArrayType(record)" class="array-cell">
+              <div
+                  v-for="(item, itemIndex) in getArrayDisplayValue(record)"
+                  :key="itemIndex"
+                  class="array-item"
+              >
+                <Input
+                    :value="item"
+                    :placeholder="$t('api.param.itemPlaceholder')"
+                    :disabled="disabled"
+                    size="small"
+                    @update:value="(val: string) => onArrayItemChange(record, itemIndex, val)"
+                >
+                  <template #suffix>
+                    <ParameterMockActions
+                        :record="record"
+                        :visible="arrayItemMockVisibleMap[getArrayItemMockKey(index, itemIndex)]"
+                        :disabled="disabled"
+                        @update:visible="(val: boolean) => arrayItemMockVisibleMap[getArrayItemMockKey(index, itemIndex)] = val"
+                        @select="(config: MockConfig) => onArrayItemMockSelect(record, config, itemIndex, index)"
+                        @cancel="closeArrayItemMockPopover(index, itemIndex)"
+                    />
+                  </template>
+                </Input>
+                <Button
+                    type="text"
+                    size="small"
+                    :disabled="disabled"
+                    @click="addArrayItem(record, itemIndex)"
+                >
+                  <template #icon>
+                    <icon-plus />
+                  </template>
+                </Button>
+                <Button
+                    v-if="getArrayDisplayValue(record).length > 1"
+                    type="text"
+                    size="small"
+                    danger
+                    :disabled="disabled"
+                    @click="removeArrayItem(record, itemIndex)"
+                >
+                  <template #icon>
+                    <icon-close />
+                  </template>
+                </Button>
+              </div>
+            </div>
+            <ExprSuggestInput
+                v-else
+                :model-value="record.value"
+                :placeholder="$t('api.param.valuePlaceholder')"
+                :disabled="disabled"
+                @update:model-value="(val: string) => { record.value = val; onDataChange(); }"
+            >
+              <template #suffix>
+                <ParameterMockActions
+                    :record="record"
+                    :visible="mockPopoverVisibleMap[index]"
+                    :disabled="disabled"
+                    @update:visible="(val: boolean) => mockPopoverVisibleMap[index] = val"
+                    @select="(config: MockConfig) => onMockDataSelect(record, config, index)"
+                    @cancel="closeMockPopover(index)"
+                />
+              </template>
+            </ExprSuggestInput>
+          </template>
+          <template v-else-if="column.key === 'description'">
+            <Input
+                :value="record.description"
+                :placeholder="$t('api.param.descPlaceholder')"
+                :disabled="disabled"
+                @update:value="(val: string) => { record.description = val; onDataChange(); }"
+            />
+          </template>
+          <template v-else-if="column.key === 'operation'">
+            <Button type="text" danger :disabled="disabled" @click="deleteRow(index)">{{ $t('qa.common.delete') }}</Button>
+          </template>
         </template>
-        <template #description="{ record }">
-          <a-input
-              v-model="record.description"
-              :placeholder="$t('api.param.descPlaceholder')"
-              :disabled="disabled"
-              @input="onDataChange"
-          />
-        </template>
-        <template #operation="{ rowIndex }">
-          <a-button type="text" status="danger" :disabled="disabled" @click="deleteRow(rowIndex)">{{ $t('qa.common.delete') }}</a-button>
-        </template>
-      </a-table>
+      </Table>
     </div>
-    <a-button type="dashed" long :disabled="disabled" @click="addRow" class="add-btn">
+    <Button type="dashed" block :disabled="disabled" @click="addRow" class="add-btn">
       {{ $t('api.param.add') }}
-    </a-button>
+    </Button>
     <input
         ref="fileInputRef"
         type="file"
@@ -206,16 +209,17 @@
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
+import {App, AutoComplete, Button, Input, Select, Switch, Table, Tag, TextArea} from 'antdv-next'
 import {RequestParameter} from '@/types/domain/api/requestModel/RequestParameter'
 import {MockConfig} from '@/types/domain/api/requestModel/MockConfig'
 import {ParameterType} from '@/types/domain/api/apiEnum/ParameterType'
 import ParameterMockActions from './ParameterMockActions.vue'
 import ExprSuggestInput from './ExprSuggestInput.vue'
 import {uploadFile} from '@/api/MyApi/fileUpload'
-import {Message} from '@arco-design/web-vue'
 import {useI18n} from 'vue-i18n'
 
 const {t} = useI18n()
+const {message} = App.useApp()
 
 const parameterTypeOptions = [
   {value: ParameterType.STRING, label: 'string'},
@@ -286,20 +290,20 @@ const isHeaderLikeContext = computed(() =>
 const columns = computed(() => {
   if (props.context === 'header' || props.context === 'cookie' || props.context === 'mockHeader') {
     return [
-      {title: t('api.param.colStatus'), slotName: 'status', width: 60},
-      {title: t('api.param.colName'), slotName: 'name', width: 200},
-      {title: t('api.param.colValue'), slotName: 'value', width: 240},
-      {title: t('api.param.colDesc'), slotName: 'description', width: 160},
-      {title: t('qa.common.operation'), slotName: 'operation', width: 80}
+      {title: t('api.param.colStatus'), key: 'status', width: 60},
+      {title: t('api.param.colName'), key: 'name', width: 200},
+      {title: t('api.param.colValue'), key: 'value', width: 240},
+      {title: t('api.param.colDesc'), key: 'description', width: 160},
+      {title: t('qa.common.operation'), key: 'operation', width: 80}
     ]
   }
   return [
-    {title: t('api.param.colStatus'), slotName: 'status', width: 60},
-    {title: t('api.param.colType'), slotName: 'type', width: 100},
-    {title: t('api.param.colName'), slotName: 'name', width: 160},
-    {title: t('api.param.colValue'), slotName: 'value', width: 220},
-    {title: t('api.param.colDesc'), slotName: 'description', width: 160},
-    {title: t('qa.common.operation'), slotName: 'operation', width: 80}
+    {title: t('api.param.colStatus'), key: 'status', width: 60},
+    {title: t('api.param.colType'), key: 'type', width: 100},
+    {title: t('api.param.colName'), key: 'name', width: 160},
+    {title: t('api.param.colValue'), key: 'value', width: 220},
+    {title: t('api.param.colDesc'), key: 'description', width: 160},
+    {title: t('qa.common.operation'), key: 'operation', width: 80}
   ]
 })
 
@@ -344,6 +348,13 @@ const meaningfulCount = computed(
 watch(meaningfulCount, (n) => emit('count', n), {immediate: true})
 
 const selectedRowIndex = ref<number | null>(null)
+// 表格行 key：记录本身无稳定 id，用 WeakMap 保证增删改期间 key 稳定（不依赖易变的行下标）
+const rowKeyMap = new WeakMap<RequestParameter, number>()
+let rowKeySeq = 0
+const getRowKey = (record: RequestParameter) => {
+  if (!rowKeyMap.has(record)) rowKeyMap.set(record, ++rowKeySeq)
+  return rowKeyMap.get(record) as number
+}
 const mockPopoverVisibleMap = ref<Record<number, boolean>>({})
 // array 类型每个元素独立的 Mock 弹窗显隐状态（key: rowIndex-itemIndex）
 const arrayItemMockVisibleMap = ref<Record<string, boolean>>({})
@@ -592,12 +603,12 @@ const handleFileChange = async (event: Event) => {
     if (res.code === 200 && res.data) {
       record.value = res.data.fileId
       onDataChange()
-      Message.success(t('api.param.uploadSuccess'))
+      message.success(t('api.param.uploadSuccess'))
     } else {
-      Message.error(res.msg || t('api.param.uploadFailed'))
+      message.error(res.msg || t('api.param.uploadFailed'))
     }
   } catch (e) {
-    Message.error(t('api.param.uploadError'))
+    message.error(t('api.param.uploadError'))
   } finally {
     fileUploading.value = false
     input.value = ''
@@ -760,22 +771,22 @@ defineExpose({getData, setData, addRow, validateAll})
   margin-top: 10px;
 }
 
-:deep(.arco-table-cell) {
+:deep(.ant-table-cell) {
   padding: 6px 8px !important;
 }
 
-:deep(.arco-table-element) {
+:deep(.ant-table table) {
   table-layout: fixed;
 }
 
-:deep(.arco-table-td) {
+:deep(.ant-table-tbody > tr > td) {
   overflow: hidden;
 }
 
-:deep(.arco-table-cell) .arco-input,
-:deep(.arco-table-cell) .arco-select,
-:deep(.arco-table-cell) .arco-textarea,
-:deep(.arco-table-cell) .arco-input-number {
+:deep(.ant-table-cell) .ant-input,
+:deep(.ant-table-cell) .ant-select,
+:deep(.ant-table-cell) .ant-textarea,
+:deep(.ant-table-cell) .ant-input-number {
   width: 100%;
 }
 
@@ -804,12 +815,12 @@ defineExpose({getData, setData, addRow, validateAll})
   min-width: 0;
 }
 
-.complex-cell > .arco-input-number {
+.complex-cell > .ant-input-number {
   flex: 1;
   min-width: 0;
 }
 
-.complex-cell > .arco-switch {
+.complex-cell > .ant-switch {
   flex-shrink: 0;
 }
 
@@ -829,12 +840,12 @@ defineExpose({getData, setData, addRow, validateAll})
   gap: 4px;
 }
 
-.array-item .arco-input {
+.array-item .ant-input {
   flex: 1;
   min-width: 0;
 }
 
-.array-item .arco-btn {
+.array-item .ant-btn {
   flex-shrink: 0;
   padding: 0 4px;
 }
@@ -850,7 +861,7 @@ defineExpose({getData, setData, addRow, validateAll})
   user-select: none;
 }
 
-.mock-placeholder-tag :deep(.arco-tag-close-btn) {
+.mock-placeholder-tag :deep(.ant-tag-close-icon) {
   margin-left: 4px;
 }
 </style>

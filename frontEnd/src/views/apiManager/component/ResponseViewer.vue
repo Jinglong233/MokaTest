@@ -3,19 +3,18 @@
     <!-- 工具栏：格式化/下载/大小统一一行（MonacoViewer 内置工具栏已关闭） -->
     <div class="response-toolbar">
       <div class="toolbar-left">
-        <a-radio-group
+        <RadioGroup
             v-if="isHtml"
-            v-model="viewMode"
-            type="button"
+            v-model:value="viewMode"
             size="small"
         >
-          <a-radio value="source">{{ $t('api.responseViewer.source') }}</a-radio>
-          <a-radio value="preview">{{ $t('api.responseViewer.preview') }}</a-radio>
-        </a-radio-group>
-        <a-button
+          <RadioButton value="source">{{ $t('api.responseViewer.source') }}</RadioButton>
+          <RadioButton value="preview">{{ $t('api.responseViewer.preview') }}</RadioButton>
+        </RadioGroup>
+        <Button
             v-if="showFormat"
             type="text"
-            size="mini"
+            size="small"
             :disabled="!canFormat"
             @click="monacoViewerRef?.formatDocument()"
         >
@@ -23,20 +22,20 @@
             <icon-brush/>
           </template>
           {{ $t('api.editor.format') }}
-        </a-button>
+        </Button>
       </div>
       <div class="toolbar-right">
-        <a-button
+        <Button
             v-if="props.showDownload"
             type="text"
-            size="mini"
+            size="small"
             @click="downloadResponse"
         >
           <template #icon>
             <icon-download />
           </template>
           {{ $t('api.responseViewer.download') }}
-        </a-button>
+        </Button>
         <span v-if="contentSize" class="content-size">{{ contentSize }}</span>
       </div>
     </div>
@@ -61,7 +60,7 @@
               :alt="props.contentType"
               class="preview-image"
           />
-          <a-empty v-else :description="$t('api.responseViewer.noImage')"/>
+          <Empty v-else :description="$t('api.responseViewer.noImage')"/>
         </div>
       </template>
 
@@ -80,6 +79,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
+import {Button, Empty, RadioButton, RadioGroup} from 'antdv-next'
 import {IconDownload, IconBrush} from '@arco-design/web-vue/es/icon'
 import MonacoViewer from './MonacoViewer.vue'
 

@@ -1,374 +1,348 @@
 <template>
-  <a-popover
+  <Popover
     trigger="click"
-    position="right"
-    :content-style="{ width: '420px', padding: '16px' }"
-    @popup-visible-change="onVisibleChange"
+    placement="right"
+    :overlay-style="{ width: '420px', padding: '16px' }"
+    @open-change="onVisibleChange"
   >
-    <a-button type="text" size="mini" :disabled="disabled">
+    <Button type="text" size="small" :disabled="disabled">
       <template #icon>
         <icon-settings />
       </template>
       {{ $t('api.mockAdv.title') }}
-    </a-button>
+    </Button>
     <template #content>
       <div class="mock-advanced-form">
-        <a-row :gutter="[16, 12]">
-          <a-col :span="12">
+        <Row :gutter="[16, 12]">
+          <Col :span="12">
             <div class="form-item">
               <label>{{ $t('api.mock.dataType') }}</label>
-              <a-select
-                :model-value="localRule.fieldType"
-                size="mini"
+              <Select
+                :value="localRule.fieldType"
+                size="small"
                 :disabled="disabled"
+                :options="fieldTypeOptions"
                 @change="(v) => updateField('fieldType', v as string)"
-              >
-                <a-option
-                  v-for="opt in fieldTypeOptions"
-                  :key="opt.value"
-                  :value="opt.value"
-                  >{{ opt.label }}</a-option
-                >
-              </a-select>
+              />
             </div>
-          </a-col>
-          <a-col :span="12">
+          </Col>
+          <Col :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.ruleType') }}</label>
-              <a-select
-                :model-value="localRule.ruleType"
-                size="mini"
+              <Select
+                :value="localRule.ruleType"
+                size="small"
                 :disabled="disabled || isContainer"
+                :options="applicableRuleTypes"
                 @change="(v) => updateField('ruleType', v as string)"
-              >
-                <a-option
-                  v-for="opt in applicableRuleTypes"
-                  :key="opt.value"
-                  :value="opt.value"
-                  >{{ opt.label }}</a-option
-                >
-              </a-select>
+              />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col :span="12">
+          <Col :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.nullable') }}</label>
-              <a-switch
-                :model-value="localRule.nullable"
+              <Switch
+                :checked="localRule.nullable"
                 size="small"
                 :disabled="disabled"
-                @change="(v) => updateField('nullable', v as boolean)"
+                @change="(v: boolean) => updateField('nullable', v)"
               />
             </div>
-          </a-col>
-          <a-col :span="12">
+          </Col>
+          <Col :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.required') }}</label>
-              <a-switch
-                :model-value="localRule.required"
+              <Switch
+                :checked="localRule.required"
                 size="small"
                 :disabled="disabled"
-                @change="(v) => updateField('required', v as boolean)"
+                @change="(v: boolean) => updateField('required', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col :span="12">
+          <Col :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.constant') }}</label>
-              <a-switch
-                :model-value="localRule.isConstant"
+              <Switch
+                :checked="localRule.isConstant"
                 size="small"
                 :disabled="disabled || isContainer"
-                @change="(v) => updateField('isConstant', v as boolean)"
+                @change="(v: boolean) => updateField('isConstant', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showChoices" :span="24">
+          <Col v-if="showChoices" :span="24">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.choices') }}</label>
-              <a-input
-                :model-value="localRule.choices"
-                size="mini"
+              <Input
+                :value="localRule.choices"
+                size="small"
                 placeholder="A,B,C"
                 :disabled="disabled"
-                @update:model-value="(v) => updateField('choices', v)"
+                @update:value="(v: string) => updateField('choices', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showFixedValue" :span="24">
+          <Col v-if="showFixedValue" :span="24">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.fixedValue') }}</label>
-              <a-input
-                :model-value="localRule.fixedValue"
-                size="mini"
+              <Input
+                :value="localRule.fixedValue"
+                size="small"
                 :disabled="disabled"
-                @update:model-value="(v) => updateField('fixedValue', v)"
+                @update:value="(v: string) => updateField('fixedValue', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showFormat" :span="24">
+          <Col v-if="showFormat" :span="24">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.format') }}</label>
-              <a-select
-                :model-value="localRule.format"
+              <AutoComplete
+                :value="localRule.format"
                 :placeholder="$t('api.mock.formatPlaceholder')"
-                size="mini"
-                allow-create
+                size="small"
                 allow-clear
                 :disabled="disabled"
-                @change="(v) => updateField('format', v as string)"
-              >
-                <a-option
-                  v-for="fmt in formatPresets"
-                  :key="fmt.value"
-                  :value="fmt.value"
-                  >{{ fmt.label }}</a-option
-                >
-              </a-select>
+                :options="formatPresets"
+                @update:value="(v: string) => updateField('format', v)"
+              />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showTimestampUnit" :span="12">
+          <Col v-if="showTimestampUnit" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.unit') }}</label>
-              <a-select
-                :model-value="localRule.format"
-                size="mini"
+              <Select
+                :value="localRule.format"
+                size="small"
                 :placeholder="$t('api.mockAdv.ms')"
                 allow-clear
                 :disabled="disabled"
+                :options="timestampUnitOptions"
                 @change="(v) => updateField('format', v as string)"
-              >
-                <a-option value="ms">{{ $t('api.mockAdv.msOption') }}</a-option>
-                <a-option value="s">{{ $t('api.mockAdv.sOption') }}</a-option>
-                <a-option value="ns">{{ $t('api.mockAdv.nsOption') }}</a-option>
-              </a-select>
+              />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showCaseType" :span="12">
+          <Col v-if="showCaseType" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mock.caseType') }}</label>
-              <a-select
-                :model-value="localRule.caseType"
-                size="mini"
+              <Select
+                :value="localRule.caseType"
+                size="small"
                 :disabled="disabled"
+                :options="caseTypeOptions"
                 @change="(v) => updateField('caseType', v as string)"
-              >
-                <a-option value="lower">{{ $t('api.mockAdv.lower') }}</a-option>
-                <a-option value="upper">{{ $t('api.mockAdv.upper') }}</a-option>
-                <a-option value="number">{{ $t('api.mockType.catNumber') }}</a-option>
-                <a-option value="mixed">{{ $t('api.mockAdv.mixed') }}</a-option>
-              </a-select>
+              />
             </div>
-          </a-col>
-          <a-col v-if="showCaseType" :span="12">
+          </Col>
+          <Col v-if="showCaseType" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mock.length') }}</label>
-              <a-input-number
-                :model-value="localRule.length"
-                size="mini"
+              <InputNumber
+                :value="localRule.length"
+                size="small"
                 :min="1"
                 :max="1000"
                 :disabled="disabled"
                 @change="(v) => updateField('length', v as number)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showLocale" :span="12">
+          <Col v-if="showLocale" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.locale') }}</label>
-              <a-select
-                :model-value="localRule.locale"
-                size="mini"
+              <Select
+                :value="localRule.locale"
+                size="small"
                 :disabled="disabled"
+                :options="localeOptions"
                 @change="(v) => updateField('locale', v as string)"
-              >
-                <a-option value="zh">{{ $t('api.mock.localeZh') }}</a-option>
-                <a-option value="en">{{ $t('api.mock.localeEn') }}</a-option>
-              </a-select>
+              />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showLength" :span="12">
+          <Col v-if="showLength" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.randomLength') }}</label>
-              <a-input-number
-                :model-value="localRule.length"
-                size="mini"
+              <InputNumber
+                :value="localRule.length"
+                size="small"
                 :min="1"
                 :max="1000"
                 :disabled="disabled"
                 @change="(v) => updateField('length', v as number)"
               />
             </div>
-          </a-col>
-          <a-col v-if="showLength" :span="12">
+          </Col>
+          <Col v-if="showLength" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.charset') }}</label>
-              <a-input
-                :model-value="localRule.charset"
-                size="mini"
+              <Input
+                :value="localRule.charset"
+                size="small"
                 placeholder="abcdefghijklmnopqrstuvwxyz0123456789"
                 :disabled="disabled"
-                @update:model-value="(v) => updateField('charset', v)"
+                @update:value="(v: string) => updateField('charset', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showArrayConstraints" :span="12">
+          <Col v-if="showArrayConstraints" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.minItems') }}</label>
-              <a-input-number
-                :model-value="localRule.minItems"
-                size="mini"
+              <InputNumber
+                :value="localRule.minItems"
+                size="small"
                 :min="0"
                 :max="1000"
                 :disabled="disabled"
                 @change="(v) => updateField('minItems', v as number)"
               />
             </div>
-          </a-col>
-          <a-col v-if="showArrayConstraints" :span="12">
+          </Col>
+          <Col v-if="showArrayConstraints" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.maxItems') }}</label>
-              <a-input-number
-                :model-value="localRule.maxItems"
-                size="mini"
+              <InputNumber
+                :value="localRule.maxItems"
+                size="small"
                 :min="0"
                 :max="1000"
                 :disabled="disabled"
                 @change="(v) => updateField('maxItems', v as number)"
               />
             </div>
-          </a-col>
-          <a-col v-if="showArrayConstraints" :span="12">
+          </Col>
+          <Col v-if="showArrayConstraints" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.uniqueItems') }}</label>
-              <a-switch
-                :model-value="localRule.uniqueItems"
+              <Switch
+                :checked="localRule.uniqueItems"
                 size="small"
                 :disabled="disabled"
-                @change="(v) => updateField('uniqueItems', v as boolean)"
+                @change="(v: boolean) => updateField('uniqueItems', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showMinMaxLength" :span="12">
+          <Col v-if="showMinMaxLength" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.minLength') }}</label>
-              <a-input-number
-                :model-value="localRule.minLength"
-                size="mini"
+              <InputNumber
+                :value="localRule.minLength"
+                size="small"
                 :min="0"
                 :disabled="disabled"
                 @change="(v) => updateField('minLength', v as number)"
               />
             </div>
-          </a-col>
-          <a-col v-if="showMinMaxLength" :span="12">
+          </Col>
+          <Col v-if="showMinMaxLength" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.maxLength') }}</label>
-              <a-input-number
-                :model-value="localRule.maxLength"
-                size="mini"
+              <InputNumber
+                :value="localRule.maxLength"
+                size="small"
                 :min="0"
                 :disabled="disabled"
                 @change="(v) => updateField('maxLength', v as number)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showPattern" :span="24">
+          <Col v-if="showPattern" :span="24">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.pattern') }}</label>
-              <a-input
-                :model-value="localRule.pattern"
-                size="mini"
+              <Input
+                :value="localRule.pattern"
+                size="small"
                 :placeholder="$t('api.mockAdv.patternPlaceholder')"
                 :disabled="disabled"
-                @update:model-value="(v) => updateField('pattern', v)"
+                @update:value="(v: string) => updateField('pattern', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showMinMax" :span="12">
+          <Col v-if="showMinMax" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mock.min') }}</label>
-              <a-input-number
-                :model-value="localRule.min"
-                size="mini"
+              <InputNumber
+                :value="localRule.min"
+                size="small"
                 :disabled="disabled"
                 @change="(v) => updateField('min', v as number)"
               />
             </div>
-          </a-col>
-          <a-col v-if="showMinMax" :span="12">
+          </Col>
+          <Col v-if="showMinMax" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mock.max') }}</label>
-              <a-input-number
-                :model-value="localRule.max"
-                size="mini"
+              <InputNumber
+                :value="localRule.max"
+                size="small"
                 :disabled="disabled"
                 @change="(v) => updateField('max', v as number)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showScale" :span="12">
+          <Col v-if="showScale" :span="12">
             <div class="form-item">
               <label>{{ $t('api.mockAdv.scale') }}</label>
-              <a-input-number
-                :model-value="localRule.scale"
-                size="mini"
+              <InputNumber
+                :value="localRule.scale"
+                size="small"
                 :min="0"
                 :max="10"
                 :disabled="disabled"
                 @change="(v) => updateField('scale', v as number)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="showDefaultValue" :span="24">
+          <Col v-if="showDefaultValue" :span="24">
             <div class="form-item">
               <label>{{ $t('api.sqlExtraction.colDefaultValue') }}</label>
-              <a-input
-                :model-value="localRule.defaultValue"
-                size="mini"
+              <Input
+                :value="localRule.defaultValue"
+                size="small"
                 :placeholder="$t('api.mockAdv.defaultValuePlaceholder')"
                 :disabled="disabled"
-                @update:model-value="(v) => updateField('defaultValue', v)"
+                @update:value="(v: string) => updateField('defaultValue', v)"
               />
             </div>
-          </a-col>
+          </Col>
 
-          <a-col v-if="isTemplate" :span="24">
+          <Col v-if="isTemplate" :span="24">
             <div class="form-item">
               <label>{{ $t('api.responseSchema.hiddenFields') }}</label>
-              <a-input-tag
-                :model-value="localRule.excludedFields"
-                size="mini"
+              <Select
+                :value="localRule.excludedFields"
+                mode="tags"
+                size="small"
                 :placeholder="$t('api.mockAdv.excludedFieldsPlaceholder')"
                 :disabled="disabled"
                 allow-clear
-                @update:model-value="(v) => updateField('excludedFields', v as string[])"
+                @update:value="(v) => updateField('excludedFields', v as string[])"
               />
             </div>
-          </a-col>
-        </a-row>
+          </Col>
+        </Row>
       </div>
     </template>
-  </a-popover>
+  </Popover>
 </template>
 
 <script setup lang="ts">
   import { computed, reactive, watch } from 'vue';
+  import { AutoComplete, Button, Col, Input, InputNumber, Popover, Row, Select, Switch } from 'antdv-next';
   import { IconSettings } from '@arco-design/web-vue/es/icon';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { useI18n } from 'vue-i18n';
@@ -449,6 +423,24 @@
     if (!ft || ft === 'ARRAY' || ft === 'OBJECT') return [];
     return ruleTypeOptions.value.filter((rt) => rt.types.includes(ft));
   });
+
+  const timestampUnitOptions = computed(() => [
+    { label: t('api.mockAdv.msOption'), value: 'ms' },
+    { label: t('api.mockAdv.sOption'), value: 's' },
+    { label: t('api.mockAdv.nsOption'), value: 'ns' },
+  ]);
+
+  const caseTypeOptions = computed(() => [
+    { label: t('api.mockAdv.lower'), value: 'lower' },
+    { label: t('api.mockAdv.upper'), value: 'upper' },
+    { label: t('api.mockType.catNumber'), value: 'number' },
+    { label: t('api.mockAdv.mixed'), value: 'mixed' },
+  ]);
+
+  const localeOptions = computed(() => [
+    { label: t('api.mock.localeZh'), value: 'zh' },
+    { label: t('api.mock.localeEn'), value: 'en' },
+  ]);
 
   const showChoices = computed(() => localRule.ruleType === 'choice');
 
@@ -540,9 +532,10 @@
     margin-bottom: 4px;
   }
 
-  .mock-advanced-form :deep(.arco-input-wrapper),
-  .mock-advanced-form :deep(.arco-select),
-  .mock-advanced-form :deep(.arco-input-number) {
+  .mock-advanced-form :deep(.ant-input),
+  .mock-advanced-form :deep(.ant-input-affix-wrapper),
+  .mock-advanced-form :deep(.ant-select),
+  .mock-advanced-form :deep(.ant-input-number) {
     width: 100%;
   }
 </style>

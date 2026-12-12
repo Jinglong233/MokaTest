@@ -3,82 +3,38 @@
     <!-- 操作栏 -->
     <div class="case-list-header">
       <div class="case-count">{{ $t('api.case.totalCount', {count: caseList.length}) }}</div>
-      <a-button type="primary" size="small" @click="refreshCases">
-        <template #icon><icon-refresh /></template>
+      <Button type="primary" size="small" @click="refreshCases">
+        <template #icon><RefreshOutline class="case-btn-icon" /></template>
         {{ $t('api.common.refresh') }}
-      </a-button>
+      </Button>
     </div>
 
     <!-- 用例表格 -->
     <div class="case-table-wrapper">
-      <a-table
-        :data="caseList"
+      <Table
+        :columns="columns"
+        :data-source="caseList"
         :loading="loading"
         :pagination="false"
+        :bordered="false"
         size="small"
         row-key="id"
-        :bordered="false"
       >
-        <template #columns>
-          <a-table-column :title="$t('api.case.colName')" data-index="apiName" :width="240">
-            <template #cell="{ record }">
-              <span class="case-name-cell">{{ record.apiName || $t('api.case.unnamed') }}</span>
-            </template>
-          </a-table-column>
-          <a-table-column :title="$t('api.case.colMethod')" data-index="requestMethod" :width="100" align="center">
-            <template #cell="{ record }">
-              <a-tag
-                size="small"
-                :color="getMethodColor(record.requestMethod)"
-              >
-                {{ record.requestMethod || 'GET' }}
-              </a-tag>
-            </template>
-          </a-table-column>
-          <a-table-column :title="$t('api.case.colCreateTime')" data-index="createTime" :width="160">
-            <template #cell="{ record }">
-              {{ formatTime(record.createTime) }}
-            </template>
-          </a-table-column>
-          <a-table-column :title="$t('api.case.colUpdateTime')" data-index="updateTime" :width="160">
-            <template #cell="{ record }">
-              {{ formatTime(record.updateTime) }}
-            </template>
-          </a-table-column>
-          <a-table-column :title="$t('qa.common.operation')" :width=120 align="center">
-            <template #cell="{ record }">
-              <a-space>
-                <a-button v-permission="'auto:api:update'" type="text" size="mini" @click="editCase(record)">
-                  <template #icon><icon-edit /></template>
-                  {{ $t('api.common.edit') }}
-                </a-button>
-                <a-button
-                  v-permission="'auto:api:delete'"
-                  type="text"
-                  size="mini"
-                  status="danger"
-                  @click="confirmDeleteCase(record)"
-                >
-                  <template #icon><icon-delete /></template>
-                </a-button>
-              </a-space>
-            </template>
-          </a-table-column>
+        <template #emptyText>
+          <Empty :description="$t('api.case.empty')" />
         </template>
-        <template #empty>
-          <a-empty :description="$t('api.case.empty')" />
-        </template>
-      </a-table>
+      </Table>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from 'vue'
-import { IconRefresh, IconDelete, IconEdit } from '@arco-design/web-vue/es/icon'
+import { computed, h, onMounted, ref, watch } from 'vue'
+import { App, Button, Empty, Space, Table, Tag } from 'antdv-next'
+import type { TableColumnsType } from 'antdv-next'
+import { CreateOutline, RefreshOutline, TrashOutline } from '@vicons/ionicons5'
 import { getCases, deleteApi } from '@/api/MyApi/apiInterface'
 import usePermission from '@/hooks/permission'
-import { Message, Modal } from '@arco-design/web-vue'
 import { ApiRequest } from '@/types/domain/api/ApiRequest'
 import { useI18n } from 'vue-i18n'
 
@@ -87,6 +43,7 @@ interface Props {
 }
 
 const { t } = useI18n()
+const { message, modal } = App.useApp()
 
 const props = defineProps<Props>()
 const emit = defineEmits<{
@@ -123,20 +80,20 @@ const deleteCase = async (id?: number) => {
   if (!id) return
   const res = await deleteApi(id)
   if (res.code === 200) {
-    Message.success({ content: t('api.common.deleteSuccess'), duration: 2000 })
+    message.success({ content: t('api.common.deleteSuccess'), duration: 2 })
     loadCases()
   } else {
-    Message.error({ content: res.msg || t('api.common.deleteFailed'), duration: 2000 })
+    message.error({ content: res.msg || t('api.common.deleteFailed'), duration: 2 })
   }
 }
 
 const confirmDeleteCase = (item: ApiRequest) => {
-  Modal.confirm({
+  modal.confirm({
     title: t('api.case.confirmDeleteTitle'),
     content: t('api.case.confirmDeleteContent', {name: item.apiName || t('api.case.unnamed')}),
     okText: t('qa.common.delete'),
     cancelText: t('qa.common.cancel'),
-    okButtonProps: { status: 'danger' },
+    okButtonProps: { danger: true },
     onOk: () => {
       deleteCase(item.id)
     }
@@ -169,6 +126,82 @@ const getMethodColor = (method?: string) => {
     default: return '#666'
   }
 }
+
+const iconVNode = (icon: any) => h(icon, { style: { width: '1em', height: '1em' } })
+
+const columns = computed<TableColumnsType<ApiRequest>>(() => [
+  {
+    title: t('api.case.colName'),
+    dataIndex: 'apiName',
+    width: 240,
+    render: (_, record) =>
+      h('span', { class: 'case-name-cell' }, record.apiName || t('api.case.unnamed')),
+  },
+  {
+    title: t('api.case.colMethod'),
+    dataIndex: 'requestMethod',
+    width: 100,
+    align: 'center',
+    render: (_, record) =>
+      h(
+        Tag,
+        {
+          style: {
+            backgroundColor: getMethodColor(record.requestMethod),
+            borderColor: getMethodColor(record.requestMethod),
+            color: '#fff',
+          },
+        },
+        {
+          default: () => record.requestMethod || 'GET',
+        }
+      ),
+  },
+  {
+    title: t('api.case.colCreateTime'),
+    dataIndex: 'createTime',
+    width: 160,
+    render: (_, record) => formatTime(record.createTime),
+  },
+  {
+    title: t('api.case.colUpdateTime'),
+    dataIndex: 'updateTime',
+    width: 160,
+    render: (_, record) => formatTime(record.updateTime),
+  },
+  {
+    title: t('qa.common.operation'),
+    width: 120,
+    align: 'center',
+    render: (_, record) => {
+      const actions = []
+      if (hasApiUpdatePermission.value) {
+        actions.push(
+          h(
+            Button,
+            { type: 'text', size: 'small', onClick: () => editCase(record) },
+            { icon: () => iconVNode(CreateOutline), default: () => t('api.common.edit') }
+          )
+        )
+      }
+      if (hasApiDeletePermission.value) {
+        actions.push(
+          h(
+            Button,
+            {
+              type: 'text',
+              size: 'small',
+              danger: true,
+              onClick: () => confirmDeleteCase(record),
+            },
+            { icon: () => iconVNode(TrashOutline) }
+          )
+        )
+      }
+      return h(Space, null, { default: () => actions })
+    },
+  },
+])
 
 onMounted(() => {
   loadCases()
@@ -214,5 +247,10 @@ defineExpose({
 .case-name-cell {
   font-weight: 500;
   color: #333;
+}
+
+.case-btn-icon {
+  width: 1em;
+  height: 1em;
 }
 </style>

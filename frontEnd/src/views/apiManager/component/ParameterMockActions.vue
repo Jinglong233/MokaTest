@@ -1,13 +1,13 @@
 <template>
-  <a-space class="cell-actions">
-    <a-popover
+  <Space class="cell-actions">
+    <Popover
         trigger="click"
-        position="left"
-        :popup-visible="visible"
-        @popup-visible-change="(val: boolean) => emit('update:visible', val)"
-        unmount-on-close
+        placement="left"
+        :open="visible"
+        destroy-tooltip-on-hide
+        @open-change="(val: boolean) => emit('update:visible', val)"
     >
-      <a-button type="text" size="mini" :disabled="disabled">Mock</a-button>
+      <Button type="text" size="small" :disabled="disabled">Mock</Button>
       <template #content>
         <MockDataPopover
             :parameter-type="record?.type"
@@ -16,11 +16,12 @@
             @cancel="emit('cancel')"
         />
       </template>
-    </a-popover>
-  </a-space>
+    </Popover>
+  </Space>
 </template>
 
 <script setup lang="ts">
+import {Button, Popover, Space} from 'antdv-next';
 import {RequestParameter} from '@/types/domain/api/requestModel/RequestParameter';
 import {MockConfig} from '@/types/domain/api/requestModel/MockConfig';
 import MockDataPopover from './MockDataPopover.vue';

@@ -1,38 +1,38 @@
 <template>
   <div class="body-code-editor">
     <div class="editor-toolbar">
-      <a-space v-if="!isScriptMode && showMockActions">
-        <a-button type="text" size="mini" @click="openMockSelector">
+      <Space v-if="!isScriptMode && showMockActions">
+        <Button type="text" size="small" @click="openMockSelector">
           <template #icon>
             <icon-plus />
           </template>
           {{ $t('api.mock.insertTitle') }}
-        </a-button>
-        <a-button type="text" size="mini" @click="openTemplateSelector">
+        </Button>
+        <Button type="text" size="small" @click="openTemplateSelector">
           <template #icon>
             <icon-plus />
           </template>
           {{ $t('api.template.insertTitle') }}
-        </a-button>
-      </a-space>
-      <a-space v-if="canFormat">
-        <a-button type="text" size="mini" @click="beautifyCode">
+        </Button>
+      </Space>
+      <Space v-if="canFormat">
+        <Button type="text" size="small" @click="beautifyCode">
           <template #icon>
             <icon-brush />
           </template>
           {{ $t('api.editor.beautify') }}
-        </a-button>
-        <a-button v-if="props.lang === 'json'" type="text" size="mini" @click="compactJson">
+        </Button>
+        <Button v-if="props.lang === 'json'" type="text" size="small" @click="compactJson">
           <template #icon>
             <icon-shrink />
           </template>
           {{ $t('api.editor.compact') }}
-        </a-button>
-      </a-space>
+        </Button>
+      </Space>
     </div>
     <div ref="editorContainerRef" class="editor-container">
       <div v-if="loading" class="editor-loading">
-        <a-spin />
+        <Spin />
         <span class="editor-loading-text">{{ $t('api.editor.loading') }}</span>
       </div>
     </div>
@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import {ref, onMounted, onBeforeUnmount, watch, computed} from 'vue'
 import {IconPlus, IconBrush, IconShrink} from '@arco-design/web-vue/es/icon'
-import {Message} from '@arco-design/web-vue'
+import {App, Button, Space, Spin} from 'antdv-next'
 import beautify from 'js-beautify'
 import MockDataSelector from './MockDataSelector.vue'
 import TemplateDataSelector from './TemplateDataSelector.vue'
@@ -60,6 +60,7 @@ interface Props {
 }
 
 const {t} = useI18n()
+const {message} = App.useApp()
 
 const props = defineProps<Props>()
 const showMockActions = computed(() => props.showMockActions !== false)
@@ -241,9 +242,9 @@ const beautifyCode = () => {
       })
     }
     setEditorValue(formatted)
-    Message.success({ content: t('api.editor.beautifySuccess'), duration: 1500 })
+    message.success({ content: t('api.editor.beautifySuccess'), duration: 1.5 })
   } catch (e) {
-    Message.error({ content: t('api.editor.beautifyFailed'), duration: 2000 })
+    message.error({ content: t('api.editor.beautifyFailed'), duration: 2 })
   }
 }
 
@@ -256,9 +257,9 @@ const compactJson = () => {
   try {
     const parsed = JSON.parse(raw)
     setEditorValue(JSON.stringify(parsed))
-    Message.success({ content: t('api.editor.compactSuccess'), duration: 1500 })
+    message.success({ content: t('api.editor.compactSuccess'), duration: 1.5 })
   } catch (e) {
-    Message.error({ content: t('api.editor.compactFailed'), duration: 2000 })
+    message.error({ content: t('api.editor.compactFailed'), duration: 2 })
   }
 }
 
@@ -267,7 +268,7 @@ const initEditor = async (): Promise<void> => {
     monaco = await loadMonaco()
   } catch (e: any) {
     loading.value = false
-    Message.error({ content: e?.message || t('api.editor.loadFailed'), duration: 3000 })
+    message.error({ content: e?.message || t('api.editor.loadFailed'), duration: 3 })
     return
   }
   // 组件可能在异步加载期间被卸载

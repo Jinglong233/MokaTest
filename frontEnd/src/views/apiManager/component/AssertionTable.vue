@@ -30,70 +30,55 @@
 <template>
   <div class="assertion-table">
     <div class="assertion-table-scroll">
-      <a-table :columns="columns" :data="tableData" bordered :pagination="false">
+      <Table :columns="columns" :data-source="tableData" bordered :pagination="false" :row-key="getRowKey">
       <!-- 启用开关：false 表示启用，true 表示禁用（与提取规则保持一致） -->
-      <template #status="{ record, rowIndex }">
-        <a-switch
+      <template #bodyCell="{ column, record, index }">
+      <template v-if="column.key === 'status'">
+        <Switch
             size="small"
-            :checked-value="false"
-            :unchecked-value="true"
-            v-model="record.disabled"
+            :checked="!record.disabled"
             :disabled="disabled"
-            @change="onDataChange"
+            @change="(val: boolean) => { record.disabled = !val; onDataChange(); }"
         />
       </template>
       <!-- 断言类型选择 -->
-      <template #assertType="{ record, rowIndex }">
-        <a-select
-            v-model="record.apiAssertType"
+      <template v-else-if="column.key === 'assertType'">
+        <Select
+            :value="record.apiAssertType"
             :placeholder="$t('api.assertion.typePlaceholder')"
             size="small"
             style="width: 120px"
+            :options="assertTypeSelectOptions"
             :disabled="disabled"
-            @change="(val) => onAssertTypeChange(record, val)"
-        >
-          <a-option
-              v-for="type in assertTypeOptions"
-              :key="type"
-              :value="type"
-          >
-            {{ assertTypeLabel(type) }}
-          </a-option>
-        </a-select>
+            @change="(val: ApiAssertType) => onAssertTypeChange(record, val)"
+        />
       </template>
       <!-- 字段输入 -->
-      <template #field="{ record, rowIndex }">
-        <a-input
-            v-model="record.field"
+      <template v-else-if="column.key === 'field'">
+        <Input
+            :value="record.field"
             :placeholder="fieldPlaceholder(record.apiAssertType)"
             :disabled="isFieldDisabled(record.apiAssertType) || disabled"
             :status="fieldError(record) ? 'error' : undefined"
             size="small"
             @blur="validateRow(record)"
-            @input="onDataChange"
+            @update:value="(val: string) => { record.field = val; onDataChange(); }"
         />
       </template>
       <!-- 断言关系选择 -->
-      <template #relationship="{ record, rowIndex }">
-        <a-select
-            v-model="record.assertRelationship"
+      <template v-else-if="column.key === 'relationship'">
+        <Select
+            :value="record.assertRelationship"
             :placeholder="$t('api.assertion.relationshipPlaceholder')"
             size="small"
             style="width: 120px"
             :disabled="disabled"
-            @change="onDataChange"
-        >
-          <a-option
-              v-for="rel in availableRelationships(record.apiAssertType)"
-              :key="rel"
-              :value="rel"
-          >
-            {{ relationshipLabel(rel) }}
-          </a-option>
-        </a-select>
+            :options="relationshipSelectOptions(record.apiAssertType)"
+            @change="(val: AssertRelationship) => { record.assertRelationship = val; onDataChange(); }"
+        />
       </template>
       <!-- 预期值输入 -->
-      <template #assertValue="{ record, rowIndex }">
+      <template v-else-if="column.key === 'assertValue'">
         <ExprSuggestInput
             v-model="record.assertValue"
             :placeholder="$t('api.assertion.valuePlaceholder')"
@@ -103,16 +88,17 @@
         />
       </template>
       <!-- 操作列 -->
-      <template #operation="{ rowIndex }">
-        <a-button type="text" status="danger" size="small" :disabled="disabled" @click="deleteRow(rowIndex)">
+      <template v-else-if="column.key === 'operation'">
+        <Button type="text" danger size="small" :disabled="disabled" @click="deleteRow(index)">
           {{ $t('qa.common.delete') }}
-        </a-button>
+        </Button>
       </template>
-    </a-table>
+      </template>
+    </Table>
     </div>
-    <a-button type="dashed" long :disabled="disabled" @click="addRow" class="add-btn">
+    <Button type="dashed" block :disabled="disabled" @click="addRow" class="add-btn">
       {{ $t('api.assertion.add') }}
-    </a-button>
+    </Button>
   </div>
 </template>
 
@@ -131,6 +117,7 @@
  *   -> 父组件保存时调用 validateAll 校验 -> 校验通过后调用 getData 获取有效数据
  */
 import {ref, computed, watch} from 'vue'
+import {Button, Input, Select, Switch, Table} from 'antdv-next'
 import ExprSuggestInput from './ExprSuggestInput.vue'
 import {AssertParameter} from '@/types/domain/api/requestModel/AssertParameter'
 import {ApiAssertType} from '@/types/domain/api/apiEnum/ApiAssertType'
@@ -144,12 +131,12 @@ import {useI18n} from 'vue-i18n'
 const {t} = useI18n()
 
 const columns = computed(() => [
-  {title: t('api.sqlAssertion.colEnabled'), slotName: 'status', width: '8%'},
-  {title: t('api.assertion.colType'), slotName: 'assertType', width: '14%'},
-  {title: t('api.sqlAssertion.colField'), slotName: 'field', width: '22%'},
-  {title: t('api.assertion.colRelationship'), slotName: 'relationship', width: '14%'},
-  {title: t('api.assertion.colValue'), slotName: 'assertValue', width: '22%'},
-  {title: t('qa.common.operation'), slotName: 'operation', width: '10%'}
+  {title: t('api.sqlAssertion.colEnabled'), key: 'status', width: '8%'},
+  {title: t('api.assertion.colType'), key: 'assertType', width: '14%'},
+  {title: t('api.sqlAssertion.colField'), key: 'field', width: '22%'},
+  {title: t('api.assertion.colRelationship'), key: 'relationship', width: '14%'},
+  {title: t('api.assertion.colValue'), key: 'assertValue', width: '22%'},
+  {title: t('qa.common.operation'), key: 'operation', width: '10%'}
 ])
 
 const props = defineProps<{
@@ -165,6 +152,13 @@ const assertTypeOptions = (Object.values(ApiAssertType) as ApiAssertType[])
 
 /** 定义对外事件：change 在数据发生变更时触发；count 实时上报有效断言个数 */
 const emit = defineEmits(['change', 'count'])
+
+const rowKeyMap = new WeakMap<AssertParameter, number>()
+let rowKeySeq = 0
+const getRowKey = (record: AssertParameter) => {
+  if (!rowKeyMap.has(record)) rowKeyMap.set(record, ++rowKeySeq)
+  return rowKeyMap.get(record) as number
+}
 
 // 有效断言个数（预期值非空），用于外层 tab 徽标，实时上报
 const meaningfulCount = computed(
@@ -276,6 +270,13 @@ const availableRelationships = (type?: ApiAssertType): AssertRelationship[] => {
       return all
   }
 }
+
+const assertTypeSelectOptions = computed(() =>
+    assertTypeOptions.map(type => ({label: assertTypeLabel(type), value: type}))
+)
+
+const relationshipSelectOptions = (type?: ApiAssertType) =>
+    availableRelationships(type).map(rel => ({label: relationshipLabel(rel), value: rel}))
 
 /**
  * 判断字段是否非法（用于标红输入框）

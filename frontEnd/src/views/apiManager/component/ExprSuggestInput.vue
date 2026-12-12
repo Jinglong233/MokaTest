@@ -1,27 +1,27 @@
 <template>
   <div class="expr-suggest-input">
-    <a-input
+    <Input
         ref="inputRef"
-        :model-value="displayText"
+        :value="displayText"
         :placeholder="placeholder"
         :disabled="disabled"
         :allow-clear="allowClear"
-        @input="onInput"
+        @update:value="(val: string) => onInput(val)"
         @blur="onBlur"
         @keydown="onKeydown"
     >
       <template #suffix>
-        <a-tooltip :content="showTemplate ? $t('api.expr.insertFnTemplate') : $t('api.expr.insertFn')" :disabled="disabled">
+        <Tooltip :title="showTemplate ? $t('api.expr.insertFnTemplate') : $t('api.expr.insertFn')">
           <icon-thunderbolt
               v-if="!disabled"
               class="trigger-icon"
               :class="{ 'is-active': suggestVisible }"
               @mousedown.prevent="toggleSuggest"
           />
-        </a-tooltip>
+        </Tooltip>
         <slot name="suffix"/>
       </template>
-    </a-input>
+    </Input>
 
     <!-- 函数辅助下拉：输入 @ 或 fn. 触发（Teleport 到 body，避免被表格/抽屉 overflow 裁剪） -->
     <Teleport to="body">
@@ -52,7 +52,7 @@
 
 <script setup lang="ts">
 import {computed, onMounted, ref, watch} from 'vue';
-import {Message} from '@arco-design/web-vue';
+import {App, Input, Tooltip} from 'antdv-next';
 import {IconThunderbolt} from '@arco-design/web-vue/es/icon';
 import {toDisplayText, toStorageText} from './customFunctionExpr';
 import {getCustomFunctionList} from '@/api/MyApi/customFunction';
@@ -93,6 +93,7 @@ const emit = defineEmits<{
 }>();
 
 const {t: tr} = useI18n();
+const {message} = App.useApp();
 
 const projectStore = useProjectStore();
 const inputRef = ref();
@@ -238,7 +239,9 @@ const toggleSuggest = () => {
 };
 
 const getInputEl = (): HTMLInputElement | null =>
-    (inputRef.value?.$el || inputRef.value)?.querySelector?.('input') || null;
+    (inputRef.value?.input as HTMLInputElement | undefined)
+    || (inputRef.value?.$el || inputRef.value)?.querySelector?.('input')
+    || null;
 
 const onInput = (val: string, ev?: Event) => {
   displayText.value = val;
@@ -319,7 +322,7 @@ const commitToStorage = (text: string) => {
   emit('update:modelValue', storageText);
   emit('commit', storageText);
   if (unknownNames.length) {
-    Message.warning(tr('api.expr.unknownFns', {names: unknownNames.join('、')}));
+    message.warning(tr('api.expr.unknownFns', {names: unknownNames.join('、')}));
   }
 };
 

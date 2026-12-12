@@ -1,6 +1,6 @@
 <template>
-  <a-modal
-      v-model:visible="visible"
+  <Modal
+      v-model:open="visible"
       :title="$t('api.mock.insertTitle')"
       @ok="handleOk"
       @cancel="handleCancel"
@@ -29,11 +29,12 @@
         @type-change="onTypeChange"
         @refresh-preview="refreshPreview"
     />
-  </a-modal>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import {computed} from 'vue';
+import {Modal} from 'antdv-next';
 import {ParameterType} from '@/types/domain/api/apiEnum/ParameterType';
 import MockDataForm from './MockDataForm.vue';
 import {useMockDataForm} from './useMockDataForm';

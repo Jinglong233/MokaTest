@@ -2,42 +2,41 @@
   <div class="response-schema-panel">
     <div class="form-item">
       <div class="form-label">{{ $t('api.responseSchema.modeLabel') }}</div>
-      <a-radio-group
-          :model-value="local.mode"
+      <RadioGroup
+          :value="local.mode"
           :disabled="disabled"
-          @change="(v) => updateField('mode', v as ResponseSchema['mode'])"
+          @change="(e) => updateField('mode', e.target.value as ResponseSchema['mode'])"
       >
-        <a-radio value="NONE">{{ $t('api.responseSchema.modeNone') }}</a-radio>
-        <a-radio value="TEMPLATE">{{ $t('api.responseSchema.modeTemplate') }}</a-radio>
-        <a-radio value="INLINE">{{ $t('api.responseSchema.modeInline') }}</a-radio>
-      </a-radio-group>
+        <Radio value="NONE">{{ $t('api.responseSchema.modeNone') }}</Radio>
+        <Radio value="TEMPLATE">{{ $t('api.responseSchema.modeTemplate') }}</Radio>
+        <Radio value="INLINE">{{ $t('api.responseSchema.modeInline') }}</Radio>
+      </RadioGroup>
     </div>
 
     <!-- 绑定数据模板 -->
     <template v-if="local.mode === 'TEMPLATE'">
       <div class="form-item">
         <div class="form-label">{{ $t('api.responseSchema.templateLabel') }}<span class="required-mark">*</span></div>
-        <a-select
-            :model-value="local.templateId"
+        <Select
+            :value="local.templateId"
             :placeholder="$t('api.template.selectPlaceholder')"
             :disabled="disabled"
             allow-clear
+            :options="templateList.map((tmpl) => ({label: tmpl.templateName, value: tmpl.id}))"
             @change="(v) => updateField('templateId', v as number)"
-        >
-          <a-option v-for="tmpl in templateList" :key="tmpl.id" :value="tmpl.id">
-            {{ tmpl.templateName }}
-          </a-option>
-        </a-select>
+        />
       </div>
 
       <div class="form-item">
         <div class="form-label">{{ $t('api.responseSchema.hiddenFields') }}</div>
-        <a-input-tag
-            :model-value="local.hiddenFields"
+        <Select
+            :value="local.hiddenFields"
+            mode="tags"
             :placeholder="$t('api.responseSchema.hiddenFieldsPlaceholder')"
             :disabled="disabled"
             allow-clear
-            @update:model-value="(v) => updateField('hiddenFields', v as string[])"
+            style="width: 100%"
+            @change="(v) => updateField('hiddenFields', v as string[])"
         />
       </div>
 
@@ -73,8 +72,8 @@
     <div class="form-item" v-if="!hideValidate">
       <div class="form-label">{{ $t('api.responseSchema.validateLabel') }}</div>
       <div class="validate-row">
-        <a-switch
-            :model-value="local.validateEnabled"
+        <Switch
+            :checked="local.validateEnabled"
             :disabled="disabled"
             @change="(v) => updateField('validateEnabled', v as boolean)"
         />
@@ -86,7 +85,7 @@
 
 <script setup lang="ts">
   import { ref, reactive, computed, watch, onMounted } from 'vue';
-  import { Message } from '@arco-design/web-vue';
+  import { App, Radio, RadioGroup, Select, Switch } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import { ResponseSchema } from '@/types/domain/api/requestModel/ResponseSchema';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
@@ -113,6 +112,7 @@
   }>();
 
   const { t } = useI18n();
+  const { message } = App.useApp();
 
   const projectStore = useProjectStore();
 
@@ -127,7 +127,7 @@
       const {data} = await getDataTemplateList(projectId);
       innerTemplateList.value = data || [];
     } catch (e) {
-      Message.error(t('api.template.loadFailed'));
+      message.error(t('api.template.loadFailed'));
     }
   };
 

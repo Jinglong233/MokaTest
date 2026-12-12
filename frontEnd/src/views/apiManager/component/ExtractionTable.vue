@@ -1,97 +1,91 @@
 <template>
   <div class="extraction-table">
     <div class="extraction-table-scroll">
-      <a-table :columns="columns" :data="tableData" bordered :pagination="false">
+      <Table :columns="columns" :data-source="tableData" bordered :pagination="false" :row-key="getRowKey">
+      <template #bodyCell="{ column, record, index }">
       <!-- 状态开关 -->
-      <template #status="{ record, rowIndex }">
-        <a-switch
+      <template v-if="column.key === 'status'">
+        <Switch
             size="small"
-            :checked-value="false"
-            :unchecked-value="true"
-            v-model="record.disabled"
+            :checked="!record.disabled"
             :disabled="disabled"
-            @change="onDataChange"
+            @change="(val: boolean) => { record.disabled = !val; onDataChange(); }"
         />
       </template>
       <!-- 提取类型选择 -->
-      <template #type="{ record, rowIndex }">
-        <a-select
-            v-model="record.type"
+      <template v-else-if="column.key === 'type'">
+        <Select
+            :value="record.type"
             :placeholder="$t('api.extraction.typePlaceholder')"
             size="small"
             style="width: 120px"
             :disabled="disabled"
-            @change="(val) => onTypeChange(record, val)"
-        >
-          <a-option
-              v-for="type in Object.values(ExtractType)"
-              :key="type"
-              :value="type"
-          >
-            {{ extractTypeLabel(type) }}
-          </a-option>
-        </a-select>
+            :options="typeSelectOptions"
+            @change="(val: ExtractType) => onTypeChange(record, val)"
+        />
       </template>
       <!-- 表达式输入 -->
-      <template #expression="{ record, rowIndex }">
-        <a-input
-            v-model="record.expression"
+      <template v-else-if="column.key === 'expression'">
+        <Input
+            :value="record.expression"
             :placeholder="expressionPlaceholder(record.type)"
             :status="expressionError(record) ? 'error' : undefined"
             size="small"
             :disabled="disabled"
             @blur="validateRow(record)"
-            @input="onDataChange"
+            @update:value="(val: string) => { record.expression = val; onDataChange(); }"
         />
       </template>
       <!-- 变量名输入 -->
-      <template #variableName="{ record, rowIndex }">
-        <a-input
-            v-model="record.variableName"
+      <template v-else-if="column.key === 'variableName'">
+        <Input
+            :value="record.variableName"
             :placeholder="$t('api.extraction.variableNamePlaceholder')"
             :status="variableNameError(record) ? 'error' : undefined"
             size="small"
             :disabled="disabled"
             @blur="validateRow(record)"
-            @input="(val) => onVariableNameInput(record, val)"
+            @update:value="(val: string) => onVariableNameInput(record, val)"
         />
       </template>
       <!-- 默认值输入 -->
-      <template #defaultValue="{ record, rowIndex }">
-        <a-input
-            v-model="record.defaultValue"
+      <template v-else-if="column.key === 'defaultValue'">
+        <Input
+            :value="record.defaultValue"
             :placeholder="$t('api.extraction.defaultValuePlaceholder')"
             size="small"
             :disabled="disabled"
-            @input="onDataChange"
+            @update:value="(val: string) => { record.defaultValue = val; onDataChange(); }"
         />
       </template>
       <!-- 描述输入 -->
-      <template #description="{ record, rowIndex }">
-        <a-input
-            v-model="record.description"
+      <template v-else-if="column.key === 'description'">
+        <Input
+            :value="record.description"
             :placeholder="$t('api.sqlAssertion.descPlaceholder')"
             size="small"
             :disabled="disabled"
-            @input="onDataChange"
+            @update:value="(val: string) => { record.description = val; onDataChange(); }"
         />
       </template>
       <!-- 操作列 -->
-      <template #operation="{ rowIndex }">
-        <a-button type="text" status="danger" size="small" :disabled="disabled" @click="deleteRow(rowIndex)">
+      <template v-else-if="column.key === 'operation'">
+        <Button type="text" danger size="small" :disabled="disabled" @click="deleteRow(index)">
           {{ $t('qa.common.delete') }}
-        </a-button>
+        </Button>
       </template>
-    </a-table>
+      </template>
+    </Table>
     </div>
-    <a-button type="dashed" long :disabled="disabled" @click="addRow" class="add-btn">
+    <Button type="dashed" block :disabled="disabled" @click="addRow" class="add-btn">
       {{ $t('api.extraction.add') }}
-    </a-button>
+    </Button>
   </div>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
+import {Button, Input, Select, Switch, Table} from 'antdv-next'
 import {ApiExtraction} from '@/types/domain/api/requestModel/ApiExtraction'
 import {ExtractType} from '@/types/domain/api/apiEnum/ExtractType'
 import {useI18n} from 'vue-i18n'
@@ -99,13 +93,13 @@ import {useI18n} from 'vue-i18n'
 const {t} = useI18n()
 
 const columns = computed(() => [
-  {title: t('api.sqlAssertion.colEnabled'), slotName: 'status', width: '8%'},
-  {title: t('api.extraction.colType'), slotName: 'type', width: '14%'},
-  {title: t('api.extraction.colExpression'), slotName: 'expression', width: '22%'},
-  {title: t('api.extraction.colVariableName'), slotName: 'variableName', width: '14%'},
-  {title: t('api.sqlExtraction.colDefaultValue'), slotName: 'defaultValue', width: '14%'},
-  {title: t('api.sqlAssertion.colDesc'), slotName: 'description', width: '18%'},
-  {title: t('qa.common.operation'), slotName: 'operation', width: '10%'}
+  {title: t('api.sqlAssertion.colEnabled'), key: 'status', width: '8%'},
+  {title: t('api.extraction.colType'), key: 'type', width: '14%'},
+  {title: t('api.extraction.colExpression'), key: 'expression', width: '22%'},
+  {title: t('api.extraction.colVariableName'), key: 'variableName', width: '14%'},
+  {title: t('api.sqlExtraction.colDefaultValue'), key: 'defaultValue', width: '14%'},
+  {title: t('api.sqlAssertion.colDesc'), key: 'description', width: '18%'},
+  {title: t('qa.common.operation'), key: 'operation', width: '10%'}
 ])
 
 const props = defineProps<{
@@ -114,6 +108,13 @@ const props = defineProps<{
 
 const tableData = ref<ApiExtraction[]>([])
 const emit = defineEmits(['change', 'count'])
+
+const rowKeyMap = new WeakMap<ApiExtraction, number>()
+let rowKeySeq = 0
+const getRowKey = (record: ApiExtraction) => {
+  if (!rowKeyMap.has(record)) rowKeyMap.set(record, ++rowKeySeq)
+  return rowKeyMap.get(record) as number
+}
 
 // 有效提取规则个数（变量名非空），用于外层 tab 徽标，实时上报
 const meaningfulCount = computed(
@@ -137,6 +138,10 @@ const extractTypeLabel = (type: ExtractType): string => {
   }
   return labels[type] || type
 }
+
+const typeSelectOptions = computed(() =>
+    (Object.values(ExtractType) as ExtractType[]).map(type => ({label: extractTypeLabel(type), value: type}))
+)
 
 /**
  * 根据提取类型返回表达式输入框的占位提示

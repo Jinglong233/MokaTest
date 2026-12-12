@@ -5,10 +5,10 @@
       <div class="script-tip">
         {{ scriptType === 'pre' ? $t('api.script.preTip') : $t('api.script.postTip') }}
       </div>
-      <a-button type="primary" size="small" :disabled="disabled" @click="addScript">
+      <Button type="primary" size="small" :disabled="disabled" @click="addScript">
         <template #icon><icon-plus /></template>
         {{ $t('api.script.add') }}
-      </a-button>
+      </Button>
     </div>
 
     <!-- 脚本列表 -->
@@ -26,34 +26,33 @@
             <icon-down v-if="expandedId === item.id" class="expand-icon" />
             <icon-right v-else class="expand-icon" />
             <span class="script-index">{{ index + 1 }}</span>
-            <a-input
-              v-model="item.name"
-              size="mini"
+            <Input
+              :value="item.name"
+              size="small"
               class="script-name-input"
               :placeholder="$t('api.script.namePlaceholder')"
               :disabled="disabled"
               @click.stop
-              @input="onChange"
+              @update:value="(val: string) => { item.name = val; onChange(); }"
             />
           </div>
           <div class="script-item-right">
-            <a-switch
-              v-model="item.enabled"
+            <Switch
+              :checked="item.enabled"
               size="small"
-              type="round"
               :disabled="disabled"
-              @change="onChange"
+              @change="(val: boolean) => { item.enabled = val; onChange(); }"
               @click.stop
             />
-            <a-button
+            <Button
               type="text"
-              size="mini"
-              status="danger"
+              size="small"
+              danger
               :disabled="disabled"
               @click.stop="removeScript(index)"
             >
               <template #icon><icon-delete /></template>
-            </a-button>
+            </Button>
           </div>
         </div>
 
@@ -69,7 +68,7 @@
       </div>
 
       <!-- 空状态 -->
-      <a-empty v-if="scriptList.length === 0" :description="$t('api.script.empty')" />
+      <Empty v-if="scriptList.length === 0" :description="$t('api.script.empty')" />
       </div>
     </div>
   </div>
@@ -77,6 +76,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { Button, Empty, Input, Switch } from 'antdv-next'
 import { IconPlus, IconDelete, IconDown, IconRight } from '@arco-design/web-vue/es/icon'
 import ScriptEditor from './ScriptEditor.vue'
 import { useI18n } from 'vue-i18n'
@@ -241,7 +241,7 @@ const onChange = () => {
     flex: 1;
     min-width: 0;
 
-    :deep(.arco-input) {
+    :deep(.ant-input) {
       border: none;
       background: transparent;
       padding: 0;

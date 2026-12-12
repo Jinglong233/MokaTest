@@ -4,21 +4,20 @@
     class="api-tabs-wrapper"
     ref="wrapperRef"
   >
-    <a-tabs
+    <Tabs
       class="api-tabs"
-      v-model:active-key="currentActiveKey"
-      type="card"
-      :editable="true"
-      :show-add-button="hasApiCreatePermission"
-      @add="handleAdd"
+      v-model:activeKey="currentActiveKey"
+      type="editable-card"
+      :hide-add="!hasApiCreatePermission"
+      @edit="handleEdit"
     >
-      <a-tab-pane
+      <TabPane
         v-for="tab in tabList"
         :key="tab.key"
-        :title="tab.apiName || $t('api.tabs.unnamed')"
+        :tab="tab.apiName || $t('api.tabs.unnamed')"
         :closable="false"
       >
-        <template #title>
+        <template #tab>
           <div
             class="tab-title-wrapper"
             @contextmenu.prevent="(e) => openContextMenu(e, tab)"
@@ -44,8 +43,8 @@
           >
           </slot>
         </div>
-      </a-tab-pane>
-    </a-tabs>
+      </TabPane>
+    </Tabs>
 
     <!-- 右键菜单 -->
     <div
@@ -96,19 +95,20 @@
     </div>
 
     <!-- 确认对话框 -->
-    <a-modal
-      v-model:visible="confirmModal.visible"
+    <Modal
+      :open="confirmModal.visible"
       :title="confirmModal.title"
       @ok="handleConfirmOk"
       @cancel="handleConfirmCancel"
     >
       <p>{{ confirmModal.message }}</p>
-    </a-modal>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
   import { ref, watch, onUnmounted, nextTick, computed } from 'vue';
+  import { Modal, TabPane, Tabs } from 'antdv-next';
   import {
     IconClose,
     IconMinusCircle,
@@ -368,6 +368,10 @@
 
   const handleAdd = () => emit('add');
 
+  const handleEdit = (_targetKey: unknown, action: 'add' | 'remove') => {
+    if (action === 'add') handleAdd();
+  };
+
   watch(
     () => props.tabs,
     (newTabs) => {
@@ -498,27 +502,22 @@
     overflow: hidden;
   }
 
-  .api-tabs :deep(.arco-tabs) {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .api-tabs :deep(.arco-tabs-nav) {
+  .api-tabs :deep(.ant-tabs-nav) {
     margin-bottom: 8px;
   }
 
-  .api-tabs :deep(.arco-tabs-content) {
+  .api-tabs :deep(.ant-tabs-body-holder) {
     flex: 1;
+    min-height: 0;
     overflow: hidden;
-    padding: 0;
   }
 
-  .api-tabs :deep(.arco-tabs-content-list) {
+  .api-tabs :deep(.ant-tabs-body) {
     height: 100%;
+    overflow: hidden;
   }
 
-  .api-tabs :deep(.arco-tabs-pane) {
+  .api-tabs :deep(.ant-tabs-content) {
     height: 100%;
     overflow: hidden;
     padding: 0;
