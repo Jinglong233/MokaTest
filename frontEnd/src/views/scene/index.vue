@@ -81,8 +81,10 @@
               </template>
               <template #titleRender="node">
                 <div class="scene-node-title-wrap">
-                  <!-- 场景节点没有展开槽，图标用绝对定位放进缩进槽，与目录节点图标对齐 -->
-                  <icon-desktop v-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'"
+                  <!-- 叶子节点没有展开槽，图标用绝对定位放进缩进槽，与目录节点图标对齐 -->
+                  <icon-folder v-if="node.sceneType==='FOLDER' && !node.children?.length"
+                               class="scene-node-leaf-icon"/>
+                  <icon-desktop v-else-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'"
                                 class="scene-node-leaf-icon"
                                 style="color: #1677ff;"/>
                   <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'"
