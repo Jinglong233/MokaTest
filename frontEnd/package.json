@@ -64,7 +64,6 @@
     "marked": "^18.0.7",
     "markstream-vue": "^2.0.7",
     "mitt": "^3.0.0",
-    "naive-ui": "^2.45.3",
     "nprogress": "^0.2.0",
     "pinia": "^2.0.23",
     "pinia-plugin-persistedstate": "^4.7.1",
