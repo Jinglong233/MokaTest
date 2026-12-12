@@ -5,6 +5,7 @@ export default {
   'qa.ai.common.retry': '重试',
   'qa.ai.common.stop': '停止',
   'qa.ai.common.ok': '确定',
+  'qa.ai.common.cancel': '取消',
   'qa.ai.common.confirm': '确认',
   'qa.ai.common.send': '发送',
   'qa.ai.common.copied': '已复制',
@@ -81,6 +82,9 @@ export default {
 
   // ==================== AI 工作台 ====================
   'qa.ai.workbench.newSession': '新会话',
+  'qa.ai.workbench.welcomeTitle': '你好，我是 AI 测试助手',
+  'qa.ai.workbench.welcomeDesc': '可以帮你查需求、搜索用例、生成测试用例。',
+  'qa.ai.workbench.deleteSession': '删除会话',
   'qa.ai.workbench.deleteSessionConfirm': '删除此会话？',
   'qa.ai.workbench.noSessions': '暂无会话',
   'qa.ai.workbench.boundSkill': '本会话绑定指令「{name}」',

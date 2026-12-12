@@ -1,48 +1,30 @@
 <template>
+  <XProvider :theme="xTheme" :locale="xLocale">
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiWorkbench']" />
     <div class="wb-layout">
       <!-- 左栏：会话列表 -->
       <div class="wb-sessions">
-        <Button type="primary" size="small" style="width: 100%" @click="newSession">
-          <template #icon><IconPlus /></template>
-          {{ $t('qa.ai.workbench.newSession') }}
-        </Button>
-        <div style="flex: 1; min-height: 0; overflow: auto;">
-          <Spin :spinning="sessionsLoading" style="width: 100%; min-height: 100%">
-            <div class="session-list">
-            <div
-              v-for="s in sessions"
-              :key="s.id"
-              class="session-item"
-              :class="{ active: s.id === currentSessionId }"
-              @click="selectSession(s)"
-            >
-              <div class="session-title">{{ s.title || $t('qa.ai.workbench.newSession') }}</div>
-              <div class="session-meta">{{ s.updateTime?.slice(0, 16) }}</div>
-              <Popconfirm :title="$t('qa.ai.workbench.deleteSessionConfirm')" @confirm="deleteSession(s)">
-                <IconDelete class="session-delete" @click.stop />
-              </Popconfirm>
-            </div>
-            <Empty v-if="!sessions.length" :description="$t('qa.ai.workbench.noSessions')" />
-          </div>
-          </Spin>
-        </div>
+        <Spin :spinning="sessionsLoading" style="width: 100%; min-height: 100%">
+          <Conversations
+            class="wb-conversations"
+            :items="conversationItems"
+            :active-key="activeConversationKey"
+            :creation="conversationCreation"
+            :menu="conversationMenu"
+            :styles="{ root: { padding: 0 } }"
+            @active-change="onConversationChange"
+          />
+        </Spin>
       </div>
 
       <!-- 右栏：对话区 -->
       <div class="wb-chat">
         <AiChatPanel
-          ref="chatPanelRef"
           :messages="messages"
           :generating="generating"
-          :isAtBottom="isAtBottom"
           :suggestions="suggestions"
           :skills="allSkills"
-          @scroll="onScrollChange"
-          @regenerate="regenerate"
-          @retry="retry"
-          @continue="continueGeneration"
           @suggestion="useSuggestion"
           @cardEvent="onCardEvent"
         />
@@ -51,39 +33,35 @@
           <span class="skill-banner-text">{{ $t('qa.ai.workbench.boundSkill', { name: boundSkillName }) }}</span>
         </div>
         <!-- 输入区 -->
-        <div class="chat-input">
-          <Tooltip :title="$t('qa.ai.workbench.manageSkills')">
-            <Button size="small" @click="goToSkills" style="flex-shrink: 0">
-              <template #icon><IconSettings /></template>
-            </Button>
-          </Tooltip>
-          <Select
-            v-model:value="selectedSkillScene"
-            :placeholder="$t('qa.ai.workbench.skillPlaceholder')"
-            size="small"
-            style="width: 140px; flex-shrink: 0"
-            allow-clear
-            :disabled="skillBound || !customSkills.length"
-            :options="customSkillOptions"
-            :title="customSkills.length ? '' : $t('qa.ai.workbench.noSkillsTip')"
-          />
-          <Tag v-if="skillBound" color="blue" style="flex-shrink: 0">
-            {{ boundSkillName }}
-          </Tag>
-          <TextArea
+        <div class="chat-sender">
+          <Sender
             v-model:value="inputText"
+            :loading="generating"
             :placeholder="skillBound ? $t('qa.ai.workbench.inputPlaceholderBound', { name: boundSkillName }) : selectedSkillScene ? $t('qa.ai.workbench.inputPlaceholderSkill') : $t('qa.ai.workbench.inputPlaceholder')"
-            :auto-size="{ minRows: 1, maxRows: 4 }"
-            :disabled="generating"
-            @keydown.enter.exact.prevent="sendMessage"
-          />
-          <Button v-if="!generating" type="primary" @click="sendMessage" :disabled="!inputText.trim()">
-            <template #icon><IconSend /></template>
-          </Button>
-          <Button v-else danger @click="stopGenerating">
-            <template #icon><IconStop /></template>
-            {{ $t('qa.ai.common.stop') }}
-          </Button>
+            @submit="sendMessage"
+            @cancel="stopGenerating"
+          >
+            <template #header>
+              <div class="sender-toolbar">
+                <Tooltip :title="$t('qa.ai.workbench.manageSkills')">
+                  <Button size="small" @click="goToSkills">
+                    <template #icon><IconSettings /></template>
+                  </Button>
+                </Tooltip>
+                <Select
+                  v-model:value="selectedSkillScene"
+                  :placeholder="$t('qa.ai.workbench.skillPlaceholder')"
+                  size="small"
+                  style="width: 140px"
+                  allow-clear
+                  :disabled="skillBound || !customSkills.length"
+                  :options="customSkillOptions"
+                  :title="customSkills.length ? '' : $t('qa.ai.workbench.noSkillsTip')"
+                />
+                <Tag v-if="skillBound" color="blue">{{ boundSkillName }}</Tag>
+              </div>
+            </template>
+          </Sender>
         </div>
       </div>
     </div>
@@ -94,6 +72,7 @@
     <AiGenerateChatModal ref="aiCaseModalRef" scene="apiCase" :entity-id="aiCaseApiId" />
   </div>
   <NoProjectPlaceholder v-else />
+  </XProvider>
 </template>
 
 <script lang="ts">
@@ -101,29 +80,38 @@
 </script>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted } from 'vue';
+import { ref, reactive, computed, nextTick, onMounted, h } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { App, Button, Empty, Popconfirm, Select, Spin, Tag, TextArea, Tooltip } from 'antdv-next';
-import { IconPlus, IconDelete, IconSend, IconStop, IconSettings } from '@/ui/icons';
+import { App, Button, Select, Spin, Tag, Tooltip } from 'antdv-next';
+import { theme as antdTheme } from 'ant-design-vue';
+import { Conversations, Sender, XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
+import { IconPlus, IconDelete, IconSettings } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';
 import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
-import { useProjectStore } from '@/store';
+import { useAppStore, useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
 import { listSkillDefinitions } from '@/api/MyApi/ai';
 
 const router = useRouter();
-const { t } = useI18n();
-const { message } = App.useApp();
+const { t, locale } = useI18n();
+const { message, modal } = App.useApp();
 
 function goToSkills() {
   router.push({ name: 'AiSkills' });
 }
 
+const appStore = useAppStore();
 const projectStore = useProjectStore();
-const chatPanelRef = ref<InstanceType<typeof AiChatPanel>>();
+
+// X 组件主题：沿用全局亮暗模式，品牌色与 antdv-next 对齐
+const xTheme = computed(() => ({
+  algorithm: appStore.theme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+  token: { colorPrimary: '#18a058', borderRadius: 6 },
+}));
+const xLocale = computed(() => (locale.value === 'en-US' ? xEnUS : xZhCN));
 
 const sessions = ref<any[]>([]);
 const sessionsLoading = ref(false);
@@ -131,7 +119,6 @@ const currentSessionId = ref<number | null>(null);
 const messages = ref<any[]>([]);
 const inputText = ref('');
 const generating = ref(false);
-const isAtBottom = ref(true);
 let abortCtrl: AbortController | null = null;
 // RAG 引用缓冲：onRetrieved 在首个 delta 之前触发，此时 assistant 消息还没建，先暂存再挂载
 let pendingCitations: string[] | null = null;
@@ -181,7 +168,6 @@ function appendDelta(t: string, withCitations = false) {
       if (withCitations) attachPendingCitations(msg);
     }
     pendingDelta = '';
-    scrollToBottom();
   });
 }
 
@@ -211,6 +197,50 @@ const suggestions = computed(() => [
 ]);
 
 // ==================== 会话管理 ====================
+const conversationItems = computed(() =>
+  sessions.value.map((s: any) => ({
+    key: String(s.id),
+    label: h('div', { class: 'conv-label' }, [
+      h('span', { class: 'conv-title' }, s.title || t('qa.ai.workbench.newSession')),
+      h('span', { class: 'conv-meta' }, s.updateTime?.slice(0, 16) || ''),
+    ]),
+  }))
+);
+const activeConversationKey = computed(() =>
+  currentSessionId.value != null ? String(currentSessionId.value) : undefined
+);
+const conversationCreation = computed(() => ({
+  label: t('qa.ai.workbench.newSession'),
+  icon: h(IconPlus),
+  onClick: () => newSession(),
+}));
+const conversationMenu = (item: any) => ({
+  items: [
+    { key: 'delete', label: t('qa.ai.workbench.deleteSession'), icon: h(IconDelete), danger: true },
+  ],
+  onClick: ({ key }: any) => {
+    if (key !== 'delete') return;
+    const s = sessions.value.find((x: any) => String(x.id) === item.key);
+    if (s) confirmDeleteSession(s);
+  },
+});
+
+function confirmDeleteSession(s: any) {
+  modal.confirm({
+    title: t('qa.ai.workbench.deleteSessionConfirm'),
+    okText: t('qa.ai.common.ok'),
+    cancelText: t('qa.ai.common.cancel'),
+    okType: 'danger',
+    onOk: () => deleteSession(s),
+  });
+}
+
+function onConversationChange(key: string) {
+  if (String(currentSessionId.value) === key) return;
+  const s = sessions.value.find((x: any) => String(x.id) === key);
+  if (s) selectSession(s);
+}
+
 function useSuggestion(text: string) {
   inputText.value = text;
 }
@@ -312,7 +342,6 @@ async function selectSession(s: any) {
       };
     });
     // 旧版卡片兼容：旧数据可能有 drafts/genStreaming 等字段，CasegenEntryCard 会自动忽略
-    forceScrollToBottom();
     // 检查是否有进行中的流式回复（断线恢复）
     try {
       const statusRes: any = await getStreamStatus(s.id);
@@ -341,8 +370,9 @@ async function deleteSession(s: any) {
 }
 
 // ==================== 消息发送 ====================
-async function sendMessage() {
-  if (!inputText.value.trim() || generating.value) return;
+async function sendMessage(value?: string) {
+  const text = (value ?? inputText.value).trim();
+  if (!text || generating.value) return;
   // 无会话时自动创建（输入即开始，无需先点「新会话」）
   if (!currentSessionId.value) {
     try {
@@ -356,7 +386,6 @@ async function sendMessage() {
       return;
     }
   }
-  const text = inputText.value.trim();
   inputText.value = '';
   // §3.5 首次发送带 skill → 绑定会话；已绑定 → 后端校验一致性
   let scene = selectedSkillScene.value || undefined;
@@ -372,18 +401,15 @@ async function sendMessage() {
 }
 
 // ==================== Agent 模式（普通对话） ====================
-function startStream(message: string, skillScene?: string, retry = false) {
+function startStream(message: string, skillScene?: string) {
   if (!currentSessionId.value) return;
   const streamSessionId = currentSessionId.value; // 闭包捕获：回调时校验会话是否已切换
   generating.value = true;
   abortCtrl = new AbortController();
   streamAgentChat(
-    { sessionId: streamSessionId, message, skillScene, retry: retry || undefined },
+    { sessionId: streamSessionId, message, skillScene },
     {
       onDelta: (t) => appendDelta(t, true),
-      onToolStart: () => {
-        scrollToBottom();
-      },
       onToolEnd: (data) => {
         // 工具状态嵌入 assistant content（markstream-vue 自定义标签渲染）
         appendDelta(`<tool-status name="${data.tool}" status="done" duration="${data.duration || ''}" error="${!!data.error}"></tool-status>\n\n`, true);
@@ -393,8 +419,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
             const summary = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
             if (summary.mode === 'casegen' && summary.requirementId) {
               if (messages.value.some((m: any) => m.cardType === 'casegen-workflow')) {
-                scrollToBottom();
-                return;
+                            return;
               }
               const wfCard = reactive({
                 role: 'card',
@@ -404,8 +429,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
               });
               pushMsg(wfCard);
               if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'casegen-workflow', wfCard.data).catch(() => {});
-              forceScrollToBottom();
-            }
+                      }
           } catch { /* ignore */ }
         }
         // Agent 识别到评审意图 → 推评审入口卡片
@@ -414,8 +438,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
             const summary = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
             if (summary.mode === 'review' && summary.requirementId) {
               if (messages.value.some((m: any) => m.cardType === 'review-entry' && m.data?.requirementId === summary.requirementId)) {
-                scrollToBottom();
-                return;
+                            return;
               }
               const rvCard = reactive({
                 role: 'card',
@@ -425,8 +448,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
               });
               pushMsg(rvCard);
               if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'review-entry', rvCard.data).catch(() => {});
-              forceScrollToBottom();
-            }
+                      }
           } catch { /* ignore */ }
         }
         // 生成用例意图但类型不明 → 推类型选择卡片
@@ -439,8 +461,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
           });
           pushMsg(ctCard);
           if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'case-type-select', ctCard.data).catch(() => {});
-          forceScrollToBottom();
-        }
+              }
         // 接口用例意图 → 推接口候选卡片；无候选时推文本提示
         if (data.tool === 'search_apis' && data.result) {
           try {
@@ -454,11 +475,9 @@ function startStream(message: string, skillScene?: string, retry = false) {
               });
               pushMsg(apiCard);
               if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'api-candidates', apiCard.data).catch(() => {});
-              forceScrollToBottom();
-            } else if (Array.isArray(apis)) {
+                      } else if (Array.isArray(apis)) {
               pushMsg({ role: 'assistant', content: t('qa.ai.cards.noApisFound'), _done: true });
-              forceScrollToBottom();
-            }
+                      }
           } catch { /* ignore */ }
         }
         // 用户文字选定了接口 → 推单接口候选卡片（可持久化点击）并立即自动打开生成弹窗
@@ -474,8 +493,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
               });
               pushMsg(apiCard);
               if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'api-candidates', apiCard.data).catch(() => {});
-              forceScrollToBottom();
-              aiCaseApiId.value = api.apiId;
+                        aiCaseApiId.value = api.apiId;
               nextTick(() => aiCaseModalRef.value?.open());
             }
           } catch { /* ignore */ }
@@ -498,12 +516,10 @@ function startStream(message: string, skillScene?: string, retry = false) {
                   .then((res: any) => { draftCard._messageId = res?.data; })
                   .catch(() => {});
               }
-              forceScrollToBottom();
-            }
+                      }
           } catch { /* ignore */ }
         }
-        scrollToBottom();
-      },
+          },
       onCitations: (titles) => {
         const last = messages.value[messages.value.length - 1];
         if (last && last.role === 'assistant') {
@@ -521,8 +537,7 @@ function startStream(message: string, skillScene?: string, retry = false) {
           attachPendingCitations(last);
         }
         pendingCitations = null;
-        forceScrollToBottom();
-        loadSessions();
+            loadSessions();
       },
       onStopped: () => {
         // 后端确认停止（前端已乐观置停，这里兜底）
@@ -607,16 +622,14 @@ function resumeStream(sessionId: number) {
         // 清空 pendingDelta：恢复后的后续 delta 正常追加
         pendingDelta = '';
         if (deltaRaf !== null) { cancelAnimationFrame(deltaRaf); deltaRaf = null; }
-        scrollToBottom();
-      },
+          },
       onDelta: (t) => appendDelta(t, true),
       onDone: () => {
         flushPendingDelta();
         generating.value = false;
         const last = messages.value[messages.value.length - 1];
         if (last && last.role === 'assistant') last._done = true;
-        forceScrollToBottom();
-        loadSessions();
+            loadSessions();
       },
       onError: (msg) => {
         flushPendingDelta();
@@ -637,92 +650,6 @@ function resumeStream(sessionId: number) {
   );
 }
 
-function continueGeneration() {
-  if (generating.value || !currentSessionId.value) return;
-  const streamSessionId = currentSessionId.value;
-  const last = messages.value[messages.value.length - 1];
-  if (!last || last.role !== 'assistant' || !last._stopped) return;
-  const partialContent = last.content;
-  last._done = false;
-  last._stopped = false;
-  generating.value = true;
-  abortCtrl = new AbortController();
-  streamAgentChat(
-    { sessionId: streamSessionId, message: '继续', partialContent },
-    {
-      onDelta: (t) => appendDelta(t, false),
-      onToolStart: () => {
-        scrollToBottom();
-      },
-      onToolEnd: (data) => {
-        appendDelta(`<tool-status name="${data.tool}" status="done" duration="${data.duration || ''}" error="${!!data.error}"></tool-status>\n\n`, false);
-        scrollToBottom();
-      },
-      onDone: () => {
-        flushPendingDelta();
-        generating.value = false;
-        const t = messages.value[messages.value.length - 1];
-        if (t && t.role === 'assistant') t._done = true;
-        forceScrollToBottom();
-      },
-      onError: (msg) => {
-        flushPendingDelta();
-        generating.value = false;
-        if (streamSessionId !== currentSessionId.value) return;
-        let lastMsg = messages.value[messages.value.length - 1];
-        if (!lastMsg || lastMsg.role !== 'assistant') {
-          lastMsg = { role: 'assistant', content: '', skillScene: boundSkillScene.value || undefined };
-          pushMsg(lastMsg);
-        }
-        lastMsg._done = true;
-        lastMsg._error = true;
-        lastMsg._errorMsg = msg || t('qa.ai.workbench.continueFailed');
-        message.error(lastMsg._errorMsg);
-      },
-    },
-    abortCtrl.signal,
-  );
-}
-
-function regenerate() {
-  if (generating.value || !currentSessionId.value) return;
-  let lastUserIdx = -1;
-  for (let i = messages.value.length - 1; i >= 0; i--) {
-    if (messages.value[i].role === 'user') { lastUserIdx = i; break; }
-  }
-  if (lastUserIdx < 0) return;
-  const userMsg = messages.value[lastUserIdx];
-  messages.value = messages.value.slice(0, lastUserIdx + 1);
-  startStream(userMsg.content, userMsg.skillScene, true);
-}
-
-/** 重试：复用 regenerate 语义（截掉失败消息，后端取库里最后一条 user 重跑） */
-function retry() {
-  regenerate();
-}
-
-// ==================== 滚动 & 复制按钮 ====================
-function onScrollChange(atBottom: boolean) {
-  isAtBottom.value = atBottom;
-}
-
-function scrollToBottom() {
-  if (!isAtBottom.value) return;
-  nextTick(() => {
-    const body = chatPanelRef.value?.getChatBody?.();
-    if (body) body.scrollTop = body.scrollHeight;
-  });
-}
-
-function forceScrollToBottom() {
-  isAtBottom.value = true;
-  nextTick(() => {
-    const body = chatPanelRef.value?.getChatBody?.();
-    if (body) body.scrollTop = body.scrollHeight;
-  });
-}
-
-
 onMounted(() => {
   loadSessions();
   loadCustomSkills();
@@ -737,7 +664,7 @@ onMounted(() => {
   flex-direction: column;
 }
 .wb-layout {
-  display: flex; gap: 12px; flex: 1; min-height: 0; margin-top: 15px;
+  display: flex; gap: 12px; flex: 1; min-height: 0; margin-top: 8px;
 }
 .wb-sessions {
   width: 260px; flex-shrink: 0;
@@ -747,14 +674,17 @@ onMounted(() => {
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
   display: flex; flex-direction: column; overflow: hidden; padding: 12px;
 }
-.session-list { margin-top: 8px; padding: 0 8px 8px; }
-.session-item { padding: 8px 12px; border-radius: 6px; cursor: pointer; position: relative; margin-bottom: 2px; }
-.session-item:hover { background: var(--color-fill-2); }
-.session-item.active { background: rgb(var(--primary-1)); }
-.session-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; }
-.session-meta { font-size: 11px; color: var(--color-text-3); margin-top: 2px; }
-.session-delete { position: absolute; right: 8px; top: 8px; opacity: 0; font-size: 12px; }
-.session-item:hover .session-delete { opacity: 1; }
+.wb-sessions :deep(.ant-spin-nested-loading),
+.wb-sessions :deep(.ant-spin-container) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.wb-conversations { flex: 1; min-height: 0; }
+.conv-label { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.conv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.conv-meta { flex-shrink: 0; font-size: 11px; color: var(--color-text-3); }
 .wb-chat {
   flex: 1; display: flex; flex-direction: column; min-width: 0;
   background: var(--color-bg-1);
@@ -763,11 +693,12 @@ onMounted(() => {
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
   overflow: hidden;
 }
-.chat-input {
-  display: flex; gap: 8px; padding: 12px; flex-shrink: 0;
+.chat-sender {
+  padding: 12px; flex-shrink: 0;
   border-top: 1px solid var(--color-border-2);
   background: var(--color-bg-1);
 }
+.sender-toolbar { display: flex; align-items: center; gap: 8px; }
 .skill-banner {
   padding: 6px 12px;
   background: var(--color-fill-1);

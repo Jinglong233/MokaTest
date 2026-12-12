@@ -5,6 +5,7 @@ export default {
   'qa.ai.common.retry': 'Retry',
   'qa.ai.common.stop': 'Stop',
   'qa.ai.common.ok': 'OK',
+  'qa.ai.common.cancel': 'Cancel',
   'qa.ai.common.confirm': 'Confirm',
   'qa.ai.common.send': 'Send',
   'qa.ai.common.copied': 'Copied',
@@ -81,6 +82,9 @@ export default {
 
   // ==================== AI workbench ====================
   'qa.ai.workbench.newSession': 'New Chat',
+  'qa.ai.workbench.welcomeTitle': 'Hi, I am your AI testing assistant',
+  'qa.ai.workbench.welcomeDesc': 'Ask me to explore requirements, search cases, or generate test cases.',
+  'qa.ai.workbench.deleteSession': 'Delete conversation',
   'qa.ai.workbench.deleteSessionConfirm': 'Delete this session?',
   'qa.ai.workbench.noSessions': 'No sessions',
   'qa.ai.workbench.boundSkill': 'This session is bound to skill "{name}"',
