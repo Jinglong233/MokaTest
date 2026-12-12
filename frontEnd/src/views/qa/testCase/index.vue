@@ -1289,23 +1289,33 @@
     overflow: hidden;
   }
 
-  .case-main-tabs :deep(.ant-tabs-content-holder) {
+  .case-main-tabs :deep(.ant-tabs-body-holder) {
     flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .case-main-tabs :deep(.ant-tabs-body) {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .case-main-tabs :deep(.ant-tabs-content) {
+    height: 100%;
     min-height: 0;
     padding-top: 8px;
     overflow: hidden;
   }
 
-  .case-main-tabs :deep(.ant-tabs-content),
-  .case-main-tabs :deep(.ant-tabs-tabpane) {
-    height: 100%;
-  }
-
-  .case-main-tabs :deep(.ant-tabs-tabpane) {
+  .case-main-tabs :deep(.ant-tabs-content:not(.ant-tabs-content-hidden)) {
     display: flex;
     flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
   }
 
   .review-tab-body {

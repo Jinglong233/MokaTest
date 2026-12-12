@@ -821,7 +821,7 @@ watch(
   margin-bottom: 0;
 }
 
-.plan-main-tabs :deep(.ant-tabs-content-holder) {
+.plan-main-tabs :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -829,21 +829,23 @@ watch(
   overflow: hidden;
 }
 
-.plan-main-tabs :deep(.ant-tabs-content) {
+.plan-main-tabs :deep(.ant-tabs-body) {
   flex: 1;
   min-height: 0;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.plan-main-tabs :deep(.ant-tabs-content) {
+  height: 100%;
+  min-height: 0;
   padding-top: 8px;
   overflow: hidden;
 }
 
-.plan-main-tabs :deep(.ant-tabs-tabpane) {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.plan-main-tabs :deep(.ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden)) {
+.plan-main-tabs :deep(.ant-tabs-content:not(.ant-tabs-content-hidden)) {
   display: flex;
   flex-direction: column;
 }
