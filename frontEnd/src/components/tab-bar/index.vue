@@ -1,6 +1,6 @@
 <template>
   <div class="tab-bar-container">
-    <a-affix ref="affixRef" :offset-top="offsetTop">
+    <Affix ref="affixRef" :offset-top="offsetTop">
       <div class="tab-bar-box">
         <div class="tab-bar-scroll">
           <div class="tags-wrap">
@@ -14,13 +14,14 @@
         </div>
         <div class="tag-bar-operation"></div>
       </div>
-    </a-affix>
+    </Affix>
   </div>
 </template>
 
 <script lang="ts" setup>
   import { ref, computed, watch, onUnmounted } from 'vue';
   import type { RouteLocationNormalized } from 'vue-router';
+  import { Affix } from 'antdv-next';
   import {
     listenerRouteChange,
     removeRouteListener,
@@ -78,16 +79,11 @@
           white-space: nowrap;
           overflow-x: auto;
 
-          :deep(.arco-tag) {
+          :deep(.ant-tag) {
             display: inline-flex;
             align-items: center;
             margin-right: 6px;
             cursor: pointer;
-            &:first-child {
-              .arco-tag-close-btn {
-                display: none;
-              }
-            }
           }
         }
       }

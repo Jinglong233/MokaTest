@@ -1,68 +1,58 @@
 <template>
-  <a-modal
-    v-model:visible="visible"
+  <Modal
+    :open="visible"
     :title="form.id ? $t('components.projectForm.editTitle') : $t('components.projectForm.createTitle')"
+    :confirm-loading="submitting"
+    ok-text="确定"
+    cancel-text="取消"
+    destroy-on-hidden
+    @ok="handleOk"
     @cancel="handleCancel"
-    @before-ok="handleBeforeOk"
   >
-    <a-form ref="formRef" :model="form" :rules="formRules">
-      <a-form-item field="projectName" :label="$t('components.projectForm.nameLabel')" required>
-        <a-input v-model="form.projectName" :placeholder="$t('components.projectForm.namePlaceholder')"/>
-      </a-form-item>
-      <a-form-item field="description" :label="$t('components.projectForm.descLabel')">
-        <a-textarea v-model="form.description" :placeholder="$t('components.projectForm.descPlaceholder')"/>
-      </a-form-item>
-      <a-form-item field="status" :label="$t('components.projectForm.statusLabel')" required>
-        <a-select v-model="form.status" :placeholder="$t('components.projectForm.statusPlaceholder')">
-          <a-option value="ACTIVE">{{ $t('components.projectForm.statusActive') }}</a-option>
-          <a-option value="COMPLETED">{{ $t('components.projectForm.statusCompleted') }}</a-option>
-          <a-option value="SUSPENDED">{{ $t('components.projectForm.statusSuspended') }}</a-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item
+    <Form ref="formRef" :model="form" :rules="formRules" label-align="start">
+      <FormItem name="projectName" :label="$t('components.projectForm.nameLabel')" required>
+        <Input v-model:value="form.projectName" :placeholder="$t('components.projectForm.namePlaceholder')"/>
+      </FormItem>
+      <FormItem name="description" :label="$t('components.projectForm.descLabel')">
+        <TextArea v-model:value="form.description" :placeholder="$t('components.projectForm.descPlaceholder')"/>
+      </FormItem>
+      <FormItem name="status" :label="$t('components.projectForm.statusLabel')" required>
+        <Select v-model:value="form.status" :placeholder="$t('components.projectForm.statusPlaceholder')" :options="statusOptions"/>
+      </FormItem>
+      <FormItem
         v-if="canManageOwner"
-        field="ownerId"
+        name="ownerId"
         :label="$t('components.projectForm.ownerLabel')"
       >
-        <a-select
-          v-model="form.ownerId"
+        <Select
+          v-model:value="form.ownerId"
           :placeholder="$t('components.projectForm.ownerPlaceholder')"
-          allow-search
+          :options="ownerOptions"
           allow-clear
-        >
-          <a-option
-            v-for="m in teamMemberOptions"
-            :key="m.userId"
-            :value="m.userId"
-          >
-            {{ m.nickname || m.username }}
-            <span
-              v-if="m.username"
-              style="color: var(--color-text-3); margin-left: 4px"
-            >
-              ({{ m.username }})
-            </span>
-          </a-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item field="tagClassify" :label="$t('components.projectForm.tagLabel')">
-        <a-input-tag
-          v-model="form.tagClassify"
-          :style="{ width: '100%' }"
+          show-search
+          option-filter-prop="label"
+        />
+      </FormItem>
+      <FormItem name="tagClassify" :label="$t('components.projectForm.tagLabel')">
+        <Select
+          v-model:value="form.tagClassify"
+          mode="tags"
+          style="width: 100%"
           :placeholder="$t('components.projectForm.tagPlaceholder')"
           :max-tag-count="3"
           allow-clear
-          @press-enter="validateTagNum"
+          @change="validateTagNum"
         />
-      </a-form-item>
-    </a-form>
-  </a-modal>
+      </FormItem>
+    </Form>
+  </Modal>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
-import { Message } from '@arco-design/web-vue';
 import { useI18n } from 'vue-i18n';
+import { App, Form, FormItem, Input, Modal, Select, TextArea } from 'antdv-next';
+import type { FormInstance, Rule } from 'antdv-next';
 import { Project } from '@/types/domain/Project';
 import { addProject, updateProject } from '@/api/MyApi/project';
 import { getTeamMembers } from '@/api/MyApi/team';
@@ -70,6 +60,7 @@ import useTeamStore from '@/store/modules/team';
 import useDataStore from '@/store/modules/nav';
 
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const props = defineProps<{
   visible: boolean;
@@ -83,6 +74,7 @@ const emit = defineEmits<{
 }>();
 
 const visible = ref(props.visible);
+const submitting = ref(false);
 
 watch(
   () => props.visible,
@@ -98,9 +90,22 @@ watch(
   }
 );
 
-const formRef = ref<any>(null);
+const formRef = ref<FormInstance | null>(null);
 const form = ref<Project>(new Project());
 const teamMemberOptions = ref<any[]>([]);
+
+const statusOptions = computed(() => [
+  { value: 'ACTIVE', label: t('components.projectForm.statusActive') },
+  { value: 'COMPLETED', label: t('components.projectForm.statusCompleted') },
+  { value: 'SUSPENDED', label: t('components.projectForm.statusSuspended') },
+]);
+
+const ownerOptions = computed(() =>
+  teamMemberOptions.value.map((m) => ({
+    value: m.userId,
+    label: m.username ? `${m.nickname || m.username} (${m.username})` : m.nickname || m.username,
+  }))
+);
 
 const loadTeamMemberOptions = async () => {
   const teamId = useTeamStore().teamId;
@@ -125,13 +130,13 @@ const loadTeamMemberOptions = async () => {
   }
 };
 
-const formRules = computed(() => ({
+const formRules = computed<Record<string, Rule[]>>(() => ({
   projectName: [{ required: true, message: t('components.projectForm.nameRequired') }],
-  status: [{ required: true, message: t('components.projectForm.statusRequired') }]
+  status: [{ required: true, message: t('components.projectForm.statusRequired') }],
 }));
 
 const resetForm = () => {
-  formRef.value?.clearValidate?.();
+  formRef.value?.clearValidate();
   if (props.project) {
     form.value = { ...props.project };
     const tags = props.project.tagClassify;
@@ -171,37 +176,43 @@ watch(
 );
 
 const handleCancel = () => {
-  formRef.value?.clearValidate?.();
+  formRef.value?.clearValidate();
   visible.value = false;
 };
 
-const handleBeforeOk = async () => {
-  const error = await formRef.value?.validate?.();
-  if (error) return false;
+const handleOk = async () => {
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
 
-  if (form.value.id != null) {
-    const result = await updateProject(form.value);
-    if (result.data) {
-      Message.success({ content: t('components.common.updateSuccess'), duration: 1000 });
-      await useDataStore().fetchData();
-      visible.value = false;
-      emit('success', form.value);
+  submitting.value = true;
+  try {
+    if (form.value.id != null) {
+      const result = await updateProject(form.value);
+      if (result.data) {
+        message.success(t('components.common.updateSuccess'));
+        await useDataStore().fetchData();
+        visible.value = false;
+        emit('success', form.value);
+      } else {
+        message.error(t('components.common.updateFailed'));
+      }
     } else {
-      Message.error({ content: t('components.common.updateFailed'), duration: 1000 });
-      return false;
+      form.value.teamId = String(useTeamStore().teamId ?? '');
+      const result = await addProject(form.value);
+      if (result.data) {
+        message.success(t('components.common.addSuccess'));
+        await useDataStore().fetchData();
+        visible.value = false;
+        emit('success');
+      } else {
+        message.error(t('components.common.addFailed'));
+      }
     }
-  } else {
-    form.value.teamId = String(useTeamStore().teamId ?? '');
-    const result = await addProject(form.value);
-    if (result.data) {
-      Message.success({ content: t('components.common.addSuccess'), duration: 1000 });
-      await useDataStore().fetchData();
-      visible.value = false;
-      emit('success');
-    } else {
-      Message.error({ content: t('components.common.addFailed'), duration: 1000 });
-      return false;
-    }
+  } finally {
+    submitting.value = false;
   }
 };
 
@@ -209,7 +220,7 @@ const validateTagNum = () => {
   const tags = form.value.tagClassify;
   if (Array.isArray(tags) && tags.length > 3) {
     form.value.tagClassify = tags.slice(0, 3);
-    Message.warning({ content: t('components.projectForm.tagLimit'), duration: 1000 });
+    message.warning(t('components.projectForm.tagLimit'));
   }
 };
 </script>

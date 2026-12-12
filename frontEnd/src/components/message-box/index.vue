@@ -2,17 +2,17 @@
   <div class="message-box">
     <div class="message-box-header">
       <span class="message-box-title">{{ $t('messageBox.tab.title.message') }}</span>
-      <a-space :size="12" class="message-actions">
+      <Space :size="12" class="message-actions">
         <a href="javascript:;" class="action-link" @click.prevent="allRead">
           <icon-check />
           <span class="action-text">{{ $t('messageBox.allRead') }}</span>
         </a>
-        <a-divider direction="vertical" :margin="8" />
+        <Divider type="vertical" />
         <a href="javascript:;" class="action-link" @click.prevent="viewMore">
           <span class="action-text">{{ $t('messageBox.viewMore') }}</span>
           <icon-arrow-right />
         </a>
-      </a-space>
+      </Space>
     </div>
 
     <div class="message-body">
@@ -28,13 +28,9 @@
           >{{ s.label }}</div>
         </div>
       </div>
-      <a-spin style="display: block; flex: 1;" :loading="loading">
+      <Spin style="display: block; flex: 1;" :spinning="loading">
       <div v-if="!renderList.length" class="message-empty">
-        <a-result status="404">
-          <template #subtitle>
-            <a-empty>{{ $t('messageBox.noContent') }}</a-empty>
-          </template>
-        </a-result>
+        <Empty :description="$t('messageBox.noContent')" />
       </div>
       <div v-else class="message-list-container" @scroll="handleScroll">
         <List
@@ -42,14 +38,14 @@
           @item-click="(items) => navigate(items[0])"
         />
         <div v-if="isLoadingMore" class="loading-more">
-          <a-spin :size="16" />
+          <Spin size="small" />
           <span class="loading-text">加载中...</span>
         </div>
         <div v-else-if="!hasMore && renderList.length > 0" class="no-more">
           没有更多了
         </div>
       </div>
-      </a-spin>
+      </Spin>
     </div>
   </div>
 </template>
@@ -57,6 +53,7 @@
 <script lang="ts" setup>
   import { ref, reactive, toRefs, computed } from 'vue';
   import { useRouter } from 'vue-router';
+  import { Divider, Empty, Space, Spin } from 'antdv-next';
   import {
     queryMessageList,
     setMessageStatus,
@@ -199,13 +196,6 @@
 </script>
 
 <style scoped lang="less">
-  :deep(.arco-popover-popup-content) {
-    padding: 0;
-  }
-
-  :deep(.arco-list-item-meta) {
-    align-items: flex-start;
-  }
   .message-box-header {
     display: flex;
     align-items: center;
@@ -285,8 +275,8 @@
         color: rgb(var(--primary-7));
       }
     }
-    :deep(.arco-divider-vertical) {
-      border-left-color: var(--color-neutral-3);
+    :deep(.ant-divider-vertical) {
+      border-inline-start-color: var(--color-neutral-3);
     }
   }
 

@@ -1,6 +1,6 @@
 <template>
   <div class="project-page-root">
-  <n-scrollbar style="height: var(--page-container-height, calc(100vh - 60px));">
+  <div class="project-page-scroll" style="height: var(--page-container-height, calc(100vh - 60px)); overflow-y: auto;">
     <!-- 空状态 -->
     <div v-if="!currentProject?.id" class="empty-state">
       <!-- Hero 分割区域 -->
@@ -13,27 +13,27 @@
             让测试工作从分散走向体系化。
           </p>
           <div class="hero-actions">
-            <n-button
+            <Button
               type="primary"
-              round
+              shape="round"
               size="large"
               @click="handleCreateOrUpdateProject(null)"
             >
               <template #icon>
-                <n-icon :component="AddOutline"/>
+                <AddOutline style="width: 16px; height: 16px;"/>
               </template>
               创建项目
-            </n-button>
-            <n-button
-              quaternary
+            </Button>
+            <Button
+              type="text"
               size="large"
               @click="goBackToList"
             >
               <template #icon>
-                <n-icon :component="ArrowBackOutline"/>
+                <ArrowBackOutline style="width: 16px; height: 16px;"/>
               </template>
               {{ backLabel }}
-            </n-button>
+            </Button>
           </div>
         </div>
 
@@ -77,25 +77,25 @@
       <!-- Features 区域 -->
       <section class="features-section">
         <div class="features-grid">
-          <n-card
+          <Card
             v-for="feature in featureCards"
             :key="feature.key"
             class="feature-card"
-            :bordered="false"
+            variant="borderless"
           >
             <div class="feature-card-body">
               <div
                 class="feature-icon"
                 :style="{ background: feature.iconBg, color: feature.iconColor }"
               >
-                <n-icon :component="feature.icon" :size="24"/>
+                <component :is="feature.icon" style="width: 24px; height: 24px;"/>
               </div>
               <div class="feature-title">{{ feature.title }}</div>
               <ul class="feature-list">
                 <li v-for="item in feature.items" :key="item">{{ item }}</li>
               </ul>
             </div>
-          </n-card>
+          </Card>
         </div>
       </section>
     </div>
@@ -107,92 +107,93 @@
         <div class="header-left">
           <div class="header-title-row">
             <h1 class="header-title">{{ currentProject.projectName }}</h1>
-            <n-tag :type="statusTagType(currentProject.status as string)" size="small">
+            <Tag :color="statusTagType(currentProject.status as string)">
               {{ statusText(currentProject.status as string) }}
-            </n-tag>
+            </Tag>
           </div>
           <p class="header-subtitle">自动化测试平台 · 项目总览与管理中心</p>
         </div>
-        <n-space>
-          <n-button class="back-workbench-btn" round @click="goBackToList">
+        <Space>
+          <Button class="back-workbench-btn" shape="round" @click="goBackToList">
             <template #icon>
-              <n-icon :component="ArrowBackOutline"/>
+              <ArrowBackOutline style="width: 16px; height: 16px;"/>
             </template>
             {{ backLabel }}
-          </n-button>
-        </n-space>
+          </Button>
+        </Space>
       </div>
     </header>
 
     <main class="project-main">
-      <n-tabs v-model:value="activeTab" class="project-tabs">
+      <Card class="project-content" variant="borderless">
+        <Tabs v-model:active-key="activeTab" class="project-tabs">
         <!-- Tab 1: 质量管理 -->
-        <n-tab-pane name="qa" tab="质量管理">
-          <n-spin v-if="qaLoading" size="large" style="display: block; padding: 60px 0;"/>
+        <TabPane key="qa" tab="质量管理">
+          <Spin v-if="qaLoading" size="large" style="display: block; padding: 60px 0;"/>
           <LoadError v-else-if="qaLoadError" @retry="loadQaOverview"/>
           <div v-else>
             <!-- QA 核心指标卡片 -->
-            <n-grid cols="2 m:4" responsive="screen" :x-gap="12" :y-gap="12">
-              <n-grid-item>
-                <n-card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('Requirement')" @keydown.enter="goToQa('Requirement')">
+            <Row :gutter="[12, 12]">
+              <Col :xs="12" :lg="6">
+                <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('Requirement')" @keydown.enter="goToQa('Requirement')">
                   <div class="qa-stat-icon" style="background: #e8f3fd; color: #2080f0;">
-                    <n-icon :component="ListOutline" :size="20"/>
+                    <ListOutline style="width: 20px; height: 20px;"/>
                   </div>
                   <div class="qa-stat-num">{{ qaOverview.reqTotal || 0 }}</div>
                   <div class="qa-stat-label">需求总数</div>
-                </n-card>
-              </n-grid-item>
-              <n-grid-item>
-                <n-card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('TestCase')" @keydown.enter="goToQa('TestCase')">
+                </Card>
+              </Col>
+              <Col :xs="12" :lg="6">
+                <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('TestCase')" @keydown.enter="goToQa('TestCase')">
                   <div class="qa-stat-icon" style="background: #e8f7ef; color: #18a058;">
-                    <n-icon :component="CheckmarkCircleOutline" :size="20"/>
+                    <CheckmarkCircleOutline style="width: 20px; height: 20px;"/>
                   </div>
                   <div class="qa-stat-num">{{ qaOverview.caseTotal || 0 }}</div>
                   <div class="qa-stat-label">用例总数</div>
-                </n-card>
-              </n-grid-item>
-              <n-grid-item>
-                <n-card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('Bug')" @keydown.enter="goToQa('Bug')">
+                </Card>
+              </Col>
+              <Col :xs="12" :lg="6">
+                <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('Bug')" @keydown.enter="goToQa('Bug')">
                   <div class="qa-stat-icon" style="background: #fce8ec; color: #d03050;">
-                    <n-icon :component="BugOutline" :size="20"/>
+                    <BugOutline style="width: 20px; height: 20px;"/>
                   </div>
                   <div class="qa-stat-num">
                     {{ qaOverview.bugTotal || 0 }}
-                    <n-tag v-if="qaOverview.openBugTotal > 0" type="error" size="small" style="margin-left: 6px;">未关闭 {{ qaOverview.openBugTotal }}</n-tag>
+                    <Tag v-if="qaOverview.openBugTotal > 0" color="error" style="margin-left: 6px;">未关闭 {{ qaOverview.openBugTotal }}</Tag>
                   </div>
                   <div class="qa-stat-label">BUG 总数</div>
-                </n-card>
-              </n-grid-item>
-              <n-grid-item>
-                <n-card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('TestPlan')" @keydown.enter="goToQa('TestPlan')">
+                </Card>
+              </Col>
+              <Col :xs="12" :lg="6">
+                <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('TestPlan')" @keydown.enter="goToQa('TestPlan')">
                   <div class="qa-stat-icon" style="background: #fdf3e3; color: #f0a020;">
-                    <n-icon :component="CalendarOutline" :size="20"/>
+                    <CalendarOutline style="width: 20px; height: 20px;"/>
                   </div>
                   <div class="qa-stat-num">{{ qaOverview.planTotal || 0 }}</div>
                   <div class="qa-stat-label">测试计划</div>
-                </n-card>
-              </n-grid-item>
-            </n-grid>
+                </Card>
+              </Col>
+            </Row>
 
             <!-- BUG 图表 -->
-            <n-grid cols="1 l:2" responsive="screen" :x-gap="16" :y-gap="16" style="margin-top: 16px;">
-              <n-grid-item>
-                <n-card class="chart-card" title="BUG 严重程度分布">
+            <Row :gutter="[16, 16]" style="margin-top: 16px;">
+              <Col :xs="24" :lg="12">
+                <Card class="chart-card" title="BUG 严重程度分布">
                   <Chart :options="qaBugSeverityOption" height="260px"/>
-                </n-card>
-              </n-grid-item>
-              <n-grid-item>
-                <n-card class="chart-card" title="BUG 状态分布">
+                </Card>
+              </Col>
+              <Col :xs="24" :lg="12">
+                <Card class="chart-card" title="BUG 状态分布">
                   <Chart :options="qaBugStatusOption" height="260px"/>
-                </n-card>
-              </n-grid-item>
-            </n-grid>
+                </Card>
+              </Col>
+            </Row>
 
             <!-- 最近动态 -->
-            <n-grid cols="1 l:2" responsive="screen" :x-gap="16" :y-gap="16" style="margin-top: 16px;">
-              <n-grid-item>
-                <n-card class="qa-recent-card" title="最近 BUG">
-                  <n-empty v-if="!qaOverview.recentBugs?.length" description="暂无 BUG"/>
+            <Row :gutter="[16, 16]" style="margin-top: 16px;">
+              <Col :xs="24" :lg="12">
+                <Card class="qa-recent-card" title="最近 BUG">
+                  <Empty v-if="!qaOverview.recentBugs?.length" :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无 BUG"/>
                   <div v-else class="qa-recent-list">
                     <div
                         v-for="bug in qaOverview.recentBugs"
@@ -204,19 +205,19 @@
                         @keydown.enter="router.push({ name: 'Bug', query: { highlight: bug.id } })"
                     >
                       <div class="qa-recent-line">
-                        <n-tag :type="severityTagType(bug.severity)" size="small">{{ severityLabel(bug.severity) }}</n-tag>
-                        <n-tag :type="bugStatusTagType(bug.status)" size="small" style="margin-left: 4px;">{{ bugStatusLabel(bug.status) }}</n-tag>
+                        <Tag :color="severityTagType(bug.severity)">{{ severityLabel(bug.severity) }}</Tag>
+                        <Tag :color="bugStatusTagType(bug.status)" style="margin-left: 4px;">{{ bugStatusLabel(bug.status) }}</Tag>
                         <span class="qa-recent-code">{{ bug.bugCode }}</span>
                       </div>
                       <div class="qa-recent-title">{{ bug.title }}</div>
                       <div class="qa-recent-meta">{{ bug.reporterName }} · {{ formatDate(bug.createTime) }}</div>
                     </div>
                   </div>
-                </n-card>
-              </n-grid-item>
-              <n-grid-item>
-                <n-card class="qa-recent-card" title="最近需求">
-                  <n-empty v-if="!qaOverview.recentRequirements?.length" description="暂无需求"/>
+                </Card>
+              </Col>
+              <Col :xs="24" :lg="12">
+                <Card class="qa-recent-card" title="最近需求">
+                  <Empty v-if="!qaOverview.recentRequirements?.length" :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无需求"/>
                   <div v-else class="qa-recent-list">
                     <div
                         v-for="req in qaOverview.recentRequirements"
@@ -228,20 +229,20 @@
                         @keydown.enter="router.push({ name: 'Requirement', query: { highlight: req.id } })"
                     >
                       <div class="qa-recent-line">
-                        <n-tag :type="reqPriorityTagType(req.priority)" size="small">{{ req.priority }}</n-tag>
-                        <n-tag :type="reqStatusTagType(req.status)" size="small" style="margin-left: 4px;">{{ reqStatusLabel(req.status) }}</n-tag>
+                        <Tag :color="reqPriorityTagType(req.priority)">{{ req.priority }}</Tag>
+                        <Tag :color="reqStatusTagType(req.status)" style="margin-left: 4px;">{{ reqStatusLabel(req.status) }}</Tag>
                         <span class="qa-recent-code">{{ req.reqCode }}</span>
                       </div>
                       <div class="qa-recent-title">{{ req.title }}</div>
                       <div class="qa-recent-meta">{{ formatDate(req.createTime) }}</div>
                     </div>
                   </div>
-                </n-card>
-              </n-grid-item>
-            </n-grid>
+                </Card>
+              </Col>
+            </Row>
 
             <!-- 最近测试计划 -->
-            <n-card v-if="qaOverview.recentPlans?.length" class="qa-plan-card" title="最近测试计划" style="margin-top: 16px;">
+            <Card v-if="qaOverview.recentPlans?.length" class="qa-plan-card" title="最近测试计划" style="margin-top: 16px;">
               <div class="qa-plan-list">
                 <div
                     v-for="plan in qaOverview.recentPlans"
@@ -255,7 +256,7 @@
                   <div class="qa-plan-info">
                     <div class="qa-plan-name">{{ plan.planName }}</div>
                     <div class="qa-plan-meta">
-                      <n-tag :type="planStatusTagType(plan.status)" size="small">{{ planStatusLabel(plan.status) }}</n-tag>
+                      <Tag :color="planStatusTagType(plan.status)">{{ planStatusLabel(plan.status) }}</Tag>
                       <span style="margin-left: 8px; color: #86909c;">{{ plan.caseTotal }} 条用例 · 执行率 {{ plan.executeRate }}%</span>
                     </div>
                   </div>
@@ -279,149 +280,125 @@
                   </div>
                 </div>
               </div>
-            </n-card>
+            </Card>
           </div>
-        </n-tab-pane>
+        </TabPane>
 
         <!-- Tab 2: 自动化测试 -->
-        <n-tab-pane name="auto" tab="自动化测试">
-          <n-spin v-if="autoLoading" size="large" style="display: block; padding: 60px 0;"/>
+        <TabPane key="auto" tab="自动化测试">
+          <Spin v-if="autoLoading" size="large" style="display: block; padding: 60px 0;"/>
           <LoadError v-else-if="autoLoadError" @retry="loadAutoOverview"/>
           <div v-else class="auto-tab-body">
             <!-- 核心自动化指标栏：6 列 -->
-            <n-grid
-              cols="1 s:2 m:3 l:4 xl:5 2xl:6"
-              responsive="screen"
-              :x-gap="16"
-              :y-gap="16"
-              class="auto-metrics-grid"
-            >
-              <n-grid-item
+            <div class="auto-metrics-grid">
+              <Card
                 v-for="stat in autoStatistics"
                 :key="stat.key"
+                class="auto-metric-card"
+                :class="[`metric-${stat.key}`]"
+                hoverable
+                role="button"
+                tabindex="0"
+                @click="handleMetricClick(stat)"
+                @keydown.enter="handleMetricClick(stat)"
               >
-                <n-card
-                  class="auto-metric-card"
-                  :class="[`metric-${stat.key}`]"
-                  hoverable
-                  role="button"
-                  tabindex="0"
-                  @click="handleMetricClick(stat)"
-                  @keydown.enter="handleMetricClick(stat)"
-                >
-                  <div class="metric-card-inner">
-                    <div class="metric-icon" :style="{ background: stat.iconBg, color: stat.iconColor }">
-                      <n-icon :component="stat.icon" :size="22"/>
-                    </div>
-                    <div class="metric-content">
-                      <div class="metric-title">{{ stat.title }}</div>
-                      <div class="metric-value" :style="{ color: stat.color }">
-                        <template v-if="stat.type === 'percent'">
-                          {{ stat.value }}<span class="metric-unit">%</span>
-                        </template>
-                        <template v-else>
-                          <span class="metric-number">{{ stat.value.toLocaleString() }}</span>
-                        </template>
-                      </div>
+                <div class="metric-card-inner">
+                  <div class="metric-icon" :style="{ background: stat.iconBg, color: stat.iconColor }">
+                    <component :is="stat.icon" style="width: 22px; height: 22px;"/>
+                  </div>
+                  <div class="metric-content">
+                    <div class="metric-title">{{ stat.title }}</div>
+                    <div class="metric-value" :style="{ color: stat.color }">
+                      <template v-if="stat.type === 'percent'">
+                        {{ stat.value }}<span class="metric-unit">%</span>
+                      </template>
+                      <template v-else>
+                        <span class="metric-number">{{ stat.value.toLocaleString() }}</span>
+                      </template>
                     </div>
                   </div>
-                </n-card>
-              </n-grid-item>
-            </n-grid>
+                </div>
+              </Card>
+            </div>
 
             <!-- 中间黄金双面板：7 : 3 -->
-            <n-grid
-              cols="1 l:10"
-              responsive="screen"
-              :x-gap="16"
-              :y-gap="16"
-              class="auto-middle-grid"
-            >
+            <div class="auto-middle-grid">
               <!-- 左侧：7 天执行趋势 -->
-              <n-grid-item span="1 l:7">
-                <n-card class="chart-card trend-card" title="运行执行趋势（近 7 天）">
-                  <Chart :options="sevenDayTrendOption" height="340px"/>
-                </n-card>
-              </n-grid-item>
+              <Card class="chart-card trend-card" title="运行执行趋势（近 7 天）">
+                <Chart :options="sevenDayTrendOption" height="340px"/>
+              </Card>
 
               <!-- 右侧：实时运行队列 -->
-              <n-grid-item span="1 l:3">
-                <n-card class="queue-card" title="实时运行队列">
-                  <div class="queue-body">
-                    <n-empty
-                      v-if="!runningQueue.length"
-                      description="暂无运行中任务"
-                      style="padding: 40px 0;"
-                    />
-                    <div v-else class="queue-list">
-                      <div
-                        v-for="item in runningQueue"
-                        :key="item.id"
-                        class="queue-item"
-                      >
-                        <div class="queue-item-header">
-                          <div class="queue-item-title" :title="item.reportName">
-                            {{ item.reportName }}
-                          </div>
-                          <n-tag
+              <Card class="queue-card" title="实时运行队列">
+                <div class="queue-body">
+                  <Empty
+                    v-if="!runningQueue.length"
+                    :image="Empty.PRESENTED_IMAGE_SIMPLE"
+                    description="暂无运行中任务"
+                    style="padding: 40px 0;"
+                  />
+                  <div v-else class="queue-list">
+                    <div
+                      v-for="item in runningQueue"
+                      :key="item.id"
+                      class="queue-item"
+                    >
+                      <div class="queue-item-header">
+                        <div class="queue-item-title" :title="item.reportName">
+                          {{ item.reportName }}
+                        </div>
+                        <Tag
+                          :color="item.reportCategory === 'API' ? 'success' : 'processing'"
+                        >
+                          {{ item.reportCategory || 'UI' }}
+                        </Tag>
+                      </div>
+                      <div class="queue-item-plan" :title="item.planName">{{ item.planName }}</div>
+                      <div class="queue-progress-wrap">
+                        <Progress
+                          class="queue-progress"
+                          type="line"
+                          :percent="Math.min(100, Math.max(0, item.progress))"
+                          stroke-color="#18a058"
+                          rail-color="#e8f7ef"
+                          :size="{ height: 8 }"
+                          :show-info="false"
+                        />
+                        <span class="queue-progress-text breathing">{{ item.progress }}% 执行中</span>
+                      </div>
+                      <div class="queue-actions">
+                        <Popconfirm
+                          :title="`确定中断「${item.reportName || item.planName}」的运行吗？`"
+                          ok-text="中断"
+                          cancel-text="取消"
+                          @confirm="killRunningTask(item)"
+                        >
+                          <Button
+                            danger
+                            type="primary"
+                            shape="circle"
                             size="small"
-                            :type="item.reportCategory === 'API' ? 'success' : 'info'"
+                            class="queue-kill-btn"
+                            aria-label="中断运行"
+                            @click.stop
                           >
-                            {{ item.reportCategory || 'UI' }}
-                          </n-tag>
-                        </div>
-                        <div class="queue-item-plan" :title="item.planName">{{ item.planName }}</div>
-                        <div class="queue-progress-wrap">
-                          <n-progress
-                            class="queue-progress"
-                            type="line"
-                            :percentage="Math.min(100, Math.max(0, item.progress))"
-                            color="#18a058"
-                            rail-color="#e8f7ef"
-                            :height="8"
-                            :show-indicator="false"
-                          />
-                          <span class="queue-progress-text breathing">{{ item.progress }}% 执行中</span>
-                        </div>
-                        <div class="queue-actions">
-                          <n-popconfirm
-                            positive-text="中断"
-                            negative-text="取消"
-                            @positive-click="killRunningTask(item)"
-                          >
-                            <template #trigger>
-                              <n-button
-                                type="error"
-                                size="tiny"
-                                circle
-                                class="queue-kill-btn"
-                                aria-label="中断运行"
-                                @click.stop
-                              >
-                                <n-icon :component="StopOutline" :size="14"/>
-                              </n-button>
+                            <template #icon>
+                              <StopOutline style="width: 14px; height: 14px;"/>
                             </template>
-                            确定中断「{{ item.reportName || item.planName }}」的运行吗？
-                          </n-popconfirm>
-                        </div>
+                          </Button>
+                        </Popconfirm>
                       </div>
                     </div>
                   </div>
-                </n-card>
-              </n-grid-item>
-            </n-grid>
+                </div>
+              </Card>
+            </div>
 
             <!-- 底部面板：5 : 5 -->
-            <n-grid
-              cols="1 l:2"
-              responsive="screen"
-              :x-gap="16"
-              :y-gap="16"
-              class="auto-bottom-grid"
-            >
+            <Row :gutter="[16, 16]" class="auto-bottom-grid">
               <!-- 左侧：自动化资产及类型分布 -->
-              <n-grid-item>
-                <n-card class="chart-card asset-card" title="自动化资产及类型分布">
+              <Col :xs="24" :lg="12">
+                <Card class="chart-card asset-card" title="自动化资产及类型分布">
                   <div class="asset-card-body">
                     <div class="asset-donut">
                       <Chart :options="assetDonutOption" height="260px"/>
@@ -469,16 +446,16 @@
                       </div>
                     </div>
                   </div>
-                </n-card>
-              </n-grid-item>
+                </Card>
+              </Col>
 
               <!-- 右侧：快速配置通道 -->
-              <n-grid-item>
-                <n-card class="quick-access-card" title="快速配置通道">
+              <Col :xs="24" :lg="12">
+                <Card class="quick-access-card" title="快速配置通道">
                   <div class="quick-access-grid">
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('UiSceneList')" @keydown.enter="goToAuto('UiSceneList')">
                       <div class="quick-access-icon" style="background: #e8f3fd; color: #2080f0;">
-                        <n-icon :component="DesktopOutline" :size="24"/>
+                        <DesktopOutline style="width: 24px; height: 24px;"/>
                       </div>
                       <div class="quick-access-text">
                         <div class="quick-access-title">新建 UI 场景</div>
@@ -487,7 +464,7 @@
                     </div>
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('ApiList')" @keydown.enter="goToAuto('ApiList')">
                       <div class="quick-access-icon" style="background: #e8f7ef; color: #18a058;">
-                        <n-icon :component="CodeSlashOutline" :size="24"/>
+                        <CodeSlashOutline style="width: 24px; height: 24px;"/>
                       </div>
                       <div class="quick-access-text">
                         <div class="quick-access-title">新建接口用例</div>
@@ -496,7 +473,7 @@
                     </div>
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('PlanList')" @keydown.enter="goToAuto('PlanList')">
                       <div class="quick-access-icon" style="background: #fdf3e3; color: #f0a020;">
-                        <n-icon :component="CalendarOutline" :size="24"/>
+                        <CalendarOutline style="width: 24px; height: 24px;"/>
                       </div>
                       <div class="quick-access-text">
                         <div class="quick-access-title">配置定时任务</div>
@@ -505,7 +482,7 @@
                     </div>
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('ReportList')" @keydown.enter="goToAuto('ReportList')">
                       <div class="quick-access-icon" style="background: #f5e8ff; color: #722ed1;">
-                        <n-icon :component="DocumentOutline" :size="24"/>
+                        <DocumentOutline style="width: 24px; height: 24px;"/>
                       </div>
                       <div class="quick-access-text">
                         <div class="quick-access-title">测试执行报告</div>
@@ -513,12 +490,13 @@
                       </div>
                     </div>
                   </div>
-                </n-card>
-              </n-grid-item>
-            </n-grid>
+                </Card>
+              </Col>
+            </Row>
           </div>
-        </n-tab-pane>
-      </n-tabs>
+        </TabPane>
+      </Tabs>
+      </Card>
     </main>
   </div>
 
@@ -529,7 +507,7 @@
     :can-manage-owner="canManageProjectOwner"
     @success="handleProjectSuccess"
   />
-  </n-scrollbar>
+  </div>
   </div>
 </template>
 
@@ -556,6 +534,21 @@ import { Project } from "@/types/domain/Project";
 import { getProjectById } from "@/api/MyApi/project";
 import { getProjectOverview, getAutoOverview } from "@/api/MyApi/qa";
 import { cancelTask } from "@/api/MyApi/task";
+import {
+  App,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Popconfirm,
+  Progress,
+  Row,
+  Space,
+  Spin,
+  TabPane,
+  Tabs,
+  Tag,
+} from 'antdv-next';
 import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
 import ProjectForm from "@/components/project-form/index.vue";
@@ -564,8 +557,9 @@ import useDataStore from "@/store/modules/nav";
 import { TEAM_MEMBER_MANAGE } from "@/constants/permissions";
 import router from "@/router";
 import { useRoute } from 'vue-router';
-import { Message } from '@/ui/compat/message';
 import dayjs from 'dayjs';
+
+const { message } = App.useApp();
 
 // ========== 弹窗表单 ==========
 const editingProject = ref<Project | null>(null);
@@ -647,10 +641,7 @@ watch(
 const route = useRoute();
 onMounted(() => {
   if (route.query.noProject === '1' && !projectStore.hasProjectSelected) {
-    Message.warning({
-      content: '请先创建项目，再使用自动化测试功能',
-      duration: 2000,
-    });
+    message.warning('请先创建项目，再使用自动化测试功能');
     // 清理 query，避免刷新重复提示
     router.replace({
       name: 'ProjectInfo',
@@ -674,7 +665,7 @@ const projectTags = computed(() => {
 const statusMap: Record<string, { text: string; type: string }> = {
   ACTIVE: { text: '运行中', type: 'success' },
   normal: { text: '运行中', type: 'success' },
-  COMPLETED: { text: '已完成', type: 'info' },
+  COMPLETED: { text: '已完成', type: 'processing' },
   SUSPENDED: { text: '已搁置', type: 'warning' },
   disabled: { text: '已禁用', type: 'error' },
 };
@@ -782,20 +773,20 @@ const runningQueue = computed(() => autoOverview.value.runningQueue || []);
 // 中断运行任务：对接 /api/task/stop/{planId}
 const killRunningTask = async (item: any) => {
   if (!item.planId) {
-    Message.warning('未获取到任务信息，无法中断');
+    message.warning('未获取到任务信息，无法中断');
     return;
   }
   try {
     const res: any = await cancelTask(item.planId);
     if (res?.data || res?.code === 200) {
-      Message.success(`已中断「${item.reportName || item.planName}」`);
+      message.success(`已中断「${item.reportName || item.planName}」`);
       loadAutoOverview();
     } else {
-      Message.warning('任务可能已结束，未执行中断');
+      message.warning('任务可能已结束，未执行中断');
     }
   } catch (e) {
     console.error(e);
-    Message.error('中断失败，请稍后重试');
+    message.error('中断失败，请稍后重试');
   }
 };
 
@@ -1047,7 +1038,7 @@ const severityLabel = (s: string) => {
   return map[s] || s;
 };
 const severityTagType = (s: string) => {
-  const map: Record<string, string> = { FATAL: 'error', SERIOUS: 'warning', NORMAL: 'info', TIPS: 'default' };
+  const map: Record<string, string> = { FATAL: 'error', SERIOUS: 'warning', NORMAL: 'processing', TIPS: 'default' };
   return map[s] || 'default';
 };
 const bugStatusLabel = (s: string) => {
@@ -1059,8 +1050,8 @@ const bugStatusLabel = (s: string) => {
 };
 const bugStatusTagType = (s: string) => {
   const map: Record<string, string> = {
-    NEW: 'error', CONFIRMED: 'warning', FIXING: 'warning', FIXED: 'info',
-    VERIFIED: 'info', CLOSED: 'default', REJECTED: 'default'
+    NEW: 'error', CONFIRMED: 'warning', FIXING: 'warning', FIXED: 'processing',
+    VERIFIED: 'processing', CLOSED: 'default', REJECTED: 'default'
   };
   return map[s] || 'default';
 };
@@ -1073,13 +1064,13 @@ const reqStatusLabel = (s: string) => {
 };
 const reqStatusTagType = (s: string) => {
   const map: Record<string, string> = {
-    DRAFT: 'default', REVIEWING: 'info', CONFIRMED: 'info', DEVELOPING: 'warning',
+    DRAFT: 'default', REVIEWING: 'processing', CONFIRMED: 'processing', DEVELOPING: 'warning',
     TESTING: 'default', RELEASED: 'success', CLOSED: 'default'
   };
   return map[s] || 'default';
 };
 const reqPriorityTagType = (p: string) => {
-  const map: Record<string, string> = { P0: 'error', P1: 'warning', P2: 'info', P3: 'default' };
+  const map: Record<string, string> = { P0: 'error', P1: 'warning', P2: 'processing', P3: 'default' };
   return map[p] || 'default';
 };
 const planStatusLabel = (s: string) => {
@@ -1087,7 +1078,7 @@ const planStatusLabel = (s: string) => {
   return map[s] || s;
 };
 const planStatusTagType = (s: string) => {
-  const map: Record<string, string> = { DRAFT: 'default', READY: 'info', RUNNING: 'warning', COMPLETED: 'success' };
+  const map: Record<string, string> = { DRAFT: 'default', READY: 'processing', RUNNING: 'warning', COMPLETED: 'success' };
   return map[s] || 'default';
 };
 
@@ -1287,7 +1278,7 @@ const handleProjectSuccess = async (project?: Project) => {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   transform: translateY(-2px);
 }
-.feature-card :deep(.n-card-content) {
+.feature-card :deep(.ant-card-body) {
   padding: 1.25rem;
 }
 .feature-card-body {
@@ -1403,9 +1394,15 @@ const handleProjectSuccess = async (project?: Project) => {
 .project-main {
   padding: 1.5rem;
 }
+.project-content {
+  border-radius: 12px;
+}
+.project-content :deep(.ant-card-body) {
+  padding: 8px 20px 20px;
+}
 
 /* Tabs */
-.project-tabs :deep(.n-tabs-pane-wrapper) {
+.project-tabs :deep(.ant-tabs-content-holder) {
   padding-top: 16px;
 }
 
@@ -1450,7 +1447,7 @@ const handleProjectSuccess = async (project?: Project) => {
 .chart-card {
   border-radius: 12px;
 }
-.chart-card :deep(.n-card-content) {
+.chart-card :deep(.ant-card-body) {
   padding: 8px 16px 16px;
 }
 
@@ -1497,10 +1494,12 @@ const handleProjectSuccess = async (project?: Project) => {
 /* QA 统计卡片 */
 .qa-stat-card {
   text-align: center;
-  padding: 16px 8px;
   cursor: pointer;
   transition: all 0.3s ease;
   border-radius: 10px;
+}
+.qa-stat-card :deep(.ant-card-body) {
+  padding: 16px 8px;
 }
 .qa-stat-card:hover {
   transform: translateY(-3px);
@@ -1539,7 +1538,7 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 
 /* 最近动态 */
-.qa-recent-card :deep(.n-card-content) {
+.qa-recent-card :deep(.ant-card-body) {
   padding: 8px 16px 16px;
 }
 .qa-recent-list {
@@ -1584,7 +1583,7 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 
 /* 最近测试计划 */
-.qa-plan-card :deep(.n-card-content) {
+.qa-plan-card :deep(.ant-card-body) {
   padding: 8px 16px 16px;
 }
 .qa-plan-list {
@@ -1690,6 +1689,24 @@ const handleProjectSuccess = async (project?: Project) => {
 /* 6 列指标卡片 */
 .auto-metrics-grid {
   width: 100%;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1919px) {
+  .auto-metrics-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 1535px) {
+  .auto-metrics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1279px) {
+  .auto-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1023px) {
+  .auto-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .auto-metrics-grid { grid-template-columns: 1fr; }
 }
 .auto-metric-card {
   cursor: pointer;
@@ -1700,7 +1717,7 @@ const handleProjectSuccess = async (project?: Project) => {
   transform: translateY(-2px);
   box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.12);
 }
-.auto-metric-card :deep(.n-card-content) {
+.auto-metric-card :deep(.ant-card-body) {
   padding: 16px;
 }
 .metric-card-inner {
@@ -1743,13 +1760,19 @@ const handleProjectSuccess = async (project?: Project) => {
 /* 中间黄金双面板 */
 .auto-middle-grid {
   width: 100%;
+  display: grid;
+  grid-template-columns: 7fr 3fr;
+  gap: 16px;
 }
-.trend-card :deep(.n-card-content) {
+@media (max-width: 1279px) {
+  .auto-middle-grid { grid-template-columns: 1fr; }
+}
+.trend-card :deep(.ant-card-body) {
   padding: 8px 16px 16px;
 }
 
 /* 实时运行队列 */
-.queue-card :deep(.n-card-content) {
+.queue-card :deep(.ant-card-body) {
   padding: 8px 16px 16px;
 }
 .queue-body {
@@ -1840,7 +1863,7 @@ const handleProjectSuccess = async (project?: Project) => {
 .auto-bottom-grid {
   width: 100%;
 }
-.asset-card :deep(.n-card-content) {
+.asset-card :deep(.ant-card-body) {
   padding: 8px 16px 16px;
 }
 .asset-card-body {
@@ -1931,7 +1954,7 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 
 /* 快速配置通道 */
-.quick-access-card :deep(.n-card-content) {
+.quick-access-card :deep(.ant-card-body) {
   padding: 16px;
 }
 .quick-access-grid {

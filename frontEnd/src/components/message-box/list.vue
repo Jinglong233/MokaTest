@@ -1,53 +1,36 @@
 <template>
-  <a-list :bordered="false">
-    <a-list-item
+  <div class="message-list">
+    <div
       v-for="item in renderList"
       :key="item.id"
-      action-layout="vertical"
-      :style="{
-        opacity: item.isRead ? 0.6 : 1,
-      }"
+      class="message-item"
+      :style="{ opacity: item.isRead ? 0.6 : 1 }"
     >
-      <template #extra>
-        <a-tag v-if="!item.isRead" color="red">未读</a-tag>
-        <a-tag v-else color="gray">已读</a-tag>
-      </template>
       <div class="item-wrap" @click="onItemClick(item)">
-        <a-list-item-meta>
-          <template #avatar>
-            <a-avatar shape="circle">
-              <icon-notification />
-            </a-avatar>
-          </template>
-          <template #title>
-            <a-space :size="4">
-              <span>{{ item.title }}</span>
-            </a-space>
-          </template>
-          <template #description>
-            <div>
-              <a-typography-paragraph
-                :ellipsis="{
-                  rows: 1,
-                }"
-              >{{ item.content }}</a-typography-paragraph>
-              <a-space size="mini" style="margin-top: 4px;">
-                <a-tag v-if="item.snapshot?.teamName" size="small" color="arcoblue">{{ item.snapshot.teamName }}</a-tag>
-                <a-tag v-if="item.snapshot?.projectName" size="small" color="green">{{ item.snapshot.projectName }}</a-tag>
-              </a-space>
-              <a-typography-text class="time-text">
-                {{ item.createTime }}
-              </a-typography-text>
-            </div>
-          </template>
-        </a-list-item-meta>
+        <Avatar shape="circle" class="item-avatar">
+          <icon-notification />
+        </Avatar>
+        <div class="item-body">
+          <div class="item-head">
+            <span class="item-title">{{ item.title }}</span>
+            <Tag v-if="!item.isRead" color="red">未读</Tag>
+            <Tag v-else>已读</Tag>
+          </div>
+          <div class="item-desc">{{ item.content }}</div>
+          <Space :size="4" style="margin-top: 4px;">
+            <Tag v-if="item.snapshot?.teamName" color="blue">{{ item.snapshot.teamName }}</Tag>
+            <Tag v-if="item.snapshot?.projectName" color="green">{{ item.snapshot.projectName }}</Tag>
+          </Space>
+          <div class="time-text">{{ item.createTime }}</div>
+        </div>
       </div>
-    </a-list-item>
-  </a-list>
+    </div>
+  </div>
 </template>
 
 <script lang="ts" setup>
   import { PropType } from 'vue';
+  import { Avatar, Space, Tag } from 'antdv-next';
   import { MessageRecord, MessageListType } from '@/api/message';
 
   const props = defineProps({
@@ -65,30 +48,62 @@
 </script>
 
 <style scoped lang="less">
-  :deep(.arco-list) {
-    .arco-list-item {
+  .message-list {
+    .message-item {
       min-height: 86px;
       border-bottom: 1px solid rgb(var(--gray-3));
+
+      &:last-child {
+        border-bottom: none;
+      }
     }
-    .arco-list-item-extra {
-      position: absolute;
-      right: 20px;
-    }
-    .arco-list-item-meta-content {
-      flex: 1;
-    }
+
     .item-wrap {
+      display: flex;
+      gap: 12px;
+      padding: 12px 16px;
       cursor: pointer;
     }
+
+    .item-avatar {
+      flex-shrink: 0;
+      color: rgb(var(--primary-6));
+      background-color: rgb(var(--primary-1));
+    }
+
+    .item-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .item-title {
+      flex: 1;
+      min-width: 0;
+      font-weight: 500;
+      color: var(--color-text-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-desc {
+      color: var(--color-text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 0;
+    }
+
     .time-text {
       font-size: 12px;
       color: rgb(var(--gray-6));
-    }
-    .arco-empty {
-      display: none;
-    }
-    .arco-typography {
-      margin-bottom: 0;
     }
   }
 </style>

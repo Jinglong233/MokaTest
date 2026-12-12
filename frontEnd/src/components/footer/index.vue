@@ -1,7 +1,7 @@
 <template>
-  <a-layout-footer class="footer">
+  <LayoutFooter class="footer">
     <span class="footer-copyright">Copyright © {{ currentYear }} MokaTest</span>
-    <a-divider direction="vertical" />
+    <Divider type="vertical" />
     <a
       class="footer-icp"
       href="https://beian.miit.gov.cn/"
@@ -10,11 +10,12 @@
     >
       陕ICP备2026020620号-1
     </a>
-  </a-layout-footer>
+  </LayoutFooter>
 </template>
 
 <script lang="ts" setup>
   import { computed } from 'vue';
+  import { Divider, LayoutFooter } from 'antdv-next';
 
   const currentYear = computed(() => new Date().getFullYear());
 </script>
@@ -44,9 +45,9 @@
       }
     }
 
-    :deep(.arco-divider-vertical) {
+    :deep(.ant-divider-vertical) {
       margin: 0 6px;
-      border-color: var(--color-text-4);
+      border-inline-start-color: var(--color-text-4);
       height: 12px;
     }
   }

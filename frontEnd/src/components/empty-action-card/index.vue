@@ -1,5 +1,5 @@
 <template>
-  <a-card class="empty-action-card" hoverable @click="emit('click')">
+  <Card class="empty-action-card" hoverable @click="emit('click')">
     <div class="card-icon" :class="{ 'swagger-icon': swagger }">
       <component :is="icon" v-if="icon && !swagger" />
       <svg v-if="swagger" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -14,10 +14,12 @@
       </svg>
     </div>
     <div class="card-title">{{ title }}</div>
-  </a-card>
+  </Card>
 </template>
 
 <script setup lang="ts">
+import { Card } from 'antdv-next';
+
 const props = defineProps<{
   title: string;
   icon?: any;
@@ -40,7 +42,7 @@ const emit = defineEmits<{
   background: var(--color-bg-2);
   border: 1px solid var(--color-border-2);
 
-  :deep(.arco-card-body) {
+  :deep(.ant-card-body) {
     padding: 40px 16px;
     display: flex;
     flex-direction: column;

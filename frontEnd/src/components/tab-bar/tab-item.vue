@@ -1,64 +1,27 @@
 <template>
-  <a-dropdown
-    trigger="contextMenu"
-    :popup-max-height="false"
-    @select="actionSelect"
+  <Dropdown
+    :trigger="['contextmenu']"
+    :menu="actionMenu"
+    @menu-click="onMenuClick"
   >
-    <span
-      class="arco-tag arco-tag-size-medium arco-tag-checked"
+    <Tag
+      class="tab-tag"
       :class="{ 'link-activated': itemData.fullPath === $route.fullPath }"
+      :closable="index !== 0"
       @click="goto(itemData)"
+      @close="tagClose(itemData, index)"
     >
-      <span class="tag-link">
-        {{ $t(itemData.title) }}
-      </span>
-      <span
-        class="arco-icon-hover arco-tag-icon-hover arco-icon-hover-size-medium arco-tag-close-btn"
-        @click.stop="tagClose(itemData, index)"
-      >
-        <icon-close />
-      </span>
-    </span>
-    <template #content>
-      <a-doption :disabled="disabledReload" :value="Eaction.reload">
-        <icon-refresh />
-        <span>{{ $t('components.tabBar.reload') }}</span>
-      </a-doption>
-      <a-doption
-        class="sperate-line"
-        :disabled="disabledCurrent"
-        :value="Eaction.current"
-      >
-        <icon-close />
-        <span>{{ $t('components.tabBar.closeCurrent') }}</span>
-      </a-doption>
-      <a-doption :disabled="disabledLeft" :value="Eaction.left">
-        <icon-to-left />
-        <span>{{ $t('components.tabBar.closeLeft') }}</span>
-      </a-doption>
-      <a-doption
-        class="sperate-line"
-        :disabled="disabledRight"
-        :value="Eaction.right"
-      >
-        <icon-to-right />
-        <span>{{ $t('components.tabBar.closeRight') }}</span>
-      </a-doption>
-      <a-doption :value="Eaction.others">
-        <icon-swap />
-        <span>{{ $t('components.tabBar.closeOthers') }}</span>
-      </a-doption>
-      <a-doption :value="Eaction.all">
-        <icon-folder-delete />
-        <span>{{ $t('components.tabBar.closeAll') }}</span>
-      </a-doption>
-    </template>
-  </a-dropdown>
+      {{ $t(itemData.title) }}
+    </Tag>
+  </Dropdown>
 </template>
 
 <script lang="ts" setup>
-  import { PropType, computed } from 'vue';
+  import { PropType, computed, h } from 'vue';
   import { useRouter, useRoute } from 'vue-router';
+  import { Dropdown, Tag } from 'antdv-next';
+  import { IconClose, IconFolderDelete, IconRefresh, IconSwap, IconToLeft, IconToRight } from '@arco-design/web-vue/es/icon';
+  import { useI18n } from 'vue-i18n';
   import { useTabBarStore } from '@/store';
   import type { TagProps } from '@/store/modules/tab-bar/types';
   import { DEFAULT_ROUTE_NAME, REDIRECT_ROUTE_NAME } from '@/router/constants';
@@ -86,6 +49,7 @@
     },
   });
 
+  const { t } = useI18n();
   const router = useRouter();
   const route = useRoute();
   const tabBarStore = useTabBarStore();
@@ -112,6 +76,51 @@
   const disabledRight = computed(() => {
     return props.index === tagList.value.length - 1;
   });
+
+  const actionMenu = computed<any>(() => ({
+    items: [
+      {
+        key: Eaction.reload,
+        icon: h(IconRefresh),
+        label: t('components.tabBar.reload'),
+        disabled: disabledReload.value,
+      },
+      {
+        key: Eaction.current,
+        icon: h(IconClose),
+        label: t('components.tabBar.closeCurrent'),
+        disabled: disabledCurrent.value,
+      },
+      { type: 'divider', key: 'divider-left' },
+      {
+        key: Eaction.left,
+        icon: h(IconToLeft),
+        label: t('components.tabBar.closeLeft'),
+        disabled: disabledLeft.value,
+      },
+      {
+        key: Eaction.right,
+        icon: h(IconToRight),
+        label: t('components.tabBar.closeRight'),
+        disabled: disabledRight.value,
+      },
+      { type: 'divider', key: 'divider-right' },
+      {
+        key: Eaction.others,
+        icon: h(IconSwap),
+        label: t('components.tabBar.closeOthers'),
+      },
+      {
+        key: Eaction.all,
+        icon: h(IconFolderDelete),
+        label: t('components.tabBar.closeAll'),
+      },
+    ],
+  }));
+
+  const onMenuClick = (info: { key: string | number }) => {
+    actionSelect(info.key);
+  };
 
   const tagClose = (tag: TagProps, idx: number) => {
     tabBarStore.deleteTag(idx, tag);
@@ -168,33 +177,11 @@
 </script>
 
 <style scoped lang="less">
-  .tag-link {
+  .tab-tag {
     color: var(--color-text-2);
-    text-decoration: none;
   }
   .link-activated {
     color: rgb(var(--link-6));
-    .tag-link {
-      color: rgb(var(--link-6));
-    }
-    & + .arco-tag-close-btn {
-      color: rgb(var(--link-6));
-    }
-  }
-  :deep(.arco-dropdown-option-content) {
-    span {
-      margin-left: 10px;
-    }
-  }
-  .arco-dropdown-open {
-    .tag-link {
-      color: rgb(var(--danger-6));
-    }
-    .arco-tag-close-btn {
-      color: rgb(var(--danger-6));
-    }
-  }
-  .sperate-line {
-    border-bottom: 1px solid var(--color-neutral-3);
+    border-color: rgb(var(--link-6));
   }
 </style>

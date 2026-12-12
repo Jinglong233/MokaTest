@@ -1,151 +1,138 @@
 <template>
   <div>
-    <a-layout class="layout" :class="{ mobile: appStore.hideMenu }" :style="layoutStyle">
+    <Layout class="layout" :class="{ mobile: appStore.hideMenu }" :style="layoutStyle">
       <div v-if="navbar" class="navbar-wrapper">
         <NavBar/>
       </div>
       <WorkspaceTabs v-if="workspaceEnabled" />
-      <a-layout class="layout-main">
-        <a-layout-sider
+      <Layout class="layout-main" has-sider>
+        <LayoutSider
             v-if="showSidebar"
             v-show="!hideMenu"
             class="layout-sider"
+            theme="light"
             breakpoint="xl"
+            collapsible
             :collapsed="collapsed"
-            :collapsible="true"
-            :width=Number(menuWidth)
-            :hide-trigger="true"
+            :collapsed-width="48"
+            :width="Number(menuWidth)"
+            :trigger="null"
             @collapse="setCollapsed"
         >
           <div v-if="workspaceEnabled && !collapsed" class="workspace-sider-context">
             <div class="workspace-team-name">
               <icon-apps />
-              <a-tooltip :content="workspaceStore.activeTab?.teamName || '未选择团队'">
+              <Tooltip :title="workspaceStore.activeTab?.teamName || '未选择团队'">
                 <div class="team-info">
                   <span class="team-label">当前团队</span>
                   <span class="team-name">{{ workspaceStore.activeTab?.teamName || '未选择团队' }}</span>
                 </div>
-              </a-tooltip>
+              </Tooltip>
             </div>
-            <a-select
-                :style="{ width: '100%' }"
+            <Select
+                style="width: 100%"
                 size="small"
-                :model-value="workspaceStore.activeProjectId"
+                :value="workspaceStore.activeProjectId ?? undefined"
                 :placeholder="hasProjects ? '请选择项目' : '暂无项目'"
                 :disabled="!hasProjects"
                 @change="handleProjectChange"
-                @dropdown-visible-change="handleProjectDropdownVisibleChange"
+                @open-change="handleProjectDropdownVisibleChange"
             >
               <template #prefix>
                 <icon-folder />
               </template>
-              <template #label>
-                <div class="project-option">
-                  <span class="project-option-name">{{ currentProject?.projectName || '' }}</span>
-                  <a-tag
-                    v-if="currentProject?.myRoleName"
-                    size="small"
-                    :color="myRoleTagColor(currentProject.myRoleCode)"
-                  >{{ currentProject.myRoleName }}</a-tag>
-                </div>
-              </template>
-              <a-option
+              <SelectOption
                   v-for="project in dataStore.data"
                   :key="project.id"
                   :value="project.id"
-              >
+                >
                 <div class="project-option">
                   <span class="project-option-name">{{ project.projectName }}</span>
-                  <a-tag
+                  <Tag
                     v-if="project.myRoleName"
-                    size="small"
                     :color="myRoleTagColor(project.myRoleCode)"
-                  >{{ project.myRoleName }}</a-tag>
+                  >{{ project.myRoleName }}</Tag>
                 </div>
-              </a-option>
-            </a-select>
+              </SelectOption>
+            </Select>
           </div>
           <div class="menu-wrapper">
             <Menu mode="vertical" />
           </div>
-        </a-layout-sider>
+          <div
+              v-if="!hideMenu"
+              class="sider-collapse-btn"
+              @click="setCollapsed(!collapsed)"
+          >
+            <icon-menu-unfold v-if="collapsed" />
+            <icon-menu-fold v-else />
+          </div>
+        </LayoutSider>
 
-        <a-drawer
+        <Drawer
             v-if="hideMenu && showSidebar"
-            :visible="drawerVisible"
+            :open="drawerVisible"
             placement="left"
-            :footer="false"
-            mask-closable
             :closable="false"
-            @cancel="drawerCancel"
+            :styles="{ body: { padding: '20px' } }"
+            @close="drawerCancel"
         >
           <div v-if="workspaceEnabled && !collapsed" class="workspace-sider-context">
             <div class="workspace-team-name">
               <icon-apps />
-              <a-tooltip :content="workspaceStore.activeTab?.teamName || '未选择团队'">
+              <Tooltip :title="workspaceStore.activeTab?.teamName || '未选择团队'">
                 <div class="team-info">
                   <span class="team-label">当前团队</span>
                   <span class="team-name">{{ workspaceStore.activeTab?.teamName || '未选择团队' }}</span>
                 </div>
-              </a-tooltip>
+              </Tooltip>
             </div>
-            <a-select
-                :style="{ width: '100%' }"
+            <Select
+                style="width: 100%"
                 size="small"
-                :model-value="workspaceStore.activeProjectId"
+                :value="workspaceStore.activeProjectId ?? undefined"
                 :placeholder="hasProjects ? '请选择项目' : '暂无项目'"
                 :disabled="!hasProjects"
                 @change="handleProjectChange"
-                @dropdown-visible-change="handleProjectDropdownVisibleChange"
+                @open-change="handleProjectDropdownVisibleChange"
             >
               <template #prefix>
                 <icon-folder />
               </template>
-              <template #label>
-                <div class="project-option">
-                  <span class="project-option-name">{{ currentProject?.projectName || '' }}</span>
-                  <a-tag
-                    v-if="currentProject?.myRoleName"
-                    size="small"
-                    :color="myRoleTagColor(currentProject.myRoleCode)"
-                  >{{ currentProject.myRoleName }}</a-tag>
-                </div>
-              </template>
-              <a-option
+              <SelectOption
                   v-for="project in dataStore.data"
                   :key="project.id"
                   :value="project.id"
-              >
+                >
                 <div class="project-option">
                   <span class="project-option-name">{{ project.projectName }}</span>
-                  <a-tag
+                  <Tag
                     v-if="project.myRoleName"
-                    size="small"
                     :color="myRoleTagColor(project.myRoleCode)"
-                  >{{ project.myRoleName }}</a-tag>
+                  >{{ project.myRoleName }}</Tag>
                 </div>
-              </a-option>
-            </a-select>
+              </SelectOption>
+            </Select>
           </div>
           <Menu mode="vertical" />
-        </a-drawer>
+        </Drawer>
 
-        <a-layout class="layout-content" :style="contentPaddingStyle">
+        <Layout class="layout-content" :style="contentPaddingStyle">
           <TabBar v-if="appStore.tabBar"/>
-          <a-layout-content class="layout-page-container">
+          <LayoutContent class="layout-page-container">
             <PageLayout/>
-          </a-layout-content>
+          </LayoutContent>
           <Footer v-if="footer"/>
-        </a-layout>
-      </a-layout>
-    </a-layout>
+        </Layout>
+      </Layout>
+    </Layout>
   </div>
 </template>
 
 <script lang="ts" setup>
 import {computed, onMounted, provide, ref, watch} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
+import {App, Drawer, Layout, LayoutContent, LayoutSider, Select, SelectOption, Tag, Tooltip} from 'antdv-next';
 import {useAppStore, useUserStore, useWorkspaceStore, useProjectStore} from '@/store';
 import useDataStore from '@/store/modules/nav';
 import NavBar from '@/components/navbar/index.vue';
@@ -156,6 +143,8 @@ import WorkspaceTabs from '@/components/workspace-tabs/index.vue';
 import usePermission from '@/hooks/permission';
 import useResponsive from '@/hooks/responsive';
 import PageLayout from './page-layout.vue';
+
+const {message} = App.useApp();
 
 const isInit = ref(false);
 const appStore = useAppStore();
@@ -202,13 +191,6 @@ const contentPaddingStyle = computed(() => {
 
 const hasProjects = computed(() => dataStore.data && dataStore.data.length > 0);
 
-// 当前选中项目（用于 select 选中态展示项目名 + 我的角色标签）
-const currentProject = computed(() =>
-  dataStore.data.find(
-    (p) => String(p.id) === String(workspaceStore.activeProjectId)
-  )
-);
-
 // 项目角色标签颜色（与项目列表页一致）
 const myRoleTagColor = (code?: string) => {
   switch (code) {
@@ -221,7 +203,7 @@ const myRoleTagColor = (code?: string) => {
     case 'creator':
       return 'orange';
     default:
-      return 'arcoblue';
+      return 'blue';
   }
 };
 
@@ -287,7 +269,7 @@ onMounted(async () => {
     try {
       await dataStore.fetchData();
     } catch (e) {
-      Message.warning('加载项目列表失败');
+      message.warning('加载项目列表失败');
     }
   }
 });
@@ -337,10 +319,26 @@ onMounted(async () => {
     content: '';
   }
 
-  > :deep(.arco-layout-sider-children) {
+  > :deep(.ant-layout-sider-children) {
     display: flex;
     flex-direction: column;
     overflow-y: hidden;
+  }
+}
+
+.sider-collapse-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-2);
+  font-size: 18px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--color-fill-2);
   }
 }
 
@@ -396,11 +394,11 @@ onMounted(async () => {
   overflow: auto;
   overflow-x: hidden;
 
-  :deep(.arco-menu) {
+  :deep(.ant-menu) {
     min-width: 100%;
   }
 
-  :deep(.arco-menu-inner) {
+  :deep(.ant-menu-inner) {
     ::-webkit-scrollbar {
       width: 12px;
       height: 4px;
@@ -430,6 +428,7 @@ onMounted(async () => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background-color: transparent;
 }
 
 .navbar-wrapper {

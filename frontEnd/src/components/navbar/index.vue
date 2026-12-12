@@ -1,208 +1,141 @@
 <template>
   <div class="navbar">
     <div class="left-side">
-      <a-space>
+      <Space>
         <img
             alt="logo"
             src="@/assets/logo.png"
             :style="{ height: '32px' }"
         />
-        <a-typography-title
+        <TypographyTitle
+            :level="5"
             :style="{ margin: 0, fontSize: '16px' }"
-            :heading="5"
         >
           Moka Test
-        </a-typography-title>
+        </TypographyTitle>
 
         <icon-menu-fold
             v-if="!topMenu && appStore.device === 'mobile'"
             style="font-size: 22px; cursor: pointer"
             @click="toggleDrawerMenu"
         />
-      </a-space>
+      </Space>
     </div>
     <div class="center-side">
       <Menu v-if="topMenu && !workspaceEnabled && !route.path.startsWith('/user/')"/>
     </div>
     <ul class="right-side">
-      <!--      todo 隐藏搜索-->
-      <!--      <li>
-              <a-tooltip :content="$t('settings.search')">
-                <a-button class="nav-btn" type="outline" :shape="'circle'">
-                  <template #icon>
-                    <icon-search/>
-                  </template>
-                </a-button>
-              </a-tooltip>
-            </li>-->
-
       <li v-if="hasEnvEntryPermission">
-        <a-tooltip :content="$t('components.navbar.envManagement')">
-          <a-button
+        <Tooltip :title="$t('components.navbar.envManagement')">
+          <Button
               class="nav-btn"
-              type="outline"
-              :shape="'circle'"
+              shape="circle"
               @click="envConfigVisible = true"
           >
             <template #icon>
               <icon-cloud/>
             </template>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </li>
       <li>
-        <a-dropdown trigger="click" @select="changeLocale as any">
-          <a-tooltip :content="$t('settings.language')">
-            <a-button
-                class="nav-btn"
-                type="outline"
-                :shape="'circle'"
-            >
+        <Dropdown :trigger="['click']" :menu="localeMenu" @menu-click="onLocaleMenuClick">
+          <Tooltip :title="$t('settings.language')">
+            <Button class="nav-btn" shape="circle">
               <template #icon>
                 <icon-language/>
               </template>
-            </a-button>
-          </a-tooltip>
-          <template #content>
-            <a-doption
-                v-for="item in locales"
-                :key="item.value"
-                :value="item.value"
-            >
-              <template #icon>
-                <icon-check v-show="item.value === currentLocale"/>
-              </template>
-              {{ item.label }}
-            </a-doption>
-          </template>
-        </a-dropdown>
+            </Button>
+          </Tooltip>
+        </Dropdown>
       </li>
       <li>
-        <a-tooltip
-            :content="
+        <Tooltip
+            :title="
             theme === 'light'
               ? $t('settings.navbar.theme.toDark')
               : $t('settings.navbar.theme.toLight')
           "
         >
-          <a-button
+          <Button
               class="nav-btn"
-              type="outline"
-              :shape="'circle'"
+              shape="circle"
               @click="handleToggleTheme"
           >
             <template #icon>
               <icon-moon-fill v-if="theme === 'dark'"/>
               <icon-sun-fill v-else/>
             </template>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </li>
-      <!--      todo 隐藏消息盒子-->
       <li>
-        <a-popover
+        <Popover
             trigger="click"
-            v-model:popupVisible="messagePopoverVisible"
-            position="br"
-            :auto-fit-position="true"
-            :arrow-style="{ display: 'none' }"
-            :content-style="{ padding: 0, width: '480px' }"
-            content-class="message-popover"
+            :open="messagePopoverVisible"
+            placement="bottomRight"
+            :arrow="false"
+            :styles="{ content: { padding: 0, width: '480px' } }"
+            @open-change="messagePopoverVisible = $event"
         >
-          <a-tooltip :content="$t('settings.navbar.alerts')">
+          <Tooltip :title="$t('settings.navbar.alerts')">
             <div class="message-box-trigger">
-              <a-badge :count="unreadCount" :dot="unreadCount > 0">
-                <a-button
-                    class="nav-btn"
-                    type="outline"
-                    :shape="'circle'"
-                >
-                  <icon-notification/>
-                </a-button>
-              </a-badge>
+              <Badge :count="unreadCount" :dot="unreadCount > 0">
+                <Button class="nav-btn" shape="circle">
+                  <template #icon>
+                    <icon-notification/>
+                  </template>
+                </Button>
+              </Badge>
             </div>
-          </a-tooltip>
+          </Tooltip>
           <template #content>
             <message-box/>
           </template>
-        </a-popover>
+        </Popover>
       </li>
       <li>
-        <a-tooltip
-            :content="
+        <Tooltip
+            :title="
             isFullscreen
               ? $t('settings.navbar.screen.toExit')
               : $t('settings.navbar.screen.toFull')
           "
         >
-          <a-button
+          <Button
               class="nav-btn"
-              type="outline"
-              :shape="'circle'"
+              shape="circle"
               @click="toggleFullScreen"
           >
             <template #icon>
               <icon-fullscreen-exit v-if="isFullscreen"/>
               <icon-fullscreen v-else/>
             </template>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </li>
-      <!--      todo 隐藏设置-->
-      <!--      <li>
-              <a-tooltip :content="$t('settings.title')">
-                <a-button
-                    class="nav-btn"
-                    type="outline"
-                    :shape="'circle'"
-                    @click="setVisible"
-                >
-                  <template #icon>
-                    <icon-settings/>
-                  </template>
-                </a-button>
-              </a-tooltip>
-            </li>-->
       <li>
-        <a-tooltip :content="$t('components.navbar.recorderPlugin')">
-          <a-button
+        <Tooltip :title="$t('components.navbar.recorderPlugin')">
+          <Button
               class="nav-btn"
-              type="outline"
-              :shape="'circle'"
+              shape="circle"
               @click="recorderModalVisible = true"
           >
             <template #icon>
               <icon-video-camera/>
             </template>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </li>
-      <!--            todo 隐藏用户相关内容-->
       <li>
-        <a-dropdown trigger="click">
+        <Dropdown :trigger="['click']" :menu="userMenu" @menu-click="onUserMenuClick">
           <div class="user-trigger">
             <span class="user-name">{{ displayName }}</span>
-            <a-avatar
-                :size="32"
-            >
-              <img alt="avatar" :src="avatar"/>
-            </a-avatar>
+            <Avatar :size="32" :src="avatar">
+              <icon-user/>
+            </Avatar>
           </div>
-          <template #content>
-            <a-doption>
-              <a-space @click="goToUserSetting">
-                <icon-user/>
-                <span>{{ $t('messageBox.userCenter') }}</span>
-              </a-space>
-            </a-doption>
-            <a-doption>
-              <a-space @click="handleLogout">
-                <icon-export/>
-                <span>{{ $t('messageBox.logout') }}</span>
-              </a-space>
-            </a-doption>
-          </template>
-        </a-dropdown>
+        </Dropdown>
       </li>
     </ul>
 
@@ -215,8 +148,9 @@
 </template>
 
 <script lang="ts" setup>
-import {computed, inject, onMounted, onUnmounted, ref, watch} from 'vue';
-import {Message} from '@arco-design/web-vue';
+import {computed, h, inject, onMounted, onUnmounted, ref, watch} from 'vue';
+import {App, Avatar, Badge, Button, Dropdown, Popover, Space, Tooltip, TypographyTitle} from 'antdv-next';
+import {IconCheck, IconExport, IconUser} from '@arco-design/web-vue/es/icon';
 import {useDark, useFullscreen, useToggle} from '@vueuse/core';
 import {useAppStore, usePermissionStore, useProjectStore, useUserStore, useWorkspaceStore} from '@/store';
 import {LOCALE_OPTIONS} from '@/locale';
@@ -233,6 +167,7 @@ import RecorderGuideModal from '@/components/recorder-guide/RecorderGuideModal.v
 import usePermission from '@/hooks/permission';
 import { getUnreadCount } from '@/api/message';
 
+const {message} = App.useApp();
 const {t} = useI18n();
 const router = useRouter();
 const route = useRoute();
@@ -307,6 +242,30 @@ const envConfigVisible = ref(false);
 // 录制插件弹窗
 const recorderModalVisible = ref(false);
 
+const localeMenu = computed(() => ({
+  items: locales.map((item) => ({
+    key: item.value,
+    label: item.label,
+    icon: item.value === currentLocale.value ? h(IconCheck) : undefined,
+  })),
+}));
+
+const onLocaleMenuClick = (info: {key: string | number}) => {
+  changeLocale(String(info.key));
+};
+
+const userMenu = computed(() => ({
+  items: [
+    {key: 'userCenter', icon: h(IconUser), label: t('messageBox.userCenter')},
+    {key: 'logout', icon: h(IconExport), label: t('messageBox.logout')},
+  ],
+}));
+
+const onUserMenuClick = (info: {key: string | number}) => {
+  if (info.key === 'userCenter') goToUserSetting();
+  else if (info.key === 'logout') handleLogout();
+};
+
 const fetchUnreadCount = async () => {
   try {
     const res: any = await getUnreadCount();
@@ -322,9 +281,9 @@ onMounted(async () => {
   await dataStore.fetchData();
   // 有项目但未选择时才提示
   if (hasProjects.value && !projectStore.projectId) {
-    Message.warning({
+    message.warning({
       content: t('components.navbar.selectProject'),
-      duration: 1000,
+      duration: 1,
     });
     router.push({
       name: 'ProjectInfo'
@@ -382,9 +341,9 @@ watch(
         }
         // 有项目但未选择时才提示
         if (hasProjects.value && !projectStore.projectId) {
-          Message.warning({
+          message.warning({
             content: t('components.navbar.selectProject'),
-            duration: 1000,
+            duration: 1,
           });
           router.push({
             name: 'ProjectInfo'
@@ -422,10 +381,6 @@ watch(
   padding-right: 16px;
   list-style: none;
 
-  :deep(.locale-select) {
-    border-radius: 20px;
-  }
-
   li {
     display: flex;
     align-items: center;
@@ -457,15 +412,6 @@ watch(
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-}
-
-</style>
-
-<style lang="less">
-.message-popover {
-  .arco-popover-content {
-    margin-top: 0;
   }
 }
 

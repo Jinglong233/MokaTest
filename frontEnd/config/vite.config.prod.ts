@@ -11,6 +11,9 @@ export default mergeConfig(
     // 而且 nginx 侧已开动态 gzip，.gz 根本没被用到
     plugins: [configVisualizerPlugin(), configArcoResolverPlugin()],
     build: {
+      // antdv-next 的数值输入依赖使用 BigInt 字面量（@v-c/mini-decimal），
+      // Vite 3 默认 target（含 safari13）无法降级 BigInt，需与 dev 的 optimizeDeps 保持一致
+      target: 'esnext',
       rollupOptions: {
         output: {
           manualChunks: {

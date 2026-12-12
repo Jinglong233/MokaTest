@@ -1,23 +1,24 @@
 <template>
   <div v-if="workspaceStore.hasTabs" class="workspace-tabs">
-    <a-tabs
+    <Tabs
       :active-key="workspaceStore.activeTabId"
-      type="card"
-      size="medium"
-      :editable="true"
+      type="editable-card"
+      hide-add
       @change="handleSwitchTab"
-      @delete="handleCloseTab"
+      @edit="handleEditTab"
     >
-      <a-tab-pane
+      <TabPane
         v-for="tab in workspaceStore.tabs"
         :key="tab.id"
-        :title="tab.title"
+        :tab="tab.title"
+        :closable="true"
       />
-    </a-tabs>
+    </Tabs>
   </div>
 </template>
 
 <script lang="ts" setup>
+import {Tabs, TabPane} from 'antdv-next';
 import {useRouter} from 'vue-router';
 import {useWorkspaceStore, useProjectStore} from '@/store';
 import useTeamStore from '@/store/modules/team';
@@ -62,6 +63,10 @@ const handleSwitchTab = async (tabId: string | number) => {
   }
 };
 
+const handleEditTab = (targetKey: unknown, action: 'add' | 'remove') => {
+  if (action === 'remove') handleCloseTab(targetKey as string | number);
+};
+
 const handleCloseTab = async (tabId: string | number) => {
   const nextId = workspaceStore.closeTab(String(tabId));
   if (!nextId) {
@@ -86,48 +91,21 @@ const handleCloseTab = async (tabId: string | number) => {
 <style scoped lang="less">
 .workspace-tabs {
   background-color: var(--color-bg-2);
-  border-bottom: 1px solid var(--color-border);
   padding: 0 12px 0 0;
 
-  :deep(.arco-tabs) {
-    width: 100%;
-  }
-
-  :deep(.arco-tabs-nav) {
+  :deep(.ant-tabs-nav) {
     margin-bottom: 0;
-    padding-left: 0;
   }
 
-  :deep(.arco-tabs-nav-scroll) {
-    margin-left: 0 !important;
-  }
-
-  :deep(.arco-tabs-content) {
-    display: none;
-  }
-
-  :deep(.arco-tabs-tab) {
+  :deep(.ant-tabs-tab) {
     user-select: none;
     height: 32px;
-    line-height: 32px;
+    padding: 4px 16px;
     font-size: 13px;
   }
 
-  :deep(.arco-tabs-tab-active) {
-    position: relative;
-    color: rgb(var(--primary-6));
-    font-weight: 500;
-    background-color: var(--color-bg-1);
-  }
-
-  :deep(.arco-tabs-tab-active::after) {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background-color: rgb(var(--primary-6));
+  :deep(.ant-tabs-content-holder) {
+    display: none;
   }
 }
 </style>
