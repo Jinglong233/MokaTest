@@ -6,16 +6,14 @@
       :project-id="projectStore.projectId"
       :team-id="currentProject?.teamId"
     />
-    <n-empty v-else style="margin-top: 120px" description="请先选择一个项目">
-      <template #icon>
-        <n-icon :component="AppsOutline" :size="48" style="color: var(--color-text-4)"/>
+    <Empty v-else style="margin-top: 120px" description="请先选择一个项目">
+      <template #image>
+        <AppsOutline style="font-size: 48px; color: #c9cdd4"/>
       </template>
-      <template #extra>
-        <n-button type="primary" @click="router.push({ name: 'TeamWorkspace' })">
-          去选择项目
-        </n-button>
-      </template>
-    </n-empty>
+      <Button type="primary" @click="router.push({ name: 'TeamWorkspace' })">
+        去选择项目
+      </Button>
+    </Empty>
   </div>
 </template>
 
@@ -28,6 +26,7 @@
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { AppsOutline } from '@vicons/ionicons5';
+import { Button, Empty } from 'antdv-next';
 import { useProjectStore } from '@/store';
 import { getProjectById } from '@/api/MyApi/project';
 import ProjectMemberPanel from '@/views/project/components/ProjectMemberPanel.vue';

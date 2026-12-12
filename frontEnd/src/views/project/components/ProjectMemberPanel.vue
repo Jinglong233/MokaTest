@@ -5,97 +5,131 @@
         项目成员
         <span class="panel-sub">管理本项目的成员与项目管理员</span>
       </div>
-      <n-button v-if="canManage" type="primary" @click="openInvite()">
+      <Button v-if="canManage" type="primary" @click="openInvite()">
         <template #icon>
-          <n-icon :component="PersonAddOutline"/>
+          <PersonAddOutline/>
         </template>
         邀请项目成员
-      </n-button>
+      </Button>
     </div>
 
     <LoadError v-if="loadError" @retry="loadMembers"/>
-    <n-data-table
+    <Table
       v-else
       :columns="columns"
-      :data="sortedMembers"
+      :data-source="sortedMembers"
       :loading="loading"
       :pagination="false"
-      :row-key="(row: any) => row.userId"
-    />
+      row-key="userId"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'user'">
+          <Space :size="4">
+            <span>{{ record.nickname || record.username }}</span>
+            <span v-if="record.username" class="pm-username">({{ record.username }})</span>
+            <Tag v-if="String(record.userId) === String(loginUserId)">我</Tag>
+          </Space>
+        </template>
+        <template v-else-if="column.key === 'role'">
+          <div style="display: inline-flex; align-items: center; gap: 4px">
+            <Tag :color="record.roleCode === 'project_admin' ? 'red' : 'blue'">{{ record.roleName || record.roleCode || '-' }}</Tag>
+            <Tag v-if="record.projectCreator" color="orange">项目创建者</Tag>
+            <Tag v-else-if="record.teamAdmin">团队管理员</Tag>
+          </div>
+        </template>
+        <template v-else-if="column.key === 'operations'">
+          <template v-if="canManage">
+            <Space :size="4">
+              <Button v-if="canAssignRow(record)" size="small" type="text" @click="openAssign(record)">
+                <template #icon>
+                  <PersonOutline/>
+                </template>
+                分配角色
+              </Button>
+              <Popconfirm v-if="canRemove(record)"
+                          :title="`确定将成员「${record.nickname || record.username}」从本项目移除吗？移除后其将无法访问本项目。`"
+                          @confirm="handleRemove(record)">
+                <Button size="small" type="text" danger>移除</Button>
+              </Popconfirm>
+              <Tooltip v-else title="项目管理员/团队管理员不可移除">
+                <Button size="small" type="text" danger disabled>移除</Button>
+              </Tooltip>
+            </Space>
+          </template>
+          <span v-else>-</span>
+        </template>
+      </template>
+    </Table>
 
     <!-- 分配项目角色弹窗 -->
-    <n-modal
-      v-model:show="assignVisible"
-      preset="dialog"
+    <Modal
+      v-model:open="assignVisible"
       title="分配项目角色"
       :mask-closable="false"
-      positive-text="确定"
-      negative-text="取消"
-      @positive-click="handleAssignSubmit"
+      ok-text="确定"
+      cancel-text="取消"
+      @ok="handleAssignOkWrapper"
     >
-      <n-form ref="formRef" :model="form" label-placement="top">
-        <n-form-item label="成员">
+      <Form ref="formRef" :model="form" layout="vertical">
+        <FormItem label="成员">
           <span class="assign-target">{{ assignTargetName || '-' }}</span>
-        </n-form-item>
-        <n-form-item
+        </FormItem>
+        <FormItem
           label="项目角色"
-          path="roleId"
-          :rule="[{ required: true, message: '请选择项目角色', trigger: ['change', 'blur'] }]"
+          name="roleId"
+          :rules="[{ required: true, message: '请选择项目角色', trigger: ['change', 'blur'] }]"
         >
-          <n-select v-model:value="form.roleId" :options="assignRoleOptions" placeholder="选择自定义模板角色"/>
-        </n-form-item>
-      </n-form>
-    </n-modal>
+          <Select v-model:value="form.roleId" :options="assignRoleOptions" placeholder="选择自定义模板角色"/>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 邀请项目成员弹窗 -->
-    <n-modal
-      v-model:show="inviteVisible"
-      preset="dialog"
+    <Modal
+      v-model:open="inviteVisible"
       title="邀请项目成员"
       :mask-closable="false"
-      positive-text="确定"
-      negative-text="取消"
-      @positive-click="handleInviteSubmit"
+      ok-text="确定"
+      cancel-text="取消"
+      @ok="handleInviteOkWrapper"
     >
-      <n-form ref="inviteFormRef" :model="inviteForm" label-placement="top">
-        <n-form-item
+      <Form ref="inviteFormRef" :model="inviteForm" layout="vertical">
+        <FormItem
           label="选择成员"
-          path="userIds"
-          :rule="[{ required: true, message: '请选择要邀请的成员', type: 'number', trigger: ['change', 'blur'] }]"
+          name="userIds"
+          :rules="[{ required: true, message: '请选择要邀请的成员', trigger: ['change', 'blur'] }]"
         >
-          <n-select
+          <Select
             v-model:value="inviteForm.userIds"
-            multiple
-            filterable
+            mode="multiple"
+            show-search
+            option-filter-prop="label"
             :options="inviteCandidateOptions"
             placeholder="从团队成员中选择（已排除超管/团队管理员/已加入成员）"
             :max-tag-count="3"
           />
-          <template #feedback>
-            <span v-if="!inviteCandidateOptions.length" style="color: var(--color-text-3)">
+          <template #extra>
+            <span v-if="!inviteCandidateOptions.length" style="color: #86909c">
               当前团队暂无可邀请的成员
             </span>
           </template>
-        </n-form-item>
-        <n-form-item
+        </FormItem>
+        <FormItem
           label="项目角色"
-          path="roleId"
-          :rule="[{ required: true, message: '请选择项目角色', trigger: ['change', 'blur'] }]"
+          name="roleId"
+          :rules="[{ required: true, message: '请选择项目角色', trigger: ['change', 'blur'] }]"
         >
-          <n-select v-model:value="inviteForm.roleId" :options="inviteRoleOptions" placeholder="为被邀请成员指定项目角色"/>
-        </n-form-item>
-      </n-form>
-    </n-modal>
+          <Select v-model:value="inviteForm.roleId" :options="inviteRoleOptions" placeholder="为被邀请成员指定项目角色"/>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, h, reactive, ref, watch } from 'vue';
-import type { VNodeChild } from 'vue';
-import { NButton, NPopconfirm, NSpace, NTag, NTooltip } from 'naive-ui';
-import type { DataTableColumns, FormInst } from 'naive-ui';
-import { PersonAddOutline, PersonOutline, TrashOutline } from '@vicons/ionicons5';
-import { Message } from '@/ui/compat/message';
+import { computed, reactive, ref, watch } from 'vue';
+import { App, Button, Form, FormItem, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antdv-next';
+import { PersonAddOutline, PersonOutline } from '@vicons/ionicons5';
 import { useUserStore } from '@/store';
 import { usePermissionStore } from '@/store/modules/permission';
 import {
@@ -117,6 +151,7 @@ const props = defineProps<{
 
 const userStore = useUserStore();
 const permissionStore = usePermissionStore();
+const { message } = App.useApp();
 
 const { loading, loadError, track } = useLoadState();
 const members = ref<any[]>([]);
@@ -153,77 +188,10 @@ const canAssignRow = (record: any) => {
   return isSuperAdmin.value || String(record.userId) !== String(loginUserId.value);
 };
 
-const columns: DataTableColumns<any> = [
-  {
-    title: '成员',
-    key: 'user',
-    render(row) {
-      return h(NSpace, { size: 4, wrap: false }, {
-        default: () => [
-          h('span', null, row.nickname || row.username),
-          row.username ? h('span', { class: 'pm-username' }, `(${row.username})`) : null,
-          String(row.userId) === String(loginUserId.value)
-            ? h(NTag, { size: 'small', type: 'info' }, { default: () => '我' })
-            : null,
-        ],
-      });
-    },
-  },
-  {
-    title: '项目角色',
-    key: 'role',
-    render(row) {
-      const children = [
-        h(
-            NTag,
-            { size: 'small', type: row.roleCode === 'project_admin' ? 'error' : 'info' },
-            { default: () => row.roleName || row.roleCode || '-' }
-        ),
-      ];
-      if (row.projectCreator) {
-        children.push(h(NTag, { size: 'small', type: 'warning', style: 'margin-left: 4px' }, { default: () => '项目创建者' }));
-      } else if (row.teamAdmin) {
-        children.push(h(NTag, { size: 'small', style: 'margin-left: 4px' }, { default: () => '团队管理员' }));
-      }
-      return h('div', { style: 'display: inline-flex; align-items: center; gap: 4px' }, children);
-    },
-  },
-  {
-    title: '操作',
-    key: 'operations',
-    width: 220,
-    render(row) {
-      if (!canManage.value) return '-';
-      const children: VNodeChild[] = [];
-      if (canAssignRow(row)) {
-        children.push(
-            h(NButton, { size: 'small', quaternary: true, onClick: () => openAssign(row) },
-                { icon: () => h(PersonOutline, { class: '' }), default: () => '分配角色' })
-        );
-      }
-      if (canRemove(row)) {
-        children.push(
-            h(NPopconfirm, { onPositiveClick: () => handleRemove(row) }, {
-              trigger: () =>
-                  h(NButton, { size: 'small', quaternary: true, type: 'error' },
-                      { default: () => '移除' }),
-              default: () =>
-                  `确定将成员「${row.nickname || row.username}」从本项目移除吗？移除后其将无法访问本项目。`,
-            })
-        );
-      } else {
-        children.push(
-            h(NTooltip, null, {
-              trigger: () =>
-                  h(NButton, { size: 'small', quaternary: true, type: 'error', disabled: true },
-                      { default: () => '移除' }),
-              default: () => '项目管理员/团队管理员不可移除',
-            })
-        );
-      }
-      return h(NSpace, { size: 4, wrap: false }, { default: () => children });
-    },
-  },
+const columns = [
+  { title: '成员', key: 'user' },
+  { title: '项目角色', key: 'role' },
+  { title: '操作', key: 'operations', width: 220 },
 ];
 
 // 项目管理员 / 团队管理员 / 团队创建者 / 自己 不可移除（后端也会拦截）；
@@ -256,7 +224,7 @@ const loadCanManage = async () => {
 
 // ===== 分配弹窗 =====
 const assignVisible = ref(false);
-const formRef = ref<FormInst | null>(null);
+const formRef = ref<any>(null);
 const form = reactive({
   userId: undefined as number | undefined,
   roleId: undefined as number | undefined,
@@ -295,7 +263,7 @@ const loadAssignOptions = async () => {
   if (!props.teamId && props.teamId !== 0) {
     teamMemberOptions.value = [];
     projectRoleOptions.value = [];
-    Message.warning('未获取到团队信息，请稍后重试');
+    message.warning('未获取到团队信息，请稍后重试');
     return;
   }
   // 候选成员：本团队成员（排除超管）
@@ -341,22 +309,29 @@ const handleAssignSubmit = async () => {
       roleId: form.roleId as number,
     });
     if (res.code === 200) {
-      Message.success('分配成功');
+      message.success('分配成功');
       await loadMembers();
       return true;
     }
-    Message.error(res.msg || '分配失败');
+    message.error(res.msg || '分配失败');
     return false;
   } catch (e) {
     console.error(e);
-    Message.error('分配失败');
+    message.error('分配失败');
     return false;
+  }
+};
+
+const handleAssignOkWrapper = async () => {
+  const ok = await handleAssignSubmit();
+  if (ok !== false) {
+    assignVisible.value = false;
   }
 };
 
 // ===== 邀请项目成员 =====
 const inviteVisible = ref(false);
-const inviteFormRef = ref<FormInst | null>(null);
+const inviteFormRef = ref<any>(null);
 const inviteForm = reactive({
   userIds: [] as number[],
   roleId: undefined as number | undefined,
@@ -391,13 +366,20 @@ const handleInviteSubmit = async () => {
         roleId: inviteForm.roleId as number,
       });
     }
-    Message.success('邀请成功');
+    message.success('邀请成功');
     await loadMembers();
     return true;
   } catch (e) {
     console.error(e);
-    Message.error('邀请失败');
+    message.error('邀请失败');
     return false;
+  }
+};
+
+const handleInviteOkWrapper = async () => {
+  const ok = await handleInviteSubmit();
+  if (ok !== false) {
+    inviteVisible.value = false;
   }
 };
 
@@ -408,14 +390,14 @@ const handleRemove = async (record: any) => {
       userId: record.userId,
     });
     if (res.code === 200) {
-      Message.success('已移除');
+      message.success('已移除');
       await loadMembers();
     } else {
-      Message.error(res.msg || '移除失败');
+      message.error(res.msg || '移除失败');
     }
   } catch (e) {
     console.error(e);
-    Message.error('移除失败');
+    message.error('移除失败');
   }
 };
 
@@ -432,7 +414,7 @@ watch(
 <style lang="less">
 /* 表格单元格渲染函数元素不带 scoped 属性，样式挂全局（pm- 前缀防串页） */
 .pm-username {
-  color: var(--color-text-3);
+  color: #86909c;
   font-size: 12px;
 }
 </style>
@@ -452,18 +434,18 @@ watch(
 .panel-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .panel-sub {
   margin-left: 8px;
   font-size: 12px;
   font-weight: 400;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .assign-target {
   font-weight: 600;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 </style>
