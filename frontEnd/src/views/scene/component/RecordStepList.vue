@@ -14,7 +14,7 @@
       <div v-for="(w, i) in warningList" :key="i">{{ w }}</div>
     </Alert>
 
-    <div style="height: 380px; overflow: auto">
+    <div class="record-step-scroll" style="height: 380px; overflow: auto">
       <Collapse
         v-if="displayedSteps.length > 0"
         :bordered="false"

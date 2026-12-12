@@ -4,149 +4,114 @@
   <div class="scene-main-row">
       <!--    左侧目录树-->
       <div class="scene-col scene-side-col" :style="sideColStyle">
-        <a-card class="scene-card scene-folder-card">
-          <a-tabs
+        <Card class="scene-card scene-folder-card">
+          <Tabs
               v-if="!isApiScene"
               v-model:active-key="sceneGroupTab"
               class="scene-group-tabs"
-              hide-content
-              @change="onSceneGroupTabChange"
+                            @change="onSceneGroupTabChange"
           >
-            <a-tab-pane key="FORMAL" :title="$t('scene.group.formal')"/>
-            <a-tab-pane key="AI_DERIVED" :title="$t('scene.group.aiDerived')"/>
-          </a-tabs>
+            <TabPane key="FORMAL" :tab="$t('scene.group.formal')"/>
+            <TabPane key="AI_DERIVED" :tab="$t('scene.group.aiDerived')"/>
+          </Tabs>
           <div class="scene-tree-search-wrap">
-            <a-input-search
+            <InputSearch
                 :placeholder="$t('scene.tree.searchPlaceholder')"
                 class="scene-tree-search"
-                v-model="searchKey"
+                v-model:value="searchKey"
             />
           </div>
-          <a-button-group class="scene-tree-actions">
-            <a-popover :title="$t('scene.tree.newFolder')" style="flex: 1">
-              <a-button v-permission="'auto:scene:create'" @click="userAddOrUpdateFolder('新建')" style="width: 100%;">
+          <SpaceCompact class="scene-tree-actions">
+            <Popover :content="$t('scene.tree.newFolder')" style="flex: 1">
+              <Button @click="userAddOrUpdateFolder('新建')" style="width: 100%;">
                 <template #icon>
                   <icon-folder-add/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover :title="$t('scene.tree.newScene')" style="flex: 1">
-              <a-button v-permission="'auto:scene:create'" @click="userAddOrUpdateScene('新建')" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover :content="$t('scene.tree.newScene')" style="flex: 1">
+              <Button @click="userAddOrUpdateScene('新建')" style="width: 100%;">
                 <template #icon>
                   <icon-file/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover :title="isExpandAll ? $t('scene.tree.expandAll') : $t('scene.tree.collapseAll')" style="flex: 1">
-              <a-button @click="handleSceneTreeExpand" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover :content="isExpandAll ? $t('scene.tree.expandAll') : $t('scene.tree.collapseAll')" style="flex: 1">
+              <Button @click="handleSceneTreeExpand" style="width: 100%;">
                 <template #icon>
                   <icon-menu-fold v-if="isExpandAll"/>
                   <icon-menu-unfold v-if="!isExpandAll"/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover :title="$t('scene.scene.export')" style="flex: 1">
-              <a-button v-permission="'auto:scene:view'" @click="openExportSceneModal" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover :content="$t('scene.scene.export')" style="flex: 1">
+              <Button @click="openExportSceneModal" style="width: 100%;">
                 <template #icon>
                   <icon-export/>
                 </template>
-              </a-button>
-            </a-popover>
-            <a-popover :title="$t('scene.scene.import')" style="flex: 1">
-              <a-button v-permission="'auto:scene:create'" @click="importScene" style="width: 100%;">
+              </Button>
+            </Popover>
+            <Popover :content="$t('scene.scene.import')" style="flex: 1">
+              <Button @click="importScene" style="width: 100%;">
                 <template #icon>
                   <icon-import/>
                 </template>
-              </a-button>
-            </a-popover>
-          </a-button-group>
+              </Button>
+            </Popover>
+          </SpaceCompact>
           <div class="tree-scroll-wrapper">
-            <a-scrollbar
-                :disable-horizontal="true"
-                :outer-style="{ height: '100%' }"
-                style="height: 100%; overflow-x: hidden; overflow-y: auto;"
-            >
-              <a-tree :data="treeData"
+            <div style="height: 100%; overflow: auto;">
+              <Tree :tree-data="treeData"
                     style="margin-top: 4px"
                     :selected-keys="[selectedScene]"
-                    block-node
-                    ref="sceneTreeRef"
+                    v-model:expanded-keys="expandedSceneKeys"
                     :draggable="hasSceneUpdatePermission"
                     @drop="onDrop"
-                    @drag-start="isDragging = true"
-                    @drag-end="isDragging = false"
+                    @dragstart="isDragging = true"
+                    @dragend="isDragging = false"
                     @select="selectScene"
                     :fieldNames="{
                 key: 'id',
                 title: 'name',
                 }"
             >
-              <template #drag-icon> </template>
-              <template #switcher-icon="node, { isLeaf }">
-                <icon-folder v-if="node.sceneType==='FOLDER'" style="font-size: 16px;"/>
-                <icon-desktop v-else-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'" style="font-size: 16px; color: rgb(var(--arcoblue-6));"/>
-                <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'" style="font-size: 16px; color: rgb(var(--green-6));"/>
-              </template>
-              <template #icon="{ node }">
-                <icon-computer v-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'" style="font-size: 16px; color: rgb(var(--arcoblue-6));"/>
-                <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'" style="font-size: 16px; color: rgb(var(--green-6));"/>
-              </template>
-              <template #title="node">
+              <template #titleRender="node">
                 <div class="scene-node-title-wrap">
-                  <a-tooltip
-                    :content="node.name"
-                    position="br"
-                    :disabled="isDragging"
-                    v-model:popup-visible="tooltipVisibleMap[node.id]"
+                  <icon-folder v-if="node.sceneType==='FOLDER'" style="font-size: 16px; flex-shrink: 0;"/>
+                  <icon-desktop v-else-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'"
+                                style="font-size: 16px; color: #1677ff; flex-shrink: 0;"/>
+                  <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'"
+                             style="font-size: 16px; color: #00b42a; flex-shrink: 0;"/>
+                  <Tooltip
+                      :title="node.name"
+                      placement="bottomRight"
+                      :open="!isDragging && tooltipVisibleMap[node.id]"
+                      @open-change="(open: boolean) => tooltipVisibleMap[node.id] = open"
                   >
                     <span class="scene-node-title">{{ node.name }}</span>
-                  </a-tooltip>
-                  <a-tag
+                  </Tooltip>
+                  <Tag
                       v-if="node.sceneType === 'SCENE' && isAiDerivedScene(node)"
-                      size="small"
                       color="purple"
                       class="scene-node-derived-tag"
-                  >{{ $t('scene.derive.derivedTag') }}</a-tag>
+                  >{{ $t('scene.derive.derivedTag') }}</Tag>
+                  <span class="node-extra-actions" v-if="node.id !== '0'">
+                    <Dropdown :trigger="['click']" placement="bottomLeft"
+                              :menu="{ items: buildNodeMenuItems(node) }"
+                              @menu-click="(info) => handleNodeMenuClick(node, info)">
+                      <Button type="text" size="small" class="node-extra-btn" @click.stop>
+                        <template #icon>
+                          <icon-more class="node-extra-icon"/>
+                        </template>
+                      </Button>
+                    </Dropdown>
+                  </span>
                 </div>
               </template>
-              <template #extra="node">
-                <span class="node-extra-actions" v-if="node.id !== '0'">
-                  <a-dropdown position="bottom">
-                    <a-button type="text" size="mini" class="node-extra-btn" @click.stop>
-                      <template #icon>
-                        <icon-more class="node-extra-icon"/>
-                      </template>
-                    </a-button>
-                    <template #content v-if="node.sceneType==='FOLDER'">
-                      <a-doption v-permission="'auto:scene:create'" @click="userAddSubFolder(node.id)">{{ $t('scene.tree.newSubFolder') }}
-                      </a-doption>
-                      <a-doption v-permission="'auto:scene:create'" @click="userAddSubScene(node.id)">{{ $t('scene.tree.newScene') }}
-                      </a-doption>
-                      <a-doption v-permission="'auto:scene:update'" @click="userAddOrUpdateFolder('编辑',node)">{{ $t('scene.tree.editFolder') }}
-                      </a-doption>
-                      <a-doption v-permission="'auto:scene:delete'" v-if="node.id != null && node.id != 0"
-                                  @click="handleFolderDelete(node.id)">{{ $t('scene.tree.deleteFolder') }}
-                      </a-doption>
-                    </template>
-                    <template #content v-if="node.sceneType==='SCENE'">
-                      <a-doption v-permission="'auto:scene:update'" @click="userAddOrUpdateScene('编辑',node)">{{ $t('scene.tree.editScene') }}
-                      </a-doption>
-                      <a-doption v-permission="'auto:scene:delete'" @click="handleSceneDelete(node.id)">{{ $t('scene.tree.deleteScene') }}
-                      </a-doption>
-                      <a-doption v-permission="'auto:scene:create'" v-if="node.id != null && node.id != 0"
-                                  @click="handleSceneCopy(node.id)">{{ $t('scene.tree.copyScene') }}
-                      </a-doption>
-                      <a-doption v-permission="'auto:scene:create'" v-if="node.id != null && node.id != 0 && !isApiScene"
-                                  @click="openDeriveModal(node)">{{ $t('scene.derive.action') }}
-                      </a-doption>
-                    </template>
-                  </a-dropdown>
-                </span>
-              </template>
-              </a-tree>
-            </a-scrollbar>
+              </Tree>
+            </div>
           </div>
-        </a-card>
+        </Card>
       </div>
       <div
           class="scene-main-resizer"
@@ -173,82 +138,77 @@
         </template>
         <template v-else>
           <!--      顶部场景数据-->
-          <a-card class="scene-top-card">
+          <Card class="scene-top-card">
             <div v-if="topSceneInfo && topSceneInfo.id != null && selectedScene!=null && selectedScene[0] != 0" class="scene-top-bar">
               <!-- 第一行：左侧名称/描述上下堆叠（点击图标就地编辑），右侧环境/场景工具 + 调试主操作 -->
               <div class="scene-top-main">
                 <!-- 左列：名称（即标题）与描述上下堆叠，点击编辑图标就地编辑 -->
                 <div class="scene-identity">
                   <div class="scene-name-row">
-                    <a-typography-paragraph
-                        v-model:edit-text="topSceneInfo.name"
+                    <TypographyParagraph
                         class="scene-name-text"
-                        :editable="hasSceneUpdatePermission"
-                        @edit-end="handleTopSceneInfoUpdate"
-                    >{{ topSceneInfo.name }}</a-typography-paragraph>
-                    <a-tag :color="topSceneInfo.sceneCategory === 'API' ? 'green' : 'arcoblue'" size="small" class="scene-category-tag">
+                        :editable="hasSceneUpdatePermission ? { onChange: handleTopSceneNameEdit } : false"
+                    >{{ topSceneInfo.name }}</TypographyParagraph>
+                    <Tag :color="topSceneInfo.sceneCategory === 'API' ? 'green' : 'blue'" class="scene-category-tag">
                       {{ topSceneInfo.sceneCategory === 'API' ? 'API' : 'UI' }}
-                    </a-tag>
+                    </Tag>
                   </div>
-                  <a-typography-paragraph
-                      v-model:edit-text="topSceneInfo.description"
+                  <TypographyParagraph
                       class="scene-desc-text"
                       :class="{ 'is-empty': !topSceneInfo.description }"
-                      :editable="hasSceneUpdatePermission"
-                      @edit-end="handleTopSceneInfoUpdate"
-                  >{{ topSceneInfo.description || $t('scene.top.descPlaceholder') }}</a-typography-paragraph>
+                      :editable="hasSceneUpdatePermission ? { onChange: handleTopSceneDescEdit } : false"
+                  >{{ topSceneInfo.description || $t('scene.top.descPlaceholder') }}</TypographyParagraph>
                 </div>
                 <div class="scene-tools">
                   <!-- 环境选择：API/UI 场景共用（UI 场景里的 HTTP/SQL 步骤执行时按环境合并 baseUrl/环境变量/数据库连接） -->
-                  <a-select
-                      v-model="selectedEnvironmentId"
+                  <Select
+                      v-model:value="selectedEnvironmentId"
                       :placeholder="$t('scene.top.selectEnv')"
                       allow-clear
                       :disabled="!hasSceneUpdatePermission"
                       @change="onEnvironmentChange"
                       style="width: 140px;"
                   >
-                    <a-option
+                    <SelectOption
                         v-for="env in envList"
                         :key="env.id"
                         :value="env.id"
                     >
                       {{ env.envName }}
-                    </a-option>
-                  </a-select>
+                    </SelectOption>
+                  </Select>
                   <!-- 环境配置入口：与 API 测试页同一个配置弹窗，关闭后刷新下拉选项 -->
-                  <a-tooltip :content="$t('scene.top.envConfig')">
-                    <a-button v-if="hasEnvConfigPermission" type="text" shape="circle" :aria-label="$t('scene.top.envConfig')" @click="envConfigVisible = true">
+                  <Tooltip :title="$t('scene.top.envConfig')">
+                    <Button v-if="hasEnvConfigPermission" type="text" shape="circle" :aria-label="$t('scene.top.envConfig')" @click="envConfigVisible = true">
                       <icon-settings/>
-                    </a-button>
-                  </a-tooltip>
-                  <a-divider direction="vertical" style="margin: 0 4px;"/>
-                  <a-button @click="openCommonFunctionDialog()">{{ $t('scene.top.commonFunction') }}</a-button>
-                  <a-button v-permission="'auto:scene:update'" @click="editSceneConfig()">{{ $t('scene.top.sceneConfig') }}</a-button>
+                    </Button>
+                  </Tooltip>
+                  <Divider type="vertical" style="margin: 0 4px;"/>
+                  <Button @click="openCommonFunctionDialog()">{{ $t('scene.top.commonFunction') }}</Button>
+                  <Button @click="editSceneConfig()">{{ $t('scene.top.sceneConfig') }}</Button>
                 </div>
                 <div class="scene-debug-actions">
-                  <a-badge v-if="healSuggestions.length > 0" :count="pendingHealCount">
-                    <a-button status="success" @click="healModalVisible = true" style="white-space: nowrap;">
+                  <Badge v-if="healSuggestions.length > 0" :count="pendingHealCount">
+                    <Button color="green" @click="healModalVisible = true" style="white-space: nowrap;">
                       <template #icon>
                         <icon-robot/>
                       </template>
                       {{ $t('scene.heal.title') }}
-                    </a-button>
-                  </a-badge>
-                  <a-badge v-if="triageResults.length > 0" :count="triageResults.length">
-                    <a-button status="warning" @click="triageModalVisible = true" style="white-space: nowrap;">
+                    </Button>
+                  </Badge>
+                  <Badge v-if="triageResults.length > 0" :count="triageResults.length">
+                    <Button color="orange" @click="triageModalVisible = true" style="white-space: nowrap;">
                       <template #icon>
                         <icon-bug/>
                       </template>
                       {{ $t('scene.triage.title') }}
-                    </a-button>
-                  </a-badge>
-                  <a-button v-permission="'auto:scene:execute'" status="danger" @click="exit()" v-if="isDebugging" style="white-space: nowrap;">
+                    </Button>
+                  </Badge>
+                  <Button danger @click="exit()" v-if="isDebugging" style="white-space: nowrap;">
                       <icon-record-stop/>
                       {{ $t('scene.top.stopDebug') }}
-                  </a-button>
-                  <a-button v-permission="'auto:scene:execute'" :status="!isDebugging ? 'success' : 'danger' "
-                            type="primary"
+                  </Button>
+                  <Button :color="isDebugging ? 'danger' : 'green'" variant="solid"
                             class="debug-main-btn"
                             @click="changeDebugStatus()"
                             :loading="(isDebugging && isApiScene) || pausePending">
@@ -257,12 +217,12 @@
                       <icon-bug v-if="isDebugging && (debugStatus === '暂停' || debugStatus === '失败挂起')"/>
                       <icon-pause v-if="isDebugging && debugStatus === '运行中' && !pausePending"/>
                     </template>
-                    <a-typography-text>{{ debugButtonLabel }}</a-typography-text>
-                  </a-button>
+                    <TypographyText>{{ debugButtonLabel }}</TypographyText>
+                  </Button>
                   <!-- 调试结束后显示 Trace 回放入口 -->
-                  <a-button
+                  <Button
                     v-if="!isDebugging && traceUrl"
-                    status="normal"
+                   
                     @click="openTraceViewer()"
                     style="white-space: nowrap;"
                   >
@@ -270,38 +230,35 @@
                       <icon-play-arrow/>
                     </template>
                     {{ $t('scene.top.traceReplay') }}
-                  </a-button>
+                  </Button>
                 </div>
               </div>
               <!-- 分割线在视图切换 Tab 顶部，通栏横贯卡片 -->
-              <a-divider class="scene-view-tabs-divider"/>
-              <a-tabs v-model:active-key="stepListShowModel" class="scene-view-tabs" hide-content>
-                <a-tab-pane key="list" :title="$t('scene.top.listView')"/>
-                <a-tab-pane key="workflow" :title="$t('scene.top.workflowView')"/>
-              </a-tabs>
+              <Divider class="scene-view-tabs-divider"/>
+              <Tabs v-model:active-key="stepListShowModel" class="scene-view-tabs">
+                <TabPane key="list" :tab="$t('scene.top.listView')"/>
+                <TabPane key="workflow" :tab="$t('scene.top.workflowView')"/>
+              </Tabs>
             </div>
-          </a-card>
+          </Card>
           <!--      核心步骤列表-->
-          <a-card v-if="stepListShowModel==='list'" class="scene-list-card">
+          <Card v-if="stepListShowModel==='list'" class="scene-list-card">
             <template #title v-if="currentEditScene && currentEditScene.id != null">
               {{ $t('scene.step.title') }}
             </template>
             <template #extra>
-              <a-button type="primary" v-if="stepDebugList && stepDebugList.length > 0 && !isApiScene"
+              <Button type="primary" v-if="stepDebugList && stepDebugList.length > 0 && !isApiScene"
                         @click="debugScreenShotDrawerVisible = true">{{ $t('scene.top.debugPreview') }}
-              </a-button>
+              </Button>
               <!--              批量操作-->
-              <a-dropdown v-if="hasStepUpdatePermission || hasStepDeletePermission">
-                <a-button :disabled="mutationsLocked">
+              <Dropdown :trigger="['click']"
+                        :menu="{ items: batchStepMenuItems }"
+                        @menu-click="handleBatchStepMenuClick">
+                <Button :disabled="mutationsLocked">
                   {{ $t('scene.step.batchOperation') }}&emsp;
                   <icon-down/>
-                </a-button>
-                <template #content>
-                  <a-doption v-permission="'auto:step:update'" @click="batchEnabledStep()">{{ $t('scene.step.enable') }}</a-doption>
-                  <a-doption v-permission="'auto:step:update'" @click="batchDisableStep()">{{ $t('scene.step.disable') }}</a-doption>
-                  <a-doption v-permission="'auto:step:delete'" @click="batchDeleteStep()">{{ $t('qa.common.delete') }}</a-doption>
-                </template>
-              </a-dropdown>
+                </Button>
+              </Dropdown>
             </template>
             <div class="step-scroll-wrapper">
               <div class="step-scroll">
@@ -324,11 +281,10 @@
                   :step-debug-list="stepDebugList"
               />
               <div v-else>
-                <a-empty v-if="currentEditScene!= null && currentEditScene.id!=null" :description="$t('scene.step.empty')"/>
+                <Empty v-if="currentEditScene!= null && currentEditScene.id!=null" :description="$t('scene.step.empty')"/>
                 <div v-if="currentEditFolder!=null && currentEditFolder.id!=null" class="protocol-cards-container">
                   <div
                       class="protocol-card"
-                      v-permission="'auto:scene:create'"
                       @click="userAddSubScene(currentEditFolder.id)"
                   >
                     <div class="icon-wrapper" :style="{ backgroundColor: 'rgba(168, 85, 247, 0.3)' }">
@@ -341,74 +297,56 @@
               </div>
             </div>
             <!--          底部添加步骤footer（宽度不足时自动收纳进「更多操作」）-->
-            <a-card class="step-footer-card" v-permission="'auto:step:create'" v-if="currentEditScene!=null && currentEditScene.id!=null">
+            <Card class="step-footer-card" v-if="currentEditScene!=null && currentEditScene.id!=null">
               <div class="footer-btn-bar" ref="footerBarRef">
                 <template v-for="(action, index) in footerActions" :key="action.key">
-                  <a-dropdown v-if="action.children && index < visibleActionCount" position="top" :popup-max-height="250">
-                    <a-button :style="action.style">
+                  <Dropdown v-if="action.children && index < visibleActionCount" :trigger="['click']" placement="top"
+                            :menu="{ items: footerChildMenuItems(action) }"
+                            @menu-click="(info) => runFooterChildAction(action, info)">
+                    <Button :style="action.style">
                       <component :is="action.icon"/>
                       {{ action.label }}
                       <icon-down/>
-                    </a-button>
-                    <template #content>
-                      <a-doption v-for="child in action.children" :key="child.label" @click="child.onClick">
-                        {{ child.label }}
-                      </a-doption>
-                    </template>
-                  </a-dropdown>
-                  <a-button v-else-if="index < visibleActionCount" :type="action.type" :style="action.style"
+                    </Button>
+                  </Dropdown>
+                  <Button v-else-if="index < visibleActionCount" :type="action.type" :style="action.style"
                             @click="action.onClick">
                     <component :is="action.icon"/>
                     {{ action.label }}
-                  </a-button>
+                  </Button>
                 </template>
                 <!-- 展示不下的步骤统一收纳 -->
-                <a-dropdown v-if="overflowActions.length > 0" position="top" :popup-max-height="400">
-                  <a-button>
+                <Dropdown v-if="overflowActions.length > 0" :trigger="['click']" placement="top"
+                          :menu="{ items: overflowMenuItems }"
+                          @menu-click="handleOverflowMenuClick">
+                  <Button>
                     <icon-more/>
                     {{ $t('scene.step.moreActions') }}
                     <icon-down/>
-                  </a-button>
-                  <template #content>
-                    <template v-for="action in overflowActions" :key="action.key">
-                      <a-dsubmenu v-if="action.children" trigger="hover">
-                        <component :is="action.icon"/>
-                        {{ action.label }}
-                        <template #content>
-                          <a-doption v-for="child in action.children" :key="child.label" @click="child.onClick">
-                            {{ child.label }}
-                          </a-doption>
-                        </template>
-                      </a-dsubmenu>
-                      <a-doption v-else @click="action.onClick">
-                        <component :is="action.icon"/>
-                        {{ action.label }}
-                      </a-doption>
-                    </template>
-                  </template>
-                </a-dropdown>
+                  </Button>
+                </Dropdown>
                 <!-- 隐藏测量区：渲染全部按钮用于量宽，不参与布局 -->
                 <div class="footer-measure-bar" ref="measureBarRef" aria-hidden="true">
                   <span v-for="action in footerActions" :key="'m-' + action.key" class="footer-measure-item">
-                    <a-button :type="action.type" :style="action.style">
+                    <Button :type="action.type" :style="action.style">
                       <component :is="action.icon"/>
                       {{ action.label }}
                       <icon-down v-if="action.children"/>
-                    </a-button>
+                    </Button>
                   </span>
                   <span class="footer-measure-item footer-measure-more">
-                    <a-button>
+                    <Button>
                       <icon-more/>
                       {{ $t('scene.step.moreActions') }}
                       <icon-down/>
-                    </a-button>
+                    </Button>
                   </span>
                 </div>
               </div>
-            </a-card>
+            </Card>
 
-          </a-card>
-          <a-card v-if="stepListShowModel==='workflow'" class="scene-workflow-card">
+          </Card>
+          <Card v-if="stepListShowModel==='workflow'" class="scene-workflow-card">
             <SceneWorkflowCanvas
                 v-if="currentEditScene && currentEditScene.id != null"
                 :scene-id="currentEditScene.id"
@@ -425,7 +363,7 @@
                 @dirty-change="hasDirtyWorkflowNodes = $event"
                 @run-until-step="runUntilStep"
             />
-          </a-card>
+          </Card>
         </template>
       </div>
 
@@ -459,257 +397,234 @@
 
 
     <!--添加/编辑 目录对话框-->
-    <a-modal v-model:visible="folderFormVisible" :title="$t('scene.modal.folderTitle', { mode: modalModeText })" @cancel="handleCancel"
-             @before-ok="handleFolderBeforeOk">
-      <a-form ref="addOrUpdateFolderFormRef" :model="addOrUpdateFolderForm" :rules="addFormRules">
-        <a-form-item field="parentId" :label="$t('scene.modal.parentFolder')" required>
-          <a-tree-select
-              :data="selectableTreeNode"
-              v-model="addOrUpdateFolderForm.parentId"
+    <Modal v-model:open="folderFormVisible" :title="$t('scene.modal.folderTitle', { mode: modalModeText })" @cancel="handleCancel"
+             @ok="handleFolderOk">
+      <Form ref="addOrUpdateFolderFormRef" :model="addOrUpdateFolderForm" :rules="addFormRules">
+        <FormItem name="parentId" :label="$t('scene.modal.parentFolder')" required>
+          <TreeSelect
+              :tree-data="selectableTreeNode"
+              v-model:value="addOrUpdateFolderForm.parentId"
               :placeholder="$t('scene.modal.selectParentFolder')"
-              :fieldNames="{
-                key: 'id',
-                title: 'name',
-            }"
+              :field-names="{value: 'id', label: 'name', children: 'children'}"
           >
-            <template #tree-slot-icon>
-              <icon-folder/>
-            </template>
-          </a-tree-select>
-        </a-form-item>
-        <a-form-item field="name" :label="$t('scene.modal.folderName')" required>
-          <a-input v-model="addOrUpdateFolderForm.name"/>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </TreeSelect>
+        </FormItem>
+        <FormItem name="name" :label="$t('scene.modal.folderName')" required>
+          <Input v-model:value="addOrUpdateFolderForm.name"/>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!--添加场景对话框-->
-    <a-modal v-model:visible="sceneFormVisible" :title="$t('scene.modal.sceneTitle', { mode: modalModeText })" @cancel="handleSceneCancel"
-             @before-ok="handleSceneBeforeOk">
-      <a-form ref="addOrUpdateSceneFormRef" :model="addOrUpdateSceneForm" :rules="addSceneFormRules">
-        <a-form-item field="parentId" :label="$t('scene.modal.belongFolder')" required>
-          <a-tree-select
-              :data="folderList"
-              v-model="addOrUpdateSceneForm.parentId"
+    <Modal v-model:open="sceneFormVisible" :title="$t('scene.modal.sceneTitle', { mode: modalModeText })" @cancel="handleSceneCancel"
+             @ok="handleSceneOk">
+      <Form ref="addOrUpdateSceneFormRef" :model="addOrUpdateSceneForm" :rules="addSceneFormRules">
+        <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
+          <TreeSelect
+              :tree-data="folderList"
+              v-model:value="addOrUpdateSceneForm.parentId"
               :placeholder="$t('scene.modal.sceneFolderPlaceholder')"
-              :fieldNames="{
-                key: 'id',
-                title: 'name',
-            }"
+              :field-names="{value: 'id', label: 'name', children: 'children'}"
           >
-            <template #tree-slot-icon>
-              <icon-folder/>
-            </template>
-          </a-tree-select>
-        </a-form-item>
-        <a-form-item field="name" :label="$t('scene.modal.sceneName')" required>
-          <a-input v-model="addOrUpdateSceneForm.name"/>
-        </a-form-item>
-        <a-form-item field="description" :label="$t('scene.modal.sceneDesc')">
-          <a-textarea v-model="addOrUpdateSceneForm.description" allow-clear :max-length="50" show-word-limit
+          </TreeSelect>
+        </FormItem>
+        <FormItem name="name" :label="$t('scene.modal.sceneName')" required>
+          <Input v-model:value="addOrUpdateSceneForm.name"/>
+        </FormItem>
+        <FormItem name="description" :label="$t('scene.modal.sceneDesc')">
+          <TextArea v-model:value="addOrUpdateSceneForm.description" allow-clear :maxlength="50" show-count
                       :auto-size="true"/>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!--导入场景对话框-->
-    <a-modal v-model:visible="importSceneVisible" @cancel="handleImportSceneCancel"
+    <Modal v-model:open="importSceneVisible" @cancel="handleImportSceneCancel"
              :width="800"
-             :body-style="{ height: '600px', overflow: 'hidden' }"
+             :styles="{ body: { height: '600px', overflow: 'hidden' } }"
              :ok-button-props="{ disabled: !canSubmitImport }"
-             @before-ok="handleImportSceneBeforeOk">
+             @ok="handleImportSceneOk">
       <template #title>
-        <a-space>
-          <icon-import style="color: rgb(var(--arcoblue-6));"/>
+        <Space>
+          <icon-import style="color: #1677ff;"/>
           <span style="font-weight: 600;">{{ $t('scene.scene.import') }}</span>
-        </a-space>
+        </Space>
       </template>
 
-      <a-form ref="importSceneFormRef" :model="importSceneForm" :rules="importSceneFormRules"
+      <Form ref="importSceneFormRef" :model="importSceneForm" :rules="importSceneFormRules"
             layout="vertical" class="import-scene-form">
         <!-- 第一层：数据来源 -->
-        <a-form-item field="mode" hide-label>
-          <a-radio-group v-model="importSceneForm.mode" class="import-source-radio-group">
-            <a-radio v-if="props.sceneCategory === 'UI'" value="playwright">
+        <FormItem name="mode">
+          <RadioGroup v-model:value="importSceneForm.mode" class="import-source-radio-group">
+            <Radio v-if="props.sceneCategory === 'UI'" value="playwright">
               <div class="import-source-card">
                 <icon-code class="import-source-icon"/>
                 <div class="import-source-title">CRX</div>
                 <div class="import-source-desc">{{ $t('scene.import.playwrightDesc') }}</div>
               </div>
-            </a-radio>
-            <a-radio v-if="props.sceneCategory === 'UI'" value="platform">
+            </Radio>
+            <Radio v-if="props.sceneCategory === 'UI'" value="platform">
               <div class="import-source-card">
                 <icon-desktop class="import-source-icon"/>
                 <div class="import-source-title">MokatestRecord</div>
                 <div class="import-source-desc">{{ $t('scene.import.recordDesc') }}</div>
               </div>
-            </a-radio>
-            <a-radio value="mokatest-json">
+            </Radio>
+            <Radio value="mokatest-json">
               <div class="import-source-card">
                 <icon-file class="import-source-icon"/>
                 <div class="import-source-title">{{ $t('scene.import.jsonTitle') }}</div>
                 <div class="import-source-desc">{{ $t('scene.import.jsonDesc') }}</div>
               </div>
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
+            </Radio>
+          </RadioGroup>
+        </FormItem>
 
         <!-- Mokatest 场景 JSON 模式 -->
         <template v-if="importSceneForm.mode === 'mokatest-json'">
           <!-- 第二层：所属目录 & 解析状态 -->
-          <a-row :gutter="16" class="import-config-row">
-            <a-col :span="12">
-              <a-form-item field="parentId" :label="$t('scene.modal.belongFolder')" required>
-                <a-tree-select
-                    :data="folderList"
-                    v-model="importSceneForm.parentId"
+          <Row :gutter="16" class="import-config-row">
+            <Col :span="12">
+              <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
+                <TreeSelect
+                    :tree-data="folderList"
+                    v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
-                    :fieldNames="{key: 'id', title: 'name'}"
+                    :field-names="{value: 'id', label: 'name', children: 'children'}"
                 >
-                  <template #tree-slot-icon>
-                    <icon-folder/>
-                  </template>
-                </a-tree-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item :label="$t('scene.import.parseStatus')" hide-asterisk>
-                <a-alert
+                </TreeSelect>
+              </FormItem>
+            </Col>
+            <Col :span="12">
+              <FormItem :label="$t('scene.import.parseStatus')">
+                <Alert
                     :type="importJsonSceneCount > 0 ? 'success' : 'warning'"
                     :show-icon="true"
-                    :content="importJsonSceneCount > 0
+                    :message="importJsonSceneCount > 0
                       ? $t('scene.import.parseSuccess', { count: importJsonSceneCount })
                       : $t('scene.import.parseEmpty')"
                 />
-              </a-form-item>
-            </a-col>
-          </a-row>
+              </FormItem>
+            </Col>
+          </Row>
 
           <!-- 第三层：拖拽上传区 -->
-          <a-form-item hide-label>
-            <a-upload
+          <FormItem>
+            <Upload
                 class="import-json-uploader"
-                drag
+                v-model:file-list="importJsonFileList"
                 :auto-upload="false"
                 accept=".json"
-                :limit="1"
+                :max-count="1"
                 :show-file-list="false"
                 @change="onImportJsonFileChange"
             >
-              <template #upload-button>
-                <div v-if="!importJsonFileList?.length" class="import-drag-zone">
-                  <icon-cloud style="font-size: 40px; color: rgb(var(--arcoblue-6));"/>
-                  <div class="import-drag-title">{{ $t('scene.import.dragTitle') }}</div>
-                  <div class="import-drag-desc">{{ $t('scene.import.dragDesc') }}</div>
-                </div>
-                <div v-else class="import-file-card">
-                  <div class="import-file-info">
-                    <icon-file style="font-size: 24px; color: rgb(var(--arcoblue-6));"/>
-                    <div>
-                      <div class="import-file-name">{{ importJsonFileList[0]?.name }}</div>
-                      <div class="import-file-size">{{ formatFileSize(importJsonFileList[0]?.size) }}</div>
-                    </div>
+              <div v-if="!importJsonFileList?.length" class="import-drag-zone">
+                <icon-cloud style="font-size: 40px; color: #1677ff;"/>
+                <div class="import-drag-title">{{ $t('scene.import.dragTitle') }}</div>
+                <div class="import-drag-desc">{{ $t('scene.import.dragDesc') }}</div>
+              </div>
+              <div v-else class="import-file-card">
+                <div class="import-file-info">
+                  <icon-file style="font-size: 24px; color: #1677ff;"/>
+                  <div>
+                    <div class="import-file-name">{{ importJsonFileList[0]?.name }}</div>
+                    <div class="import-file-size">{{ formatFileSize(importJsonFileList[0]?.size) }}</div>
                   </div>
-                  <a-button type="text" status="danger" @click.stop="clearImportJsonFile">
-                    <template #icon>
-                      <icon-delete/>
-                    </template>
-                  </a-button>
                 </div>
-              </template>
-            </a-upload>
-          </a-form-item>
+                <Button type="text" danger @click.stop="clearImportJsonFile">
+                  <template #icon>
+                    <icon-delete/>
+                  </template>
+                </Button>
+              </div>
+            </Upload>
+          </FormItem>
         </template>
 
         <!-- CRX 模式 -->
         <template v-if="importSceneForm.mode === 'playwright'">
-          <a-row :gutter="16" class="import-config-row">
-            <a-col :span="12">
-              <a-form-item field="parentId" :label="$t('scene.modal.belongFolder')" required>
-                <a-tree-select
-                    :data="folderList"
-                    v-model="importSceneForm.parentId"
+          <Row :gutter="16" class="import-config-row">
+            <Col :span="12">
+              <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
+                <TreeSelect
+                    :tree-data="folderList"
+                    v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
-                    :fieldNames="{key: 'id', title: 'name'}"
+                    :field-names="{value: 'id', label: 'name', children: 'children'}"
                 >
-                  <template #tree-slot-icon>
-                    <icon-folder/>
-                  </template>
-                </a-tree-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item :label="$t('scene.import.formatNote')" hide-asterisk>
-                <a-alert type="warning" show-icon :content="$t('scene.import.crxFormat')"/>
-              </a-form-item>
-            </a-col>
-          </a-row>
-          <a-form-item field="CrxData" :label="$t('scene.import.crxData')" required>
-            <a-textarea
-                v-model="importSceneForm.CrxData"
+                </TreeSelect>
+              </FormItem>
+            </Col>
+            <Col :span="12">
+              <FormItem :label="$t('scene.import.formatNote')">
+                <Alert type="warning" show-icon :message="$t('scene.import.crxFormat')"/>
+              </FormItem>
+            </Col>
+          </Row>
+          <FormItem name="CrxData" :label="$t('scene.import.crxData')" required>
+            <TextArea
+                v-model:value="importSceneForm.CrxData"
                 :auto-size="{minRows: 6, maxRows: 6}"
                 :placeholder="$t('scene.import.crxPlaceholder')"
             />
-          </a-form-item>
-          <a-row :gutter="16">
-            <a-col :span="12">
-              <a-form-item field="name" :label="$t('scene.modal.sceneName')" required>
-                <a-input v-model="importSceneForm.name" :placeholder="$t('scene.import.sceneNamePlaceholder')"/>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item field="description" :label="$t('scene.modal.sceneDesc')">
-                <a-input v-model="importSceneForm.description" :placeholder="$t('scene.import.sceneDescPlaceholder')"/>
-              </a-form-item>
-            </a-col>
-          </a-row>
+          </FormItem>
+          <Row :gutter="16">
+            <Col :span="12">
+              <FormItem name="name" :label="$t('scene.modal.sceneName')" required>
+                <Input v-model:value="importSceneForm.name" :placeholder="$t('scene.import.sceneNamePlaceholder')"/>
+              </FormItem>
+            </Col>
+            <Col :span="12">
+              <FormItem name="description" :label="$t('scene.modal.sceneDesc')">
+                <Input v-model:value="importSceneForm.description" :placeholder="$t('scene.import.sceneDescPlaceholder')"/>
+              </FormItem>
+            </Col>
+          </Row>
         </template>
 
         <!-- MokatestRecord 模式 -->
         <template v-if="importSceneForm.mode === 'platform'">
-          <a-row :gutter="16" class="import-config-row">
-            <a-col :span="12">
-              <a-form-item v-if="recordSaveMode === 'new'" field="parentId" :label="$t('scene.modal.belongFolder')" required>
-                <a-tree-select
-                    :data="folderList"
-                    v-model="importSceneForm.parentId"
+          <Row :gutter="16" class="import-config-row">
+            <Col :span="12">
+              <FormItem v-if="recordSaveMode === 'new'" name="parentId" :label="$t('scene.modal.belongFolder')" required>
+                <TreeSelect
+                    :tree-data="folderList"
+                    v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
-                    :fieldNames="{key: 'id', title: 'name'}"
+                    :field-names="{value: 'id', label: 'name', children: 'children'}"
                 >
-                  <template #tree-slot-icon>
-                    <icon-folder/>
-                  </template>
-                </a-tree-select>
-              </a-form-item>
-              <a-form-item v-else :label="$t('scene.import.targetScene')" required hide-asterisk>
-                <a-tree-select
-                    :data="appendSceneTreeData"
-                    v-model="recordAppendSceneId"
+                </TreeSelect>
+              </FormItem>
+              <FormItem v-else :label="$t('scene.import.targetScene')" required>
+                <TreeSelect
+                    :tree-data="appendSceneTreeData"
+                    v-model:value="recordAppendSceneId"
                     :placeholder="$t('scene.import.selectScenePlaceholder')"
-                    :fieldNames="{key: 'id', title: 'name'}"
+                    :field-names="{value: 'id', label: 'name', children: 'children'}"
                 />
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item :label="$t('scene.import.status')" hide-asterisk>
-                <a-alert
+              </FormItem>
+            </Col>
+            <Col :span="12">
+              <FormItem :label="$t('scene.import.status')">
+                <Alert
                     :type="recordSteps.length > 0 ? 'success' : 'info'"
                     :show-icon="true"
-                    :content="recordSteps.length > 0
+                    :message="recordSteps.length > 0
                       ? $t('scene.import.recordParseSuccess', { count: recordSteps.length })
                       : $t('scene.import.recordParseEmpty')"
                 />
-              </a-form-item>
-            </a-col>
-          </a-row>
-          <a-row :gutter="16">
-            <a-col :span="12" class="record-import-left">
-              <a-form-item required>
+              </FormItem>
+            </Col>
+          </Row>
+          <Row :gutter="16">
+            <Col :span="12" class="record-import-left">
+              <FormItem required>
                 <template #label>
                   {{ $t('scene.import.recordImport') }}
-                  <a-link style="margin-left: 8px; font-size: 12px;" @click="recorderGuideVisible = true">
+                  <TypographyLink style="margin-left: 8px; font-size: 12px;" @click="recorderGuideVisible = true">
                     {{ $t('scene.import.noPlugin') }}
-                  </a-link>
+                  </TypographyLink>
                 </template>
                 <div class="record-import-uploader">
                   <RecordImportInline
@@ -718,47 +633,44 @@
                       @stepsChange="onRecordStepsChange"
                   />
                 </div>
-              </a-form-item>
-              <a-form-item :label="$t('scene.import.saveMode')" hide-asterisk>
-                <a-radio-group v-model="recordSaveMode" type="button">
-                  <a-radio value="new">{{ $t('scene.import.saveModeNew') }}</a-radio>
-                  <a-radio value="append">{{ $t('scene.import.saveModeAppend') }}</a-radio>
-                </a-radio-group>
-              </a-form-item>
-              <a-form-item v-if="recordSaveMode === 'new'" field="name" :label="$t('scene.modal.sceneName')" required>
-                <a-input v-model="importSceneForm.name" :placeholder="$t('scene.import.sceneNamePlaceholder')"/>
-              </a-form-item>
-              <a-form-item field="description" :label="$t('scene.modal.sceneDesc')">
-                <a-input v-model="importSceneForm.description" :placeholder="$t('scene.import.sceneDescPlaceholder')"/>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12" class="record-import-right">
+              </FormItem>
+              <FormItem :label="$t('scene.import.saveMode')">
+                <RadioGroup v-model:value="recordSaveMode" option-type="button">
+                  <Radio value="new">{{ $t('scene.import.saveModeNew') }}</Radio>
+                  <Radio value="append">{{ $t('scene.import.saveModeAppend') }}</Radio>
+                </RadioGroup>
+              </FormItem>
+              <FormItem v-if="recordSaveMode === 'new'" name="name" :label="$t('scene.modal.sceneName')" required>
+                <Input v-model:value="importSceneForm.name" :placeholder="$t('scene.import.sceneNamePlaceholder')"/>
+              </FormItem>
+              <FormItem name="description" :label="$t('scene.modal.sceneDesc')">
+                <Input v-model:value="importSceneForm.description" :placeholder="$t('scene.import.sceneDescPlaceholder')"/>
+              </FormItem>
+            </Col>
+            <Col :span="12" class="record-import-right">
               <RecordStepList
                   v-model:steps="recordSteps"
                   :warnings="recordWarnings"
               />
-            </a-col>
-          </a-row>
+            </Col>
+          </Row>
         </template>
 
         <!-- 三种模式共用：同步导入元素至元素库 -->
-        <a-divider style="margin: 4px 0 12px;"/>
-        <a-form-item hide-label>
-          <a-checkbox v-model="syncElementsToLibrary">{{ $t('scene.import.syncElements') }}</a-checkbox>
-        </a-form-item>
-        <a-form-item v-if="syncElementsToLibrary" :label="$t('scene.import.elementTargetFolder')" hide-asterisk>
-          <a-tree-select
-              :data="elementFolderOptions"
-              v-model="importElementParentId"
-              :fieldNames="{key: 'id', title: 'elementName'}"
+        <Divider style="margin: 4px 0 12px;"/>
+        <FormItem>
+          <Checkbox v-model:checked="syncElementsToLibrary">{{ $t('scene.import.syncElements') }}</Checkbox>
+        </FormItem>
+        <FormItem v-if="syncElementsToLibrary" :label="$t('scene.import.elementTargetFolder')">
+          <TreeSelect
+              :tree-data="elementFolderOptions"
+              v-model:value="importElementParentId"
+              :field-names="{value: 'id', label: 'elementName', children: 'children'}"
           >
-            <template #tree-slot-icon>
-              <icon-folder/>
-            </template>
-          </a-tree-select>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          </TreeSelect>
+        </FormItem>
+      </Form>
+    </Modal>
 
     <!-- 录制插件获取引导弹窗 -->
     <RecorderGuideModal v-model:visible="recorderGuideVisible"/>
@@ -772,28 +684,28 @@
     />
 
     <!--导出场景弹窗：树形勾选-->
-    <a-modal v-model:visible="exportSceneVisible" :title="$t('scene.scene.export')"
+    <Modal v-model:open="exportSceneVisible" :title="$t('scene.scene.export')"
              :width="520"
              :ok-button-props="{ disabled: exportSceneCheckedKeys.length === 0 }"
-             @before-ok="handleExportSceneConfirm"
+             @ok="handleExportSceneOk"
              @cancel="handleExportSceneCancel">
       <div class="export-scene-dialog">
         <!-- 搜索 + 快捷选择 -->
         <div class="export-scene-toolbar">
-          <a-input v-model="exportSceneSearchKey" :placeholder="$t('scene.export.searchPlaceholder')" allow-clear>
+          <Input v-model:value="exportSceneSearchKey" :placeholder="$t('scene.export.searchPlaceholder')" allow-clear>
             <template #prefix>
               <icon-search/>
             </template>
-          </a-input>
-          <a-button type="text" size="small" style="flex-shrink: 0;" @click="exportSceneSelectAll">{{ $t('scene.export.selectAll') }}</a-button>
-          <a-button type="text" size="small" style="flex-shrink: 0;" @click="exportSceneCheckedKeys = []">{{ $t('scene.export.clearAll') }}</a-button>
+          </Input>
+          <Button type="text" size="small" style="flex-shrink: 0;" @click="exportSceneSelectAll">{{ $t('scene.export.selectAll') }}</Button>
+          <Button type="text" size="small" style="flex-shrink: 0;" @click="exportSceneCheckedKeys = []">{{ $t('scene.export.clearAll') }}</Button>
         </div>
         <!-- 固定高度树区域，弹窗大小不随内容变化 -->
         <div class="export-scene-tree-wrapper">
-          <a-scrollbar style="height: 100%; overflow: auto;">
-            <a-tree
+          <div style="height: 100%; overflow: auto;">
+            <Tree
                 v-if="filteredExportSceneTreeData.length > 0"
-                :data="filteredExportSceneTreeData"
+                :tree-data="filteredExportSceneTreeData"
                 checkable
                 check-strictly
                 v-model:checked-keys="exportSceneCheckedKeys"
@@ -803,200 +715,195 @@
                   title: 'name',
                 }"
             >
-              <template #switcher-icon="node">
-                <icon-folder v-if="node.sceneType==='FOLDER'" style="font-size: 16px;"/>
-                <icon-desktop v-else-if="node.sceneType==='SCENE' && node.sceneCategory !== 'API'" style="font-size: 16px; color: rgb(var(--arcoblue-6));"/>
-                <icon-code v-else-if="node.sceneType==='SCENE' && node.sceneCategory === 'API'" style="font-size: 16px; color: rgb(var(--green-6));"/>
-              </template>
-              <template #title="node">
+              <template #titleRender="node">
                 <span v-html="highlightExportSceneName(node.name)"></span>
               </template>
-            </a-tree>
-            <a-empty v-else :description="$t('scene.export.noMatch')"/>
-          </a-scrollbar>
+            </Tree>
+            <Empty v-else :description="$t('scene.export.noMatch')"/>
+          </div>
         </div>
         <div class="export-scene-footer">
           {{ $t('scene.export.selectedPrefix') }}<span class="export-scene-count">{{ exportSceneCheckedKeys.length }}</span>{{ $t('scene.export.selectedSuffix') }}
         </div>
       </div>
-    </a-modal>
+    </Modal>
 
     <DebugImageList :visible="debugScreenShotDrawerVisible" :image-list="stepDebugList"
                     @update:visible="cancelDebugImage"/>
 
     <!-- AI 定位自愈建议聚合弹窗：一轮调试的多条建议统一在此批量处理 -->
-    <a-modal v-model:visible="healModalVisible" :title="$t('scene.heal.title')" width="720px"
+    <Modal v-model:open="healModalVisible" :title="$t('scene.heal.title')" width="720px"
              :ok-text="$t('scene.heal.applyAll')" :ok-button-props="{disabled: pendingLibrarySuggestions.length === 0}"
-             :cancel-text="$t('scene.heal.close')" @ok="async (done: any) => { if (await applyAllHealSuggestions()) done(); }">
-      <a-alert type="info" style="margin-bottom: 12px;">
+             :cancel-text="$t('scene.heal.close')" @ok="handleHealOk">
+      <Alert type="info" style="margin-bottom: 12px;">
         {{ $t('scene.heal.alertInfo') }}
-      </a-alert>
-      <a-list :data="healSuggestions" :bordered="false">
-        <template #item="{ item }">
-          <a-list-item>
+      </Alert>
+      <div class="suggest-list">
+        <template v-for="item in healSuggestions" :key="item.stepId">
+          <div class="suggest-item">
             <div style="width: 100%;">
               <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                 <span style="font-weight: 600;">{{ item.stepName || $t('scene.common.stepFallback', { id: item.stepId }) }}</span>
-                <a-tag v-if="item.elementName" size="small">{{ item.elementName }}</a-tag>
-                <a-tag v-if="item.locatorSource === 'CUSTOM'" size="small" color="orange">{{ $t('scene.heal.customLocator') }}</a-tag>
-                <a-tag v-if="item.status === 'applied'" size="small" color="green">{{ $t('scene.heal.applied') }}</a-tag>
-                <a-tag v-else-if="item.status === 'ignored'" size="small" color="gray">{{ $t('scene.heal.ignored') }}</a-tag>
+                <Tag v-if="item.elementName">{{ item.elementName }}</Tag>
+                <Tag v-if="item.locatorSource === 'CUSTOM'" color="orange">{{ $t('scene.heal.customLocator') }}</Tag>
+                <Tag v-if="item.status === 'applied'" color="green">{{ $t('scene.heal.applied') }}</Tag>
+                <Tag v-else-if="item.status === 'ignored'" color="default">{{ $t('scene.heal.ignored') }}</Tag>
               </div>
               <div style="font-size: 12px; line-height: 1.8;">
                 <div>
-                  <span style="color: var(--color-text-3);">{{ $t('scene.heal.oldLocator') }}</span>
-                  <code style="color: rgb(var(--red-6)); word-break: break-all;">{{ item.oldType }} = {{ item.oldValue }}</code>
+                  <span style="color: #86909c;">{{ $t('scene.heal.oldLocator') }}</span>
+                  <code style="color: #f53f3f; word-break: break-all;">{{ item.oldType }} = {{ item.oldValue }}</code>
                 </div>
                 <div>
-                  <span style="color: var(--color-text-3);">{{ $t('scene.heal.newLocator') }}</span>
-                  <code style="color: rgb(var(--green-6)); word-break: break-all;">{{ item.newType }} = {{ item.newValue }}</code>
+                  <span style="color: #86909c;">{{ $t('scene.heal.newLocator') }}</span>
+                  <code style="color: #00b42a; word-break: break-all;">{{ item.newType }} = {{ item.newValue }}</code>
                 </div>
-                <div v-if="item.locatorSource === 'CUSTOM' && item.status === 'pending'" style="color: var(--color-text-3);">
+                <div v-if="item.locatorSource === 'CUSTOM' && item.status === 'pending'" style="color: #86909c;">
                   {{ $t('scene.heal.customNote') }}
                 </div>
               </div>
             </div>
-            <template #actions>
+            <div class="suggest-actions">
               <template v-if="item.status === 'pending'">
-                <a-button type="text" size="small" status="success" :loading="item.applying"
-                          @click="applyHealSuggestion(item)">{{ $t('scene.heal.apply') }}</a-button>
-                <a-button type="text" size="small" @click="ignoreHealSuggestion(item)">{{ $t('scene.heal.ignore') }}</a-button>
+                <Button variant="text" size="small" color="green" :loading="item.applying"
+                          @click="applyHealSuggestion(item)">{{ $t('scene.heal.apply') }}</Button>
+                <Button type="text" size="small" @click="ignoreHealSuggestion(item)">{{ $t('scene.heal.ignore') }}</Button>
               </template>
-            </template>
-          </a-list-item>
+            </div>
+          </div>
         </template>
-      </a-list>
-      <a-empty v-if="healSuggestions.length === 0" :description="$t('scene.heal.empty')"/>
-    </a-modal>
+      </div>
+      <Empty v-if="healSuggestions.length === 0" :description="$t('scene.heal.empty')"/>
+    </Modal>
 
-    <a-modal v-model:visible="triageModalVisible" :title="$t('scene.triage.title')" width="720px" :footer="false">
-      <a-alert type="info" style="margin-bottom: 12px;">
+    <Modal v-model:open="triageModalVisible" :title="$t('scene.triage.title')" width="720px" :footer="false">
+      <Alert type="info" style="margin-bottom: 12px;">
         {{ $t('scene.triage.alertInfo') }}
-      </a-alert>
-      <a-list :data="triageResults" :bordered="false">
-        <template #item="{ item }">
-          <a-list-item>
+      </Alert>
+      <div class="suggest-list">
+        <template v-for="item in triageResults" :key="item.stepId">
+          <div class="suggest-item">
             <div style="width: 100%;">
               <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                 <span style="font-weight: 600;">{{ item.stepName || $t('scene.common.stepFallback', { id: item.stepId }) }}</span>
-                <a-tag size="small" :color="TRIAGE_CATEGORY_COLOR[item.category] || 'gray'">
+                <Tag :color="TRIAGE_CATEGORY_COLOR[item.category] || 'default'">
                   {{ TRIAGE_CATEGORY_TEXT[item.category] || item.category }}
-                </a-tag>
-                <a-tag v-if="item.bugCreated" size="small" color="green">{{ $t('scene.triage.bugCreated') }}</a-tag>
+                </Tag>
+                <Tag v-if="item.bugCreated" color="green">{{ $t('scene.triage.bugCreated') }}</Tag>
               </div>
-              <div v-if="item.detail" style="font-size: 12px; line-height: 1.8; color: var(--color-text-2); white-space: pre-wrap;">{{ item.detail }}</div>
+              <div v-if="item.detail" style="font-size: 12px; line-height: 1.8; color: #4e5969; white-space: pre-wrap;">{{ item.detail }}</div>
               <div v-if="item.bugDraft" style="font-size: 12px; line-height: 1.8; margin-top: 4px;">
-                <div><span style="color: var(--color-text-3);">{{ $t('scene.triage.bugTitle') }}</span>{{ item.bugDraft.title }}</div>
-                <div><span style="color: var(--color-text-3);">{{ $t('scene.triage.severity') }}</span>{{ item.bugDraft.severity }}</div>
-                <div><span style="color: var(--color-text-3);">{{ $t('scene.triage.reproduceSteps') }}</span><span style="white-space: pre-wrap;">{{ item.bugDraft.reproduceSteps }}</span></div>
+                <div><span style="color: #86909c;">{{ $t('scene.triage.bugTitle') }}</span>{{ item.bugDraft.title }}</div>
+                <div><span style="color: #86909c;">{{ $t('scene.triage.severity') }}</span>{{ item.bugDraft.severity }}</div>
+                <div><span style="color: #86909c;">{{ $t('scene.triage.reproduceSteps') }}</span><span style="white-space: pre-wrap;">{{ item.bugDraft.reproduceSteps }}</span></div>
               </div>
             </div>
-            <template #actions>
-              <a-button v-if="item.bugDraft && !item.bugCreated" type="text" size="small" status="danger"
-                        :loading="triageBugCreating" @click="createBugFromTriage(item)">{{ $t('scene.triage.createBug') }}</a-button>
-            </template>
-          </a-list-item>
+            <div class="suggest-actions">
+              <Button v-if="item.bugDraft && !item.bugCreated" type="text" size="small" danger
+                        :loading="triageBugCreating" @click="createBugFromTriage(item)">{{ $t('scene.triage.createBug') }}</Button>
+            </div>
+          </div>
         </template>
-      </a-list>
-      <a-empty v-if="triageResults.length === 0" :description="$t('scene.triage.empty')"/>
-    </a-modal>
+      </div>
+      <Empty v-if="triageResults.length === 0" :description="$t('scene.triage.empty')"/>
+    </Modal>
 
-    <a-modal v-model:visible="sceneConfigFormVisible" :title="$t('scene.config.title')"
+    <Modal v-model:open="sceneConfigFormVisible" :title="$t('scene.config.title')"
              width="auto"
-             @before-ok="handleSceneConfigBeforeOk">
-      <a-form
+             @ok="handleSceneConfigOk">
+      <Form
           style="width: 670px;"
           label-align="left"
           ref="updateSceneConfigFormRef" :model="updateSceneConfigForm" :rules="updateSceneConfigFormRules">
-        <a-tabs :default-active-key="1">
+        <Tabs :default-active-key="1">
           <!-- ========== API场景 ========== -->
           <template v-if="isApiScene">
-            <a-tab-pane :key="1" :title="$t('scene.config.tabHeader')">
+            <TabPane :key="1" :tab="$t('scene.config.tabHeader')">
               <ParameterTable ref="sceneHeaderTableRef" context="header" @change="onSceneConfigChange"/>
-            </a-tab-pane>
-            <a-tab-pane :key="2" :title="$t('scene.config.tabCookie')">
+            </TabPane>
+            <TabPane :key="2" :tab="$t('scene.config.tabCookie')">
               <ParameterTable ref="sceneCookieTableRef" context="cookie" @change="onSceneConfigChange"/>
-            </a-tab-pane>
-            <a-tab-pane :key="3" :title="$t('scene.config.tabVariable')">
+            </TabPane>
+            <TabPane :key="3" :tab="$t('scene.config.tabVariable')">
               <ParameterTable ref="sceneVarTableRef" context="variable" @change="onSceneConfigChange"/>
-            </a-tab-pane>
-            <a-tab-pane :key="4" :title="$t('scene.config.tabAssert')">
+            </TabPane>
+            <TabPane :key="4" :tab="$t('scene.config.tabAssert')">
               <AssertionTable ref="sceneAssertTableRef" @change="onSceneConfigChange"/>
-            </a-tab-pane>
+            </TabPane>
           </template>
           <!-- ========== UI场景 ========== -->
           <template v-else>
-            <a-tab-pane :key="1" :title="$t('scene.config.tabRun')">
-              <a-form-item field="sceneBrowserConfig.browserType" :label="$t('scene.config.browserType')" required>
-                <a-select v-model="updateSceneConfigForm.sceneBrowserConfig.browserType">
-                  <a-option value="CHROME">{{ $t('scene.config.browser.chrome') }}</a-option>
-                  <a-option value="EDGE">{{ $t('scene.config.browser.edge') }}</a-option>
-                  <a-option value="FIREFOX">{{ $t('scene.config.browser.firefox') }}</a-option>
-                  <a-option value="SAFARI">safari</a-option>
-                  <a-option value="IE">{{ $t('scene.config.browser.ie') }}</a-option>
-                </a-select>
-              </a-form-item>
-              <a-form-item field="sceneBrowserConfig.runningType" :label="$t('scene.config.runningType')" required>
-                <a-select v-model="updateSceneConfigForm.sceneBrowserConfig.runningType">
-                  <a-option value="NORMAL">{{ $t('scene.config.runMode.normal') }}</a-option>
-                  <a-option value="HEADLESS">{{ $t('scene.config.runMode.headless') }}</a-option>
-                </a-select>
-              </a-form-item>
-              <a-form-item field="sceneBrowserConfig.windowMode" :label="$t('scene.config.windowMode')" required>
-                <a-select v-model="updateSceneConfigForm.sceneBrowserConfig.windowMode">
-                  <a-option value="MAXIMIZE">{{ $t('scene.config.window.maximize') }}</a-option>
-                  <a-option value="CUSTOMSIZE">{{ $t('scene.config.window.customSize') }}</a-option>
-                </a-select>
-              </a-form-item>
-              <a-form-item field="sceneBrowserConfig.deviceType" :label="$t('scene.config.deviceType')" required>
-                <a-select v-model="updateSceneConfigForm.sceneBrowserConfig.deviceType">
-                  <a-option value="MOBILE">{{ $t('scene.config.device.mobile') }}</a-option>
-                  <a-option value="PC">{{ $t('scene.config.device.pc') }}</a-option>
-                </a-select>
-              </a-form-item>
-              <a-form-item v-if="updateSceneConfigForm.sceneBrowserConfig.windowMode === 'CUSTOMSIZE'"
-                           field="sceneBrowserConfig.windowSize" :label="$t('scene.config.windowSize')" required>
-                <a-input v-model="updateSceneConfigForm.sceneBrowserConfig.windowSize"/>
-              </a-form-item>
-            </a-tab-pane>
-            <a-tab-pane :key="2" :title="$t('scene.config.tabStepCommon')">
-              <a-form-item field="setting.timeout" :label="$t('scene.config.timeout')" required>
-                <a-input-number :precision="0" hide-button="hide-button" :min="0"
-                                v-model="updateSceneConfigForm.setting.timeout">
+            <TabPane :key="1" :tab="$t('scene.config.tabRun')">
+              <FormItem name="sceneBrowserConfig.browserType" :label="$t('scene.config.browserType')" required>
+                <Select v-model:value="updateSceneConfigForm.sceneBrowserConfig.browserType">
+                  <SelectOption value="CHROME">{{ $t('scene.config.browser.chrome') }}</SelectOption>
+                  <SelectOption value="EDGE">{{ $t('scene.config.browser.edge') }}</SelectOption>
+                  <SelectOption value="FIREFOX">{{ $t('scene.config.browser.firefox') }}</SelectOption>
+                  <SelectOption value="SAFARI">safari</SelectOption>
+                  <SelectOption value="IE">{{ $t('scene.config.browser.ie') }}</SelectOption>
+                </Select>
+              </FormItem>
+              <FormItem name="sceneBrowserConfig.runningType" :label="$t('scene.config.runningType')" required>
+                <Select v-model:value="updateSceneConfigForm.sceneBrowserConfig.runningType">
+                  <SelectOption value="NORMAL">{{ $t('scene.config.runMode.normal') }}</SelectOption>
+                  <SelectOption value="HEADLESS">{{ $t('scene.config.runMode.headless') }}</SelectOption>
+                </Select>
+              </FormItem>
+              <FormItem name="sceneBrowserConfig.windowMode" :label="$t('scene.config.windowMode')" required>
+                <Select v-model:value="updateSceneConfigForm.sceneBrowserConfig.windowMode">
+                  <SelectOption value="MAXIMIZE">{{ $t('scene.config.window.maximize') }}</SelectOption>
+                  <SelectOption value="CUSTOMSIZE">{{ $t('scene.config.window.customSize') }}</SelectOption>
+                </Select>
+              </FormItem>
+              <FormItem name="sceneBrowserConfig.deviceType" :label="$t('scene.config.deviceType')" required>
+                <Select v-model:value="updateSceneConfigForm.sceneBrowserConfig.deviceType">
+                  <SelectOption value="MOBILE">{{ $t('scene.config.device.mobile') }}</SelectOption>
+                  <SelectOption value="PC">{{ $t('scene.config.device.pc') }}</SelectOption>
+                </Select>
+              </FormItem>
+              <FormItem v-if="updateSceneConfigForm.sceneBrowserConfig.windowMode === 'CUSTOMSIZE'"
+                           name="sceneBrowserConfig.windowSize" :label="$t('scene.config.windowSize')" required>
+                <Input v-model:value="updateSceneConfigForm.sceneBrowserConfig.windowSize"/>
+              </FormItem>
+            </TabPane>
+            <TabPane :key="2" :tab="$t('scene.config.tabStepCommon')">
+              <FormItem name="setting.timeout" :label="$t('scene.config.timeout')" required>
+                <InputNumber :precision="0" :controls="false" :min="0"
+                                v-model:value="updateSceneConfigForm.setting.timeout">
                   <template #suffix>{{ $t('scene.config.seconds') }}</template>
-                </a-input-number>
-              </a-form-item>
-              <a-form-item field="setting.preExecuteWaitingTime" :label="$t('scene.config.preWait')" required>
-                <a-input-number :precision="0" hide-button="hide-button" :min="0"
-                                v-model="updateSceneConfigForm.setting.preExecuteWaitingTime">
+                </InputNumber>
+              </FormItem>
+              <FormItem name="setting.preExecuteWaitingTime" :label="$t('scene.config.preWait')" required>
+                <InputNumber :precision="0" :controls="false" :min="0"
+                                v-model:value="updateSceneConfigForm.setting.preExecuteWaitingTime">
                   <template #suffix>{{ $t('scene.config.seconds') }}</template>
-                </a-input-number>
-              </a-form-item>
-              <a-form-item field="setting.waitingTimeAfterExecution" :label="$t('scene.config.postWait')" required>
-                <a-input-number :precision="0" hide-button="hide-button" :min="0"
-                                v-model="updateSceneConfigForm.setting.waitingTimeAfterExecution">
+                </InputNumber>
+              </FormItem>
+              <FormItem name="setting.waitingTimeAfterExecution" :label="$t('scene.config.postWait')" required>
+                <InputNumber :precision="0" :controls="false" :min="0"
+                                v-model:value="updateSceneConfigForm.setting.waitingTimeAfterExecution">
                   <template #suffix>{{ $t('scene.config.seconds') }}</template>
-                </a-input-number>
-              </a-form-item>
-              <a-form-item field="setting.screenshotConfiguration" :label="$t('scene.config.screenshot')" required>
-                <a-select v-model="updateSceneConfigForm.setting.screenshotConfiguration">
-                  <a-option value="NOT_SCREENSHOT">{{ $t('scene.config.shot.none') }}</a-option>
-                  <a-option value="SCREENSHOT">{{ $t('scene.config.shot.step') }}</a-option>
-                  <a-option value="SCREENSHOT_EXCEPTION">{{ $t('scene.config.shot.exception') }}</a-option>
-                </a-select>
-              </a-form-item>
-              <a-form-item field="setting.errorHandlingStrategy" :label="$t('scene.config.errorStrategy')" required>
-                <a-select v-model="updateSceneConfigForm.setting.errorHandlingStrategy">
-                  <a-option value="IGNORE">{{ $t('scene.config.err.ignore') }}</a-option>
-                  <a-option value="STOP">{{ $t('scene.config.err.stop') }}</a-option>
-                  <a-option value="RETRY" disabled>{{ $t('scene.config.err.retry') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-tab-pane>
+                </InputNumber>
+              </FormItem>
+              <FormItem name="setting.screenshotConfiguration" :label="$t('scene.config.screenshot')" required>
+                <Select v-model:value="updateSceneConfigForm.setting.screenshotConfiguration">
+                  <SelectOption value="NOT_SCREENSHOT">{{ $t('scene.config.shot.none') }}</SelectOption>
+                  <SelectOption value="SCREENSHOT">{{ $t('scene.config.shot.step') }}</SelectOption>
+                  <SelectOption value="SCREENSHOT_EXCEPTION">{{ $t('scene.config.shot.exception') }}</SelectOption>
+                </Select>
+              </FormItem>
+              <FormItem name="setting.errorHandlingStrategy" :label="$t('scene.config.errorStrategy')" required>
+                <Select v-model:value="updateSceneConfigForm.setting.errorHandlingStrategy">
+                  <SelectOption value="IGNORE">{{ $t('scene.config.err.ignore') }}</SelectOption>
+                  <SelectOption value="STOP">{{ $t('scene.config.err.stop') }}</SelectOption>
+                  <SelectOption value="RETRY" disabled>{{ $t('scene.config.err.retry') }}</SelectOption>
+                </Select>
+              </FormItem>
+            </TabPane>
           </template>
-        </a-tabs>
-      </a-form>
-    </a-modal>
+        </Tabs>
+      </Form>
+    </Modal>
 
     <!--    公共函数对话框-->
     <CommonFunction :visible="commonFunctionVisible" @closeDialog="commonFunctionVisible = false"/>
@@ -1015,7 +922,7 @@ import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';
 import {saveBug} from '@/api/MyApi/qa';
 import {Scene} from "@/types/domain/Scene";
-import {Message, Modal, TreeNodeData} from "@arco-design/web-vue";
+import {App, Alert, Badge, Button, Card, Checkbox, Col, Divider, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Popover, Radio, RadioGroup, Row, Select, SelectOption, Space, SpaceCompact, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TreeSelect, TypographyLink, TypographyParagraph, TypographyText, Upload} from 'antdv-next';
 import {
   addScene,
   cpoyScene,
@@ -1130,6 +1037,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 const isApiScene = computed(() => props.sceneCategory === 'API');
 
@@ -1332,6 +1240,15 @@ const currentEditScene = ref<Scene>({});
 
 // 场景树引用
 const sceneTreeRef = ref();
+const expandedSceneKeys = ref<(string | number)[]>([]);
+
+const collectSceneTreeKeys = (nodes: any[], out: (string | number)[] = []) => {
+  (nodes || []).forEach((node) => {
+    out.push(node.id);
+    if (node.children?.length) collectSceneTreeKeys(node.children, out);
+  });
+  return out;
+};
 
 // 场景表单开关
 const sceneFormVisible = ref(false);
@@ -1406,7 +1323,7 @@ const highlightExportSceneName = (name: string) => {
   const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return String(name).replace(
       new RegExp(`(${escaped})`, 'gi'),
-      '<span style="color: rgb(var(--arcoblue-6)); font-weight: 600;">$1</span>'
+      '<span style="color: #1677ff; font-weight: 600;">$1</span>'
   );
 };
 
@@ -1588,7 +1505,7 @@ const reloadSelectedScene = async () => {
 
   const {data} = await getSceneById(selectedScene.value);
   if (!data && data?.trim() != '') {
-    Message.warning(t('scene.message.sceneNotFound', { id: selectedScene.value }));
+    message.warning(t('scene.message.sceneNotFound', { id: selectedScene.value }));
   }
   currentEditScene.value = data;
   // 获取步骤列表
@@ -1627,7 +1544,7 @@ onMounted(async () => {
     selectedScene.value = Number(route.query.selectSceneId);
     // 如果跳转携带有参数，就展开
     isExpandAll.value = true;
-    sceneTreeRef.value.expandAll(isExpandAll.value);
+    expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
     await reloadSelectedScene();
   }
 
@@ -1665,7 +1582,7 @@ onBeforeRouteLeave(() => {
 // 场景列表拖拽
 const onDrop = async ({
                         dragNode,
-                        dropNode,
+                        node: dropNode,
                         dropPosition
                       }: { dragNode: any, dropNode: any, dropPosition: number }) => {
 
@@ -1679,7 +1596,7 @@ const onDrop = async ({
 
   // 如果拖拽节点id是0 or null 就直接返回
   if (!dragNode.id || dragNode.id === 0) {
-    Message.warning(t('scene.tree.rootNoDrag'));
+    message.warning(t('scene.tree.rootNoDrag'));
     return;
   }
 
@@ -1783,11 +1700,11 @@ const onDrop = async ({
 
   const result = await updateSort(data[0].children);
   if (result.data === true) {
-    Message.success(t('scene.common.updateSuccess'));
+    message.success(t('scene.common.updateSuccess'));
   } else {
-    Message.error({
+    message.error({
       content: t('scene.common.updateFailed'),
-      duration: 1000
+      duration: 1
     })
   }
   await reloadSceneTree(projectStore.getProjectId);
@@ -1795,15 +1712,6 @@ const onDrop = async ({
   return;
 };
 
-
-// 是否允许释放
-const isAllowDropRelease = (dropNode: TreeNodeData) => {
-  // 如果节点是 "场景" 类型,则不允许拖拽
-  if (dropNode.dropNode.sceneType == 'SCENE') {
-    return false;
-  }
-  return true;
-}
 
 const sceneStepList = ref<StepVO[]>([])
 
@@ -1819,6 +1727,74 @@ const treeData = computed(() => {
 })
 
 // 场景分组 tab：FORMAL=正式场景，AI_DERIVED=AI派生场景
+const buildNodeMenuItems = (node: any) => {
+  if (node.sceneType === 'FOLDER') {
+    return [
+      {key: 'addSubFolder', label: t('scene.tree.newSubFolder')},
+      {key: 'addSubScene', label: t('scene.tree.newScene')},
+      {key: 'editFolder', label: t('scene.tree.editFolder')},
+      ...(node.id != null && node.id != 0
+          ? [{key: 'deleteFolder', label: t('scene.tree.deleteFolder'), danger: true}]
+          : []),
+    ];
+  }
+  return [
+    {key: 'editScene', label: t('scene.tree.editScene')},
+    {key: 'deleteScene', label: t('scene.tree.deleteScene'), danger: true},
+    ...(node.id != null && node.id != 0
+        ? [{key: 'copyScene', label: t('scene.tree.copyScene')}]
+        : []),
+    ...(node.id != null && node.id != 0 && !isApiScene.value
+        ? [{key: 'deriveScene', label: t('scene.derive.action')}]
+        : []),
+  ];
+};
+
+const handleNodeMenuClick = (node: any, {key}: { key: string }) => {
+  switch (key) {
+    case 'addSubFolder':
+      userAddSubFolder(node.id);
+      break;
+    case 'addSubScene':
+      userAddSubScene(node.id);
+      break;
+    case 'editFolder':
+      userAddOrUpdateFolder('编辑', node);
+      break;
+    case 'deleteFolder':
+      handleFolderDelete(node.id);
+      break;
+    case 'editScene':
+      userAddOrUpdateScene('编辑', node);
+      break;
+    case 'deleteScene':
+      handleSceneDelete(node.id);
+      break;
+    case 'copyScene':
+      handleSceneCopy(node.id);
+      break;
+    case 'deriveScene':
+      openDeriveModal(node);
+      break;
+  }
+};
+
+const batchStepMenuItems = [
+  {key: 'enable', label: t('scene.step.enable')},
+  {key: 'disable', label: t('scene.step.disable')},
+  {key: 'delete', label: t('qa.common.delete'), danger: true},
+];
+
+const handleBatchStepMenuClick = ({key}: { key: string }) => {
+  if (key === 'enable') {
+    batchEnabledStep();
+  } else if (key === 'disable') {
+    batchDisableStep();
+  } else if (key === 'delete') {
+    batchDeleteStep();
+  }
+};
+
 const sceneGroupTab = ref<'FORMAL' | 'AI_DERIVED'>('FORMAL');
 
 // 当前节点是否归属当前分组 tab
@@ -1928,13 +1904,8 @@ watch(isDragging, (dragging) => {
 
 // 场景树的展开
 const handleSceneTreeExpand = () => {
-  isExpandAll.value = !isExpandAll.value
-  // 等待 DOM 更新后再执行
-  nextTick(() => {
-    if (sceneTreeRef.value) {
-      sceneTreeRef.value.expandAll(!isExpandAll.value);
-    }
-  })
+  isExpandAll.value = !isExpandAll.value;
+  expandedSceneKeys.value = !isExpandAll.value ? collectSceneTreeKeys(treeData.value) : [];
 }
 
 // 新建/编辑（目录）表单提交校验
@@ -2216,9 +2187,46 @@ const userAddSubScene = (parentId: string) => {
 
 
 // 确认添加目录
+const handleFolderOk = async () => {
+  if (await handleFolderBeforeOk() !== false) {
+    folderFormVisible.value = false;
+  }
+};
+
+const handleSceneOk = async () => {
+  if (await handleSceneBeforeOk() !== false) {
+    sceneFormVisible.value = false;
+  }
+};
+
+const handleImportSceneOk = async () => {
+  if (await handleImportSceneBeforeOk() === true) {
+    importSceneVisible.value = false;
+  }
+};
+
+const handleExportSceneOk = async () => {
+  if (await handleExportSceneConfirm() === true) {
+    exportSceneVisible.value = false;
+  }
+};
+
+const handleSceneConfigOk = async () => {
+  if (await handleSceneConfigBeforeOk() !== false) {
+    sceneConfigFormVisible.value = false;
+  }
+};
+
+const handleHealOk = async () => {
+  if (await applyAllHealSuggestions()) {
+    healModalVisible.value = false;
+  }
+};
+
 const handleFolderBeforeOk = async () => {
-  const error = await addOrUpdateFolderFormRef.value?.validate();
-  if (error) {
+  try {
+    await addOrUpdateFolderFormRef.value?.validate();
+  } catch (e) {
     return false;
   }
 
@@ -2234,18 +2242,18 @@ const handleFolderBeforeOk = async () => {
   }
 
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: t('scene.modal.opSuccess', { mode: modalModeText.value }),
-      duration: 1000
+      duration: 1
     })
     // 清空表单
     addOrUpdateFolderForm.value = {};
     await reloadSceneTree();
     await reloadFolderLIst();
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
   return true;
@@ -2254,8 +2262,9 @@ const handleFolderBeforeOk = async () => {
 
 // 确认添加场景
 const handleSceneBeforeOk = async () => {
-  const error = await addOrUpdateSceneFormRef.value?.validate();
-  if (error) {
+  try {
+    await addOrUpdateSceneFormRef.value?.validate();
+  } catch (e) {
     return false;
   }
 
@@ -2270,9 +2279,9 @@ const handleSceneBeforeOk = async () => {
     result = await addScene(addOrUpdateSceneForm.value);
   }
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: t('scene.modal.opSuccess', { mode: modalModeText.value }),
-      duration: 1000
+      duration: 1
     })
     // 重新加载目录
     await reloadSceneTree();
@@ -2281,9 +2290,9 @@ const handleSceneBeforeOk = async () => {
     addOrUpdateSceneForm.value = {};
 
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
   return true;
@@ -2329,12 +2338,11 @@ const filterNodeAndSubNode = (nodeId: string) => {
 
 // 删除目录的确认框
 const handleFolderDelete = async (deleteId: string) => {
-  Modal.warning({
+  modal.confirm({
     title: t('qa.common.confirmDelete'),
     content: () => t('scene.modal.deleteFolderContent'),
     cancelText: t('qa.common.cancel'),
     okText: t('scene.common.ok'),
-    hideCancel: false,
     onOk: async () => {
       await deleteFolderOrScene(deleteId);
     }
@@ -2344,12 +2352,11 @@ const handleFolderDelete = async (deleteId: string) => {
 
 // 删除场景的确认框
 const handleSceneDelete = async (deleteId: string) => {
-  Modal.warning({
+  modal.confirm({
     title: t('qa.common.confirmDelete'),
     content: () => t('scene.modal.deleteSceneContent'),
     cancelText: t('qa.common.cancel'),
     okText: t('scene.common.ok'),
-    hideCancel: false,
     onOk: async () => {
       await deleteFolderOrScene(deleteId);
     }
@@ -2368,9 +2375,9 @@ const deleteFolderOrScene = async (id: string) => {
   }
   const result = await deleteScene(id);
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: t('scene.common.deleteSuccess'),
-      duration: 1000
+      duration: 1
     })
     clearSelectedSceneOrFolder();
 
@@ -2380,9 +2387,9 @@ const deleteFolderOrScene = async (id: string) => {
     await reloadSelectedScene();
 
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
 
@@ -2394,7 +2401,7 @@ const deleteFolderOrScene = async (id: string) => {
 const topSceneInfo = ref<Scene>({});
 
 // 选择场景
-const selectScene = async (data: any, selectedNodes: TreeNodeData) => {
+const selectScene = async (data: any, selectedNodes: any) => {
   // 切换场景前，如果正在调试，提示用户终止调试
   if (isDebugging.value) {
     const confirmed = window.confirm(t('scene.debug.switchConfirm'));
@@ -2433,7 +2440,7 @@ const selectScene = async (data: any, selectedNodes: TreeNodeData) => {
 // 添加步骤
 const addOperation = (config: any, schema: any, stepType: any) => {
   if (mutationsLocked.value) {
-    Message.warning(t('scene.debug.lockedAdd'));
+    message.warning(t('scene.debug.lockedAdd'));
     return;
   }
   stepFormVisible.value = true;
@@ -2446,7 +2453,7 @@ const addOperation = (config: any, schema: any, stepType: any) => {
 // 添加相邻步骤
 const addAdjacentStep = (step: TestStep, stepType: any, isChildren: boolean, source?: 'new' | 'import') => {
   if (mutationsLocked.value) {
-    Message.warning(t('scene.debug.lockedAdd'));
+    message.warning(t('scene.debug.lockedAdd'));
     return;
   }
   // API/SQL 步骤走「新建/引入」拆分入口
@@ -2536,7 +2543,7 @@ const addApiStep = (config: any, schema: any, stepType: any, source: 'new' | 'im
   isChildren: boolean
 }) => {
   if (mutationsLocked.value) {
-    Message.warning(t('scene.debug.lockedAdd'));
+    message.warning(t('scene.debug.lockedAdd'));
     return;
   }
   if (source === 'import') {
@@ -2565,7 +2572,7 @@ const currentStep = ref<TestStep>({} as TestStep);
 const handleSubmit = async (stepDetail: any) => {
   // 调试锁定兜底：运行中禁止一切修改；暂停/失败挂起仅未执行步骤可保存
   if (mutationsLocked.value || isStepLocked(currentStep.value?.id)) {
-    Message.warning(t('scene.debug.lockedModify'));
+    message.warning(t('scene.debug.lockedModify'));
     return;
   }
 
@@ -2586,9 +2593,9 @@ const handleSubmit = async (stepDetail: any) => {
     testStep.scenarioId = currentStep.value.scenarioId;
     const result = await updateStep(testStep);
     if (result.data) {
-      Message.success({
+      message.success({
         content: t('scene.common.updateSuccess'),
-        duration: 1000
+        duration: 1
       })
       // 重新加载步骤列表
       const result = await getStepList(currentEditScene.value.id);
@@ -2605,9 +2612,9 @@ const handleSubmit = async (stepDetail: any) => {
       const result = await addStep(testStep);
       // 插入成功，重新加载步骤列表
       if (result.data) {
-        Message.success({
+        message.success({
           content: t('scene.common.addSuccess'),
-          duration: 1000
+          duration: 1
         })
         // 重新加载步骤列表
         const result = await getStepList(currentEditScene.value.id);
@@ -2621,9 +2628,9 @@ const handleSubmit = async (stepDetail: any) => {
       const result = await addAdjacentTestStep(addAdjacentStepDTO);
       // 插入成功，重新加载步骤列表
       if (result.data) {
-        Message.success({
+        message.success({
           content: t('scene.common.addSuccess'),
-          duration: 1000
+          duration: 1
         })
         // 重新加载步骤列表
         const result = await getStepList(currentEditScene.value.id);
@@ -2639,6 +2646,16 @@ const handleSubmit = async (stepDetail: any) => {
 
 
 // 顶部场景信息更新
+const handleTopSceneNameEdit = (value: string) => {
+  topSceneInfo.value.name = value;
+  handleTopSceneInfoUpdate();
+};
+
+const handleTopSceneDescEdit = (value: string) => {
+  topSceneInfo.value.description = value;
+  handleTopSceneInfoUpdate();
+};
+
 const handleTopSceneInfoUpdate = async () => {
   // 就地编辑无 max-length 限制，保存前按原输入框口径截断
   topSceneInfo.value.name = topSceneInfo.value.name?.slice(0, 50);
@@ -2647,9 +2664,9 @@ const handleTopSceneInfoUpdate = async () => {
   }
   // 校验空信息
   if (topSceneInfo.value.name == null || topSceneInfo.value.name.trim() === '') {
-    Message.error({
+    message.error({
       content: t('scene.message.sceneNameRequired'),
-      duration: 1000
+      duration: 1
     })
     // 重新赋值
     topSceneInfo.value = {...currentEditScene.value};
@@ -2662,9 +2679,9 @@ const handleTopSceneInfoUpdate = async () => {
   }
   let result = await updateScene(topSceneInfo.value);
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: t('scene.modal.opSuccess', { mode: modalModeText.value }),
-      duration: 1000
+      duration: 1
     })
     // 重新加载目录
     await reloadSceneTree();
@@ -2675,9 +2692,9 @@ const handleTopSceneInfoUpdate = async () => {
     addOrUpdateSceneForm.value = {};
 
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
   return true;
@@ -2690,9 +2707,9 @@ const ws = ref();
 // API场景调试（WebSocket 实时推送）
 const startApiDebug = async (command?: string) => {
   if (sceneStepList.value.length === 0) {
-    Message.warning({
+    message.warning({
       content: t('scene.debug.emptySteps'),
-      duration: 1000
+      duration: 1
     })
     return;
   }
@@ -2754,11 +2771,11 @@ const startApiDebug = async (command?: string) => {
           }
           const allSuccess = stepDebugList.value.every((s: any) => s.result?.status === 'SUCCESS');
           if (event.data.includes('执行异常')) {
-            Message.error({ content: t('scene.debug.apiDebugErrorPrefix') + event.data, duration: 2000 });
+            message.error({ content: t('scene.debug.apiDebugErrorPrefix') + event.data, duration: 2 });
           } else if (allSuccess) {
-            Message.success({ content: t('scene.debug.apiDebugPass'), duration: 2000 });
+            message.success({ content: t('scene.debug.apiDebugPass'), duration: 2 });
           } else {
-            Message.error({ content: t('scene.debug.apiDebugFail'), duration: 2000 });
+            message.error({ content: t('scene.debug.apiDebugFail'), duration: 2 });
           }
           isDebugging.value = false;
           debugStatus.value = '未运行';
@@ -2811,9 +2828,9 @@ const startApiDebug = async (command?: string) => {
   ws.value.onerror = function (event: any) {
     // 连接异常，可能是登录失效，触发一次 HTTP 登录检查（拦截器会自动跳转登录页）
     getUserInfo().catch(() => {});
-    Message.error({
+    message.error({
       content: t('scene.debug.apiConnError'),
-      duration: 2000
+      duration: 2
     });
     isDebugging.value = false;
     debugStatus.value = '未运行';
@@ -2829,7 +2846,7 @@ const startApiDebug = async (command?: string) => {
 const runApiSceneFromStep = (step: any) => {
   if (isDebugging.value) return;
   if (!step?.id || !currentEditScene.value?.id) return;
-  Message.info({ content: t('scene.debug.runFrom', { name: step.stepName }), duration: 1500 });
+  message.info({ content: t('scene.debug.runFrom', { name: step.stepName }), duration: 1.5 });
   startApiDebug(`from_${currentEditScene.value.id}_${step.id}`);
 }
 
@@ -2837,7 +2854,7 @@ const runApiSceneFromStep = (step: any) => {
 const runApiSceneSingleStep = (step: any) => {
   if (isDebugging.value) return;
   if (!step?.id || !currentEditScene.value?.id) return;
-  Message.info({ content: t('scene.debug.runOnly', { name: step.stepName }), duration: 1500 });
+  message.info({ content: t('scene.debug.runOnly', { name: step.stepName }), duration: 1.5 });
   startApiDebug(`only_${currentEditScene.value.id}_${step.id}`);
 }
 
@@ -2851,7 +2868,7 @@ const healModalVisible = ref(false);
 /** 收到自愈建议：入列表 + 轻提示，入口在调试栏「AI 修复建议」按钮 */
 const showHealSuggestion = (msg: any) => {
   healSuggestions.value.push({...msg, status: 'pending', applying: false});
-  Message.success({
+  message.success({
     content: t('scene.heal.healed', { name: msg.stepName || '#' + msg.stepId }),
     duration: 4000,
   });
@@ -2873,7 +2890,7 @@ const TRIAGE_CATEGORY_TEXT = computed<Record<string, string>>(() => ({
   LOCATOR: t('scene.triage.catLocator'),
 }));
 const TRIAGE_CATEGORY_COLOR: Record<string, string> = {
-  DATA: 'arcoblue',
+  DATA: 'blue',
   ENV: 'orange',
   PRODUCT_BUG: 'red',
   LOCATOR: 'purple',
@@ -2882,7 +2899,7 @@ const TRIAGE_CATEGORY_COLOR: Record<string, string> = {
 /** 收到分诊结果：入列表 + 轻提示，入口在调试栏「AI 失败分诊」按钮 */
 const showTriageResult = (msg: any) => {
   triageResults.value.push({...msg, bugCreated: false});
-  Message.info({
+  message.info({
     content: t('scene.triage.notice', { name: msg.stepName || '#' + msg.stepId, category: TRIAGE_CATEGORY_TEXT.value[msg.category] || msg.category }),
     duration: 4000,
   });
@@ -2901,9 +2918,9 @@ const createBugFromTriage = async (item: any) => {
       environment: 'TEST',
     });
     item.bugCreated = true;
-    Message.success(t('scene.triage.bugCreatedOk'));
+    message.success(t('scene.triage.bugCreatedOk'));
   } catch {
-    Message.error(t('scene.triage.bugCreatedFail'));
+    message.error(t('scene.triage.bugCreatedFail'));
   } finally {
     triageBugCreating.value = false;
   }
@@ -2920,7 +2937,7 @@ const applyHealSuggestion = async (item: any) => {
     return applyCustomHealSuggestion(item);
   }
   // 库选元素被所有引用它的步骤共享，写回前二次确认
-  Modal.confirm({
+  modal.confirm({
     title: t('scene.heal.libraryConfirmTitle'),
     content: t('scene.heal.libraryConfirmContent', { name: item.elementName || '#' + item.elementId }),
     okText: t('scene.heal.libraryConfirmOk'),
@@ -2936,7 +2953,7 @@ const applyLibraryHealSuggestion = async (item: any) => {
     const result: any = await getElementById(item.elementId);
     const el = result.data;
     if (!el) {
-      Message.warning({content: t('scene.heal.elementDeleted'), duration: 3000});
+      message.warning({content: t('scene.heal.elementDeleted'), duration: 3});
       item.status = 'ignored';
       return;
     }
@@ -2946,9 +2963,9 @@ const applyLibraryHealSuggestion = async (item: any) => {
       locatorValue: item.newValue,
     });
     item.status = 'applied';
-    Message.success({content: t('scene.heal.libraryApplied', { name: item.elementName || t('scene.heal.elementFallback', { id: item.elementId }) }), duration: 2500});
+    message.success({content: t('scene.heal.libraryApplied', { name: item.elementName || t('scene.heal.elementFallback', { id: item.elementId }) }), duration: 2.5});
   } catch (e) {
-    Message.error({content: t('scene.heal.libraryApplyFail'), duration: 3000});
+    message.error({content: t('scene.heal.libraryApplyFail'), duration: 3});
   } finally {
     item.applying = false;
   }
@@ -2975,15 +2992,15 @@ const applyCustomHealSuggestion = async (item: any) => {
     detail.element.locatorSource = 'CUSTOM';
     await updateStep({...step, stepDetail: detail});
     item.status = 'applied';
-    Message.success({content: t('scene.heal.stepApplied', { name: item.stepName || '#' + item.stepId }), duration: 2500});
+    message.success({content: t('scene.heal.stepApplied', { name: item.stepName || '#' + item.stepId }), duration: 2.5});
     // 刷新步骤列表，让步骤行展示最新定位
     reloadSelectedScene();
   } catch (e: any) {
     const errMsg = e?.response?.data?.message || '';
     if (errMsg.includes('调试')) {
-      Message.warning({content: t('scene.heal.writeProtected'), duration: 3500});
+      message.warning({content: t('scene.heal.writeProtected'), duration: 3.5});
     } else {
-      Message.error({content: t('scene.heal.stepApplyFail'), duration: 3000});
+      message.error({content: t('scene.heal.stepApplyFail'), duration: 3});
     }
   } finally {
     item.applying = false;
@@ -3005,7 +3022,7 @@ const applyAllHealSuggestions = async (): Promise<boolean> => {
     }
   };
   if (libraryCount > 0) {
-    Modal.confirm({
+    modal.confirm({
       title: t('scene.heal.batchConfirmTitle'),
       content: t('scene.heal.batchConfirmContent', { total: items.length, count: libraryCount }),
       okText: t('scene.heal.batchConfirmOk'),
@@ -3026,18 +3043,18 @@ const ignoreHealSuggestion = (item: any) => {
 const startDebug = async (startCommand?: string) => {
   // 工作流视图有未保存节点时拦截
   if (stepListShowModel.value === 'workflow' && hasDirtyWorkflowNodes.value) {
-    Message.warning({
+    message.warning({
       content: t('scene.debug.workflowDirty'),
-      duration: 2000
+      duration: 2
     });
     return;
   }
 
   // 判断当前场景步骤是否为空
   if (sceneStepList.value.length === 0) {
-    Message.warning({
+    message.warning({
       content: t('scene.debug.emptySteps'),
-      duration: 1000
+      duration: 1
     })
     return;
   }
@@ -3120,7 +3137,7 @@ const startDebug = async (startCommand?: string) => {
           console.log('[UI Debug] 收到 PAUSED, deadlineMs=', deadlineMs);
           pausePending.value = false;
           if (runUntilTargetId.value != null) {
-            Message.success({content: t('scene.debug.pausedAtTarget'), duration: 2000});
+            message.success({content: t('scene.debug.pausedAtTarget'), duration: 2});
             runUntilTargetId.value = null;
           }
           isDebugging.value = true;
@@ -3153,7 +3170,7 @@ const startDebug = async (startCommand?: string) => {
       // 重试失败（超时或步骤已变更）
       if (typeof event.data === 'string' && event.data.includes('RETRY_FAILED:')) {
         const rawText = event.data.replace(/^"|"$/g, '');
-        Message.error({ content: rawText, duration: 3000 });
+        message.error({ content: rawText, duration: 3 });
         clearPauseTimer();
         pausePending.value = false;
         isPausedOnFailure.value = false;
@@ -3166,7 +3183,7 @@ const startDebug = async (startCommand?: string) => {
       // 暂停期间步骤发生变更，后端热加载并从锚点重跑：清空旧调试结果，等待新结果流入
       if (typeof event.data === 'string' && event.data.includes('STEPS_RELOADED')) {
         stepDebugList.value = [];
-        Message.info({ content: t('scene.debug.stepsReloaded'), duration: 3000 });
+        message.info({ content: t('scene.debug.stepsReloaded'), duration: 3 });
         return;
       }
 
@@ -3292,7 +3309,7 @@ const pause = async () => {
     ws.value.send('p');
     // 边界暂停：步骤执行完才生效，先提示等待，等后端 PAUSED 回执再切状态
     pausePending.value = true;
-    Message.info({content: t('scene.debug.pauseRequested'), duration: 2500});
+    message.info({content: t('scene.debug.pauseRequested'), duration: 2.5});
   }
 }
 
@@ -3400,10 +3417,12 @@ const handleImportSceneCancel = () => {
 }
 
 // Mokatest JSON 文件变更
-const onImportJsonFileChange = (fileList: any[]) => {
+const onImportJsonFileChange = (info: any) => {
+  const fileList = info?.fileList || [];
   importJsonFileList.value = fileList;
   const fileItem = fileList?.[0];
-  if (!fileItem || !fileItem.file) {
+  const rawFile = fileItem?.originFileObj || fileItem?.file;
+  if (!fileItem || !rawFile) {
     importJsonSceneData.value = null;
     return;
   }
@@ -3417,11 +3436,11 @@ const onImportJsonFileChange = (fileList: any[]) => {
         importSceneForm.value.name = t('scene.import.batchName', { count: scenes.length });
       }
     } catch (err) {
-      Message.error(t('scene.import.jsonParseError'));
+      message.error(t('scene.import.jsonParseError'));
       importJsonSceneData.value = null;
     }
   };
-  reader.readAsText(fileItem.file);
+  reader.readAsText(rawFile);
 }
 
 // 打开导出场景弹窗
@@ -3437,10 +3456,10 @@ const openExportSceneModal = () => {
 const handleExportSceneConfirm = async () => {
   const sceneIds = exportSceneCheckedKeys.value;
   if (!sceneIds || sceneIds.length === 0) {
-    Message.error(t('scene.export.selectOne'));
+    message.error(t('scene.export.selectOne'));
     return false;
   }
-  const loadingMsg = Message.loading({content: t('scene.export.exporting'), duration: 0});
+  const closeLoading = message.loading(t('scene.export.exporting'), 0);
   try {
     const result = await exportScenes(sceneIds);
     const data = result.data;
@@ -3453,12 +3472,12 @@ const handleExportSceneConfirm = async () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    Message.success(t('scene.export.success'));
+    message.success(t('scene.export.success'));
   } catch (err: any) {
-    Message.error(err?.response?.data?.msg || err?.message || t('scene.export.failed'));
+    message.error(err?.response?.data?.msg || err?.message || t('scene.export.failed'));
     return false;
   } finally {
-    loadingMsg.close?.();
+    closeLoading();
   }
   exportSceneVisible.value = false;
   exportSceneCheckedKeys.value = [];
@@ -3474,8 +3493,9 @@ const handleExportSceneCancel = () => {
 
 // 确认导入场景
 const handleImportSceneBeforeOk = async () => {
-  const error = await importSceneFormRef.value?.validate();
-  if (error) {
+  try {
+    await importSceneFormRef.value?.validate();
+  } catch (e) {
     return false;
   }
 
@@ -3511,17 +3531,17 @@ const handleImportSceneBeforeOk = async () => {
     });
 
     if (result.data === true) {
-      Message.success({
+      message.success({
         content: t('scene.import.success'),
-        duration: 1000
+        duration: 1
       })
       // 重新加载目录
       await reloadSceneTree();
       await reloadFolderLIst();
     } else {
-      Message.error({
+      message.error({
         content: result.msg,
-        duration: 1000
+        duration: 1
       })
     }
     handleImportSceneCancel();
@@ -3532,7 +3552,7 @@ const handleImportSceneBeforeOk = async () => {
   if (importSceneForm.value.mode === 'mokatest-json') {
     const scenes = importJsonSceneData.value?.scenes || (importJsonSceneData.value?.meta ? [importJsonSceneData.value] : []);
     if (!scenes || scenes.length === 0) {
-      Message.error(t('scene.import.uploadFirst'));
+      message.error(t('scene.import.uploadFirst'));
       return false;
     }
     try {
@@ -3546,16 +3566,16 @@ const handleImportSceneBeforeOk = async () => {
         importBatchId: importBatchId.value
       });
       if (result.data === true) {
-        Message.success({content: t('scene.import.importedCount', { count: scenes.length }), duration: 1000});
+        message.success({content: t('scene.import.importedCount', { count: scenes.length }), duration: 1});
         await reloadSceneTree();
         await reloadFolderLIst();
       } else {
-        Message.error({content: result.msg || t('scene.import.failed'), duration: 1000});
+        message.error({content: result.msg || t('scene.import.failed'), duration: 1});
       }
       handleImportSceneCancel();
       return true;
     } catch (err: any) {
-      Message.error(err?.response?.data?.msg || err?.message || t('scene.import.failed'));
+      message.error(err?.response?.data?.msg || err?.message || t('scene.import.failed'));
       return false;
     }
   }
@@ -3565,7 +3585,7 @@ const handleImportSceneBeforeOk = async () => {
     return false;
   }
   if (recordSteps.value.length === 0) {
-    Message.error(t('scene.import.recordUploadFirst'));
+    message.error(t('scene.import.recordUploadFirst'));
     return false;
   }
 
@@ -3583,9 +3603,9 @@ const handleImportSceneBeforeOk = async () => {
       elementParentId: effectiveElementParentId.value
     });
     const sceneId = result.data;
-    Message.success({
+    message.success({
       content: t('scene.common.saveSuccess'),
-      duration: 1000
+      duration: 1
     });
     await reloadSceneTree();
     await reloadFolderLIst();
@@ -3594,7 +3614,7 @@ const handleImportSceneBeforeOk = async () => {
     handleImportSceneCancel();
     return true;
   } catch (err: any) {
-    Message.error(err?.response?.data?.msg || err?.message || t('scene.common.saveFailed'));
+    message.error(err?.response?.data?.msg || err?.message || t('scene.common.saveFailed'));
     return false;
   }
 }
@@ -3603,11 +3623,12 @@ const handleImportSceneBeforeOk = async () => {
 // 确认提交场景配置
 const handleSceneConfigBeforeOk = async () => {
 
-  const error = await updateSceneConfigFormRef.value?.validate();
-  if (error) {
-    Message.error({
+  try {
+    await updateSceneConfigFormRef.value?.validate();
+  } catch (e) {
+    message.error({
       content: t('scene.config.validateFailed'),
-      duration: 1000
+      duration: 1
     })
     return false;
   }
@@ -3623,7 +3644,7 @@ const handleSceneConfigBeforeOk = async () => {
       if (item.ref.value?.validateAll) {
         const result = item.ref.value.validateAll();
         if (!result.valid) {
-          Message.error({ content: `${item.label}：${result.message}`, duration: 3000 });
+          message.error({ content: `${item.label}：${result.message}`, duration: 3 });
           return false;
         }
       }
@@ -3631,7 +3652,7 @@ const handleSceneConfigBeforeOk = async () => {
     if (sceneAssertTableRef.value?.validateAll) {
       const result = sceneAssertTableRef.value.validateAll();
       if (!result.valid) {
-        Message.error({ content: t('scene.config.assertError', { msg: result.message }), duration: 3000 });
+        message.error({ content: t('scene.config.assertError', { msg: result.message }), duration: 3 });
         return false;
       }
     }
@@ -3654,14 +3675,14 @@ const handleSceneConfigBeforeOk = async () => {
 
   const result = await updateSceneSetting(currentEditScene.value.id, JSON.stringify(updateSceneConfigForm.value));
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: t('scene.common.saveSuccess'),
-      duration: 1000
+      duration: 1
     })
   } else {
-    Message.error({
+    message.error({
       content: t('scene.common.saveFailed'),
-      duration: 1000
+      duration: 1
     })
 
   }
@@ -3711,17 +3732,17 @@ const editSceneConfig = async () => {
 const handleSceneCopy = async (sceneId: number) => {
   let result = await cpoyScene(sceneId);
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: t('scene.common.copySuccess'),
-      duration: 1000
+      duration: 1
     })
     // 刷新列表
     await reloadSceneTree();
     await reloadFolderLIst();
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
-      duration: 1000
+      duration: 1
     })
   }
 
@@ -3795,7 +3816,7 @@ const parseSceneEnvVariables = () => {
       sceneEnvConfig.value.envVariables = parsed;
     }
   } catch (e) {
-    Message.warning({content: t('scene.env.jsonInvalid'), duration: 2000});
+    message.warning({content: t('scene.env.jsonInvalid'), duration: 2});
   }
 };
 
@@ -3846,9 +3867,9 @@ const onEnvironmentChange = async (envId: number) => {
     const sqlCount = countSqlEnvLinkedSteps(sceneStepList.value);
     if (sqlCount > 0) {
       if (selectedEnvironmentId.value) {
-        Message.info({content: t('scene.env.sqlLinkedSwitch', { count: sqlCount }), duration: 3000});
+        message.info({content: t('scene.env.sqlLinkedSwitch', { count: sqlCount }), duration: 3});
       } else {
-        Message.info({content: t('scene.env.sqlLinkedClear', { count: sqlCount }), duration: 3000});
+        message.info({content: t('scene.env.sqlLinkedClear', { count: sqlCount }), duration: 3});
       }
     }
   }
@@ -3880,10 +3901,10 @@ const persistEnvironmentChange = async (envId: number | undefined) => {
       const sceneSettingStr = JSON.stringify(sceneSettingObj);
       currentEditScene.value.sceneSetting = sceneSettingStr;
       await updateSceneSetting(currentEditScene.value.id, sceneSettingStr);
-      Message.success({ content: t('scene.env.updated'), duration: 1000 });
+      message.success({ content: t('scene.env.updated'), duration: 1 });
     } catch (e) {
       console.error('自动保存环境配置失败', e);
-      Message.error({ content: t('scene.env.saveFailed'), duration: 2000 });
+      message.error({ content: t('scene.env.saveFailed'), duration: 2 });
     }
   }
 };
@@ -3899,7 +3920,7 @@ const filterUnlockedCheckedSteps = (): number[] => {
   const ids = checkedStepNode.value || [];
   const unlocked = ids.filter((id: number) => !isStepLocked(id));
   if (unlocked.length < ids.length) {
-    Message.warning(t('scene.step.skipLocked', { count: ids.length - unlocked.length }));
+    message.warning(t('scene.step.skipLocked', { count: ids.length - unlocked.length }));
   }
   return unlocked;
 }
@@ -3907,29 +3928,28 @@ const filterUnlockedCheckedSteps = (): number[] => {
 const batchEnabledStep = async () => {
 // 判断checkedKey是否为空
   if (checkedStepNode.value == null || checkedStepNode.value.length <= 0) {
-    Message.error({
+    message.error({
       content: t('scene.step.selectFirst'),
-      duration: 1000
+      duration: 1
     })
     return;
   }
   const ids = filterUnlockedCheckedSteps();
   if (ids.length === 0) {
-    Message.error({content: t('scene.step.lockedInDebug'), duration: 1000})
+    message.error({content: t('scene.step.lockedInDebug'), duration: 1})
     return;
   }
-  Modal.warning({
+  modal.confirm({
     title: t('scene.step.batchEnableTitle'),
     content: () => t('scene.step.batchEnableContent'),
     cancelText: t('qa.common.cancel'),
     okText: t('scene.common.ok'),
-    hideCancel: false,
     onOk: async () => {
       const result = await batchEnable(ids);
       if (result.data) {
-        Message.success({
+        message.success({
           content: t('scene.step.enableSuccess'),
-          duration: 1000
+          duration: 1
         })
         await reloadSelectedScene();
         // 清空所选节点
@@ -3943,31 +3963,30 @@ const batchEnabledStep = async () => {
 const batchDisableStep = async () => {
 // 判断checkedKey是否为空
   if (checkedStepNode.value == null || checkedStepNode.value.length <= 0) {
-    Message.error({
+    message.error({
       content: t('scene.step.selectFirst'),
-      duration: 1000
+      duration: 1
     })
     return;
   }
   const ids = filterUnlockedCheckedSteps();
   if (ids.length === 0) {
-    Message.error({content: t('scene.step.lockedInDebug'), duration: 1000})
+    message.error({content: t('scene.step.lockedInDebug'), duration: 1})
     return;
   }
 
 
-  Modal.warning({
+  modal.confirm({
     title: t('scene.step.batchDisableTitle'),
     content: () => t('scene.step.batchDisableContent'),
     cancelText: t('qa.common.cancel'),
     okText: t('scene.common.ok'),
-    hideCancel: false,
     onOk: async () => {
       const result = await batchDisable(ids);
       if (result.data) {
-        Message.success({
+        message.success({
           content: t('scene.step.disableSuccess'),
-          duration: 1000
+          duration: 1
         })
         await reloadSelectedScene();
         // 清空所选节点
@@ -3982,31 +4001,30 @@ const batchDisableStep = async () => {
 const batchDeleteStep = async () => {
   // 判断checkedKey是否为空
   if (checkedStepNode.value == null || checkedStepNode.value.length <= 0) {
-    Message.error({
+    message.error({
       content: t('scene.step.selectFirst'),
-      duration: 1000
+      duration: 1
     })
     return;
   }
   const ids = filterUnlockedCheckedSteps();
   if (ids.length === 0) {
-    Message.error({content: t('scene.step.lockedInDebug'), duration: 1000})
+    message.error({content: t('scene.step.lockedInDebug'), duration: 1})
     return;
   }
 
 
-  Modal.warning({
+  modal.confirm({
     title: t('scene.step.batchDeleteTitle'),
     content: () => t('scene.step.batchDeleteContent'),
     cancelText: t('qa.common.cancel'),
     okText: t('scene.common.ok'),
-    hideCancel: false,
     onOk: async () => {
       const result = await batchDelete(ids);
       if (result.data) {
-        Message.success({
+        message.success({
           content: t('scene.common.deleteSuccess'),
-          duration: 1000
+          duration: 1
         })
         await reloadSelectedScene();
         // 清空所选节点
@@ -4140,6 +4158,32 @@ const overflowActions = computed<FooterAction[]>(() => {
   return footerActions.value.slice(visibleActionCount.value);
 });
 
+const footerChildMenuItems = (action: FooterAction) =>
+    (action.children || []).map((child) => ({key: child.label, label: child.label}));
+
+const runFooterChildAction = (action: FooterAction, {key}: { key: string }) => {
+  action.children?.find((child) => child.label === key)?.onClick?.();
+};
+
+const overflowMenuItems = computed(() => overflowActions.value.map((action) => ({
+  key: action.key,
+  label: action.label,
+  children: action.children
+      ? action.children.map((child) => ({key: `${action.key}:${child.label}`, label: child.label}))
+      : undefined,
+})));
+
+const handleOverflowMenuClick = ({key}: { key: string }) => {
+  const raw = String(key);
+  const idx = raw.indexOf(':');
+  if (idx < 0) {
+    overflowActions.value.find((action) => action.key === raw)?.onClick?.();
+    return;
+  }
+  const action = overflowActions.value.find((item) => item.key === raw.slice(0, idx));
+  action?.children?.find((child) => child.label === raw.slice(idx + 1))?.onClick?.();
+};
+
 // 根据容器宽度和已测按钮宽度，计算能放得下多少个按钮
 const updateVisibleActionCount = () => {
   const bar = footerBarRef.value;
@@ -4253,19 +4297,19 @@ watch(
 
 .export-scene-tree-wrapper {
   height: 380px;
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 4px;
   padding: 8px;
   box-sizing: border-box;
 }
 
 .export-scene-footer {
-  color: var(--color-text-2);
+  color: #4e5969;
   font-size: 13px;
 }
 
 .export-scene-count {
-  color: rgb(var(--arcoblue-6));
+  color: #1677ff;
   font-weight: 600;
 }
 
@@ -4273,12 +4317,12 @@ watch(
 /* 让 Arco 树节点标题容器允许收缩，标题宽度自适应剩余空间，避免溢出产生横向滚动条。
    保留 min-width:0；不设置 overflow:hidden，否则拖拽落点指示线会被裁掉。
    给标题加 1px 上下外边距，使相邻节点的上下指示线重合，避免切换 target 时闪烁。 */
-.tree-scroll-wrapper :deep(.arco-tree-node-title) {
+.tree-scroll-wrapper :deep(.ant-tree-node-content-wrapper) {
   min-width: 0;
   margin: 1px 0;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node-title-text) {
+.tree-scroll-wrapper :deep(.ant-tree-title) {
   display: flex !important;
   align-items: center;
   flex: 1 !important;
@@ -4303,17 +4347,8 @@ watch(
   white-space: nowrap;
 }
 
-/* a-tooltip 内部会套一层 display:inline-block 的 .arco-trigger-wrapper，
-   不处理会破坏 .scene-node-title-wrap 的 flex 布局，导致省略失效 / tooltip 定位异常。
-   让该 wrapper 参与 flex 并占满剩余宽度。 */
-.scene-node-title-wrap :deep(.arco-trigger-wrapper) {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-
 /* 更多操作默认隐藏，悬浮时绝对定位到节点标题右侧 */
-.tree-scroll-wrapper :deep(.arco-tree-node) .node-extra-actions {
+.tree-scroll-wrapper :deep(.ant-tree-treenode) .node-extra-actions {
   position: absolute;
   right: 4px;
   top: 50%;
@@ -4322,7 +4357,7 @@ watch(
   z-index: 1;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node:hover) .node-extra-actions {
+.tree-scroll-wrapper :deep(.ant-tree-treenode:hover) .node-extra-actions {
   visibility: visible;
 }
 
@@ -4331,7 +4366,7 @@ watch(
 }
 
 .node-extra-icon {
-  color: rgb(var(--primary-6));
+  color: #1677ff;
   font-size: 12px;
 }
 
@@ -4371,7 +4406,7 @@ watch(
   overflow: hidden;
 }
 
-.scene-card :deep(.arco-card-body) {
+.scene-card :deep(.ant-card-body) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -4380,7 +4415,7 @@ watch(
   overflow: hidden;
 }
 
-.scene-folder-card :deep(.arco-card-body) {
+.scene-folder-card :deep(.ant-card-body) {
   padding: 12px 0;
 }
 
@@ -4394,7 +4429,7 @@ watch(
   padding: 0 12px;
 }
 
-.scene-group-tabs :deep(.arco-tabs-nav) {
+.scene-group-tabs :deep(.ant-tabs-nav) {
   width: 100%;
 }
 
@@ -4420,30 +4455,30 @@ watch(
   margin-top: 8px;
 }
 
-.tree-scroll-wrapper :deep(.arco-scrollbar-container) {
+.tree-scroll-wrapper > div {
   overflow-x: hidden !important;
   overflow-y: auto !important;
   padding: 0 12px;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node) {
+.tree-scroll-wrapper :deep(.ant-tree-treenode) {
   border-radius: 4px;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node-selected) {
-  background-color: var(--color-primary-light-1);
+.tree-scroll-wrapper :deep(.ant-tree-treenode-selected) {
+  background-color: #e8f3ff;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node-selected .arco-tree-node-title) {
+.tree-scroll-wrapper :deep(.ant-tree-treenode-selected .ant-tree-node-content-wrapper) {
   background-color: transparent;
 }
 
-.tree-scroll-wrapper :deep(.arco-tree-node:hover:not(.arco-tree-node-selected)) {
-  background-color: var(--color-fill-1);
+.tree-scroll-wrapper :deep(.ant-tree-treenode:hover:not(.ant-tree-treenode-selected)) {
+  background-color: #f7f8fa;
 }
 
 /* 隐藏 Arco Tree 默认拖拽手柄 */
-.tree-scroll-wrapper :deep(.arco-tree-node-drag-icon) {
+.tree-scroll-wrapper :deep(.ant-tree-draggable-icon) {
   display: none;
 }
 
@@ -4464,7 +4499,7 @@ watch(
   width: 4px;
   cursor: col-resize;
   background: transparent;
-  border-right: 1px solid var(--color-border-2);
+  border-right: 1px solid #e5e6eb;
   position: relative;
 }
 
@@ -4478,8 +4513,8 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-bg-2);
-  border: 1px solid var(--color-border-2);
+  background: #fff;
+  border: 1px solid #e5e6eb;
   border-left: none;
   border-radius: 0 4px 4px 0;
   cursor: pointer;
@@ -4487,24 +4522,24 @@ watch(
 }
 
 .sidebar-expand-btn:hover {
-  background: var(--color-fill-2);
+  background: #f2f3f5;
 }
 
 .sidebar-expand-icon {
-  color: rgb(var(--primary-6));
+  color: #1677ff;
   font-size: 14px;
 }
 
 .scene-main-resizer:hover .resizer-line,
 .scene-main-resizer:active .resizer-line {
-  background: rgb(var(--primary-6));
+  background: #1677ff;
 }
 
 .resizer-line {
   width: 2px;
   height: 24px;
   border-radius: 1px;
-  background: var(--color-border-2);
+  background: #e5e6eb;
 }
 
 .scene-right-col {
@@ -4521,11 +4556,11 @@ watch(
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--color-fill-1);
+  background: #f7f8fa;
 }
 
 .scene-empty-tip {
-  color: var(--color-text-3);
+  color: #86909c;
   font-size: 13px;
 }
 
@@ -4569,14 +4604,14 @@ watch(
   margin-bottom: 0;
   font-size: 17px;
   font-weight: 600;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 /* 描述：次级文字，空内容时显示占位文案 */
 .scene-desc-text {
   margin-bottom: 0;
   font-size: 13px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .scene-category-tag {
@@ -4594,7 +4629,7 @@ watch(
   white-space: nowrap;
 }
 
-.debug-main-btn :deep(.arco-typography) {
+.debug-main-btn :deep(.ant-typography) {
   color: inherit;
 }
 
@@ -4608,7 +4643,7 @@ watch(
 }
 
 /* 去掉 Tab 底部默认分割线（顶部已有通栏分割线） */
-.scene-view-tabs :deep(.arco-tabs-nav::before) {
+.scene-view-tabs :deep(.ant-tabs-nav::before) {
   display: none;
 }
 
@@ -4630,9 +4665,9 @@ watch(
   overflow: hidden;
 }
 
-.scene-list-card :deep(.arco-card-body),
-.scene-flow-card :deep(.arco-card-body),
-.scene-workflow-card :deep(.arco-card-body) {
+.scene-list-card :deep(.ant-card-body),
+.scene-flow-card :deep(.ant-card-body),
+.scene-workflow-card :deep(.ant-card-body) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -4655,7 +4690,7 @@ watch(
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-text-4) transparent;
+  scrollbar-color: #c9cdd4 transparent;
 }
 
 .step-footer-card {
@@ -4663,7 +4698,7 @@ watch(
   margin-top: 12px;
 }
 
-.step-footer-card :deep(.arco-card-body) {
+.step-footer-card :deep(.ant-card-body) {
   padding: 12px;
 }
 
@@ -4688,7 +4723,7 @@ watch(
   gap: 8px;
 }
 
-.arco-dropdown-open .arco-icon-down {
+.ant-dropdown-open .arco-icon-down {
   transform: rotate(180deg);
 }
 
@@ -4761,63 +4796,50 @@ watch(
   width: 100%;
 }
 
-.import-source-radio-group :deep(.arco-radio) {
+.import-source-radio-group :deep(.ant-radio-wrapper) {
   flex: 1;
   margin-right: 0;
   padding: 0;
 }
 
-.import-source-radio-group :deep(.arco-radio-label) {
+.import-source-radio-group :deep(.ant-radio-wrapper > span:last-child) {
   display: block;
   width: 100%;
   padding: 0;
 }
 
-.import-source-radio-group :deep(.arco-radio-icon),
-.import-source-radio-group :deep(.arco-radio-icon-hover),
-.import-source-radio-group :deep(.arco-radio-icon-hover::before),
-.import-source-radio-group :deep(.arco-radio-icon-hover::after) {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-  overflow: hidden !important;
-}
-
-.import-source-radio-group :deep(.arco-radio-icon::before),
-.import-source-radio-group :deep(.arco-radio-icon::after),
-.import-source-radio-group :deep(.arco-radio-icon-hover::before),
-.import-source-radio-group :deep(.arco-radio-icon-hover::after) {
+.import-source-radio-group :deep(.ant-radio) {
   display: none !important;
 }
 
 .import-source-card {
   position: relative;
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 8px;
   padding: 16px;
   cursor: pointer;
   transition: all 0.2s ease;
-  background: var(--color-bg-2);
+  background: #fff;
   text-align: center;
 }
 
 .import-source-card:hover {
-  border-color: rgb(var(--arcoblue-4));
+  border-color: #4080ff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .import-source-icon {
   font-size: 28px;
-  color: rgb(var(--arcoblue-6));
+  color: #1677ff;
   margin-bottom: 8px;
 }
 
-.import-source-radio-group :deep(.arco-radio-checked) .import-source-card {
-  border-color: rgb(var(--arcoblue-6));
-  box-shadow: 0 0 0 2px rgba(var(--arcoblue-6), 0.15);
+.import-source-radio-group :deep(.ant-radio-wrapper-checked) .import-source-card {
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.15);
 }
 
-.import-source-radio-group :deep(.arco-radio-checked) .import-source-card::after {
+.import-source-radio-group :deep(.ant-radio-wrapper-checked) .import-source-card::after {
   content: '✓';
   position: absolute;
   top: 0;
@@ -4827,7 +4849,7 @@ watch(
   line-height: 22px;
   font-size: 12px;
   color: #fff;
-  background: rgb(var(--arcoblue-6));
+  background: #1677ff;
   border-bottom-left-radius: 8px;
   border-top-right-radius: 7px;
 }
@@ -4835,13 +4857,13 @@ watch(
 .import-source-title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--color-text-1);
+  color: #1d2129;
   margin-bottom: 4px;
 }
 
 .import-source-desc {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .import-config-row {
@@ -4852,43 +4874,43 @@ watch(
 .import-drag-zone {
   width: 100%;
   min-height: 180px;
-  border: 2px dashed var(--color-neutral-3);
+  border: 2px dashed #e5e6eb;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: var(--color-fill-1);
+  background: #f7f8fa;
   transition: all 0.2s ease;
 }
 
 .import-drag-zone:hover {
-  border-color: rgb(var(--arcoblue-6));
-  background: rgba(var(--arcoblue-6), 0.04);
+  border-color: #1677ff;
+  background: rgba(22, 119, 255, 0.04);
 }
 
 .import-drag-title {
   font-size: 14px;
-  color: var(--color-text-1);
+  color: #1d2129;
   font-weight: 500;
 }
 
 .import-drag-desc {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .import-file-card {
   width: 100%;
   min-height: 80px;
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 8px;
   padding: 16px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--color-bg-2);
+  background: #fff;
 }
 
 .import-file-info {
@@ -4900,12 +4922,12 @@ watch(
 .import-file-name {
   font-size: 14px;
   font-weight: 500;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .import-file-size {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
   margin-top: 2px;
 }
 
@@ -4913,7 +4935,7 @@ watch(
   width: 100%;
 }
 
-.import-json-uploader :deep(.arco-upload-wrapper) {
+.import-json-uploader :deep(.ant-upload-wrapper) {
   width: 100%;
 }
 
@@ -4921,8 +4943,8 @@ watch(
   width: 100%;
 }
 
-.record-import-uploader :deep(.arco-upload-wrapper),
-.record-import-uploader :deep(.arco-upload-drag) {
+.record-import-uploader :deep(.ant-upload-wrapper),
+.record-import-uploader :deep(.ant-upload-drag) {
   width: 100%;
 }
 
@@ -4931,11 +4953,11 @@ watch(
   overflow-y: auto;
 }
 
-.import-scene-form :deep(.arco-form-item) {
+.import-scene-form :deep(.ant-form-item) {
   margin-bottom: 12px;
 }
 
-.import-scene-form :deep(.arco-form-item-label) {
+.import-scene-form :deep(.ant-form-item-label) {
   line-height: 22px;
   padding-bottom: 4px;
 }
@@ -4962,10 +4984,10 @@ watch(
 
 .record-import-uploader :deep(.record-upload-area div:last-of-type) {
   font-size: 11px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
-.record-import-right :deep(.record-step-list-card .arco-scrollbar) {
+.record-import-right :deep(.record-step-list-card .record-step-scroll) {
   height: 180px !important;
 }
 
@@ -4975,5 +4997,29 @@ watch(
 
 .record-import-right :deep(.record-step-name) {
   max-width: 120px;
+}
+
+.suggest-list {
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  padding: 4px 12px;
+}
+
+.suggest-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.suggest-item:last-child {
+  border-bottom: none;
+}
+
+.suggest-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
 }
 </style>
