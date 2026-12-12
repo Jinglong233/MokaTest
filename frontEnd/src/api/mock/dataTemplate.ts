@@ -90,13 +90,25 @@ let nodes: MockTemplateNode[] = [
   },
 ];
 
-const toTree = (list: MockTemplateNode[]): MockTemplateNode[] =>
+const toTree = (list: MockTemplateNode[], parentId = 0): MockTemplateNode[] =>
   list
-    .filter((item) => item.parentId === 0)
+    .filter((item) => item.parentId === parentId)
     .map((item) => ({
       ...item,
-      children: toTree(list.filter((child) => child.parentId === item.id)),
+      children: toTree(list, item.id),
     }));
+
+const toTreeNode = (item: MockTemplateNode): Record<string, unknown> => ({
+  id: item.id,
+  name: item.templateName,
+  parentId: item.parentId,
+  nodeType: item.nodeType,
+  description: item.description,
+  isShared: item.isShared,
+  updateTime: item.updateTime,
+  sort: item.sort,
+  children: item.children?.length ? item.children.map(toTreeNode) : undefined,
+});
 
 export const dataTemplateMockRoutes: MockRoute[] = [
   {
@@ -107,12 +119,13 @@ export const dataTemplateMockRoutes: MockRoute[] = [
   {
     method: 'get',
     url: '/api/dataTemplate/folder/list',
-    response: () => nodes.filter((item) => item.nodeType === 'FOLDER'),
+    response: () =>
+      toTree(nodes.filter((item) => item.nodeType === 'FOLDER')).map(toTreeNode),
   },
   {
     method: 'get',
     url: '/api/dataTemplate/tree',
-    response: () => toTree(nodes),
+    response: () => toTree(nodes).map(toTreeNode),
   },
   {
     method: 'post',
