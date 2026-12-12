@@ -28,6 +28,23 @@
           {{ localFormData.apiName || $t('api.tabs.unnamed') }}
         </div>
       </div>
+      <!-- 环境选择与接口名称同行，保存类按钮靠右 -->
+      <template v-if="mode !== 'scene'">
+        <Select
+            :value="currentEnv.id"
+            @change="(val: any) => (val == null ? clearCurrentEnv() : onEnvChange(val))"
+            allow-clear
+            :disabled="disabled"
+            :placeholder="$t('api.form.selectEnv')"
+            style="width: 200px; flex-shrink: 0;"
+            :options="envList.map((env: any) => ({ label: env.envName, value: env.id }))"
+        />
+        <Tooltip :title="$t('api.form.envConfig')">
+          <Button v-if="mode !== 'case' && hasEnvConfigPermission" type="text" size="small" @click="openEnvConfig">
+            <icon-settings/>
+          </Button>
+        </Tooltip>
+      </template>
       <div class="toolbar-actions" v-if="mode !== 'scene'">
         <Button v-permission="'auto:api:update'" type="primary" size="small" @click="saveData">{{ $t('qa.common.save') }}</Button>
         <template v-if="mode === 'case'">
@@ -69,26 +86,9 @@
       </div>
     </div>
 
-    <!-- 环境 + 服务/数据库连接：独立一行（场景 HTTP 模式服务下拉已并入工具行，不再重复占行；
+    <!-- 服务/数据库连接：独立一行（场景 HTTP 模式服务下拉已并入工具行，不再重复占行；
          场景 SQL 模式仍保留此行展示数据库连接下拉） -->
-    <div class="env-serve-row" v-if="mode !== 'scene' || isSqlMode">
-      <!-- 环境选择（场景模式不显示） -->
-      <template v-if="mode !== 'scene'">
-        <Select
-            :value="currentEnv.id"
-            @change="(val: any) => (val == null ? clearCurrentEnv() : onEnvChange(val))"
-            allow-clear
-            :disabled="disabled"
-            :placeholder="$t('api.form.selectEnv')"
-            style="width: 200px; flex-shrink: 0;"
-            :options="envList.map((env: any) => ({ label: env.envName, value: env.id }))"
-        />
-        <Tooltip :title="$t('api.form.envConfig')">
-          <Button v-if="mode !== 'case' && hasEnvConfigPermission" type="text" size="small" @click="openEnvConfig">
-            <icon-settings/>
-          </Button>
-        </Tooltip>
-      </template>
+    <div class="env-serve-row" v-if="currentEnv.id && (mode !== 'scene' || isSqlMode)">
       <!-- HTTP 模式：服务地址下拉 -->
       <template v-if="!isSqlMode">
       <Select
@@ -1985,7 +1985,7 @@ defineExpose({
 }
 
 .form-toolbar .toolbar-name {
-  flex: 1 1 220px;
+  flex: 0 1 320px;
   min-width: 180px;
 }
 
@@ -1995,7 +1995,8 @@ defineExpose({
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  margin-left: auto;
   justify-content: flex-end;
 }
 

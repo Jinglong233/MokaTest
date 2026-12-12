@@ -440,6 +440,15 @@
     flex-shrink: 0;
   }
 
+  /* antd 图标自带行内尺寸，铺满圆形按钮以居中，避免 ✕ 偏左 */
+  .tab-close :deep(.anticon) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+
   .tab-title-wrapper:hover .tab-close {
     opacity: 1;
   }
