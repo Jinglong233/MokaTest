@@ -34,76 +34,74 @@
       <div class="rm-review-title">
         {{ $t('qa.review.myReview') }}
         <span class="rm-review-case">{{ reviewPanel.record?.caseName }}</span>
-        <a-tag v-if="reviewPanel.existing && reviewPanel.existing !== 'PENDING'" size="small" :color="reviewPanel.existing === 'PASS' ? 'green' : 'red'">
+        <Tag v-if="reviewPanel.existing && reviewPanel.existing !== 'PENDING'" size="small" :color="reviewPanel.existing === 'PASS' ? 'green' : 'red'">
           {{ $t('qa.review.reviewedTag', { conclusion: reviewPanel.existing === 'PASS' ? $t('qa.review.resultPass') : $t('qa.review.resultReject') }) }}
-        </a-tag>
+        </Tag>
         <span class="rm-review-close" @click="reviewPanel.visible = false">×</span>
       </div>
-      <a-radio-group v-model="reviewPanel.conclusion">
-        <a-radio value="PASS">{{ $t('qa.review.resultPass') }}</a-radio>
-        <a-radio value="REJECT">{{ $t('qa.review.resultReject') }}</a-radio>
-      </a-radio-group>
-      <a-textarea
-        v-model="reviewPanel.comment"
+      <RadioGroup v-model:value="reviewPanel.conclusion">
+        <Radio value="PASS">{{ $t('qa.review.resultPass') }}</Radio>
+        <Radio value="REJECT">{{ $t('qa.review.resultReject') }}</Radio>
+      </RadioGroup>
+      <TextArea
+        v-model:value="reviewPanel.comment"
         :auto-size="{ minRows: 2, maxRows: 4 }"
         :placeholder="reviewPanel.conclusion === 'REJECT' ? $t('qa.review.commentRequired') : $t('qa.review.commentOptional')"
       />
       <div class="rm-review-actions">
-        <a-button type="primary" size="small" :loading="reviewPanel.submitting" @click="handleSubmitReview">{{ $t('qa.review.submit') }}</a-button>
+        <Button type="primary" size="small" :loading="reviewPanel.submitting" @click="handleSubmitReview">{{ $t('qa.review.submit') }}</Button>
       </div>
     </div>
 
     <!-- 用例详情抽屉：基本信息 + 评审历史 -->
-    <a-drawer v-model:visible="detailDrawer.visible" :width="620" :footer="false">
+    <Drawer :open="detailDrawer.visible" :width="620" @close="detailDrawer.visible = false">
       <template #title>
         <span>{{ detailDrawer.detail?.caseName || $t('qa.review.caseDetailTitle') }}</span>
-        <a-tag v-if="detailDrawer.record" :color="finalResultColor(detailDrawer.record.finalResult)" size="small" style="margin-left: 8px">
+        <Tag v-if="detailDrawer.record" :color="finalResultColor(detailDrawer.record.finalResult)" size="small" style="margin-left: 8px">
           {{ finalResultText(detailDrawer.record.finalResult) }}
-        </a-tag>
+        </Tag>
       </template>
-      <a-tabs v-model:active-key="detailDrawer.tab">
-        <a-tab-pane key="basic" :title="$t('qa.review.tabBasic')">
-          <a-descriptions :column="1" size="small">
-            <a-descriptions-item :label="$t('qa.testCase.code')">{{ detailDrawer.detail?.caseCode || '-' }}</a-descriptions-item>
-            <a-descriptions-item :label="$t('qa.review.module')">{{ detailDrawer.detail?.moduleName || '-' }}</a-descriptions-item>
-            <a-descriptions-item :label="$t('qa.review.caseLevel')">
-              <a-tag v-if="detailDrawer.detail?.priority" :color="priorityColor(detailDrawer.detail.priority)" size="small">{{ detailDrawer.detail.priority }}</a-tag>
+      <Tabs v-model:activeKey="detailDrawer.tab">
+        <TabPane key="basic" :tab="$t('qa.review.tabBasic')">
+          <Descriptions :column="1" size="small">
+            <DescriptionsItem :label="$t('qa.testCase.code')">{{ detailDrawer.detail?.caseCode || '-' }}</DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.review.module')">{{ detailDrawer.detail?.moduleName || '-' }}</DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.review.caseLevel')">
+              <Tag v-if="detailDrawer.detail?.priority" :color="priorityColor(detailDrawer.detail.priority)" size="small">{{ detailDrawer.detail.priority }}</Tag>
               <span v-else>-</span>
-            </a-descriptions-item>
-            <a-descriptions-item :label="$t('qa.review.tags')">
+            </DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.review.tags')">
               <template v-if="detailDrawer.detail?.tags">
-                <a-tag v-for="tag in String(detailDrawer.detail.tags).split(',').filter(Boolean)" :key="tag" size="small">{{ tag }}</a-tag>
+                <Tag v-for="tag in String(detailDrawer.detail.tags).split(',').filter(Boolean)" :key="tag" size="small">{{ tag }}</Tag>
               </template>
               <span v-else>-</span>
-            </a-descriptions-item>
-            <a-descriptions-item :label="$t('qa.review.creator')">{{ detailDrawer.detail?.createUserName || '-' }}</a-descriptions-item>
-            <a-descriptions-item :label="$t('qa.review.createTime')">{{ detailDrawer.detail?.createTime || '-' }}</a-descriptions-item>
-          </a-descriptions>
+            </DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.review.creator')">{{ detailDrawer.detail?.createUserName || '-' }}</DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.review.createTime')">{{ detailDrawer.detail?.createTime || '-' }}</DescriptionsItem>
+          </Descriptions>
           <div class="drawer-section-title">{{ $t('qa.testCase.preCondition') }}</div>
           <div v-if="detailDrawer.detail?.preCondition" class="pre-condition-view" v-html="detailDrawer.detail.preCondition"></div>
           <div v-else class="pre-condition-empty">{{ $t('qa.review.none') }}</div>
           <div class="drawer-section-title">{{ $t('qa.testCase.steps') }}</div>
-          <a-table v-if="detailDrawer.steps.length" :data="detailDrawer.steps" :pagination="false" size="small" row-key="index" :bordered="{ cell: true }">
-            <template #columns>
-              <a-table-column title="#" :width="50" align="center">
-                <template #cell="{ rowIndex }">{{ rowIndex + 1 }}</template>
-              </a-table-column>
-              <a-table-column :title="$t('qa.testCase.step')">
-                <template #cell="{ record }"><div v-html="record.step || '-'"></div></template>
-              </a-table-column>
-              <a-table-column :title="$t('qa.testCase.expected')">
-                <template #cell="{ record }"><div v-html="record.expected || '-'"></div></template>
-              </a-table-column>
+          <Table v-if="detailDrawer.steps.length" :data-source="detailDrawer.steps" :columns="stepColumns" :pagination="false" size="small" row-key="index" bordered>
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+              <template v-else-if="column.key === 'step'">
+                <div v-html="record.step || '-'"></div>
+              </template>
+              <template v-else-if="column.key === 'expected'">
+                <div v-html="record.expected || '-'"></div>
+              </template>
             </template>
-          </a-table>
-          <a-empty v-else :description="$t('qa.review.noSteps')" />
-        </a-tab-pane>
-        <a-tab-pane key="history" :title="$t('qa.review.tabHistory')">
+          </Table>
+          <Empty v-else :description="$t('qa.review.noSteps')" />
+        </TabPane>
+        <TabPane key="history" :tab="$t('qa.review.tabHistory')">
           <template v-if="detailDrawer.history.length">
             <div v-for="(h, idx) in detailDrawer.history" :key="idx" class="vote-item">
-              <a-avatar :size="32" :image-url="h.reviewerAvatar || undefined" class="vote-avatar">
+              <Avatar :size="32" :src="h.reviewerAvatar || undefined" class="vote-avatar">
                 {{ (h.reviewerName || '#').slice(0, 1) }}
-              </a-avatar>
+              </Avatar>
               <div class="vote-main">
                 <div class="vote-name-line">
                   <span class="vote-name">{{ h.reviewerName || `#${h.reviewerId}` }}</span>
@@ -112,41 +110,56 @@
                 <div v-if="h.comment" class="vote-comment">{{ h.comment }}</div>
                 <div class="vote-time">{{ h.reviewTime || '' }}</div>
               </div>
-              <a-tag class="vote-result" size="small" :color="h.conclusion === 'PASS' ? 'green' : h.conclusion === 'REJECT' ? 'red' : 'gray'">
+              <Tag class="vote-result" size="small" :color="h.conclusion === 'PASS' ? 'green' : h.conclusion === 'REJECT' ? 'red' : 'default'">
                 {{ h.conclusion === 'PASS' ? $t('qa.review.resultPass') : h.conclusion === 'REJECT' ? $t('qa.review.resultReject') : $t('qa.review.resultPending') }}
-              </a-tag>
+              </Tag>
             </div>
           </template>
-          <a-empty v-else :description="$t('qa.review.noHistory')" style="padding: 40px 0" />
-        </a-tab-pane>
-      </a-tabs>
-    </a-drawer>
+          <Empty v-else :description="$t('qa.review.noHistory')" style="padding: 40px 0" />
+        </TabPane>
+      </Tabs>
+    </Drawer>
 
     <!-- 修改评审人弹窗 -->
-    <a-modal
-      v-model:visible="reviewerModal.visible"
+    <Modal
+      v-model:open="reviewerModal.visible"
       :title="$t('qa.review.editReviewers')"
-      :ok-loading="reviewerModal.saving"
+      :confirm-loading="reviewerModal.saving"
       @ok="handleSaveReviewers"
+      @cancel="reviewerModal.visible = false"
     >
-      <a-select
-        v-model="reviewerModal.ids"
-        multiple
+      <Select
+        v-model:value="reviewerModal.ids"
+        mode="multiple"
+        :options="reviewerOptions"
         :placeholder="$t('qa.review.reviewerPlaceholder')"
         style="width: 100%"
-      >
-        <a-option v-for="r in reviewers" :key="r.reviewerId" :value="r.reviewerId">
-          {{ r.reviewerName || `#${r.reviewerId}` }}
-        </a-option>
-      </a-select>
-    </a-modal>
+      />
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import {ref, onMounted, onBeforeUnmount, nextTick, watch} from 'vue';
+import {ref, onMounted, onBeforeUnmount, nextTick, watch, computed} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message, Modal} from '@arco-design/web-vue';
+import {
+  App,
+  Avatar,
+  Button,
+  Descriptions,
+  DescriptionsItem,
+  Drawer,
+  Empty,
+  Modal,
+  Radio,
+  RadioGroup,
+  Select,
+  Table,
+  TabPane,
+  Tabs,
+  Tag,
+  TextArea,
+} from 'antdv-next';
 import MindMap from 'simple-mind-map/dist/simpleMindMap.esm.min.js';
 import 'simple-mind-map/dist/simpleMindMap.esm.min.css';
 import {getTestCaseDetail, getCaseReviewHistory, updateReviewCaseReviewers, resetReviewCase, submitTestCaseReview} from '@/api/MyApi/qa';
@@ -169,6 +182,18 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
+const {message, modal} = App.useApp();
+
+const reviewerOptions = computed(() => (props.reviewers || []).map((r: any) => ({
+  label: r.reviewerName || `#${r.reviewerId}`,
+  value: r.reviewerId,
+})));
+
+const stepColumns = computed(() => [
+  {title: '#', key: 'index', width: 50, align: 'center' as const},
+  {title: t('qa.testCase.step'), key: 'step'},
+  {title: t('qa.testCase.expected'), key: 'expected'},
+]);
 
 const mapRef = ref<HTMLElement>();
 let mind: any = null;
@@ -592,7 +617,7 @@ async function handleSubmitReview() {
   const panel = reviewPanel.value;
   if (!panel.record) return;
   if (panel.conclusion === 'REJECT' && !panel.comment.trim()) {
-    Message.warning(t('qa.review.rejectCommentRequired'));
+    message.warning(t('qa.review.rejectCommentRequired'));
     return;
   }
   panel.submitting = true;
@@ -604,11 +629,11 @@ async function handleSubmitReview() {
       comment: panel.comment,
     });
     if (res.code === 200) {
-      Message.success(t('qa.review.submitSuccess'));
+      message.success(t('qa.review.submitSuccess'));
       hideReviewPanel();
       emit('refresh');
     } else {
-      Message.error(res.msg || t('qa.review.submitFailed'));
+      message.error(res.msg || t('qa.review.submitFailed'));
     }
   } catch (e) {
     console.error(e);
@@ -698,11 +723,11 @@ async function handleSaveReviewers() {
   try {
     const res: any = await updateReviewCaseReviewers(props.reviewId, Number(record.testCaseId), reviewerModal.value.ids);
     if (res.code === 200) {
-      Message.success(t('qa.review.reviewersAdjusted'));
+      message.success(t('qa.review.reviewersAdjusted'));
       reviewerModal.value.visible = false;
       emit('refresh');
     } else {
-      Message.error(res.msg || t('qa.review.adjustFailed'));
+      message.error(res.msg || t('qa.review.adjustFailed'));
     }
   } catch (e) {
     console.error(e);
@@ -713,17 +738,17 @@ async function handleSaveReviewers() {
 
 // ===== 重新评审 =====
 function confirmResetCase(record: any) {
-  Modal.confirm({
+  modal.confirm({
     title: t('qa.review.reReview'),
     content: t('qa.review.resetContent', {name: record.caseName}),
     onOk: async () => {
       try {
         const res: any = await resetReviewCase(props.reviewId, Number(record.testCaseId));
         if (res.code === 200) {
-          Message.success(t('qa.review.resetSuccess'));
+          message.success(t('qa.review.resetSuccess'));
           emit('refresh');
         } else {
-          Message.error(res.msg || t('qa.review.operationFailed'));
+          message.error(res.msg || t('qa.review.operationFailed'));
         }
       } catch (e) {
         console.error(e);
@@ -732,8 +757,8 @@ function confirmResetCase(record: any) {
   });
 }
 
-const priorityColor = (p: string) => ({P0: 'red', P1: 'orange', P2: 'blue'} as Record<string, string>)[p] || 'gray';
-const finalResultColor = (r: string) => ({PASS: 'green', REJECT: 'red', PENDING: 'gray'} as Record<string, string>)[r] || 'gray';
+const priorityColor = (p: string) => ({P0: 'red', P1: 'orange', P2: 'blue'} as Record<string, string>)[p] || 'default';
+const finalResultColor = (r: string) => ({PASS: 'green', REJECT: 'red', PENDING: 'default'} as Record<string, string>)[r] || 'default';
 const finalResultText = (r: string) => ({PASS: t('qa.review.resultPass'), REJECT: t('qa.review.resultReject'), PENDING: t('qa.review.resultPending')} as Record<string, string>)[r] || t('qa.review.resultPending');
 
 // ===== 数据重建（保持展开/折叠状态） =====

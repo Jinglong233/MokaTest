@@ -1,134 +1,122 @@
 <template>
-  <a-drawer
-    :visible="visible"
+  <Drawer
+    :open="visible"
     :width="fullScreen ? '100%' : 1100"
-    :footer="false"
+    :styles="{ body: { overflow: 'hidden' } }"
     :mask-closable="true"
-    @cancel="handleClose"
+    @close="handleClose"
   >
     <template #title>
       <div class="drawer-title-wrap">
         <span>{{ $t('qa.review.linkCases') }}</span>
-        <a-button type="text" size="small" class="fullscreen-btn" @click="fullScreen = !fullScreen">
+        <Button type="text" size="small" class="fullscreen-btn" @click="fullScreen = !fullScreen">
           <template #icon>
             <icon-fullscreen v-if="!fullScreen" />
             <icon-fullscreen-exit v-else />
           </template>
-        </a-button>
+        </Button>
       </div>
     </template>
     <div class="case-select-body">
       <!-- 左侧用例模块树 -->
       <div class="case-select-side">
-        <a-input-search
-          v-model="moduleKeyword"
+        <InputSearch
+          v-model:value="moduleKeyword"
           :placeholder="$t('qa.review.searchModule')"
           style="margin-bottom: 8px"
           size="small"
         />
-        <a-scrollbar style="flex: 1; overflow: auto;">
-          <a-tree
-            :data="filteredModuleTree"
-            :field-names="{ key: 'id', title: 'moduleName' }"
+        <div class="case-select-tree-scroll">
+          <Tree
+            :tree-data="filteredModuleTree"
+            :field-names="{ key: 'id', title: 'moduleName', children: 'children' }"
             :default-expand-all="true"
             :selected-keys="selectedModuleKeys"
-            @select="handleModuleSelect"
+            @select="onTreeSelect"
           >
-            <template #title="nodeData">
+            <template #titleRender="nodeData">
               <span>{{ nodeData.moduleName }}</span>
               <span v-if="nodeData.id !== 0" style="color: #86909c; margin-left: 4px;">[{{ nodeData.caseCount ?? 0 }}]</span>
             </template>
-          </a-tree>
-        </a-scrollbar>
+          </Tree>
+        </div>
       </div>
 
       <!-- 右侧用例列表 -->
       <div class="case-select-main">
         <div class="case-select-toolbar">
-          <a-input-search
-            v-model="searchKeyword"
+          <InputSearch
+            v-model:value="searchKeyword"
             :placeholder="$t('qa.review.searchCase')"
             allow-clear
             style="width: 240px"
             @search="handleSearch"
-            @press-enter="handleSearch"
           />
           <span class="selected-count">{{ $t('qa.review.selectedCount', { count: tempSelectedIds.length }) }}</span>
         </div>
 
-        <a-table
-          :data="caseList"
+        <Table
+          :data-source="caseList"
+          :columns="columns"
           :loading="loading"
-          :pagination="pagination"
-          :row-selection="{ type: 'checkbox', showCheckedAll: true, selectedRowKeys: tempSelectedIds }"
+          :pagination="paginationConfig"
+          :row-selection="rowSelection"
           row-key="id"
           size="small"
           :scroll="{ y: 420 }"
-          @page-change="handlePageChange"
-          @select="handleSelect"
-          @select-all="handleSelectAll"
         >
-          <template #columns>
-            <a-table-column :title="$t('qa.testCase.code')" data-index="caseCode" :width="130" />
-            <a-table-column :title="$t('qa.testCase.name')" data-index="caseName" :ellipsis="true" />
-            <a-table-column :title="$t('qa.review.caseLevel')" :width="90" align="center">
-              <template #cell="{ record }">
-                <span class="cell-with-icon">
-                  <icon-star-fill :size="14" class="icon-priority" />
-                  {{ record.priority || '-' }}
-                </span>
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'priority'">
+              <span class="cell-with-icon">
+                <icon-star-fill :size="14" class="icon-priority" />
+                {{ record.priority || '-' }}
+              </span>
+            </template>
+            <template v-else-if="column.key === 'finalResult'">
+              <span class="cell-with-icon">
+                <icon-check-circle-fill v-if="record.finalResult === 'PASS'" :size="14" class="icon-pass" />
+                <icon-close-circle-fill v-else-if="record.finalResult === 'REJECT'" :size="14" class="icon-reject" />
+                <icon-exclamation-circle-fill v-else :size="14" class="icon-pending" />
+                <span v-if="record.finalResult === 'PASS'" class="text-pass">{{ $t('qa.review.casePassed') }}</span>
+                <span v-else-if="record.finalResult === 'REJECT'" class="text-reject">{{ $t('qa.review.resultReject') }}</span>
+                <span v-else class="text-pending">{{ $t('qa.review.notReviewed') }}</span>
+              </span>
+            </template>
+            <template v-else-if="column.key === 'execResult'">
+              <span class="cell-with-icon">
+                <icon-info-circle-fill :size="14" class="icon-pending" />
+                <span class="text-pending">-</span>
+              </span>
+            </template>
+            <template v-else-if="column.key === 'tags'">
+              <template v-if="record.tags">
+                <Tag v-for="tag in String(record.tags).split(',').filter(Boolean)" :key="tag" size="small">{{ tag }}</Tag>
               </template>
-            </a-table-column>
-            <a-table-column :title="$t('qa.review.result')" :width="100" align="center">
-              <template #cell="{ record }">
-                <span class="cell-with-icon">
-                  <icon-check-circle-fill v-if="record.finalResult === 'PASS'" :size="14" class="icon-pass" />
-                  <icon-close-circle-fill v-else-if="record.finalResult === 'REJECT'" :size="14" class="icon-reject" />
-                  <icon-exclamation-circle-fill v-else :size="14" class="icon-pending" />
-                  <span v-if="record.finalResult === 'PASS'" class="text-pass">{{ $t('qa.review.casePassed') }}</span>
-                  <span v-else-if="record.finalResult === 'REJECT'" class="text-reject">{{ $t('qa.review.resultReject') }}</span>
-                  <span v-else class="text-pending">{{ $t('qa.review.notReviewed') }}</span>
-                </span>
-              </template>
-            </a-table-column>
-            <a-table-column :title="$t('qa.review.execResult')" :width="100" align="center">
-              <template #cell>
-                <span class="cell-with-icon">
-                  <icon-info-circle-fill :size="14" class="icon-pending" />
-                  <span class="text-pending">-</span>
-                </span>
-              </template>
-            </a-table-column>
-            <a-table-column :title="$t('qa.review.tags')" :width="120">
-              <template #cell="{ record }">
-                <template v-if="record.tags">
-                  <a-tag v-for="tag in String(record.tags).split(',').filter(Boolean)" :key="tag" size="small">{{ tag }}</a-tag>
-                </template>
-                <span v-else style="color: #86909c;">-</span>
-              </template>
-            </a-table-column>
-            <a-table-column :title="$t('qa.review.creator')" data-index="createUserName" :width="100" />
-            <a-table-column :title="$t('qa.review.createTime')" data-index="createTime" :width="160" />
+              <span v-else style="color: #86909c;">-</span>
+            </template>
           </template>
-        </a-table>
+        </Table>
       </div>
     </div>
 
-    <div class="case-select-footer">
-      <a-space>
-        <span style="color: #86909c;">{{ $t('qa.review.selectedCases', { count: tempSelectedIds.length }) }}</span>
-      </a-space>
-      <a-space>
-        <a-button @click="handleClose">{{ $t('qa.common.cancel') }}</a-button>
-        <a-button type="primary" @click="handleConfirm">{{ $t('qa.review.confirm') }}</a-button>
-      </a-space>
-    </div>
-  </a-drawer>
+    <template #footer>
+      <div class="case-select-footer">
+        <Space>
+          <span style="color: #86909c;">{{ $t('qa.review.selectedCases', { count: tempSelectedIds.length }) }}</span>
+        </Space>
+        <Space>
+          <Button @click="handleClose">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" @click="handleConfirm">{{ $t('qa.review.confirm') }}</Button>
+        </Space>
+      </div>
+    </template>
+  </Drawer>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Button, Drawer, InputSearch, Space, Table, Tag, Tree } from 'antdv-next';
 import { getTestCaseList, getQaModuleTree } from '@/api/MyApi/qa';
 
 const { t } = useI18n();
@@ -152,7 +140,7 @@ const caseList = ref<any[]>([]);
 const searchKeyword = ref('');
 const searchStatus = ref<string | undefined>(undefined);
 const searchModuleId = ref<number | undefined>(undefined);
-const pagination = ref({ current: 1, pageSize: 20, total: 0, showTotal: true, showPageSize: true });
+const pagination = ref({ current: 1, pageSize: 20, total: 0 });
 
 // 模块树
 const moduleTree = ref<any[]>([]);
@@ -163,6 +151,40 @@ const selectedModuleKeys = ref<(string | number)[]>([]);
 const tempSelectedIds = ref<number[]>([]);
 // 已选用例完整信息（用于确认时返回）
 const tempSelectedCases = ref<Map<number, any>>(new Map());
+
+const columns = [
+  { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 130 },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', ellipsis: true },
+  { title: t('qa.review.caseLevel'), key: 'priority', width: 90, align: 'center' as const },
+  { title: t('qa.review.result'), key: 'finalResult', width: 100, align: 'center' as const },
+  { title: t('qa.review.execResult'), key: 'execResult', width: 100, align: 'center' as const },
+  { title: t('qa.review.tags'), key: 'tags', width: 120 },
+  { title: t('qa.review.creator'), dataIndex: 'createUserName', key: 'createUserName', width: 100 },
+  { title: t('qa.review.createTime'), dataIndex: 'createTime', key: 'createTime', width: 160 },
+];
+
+const paginationConfig = computed(() => ({
+  current: pagination.value.current,
+  pageSize: pagination.value.pageSize,
+  total: pagination.value.total,
+  showSizeChanger: true,
+  showTotal: (n: number) => `共 ${n} 条`,
+  onChange: (page: number, size: number) => {
+    if (size !== pagination.value.pageSize) {
+      pagination.value.pageSize = size;
+      pagination.value.current = 1;
+      loadData();
+    } else {
+      handlePageChange(page);
+    }
+  },
+}));
+
+const rowSelection = computed(() => ({
+  type: 'checkbox' as const,
+  selectedRowKeys: tempSelectedIds.value,
+  onChange: (keys: any[], rows: any[]) => onSelectionChange(keys, rows),
+}));
 
 // 搜索过滤模块树
 const filteredModuleTree = computed(() => {
@@ -216,6 +238,10 @@ const loadData = async () => {
   }
 };
 
+const onTreeSelect = (keys: (string | number)[], info: any) => {
+  handleModuleSelect(keys, info?.node?.dataRef ?? info?.node);
+};
+
 const handleModuleSelect = (keys: (string | number)[], nodeData: any) => {
   const id = Number(nodeData?.id ?? 0);
   searchModuleId.value = id === 0 ? undefined : id;
@@ -234,34 +260,18 @@ const handlePageChange = (page: number) => {
   loadData();
 };
 
-const handleSelect = (rowKeys: (string | number)[], rowKey: (string | number), record: any) => {
-  const id = Number(rowKey);
-  if (tempSelectedIds.value.includes(id)) {
-    // 取消选中
-    tempSelectedIds.value = tempSelectedIds.value.filter(x => x !== id);
-    tempSelectedCases.value.delete(id);
-  } else {
-    // 选中
-    tempSelectedIds.value.push(id);
-    tempSelectedCases.value.set(id, record);
-  }
-};
-
-// 表头全选/取消全选：仅操作当前页数据
-const handleSelectAll = (checked: boolean) => {
+// 仅操作当前页：保留其他页已选，合并本页勾选/取消
+const onSelectionChange = (keys: (string | number)[], rows: any[]) => {
   const pageIds = caseList.value.map((c: any) => Number(c.id));
-  if (checked) {
-    pageIds.forEach((id) => {
-      if (!tempSelectedIds.value.includes(id)) {
-        tempSelectedIds.value.push(id);
-        const record = caseList.value.find((c: any) => Number(c.id) === id);
-        if (record) tempSelectedCases.value.set(id, record);
-      }
-    });
-  } else {
-    tempSelectedIds.value = tempSelectedIds.value.filter(id => !pageIds.includes(id));
-    pageIds.forEach((id) => tempSelectedCases.value.delete(id));
-  }
+  const pageSelected = keys.map((k) => Number(k));
+  tempSelectedIds.value = tempSelectedIds.value.filter((id) => !pageIds.includes(id));
+  pageSelected.forEach((id) => {
+    if (!tempSelectedIds.value.includes(id)) tempSelectedIds.value.push(id);
+  });
+  pageIds.forEach((id) => {
+    if (!pageSelected.includes(id)) tempSelectedCases.value.delete(id);
+  });
+  rows.forEach((r: any) => tempSelectedCases.value.set(Number(r.id), r));
 };
 
 const handleConfirm = () => {
@@ -291,8 +301,8 @@ watch(() => props.visible, (val) => {
   }
 });
 
-const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'gray';
-const caseStatusColor = (s: string) => ({ DRAFT: 'gray', REVIEWING: 'gold', REVIEWED: 'green', DEPRECATED: 'red' } as Record<string, string>)[s] || 'gray';
+const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'default';
+const caseStatusColor = (s: string) => ({ DRAFT: 'default', REVIEWING: 'gold', REVIEWED: 'green', DEPRECATED: 'red' } as Record<string, string>)[s] || 'default';
 const caseStatusText = (s: string) => ({ DRAFT: t('qa.review.caseStatus.draft'), REVIEWING: t('qa.review.status.reviewing'), REVIEWED: t('qa.review.caseStatus.reviewed'), DEPRECATED: t('qa.review.caseStatus.deprecated') } as Record<string, string>)[s] || s;
 </script>
 
@@ -324,7 +334,7 @@ const caseStatusText = (s: string) => ({ DRAFT: t('qa.review.caseStatus.draft'),
 .case-select-body {
   display: flex;
   gap: 12px;
-  height: calc(100% - 52px);
+  height: 100%;
   min-height: 0;
 }
 
@@ -336,6 +346,12 @@ const caseStatusText = (s: string) => ({ DRAFT: t('qa.review.caseStatus.draft'),
   min-height: 0;
   border-right: 1px solid var(--color-border-2);
   padding-right: 8px;
+}
+
+.case-select-tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .case-select-main {
@@ -360,15 +376,8 @@ const caseStatusText = (s: string) => ({ DRAFT: t('qa.review.caseStatus.draft'),
 }
 
 .case-select-footer {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 20px;
-  border-top: 1px solid var(--color-border-2);
-  background: var(--color-bg-2);
 }
 </style>

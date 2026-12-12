@@ -2,29 +2,29 @@
   <div class="review-detail-page">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testCase', 'menu.qa.reviewDetail']" />
     <!-- 顶部信息卡片 -->
-    <a-card class="header-card">
+    <Card class="header-card">
       <div class="detail-header">
-        <a-button size="small" @click="handleBack">
-          <template #icon><icon-left /></template>
+        <Button size="small" @click="handleBack">
+          <template #icon><IconLeft /></template>
           {{ $t('qa.review.back') }}
-        </a-button>
+        </Button>
         <span class="detail-code">{{ detail?.reviewCode || '' }}</span>
         <span class="detail-title">{{ detail?.title || $t('menu.qa.reviewDetail') }}</span>
-        <a-tag v-if="detail" :color="statusColor(detail.status)" size="small">{{ statusText(detail.status) }}</a-tag>
+        <Tag v-if="detail" :color="statusColor(detail.status)" size="small">{{ statusText(detail.status) }}</Tag>
         <div class="detail-meta" v-if="detail">
           <span class="detail-meta-item">{{ $t('qa.review.creatorLine', { name: detail.creatorName || '-' }) }}</span>
         </div>
-        <a-space class="detail-actions">
-          <a-button v-if="detail?.status === 'REVIEWING'" size="small" @click="handleEdit">
-            <template #icon><icon-edit /></template>{{ $t('qa.review.op.edit') }}
-          </a-button>
-          <a-button v-if="canManageCases" type="primary" size="small" @click="openCaseFormDrawer">
-            <template #icon><icon-plus /></template>{{ $t('qa.testCase.add') }}
-          </a-button>
-          <a-button v-if="canManageCases" size="small" @click="caseDrawerVisible = true">
-            <template #icon><icon-link /></template>{{ $t('qa.review.linkCases') }}
-          </a-button>
-        </a-space>
+        <Space class="detail-actions">
+          <Button v-if="detail?.status === 'REVIEWING'" size="small" @click="handleEdit">
+            <template #icon><IconEdit /></template>{{ $t('qa.review.op.edit') }}
+          </Button>
+          <Button v-if="canManageCases" type="primary" size="small" @click="openCaseFormDrawer">
+            <template #icon><IconPlus /></template>{{ $t('qa.testCase.add') }}
+          </Button>
+          <Button v-if="canManageCases" size="small" @click="caseDrawerVisible = true">
+            <template #icon><IconLink /></template>{{ $t('qa.review.linkCases') }}
+          </Button>
+        </Space>
       </div>
 
       <!-- 评审进度条 -->
@@ -49,222 +49,199 @@
         </div>
       </div>
 
-    </a-card>
+    </Card>
 
     <!-- 内容区：左侧模块树卡片 + 右侧用例卡片 -->
-    <div class="detail-body" v-loading="loading">
-      <div class="main-row">
-        <!-- 左侧用例模块树 -->
-        <div class="col side-col" :style="sideColStyle">
-          <a-card class="pane-card" size="small" :bordered="true">
-            <div class="side-tree">
-              <a-input-search v-model="moduleKeyword" :placeholder="$t('qa.review.searchModule')" size="small" style="margin-bottom: 8px" />
-              <a-scrollbar style="flex: 1; overflow: auto;">
-                <a-tree
-                  :data="filteredModuleTree"
-                  :field-names="{ key: 'id', title: 'moduleName' }"
-                  :default-expand-all="true"
-                  :selected-keys="selectedModuleKeys"
-                  @select="handleModuleSelect"
-                >
-                  <template #title="nodeData">
-                    <span>{{ nodeData.moduleName }}</span>
-                    <span v-if="moduleCaseCount(nodeData.id)" class="tree-count">{{ moduleCaseCount(nodeData.id) }}</span>
-                  </template>
-                </a-tree>
-              </a-scrollbar>
+    <Spin :spinning="loading" class="detail-spin">
+      <div class="detail-body">
+        <div class="main-row">
+          <!-- 左侧用例模块树 -->
+          <div class="col side-col" :style="sideColStyle">
+            <Card class="pane-card" size="small" :bordered="true">
+              <div class="side-tree">
+                <InputSearch v-model:value="moduleKeyword" :placeholder="$t('qa.review.searchModule')" size="small" style="margin-bottom: 8px" />
+                <div class="side-tree-scroll">
+                  <Tree
+                    :tree-data="filteredModuleTree"
+                    :field-names="{ key: 'id', title: 'moduleName', children: 'children' }"
+                    :default-expand-all="true"
+                    :selected-keys="selectedModuleKeys"
+                    @select="onModuleTreeSelect"
+                  >
+                    <template #titleRender="nodeData">
+                      <span>{{ nodeData.moduleName }}</span>
+                      <span v-if="moduleCaseCount(nodeData.id)" class="tree-count">{{ moduleCaseCount(nodeData.id) }}</span>
+                    </template>
+                  </Tree>
+                </div>
+              </div>
+            </Card>
+          </div>
+          <div
+            class="main-resizer"
+            :class="{ 'is-collapsed': isSidebarCollapsed }"
+            @mousedown="startResizeSidebar"
+          >
+            <div v-if="isSidebarCollapsed" class="sidebar-expand-btn">
+              <IconRight class="sidebar-expand-icon" />
             </div>
-          </a-card>
-        </div>
-        <div
-          class="main-resizer"
-          :class="{ 'is-collapsed': isSidebarCollapsed }"
-          @mousedown="startResizeSidebar"
-        >
-          <div v-if="isSidebarCollapsed" class="sidebar-expand-btn">
-            <icon-right class="sidebar-expand-icon" />
+            <span v-else class="resizer-line" />
           </div>
-          <span v-else class="resizer-line" />
-        </div>
-        <!-- 右侧：工具栏 + 用例表格/脑图 -->
-        <div class="col content-col">
-          <a-card class="pane-card" :bordered="true">
-            <div class="detail-main">
-          <div class="main-toolbar">
-            <a-input-search
-              v-model="caseKeyword"
-              :placeholder="$t('qa.review.searchCase')"
-              size="small"
-              style="width: 240px"
-              allow-clear
-            />
-            <!-- 列表/脑图 视图切换 -->
-            <a-radio-group v-model="viewMode" type="button" size="small">
-              <a-radio value="list">{{ $t('qa.review.viewList') }}</a-radio>
-              <a-radio value="mindmap">{{ $t('qa.review.viewMindmap') }}</a-radio>
-            </a-radio-group>
-            <span class="case-total">{{ $t('qa.review.totalCases', { count: filteredCases.length }) }}</span>
-            <a-dropdown-button
-              size="small"
-              type="outline"
-              :disabled="!reviewSelectedIds.length"
-              style="margin-left: auto;"
-            >
-              {{ $t('qa.review.batchOperation') }}
-              <template #icon><icon-more /></template>
-              <template #content>
-                <a-doption
-                  :disabled="!reviewSelectedIds.length"
-                  @click="handleBatchRemoveFromReview"
-                >
-                  <template #icon><icon-delete /></template>
-                  <span style="color: #f53f3f;">{{ $t('qa.review.batchRemove') }}</span>
-                </a-doption>
-              </template>
-            </a-dropdown-button>
-          </div>
-          <div class="main-table" v-if="viewMode === 'list'">
-            <a-table
-              :data="pagedCases"
-              :loading="loading"
-              :pagination="false"
-              :bordered="{ cell: true }"
-              row-key="testCaseId"
-              :selected-keys="reviewSelectedIds"
-              :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
-              size="small"
-              :scroll="{ x: 'max-content', y: '100%' }"
-              @selection-change="onReviewSelectionChange"
-            >
-              <template #columns>
-                <a-table-column :title="$t('qa.testCase.code')" data-index="caseCode" :width="140" :ellipsis="true" :tooltip="true" />
-                <a-table-column :title="$t('qa.testCase.name')" data-index="caseName" :width="200" :ellipsis="true" :tooltip="true" />
-                <a-table-column :title="$t('qa.testCase.priority')" data-index="priority" :width="80" align="center">
-                  <template #cell="{ record }">
-                    <a-tag :color="priorityColor(record.priority)" size="small">{{ record.priority }}</a-tag>
+          <!-- 右侧：工具栏 + 用例表格/脑图 -->
+          <div class="col content-col">
+            <Card class="pane-card" :bordered="true">
+              <div class="detail-main">
+            <div class="main-toolbar">
+              <InputSearch
+                v-model:value="caseKeyword"
+                :placeholder="$t('qa.review.searchCase')"
+                size="small"
+                style="width: 240px"
+                allow-clear
+              />
+              <!-- 列表/脑图 视图切换 -->
+              <RadioGroup v-model:value="viewMode" size="small">
+                <RadioButton value="list">{{ $t('qa.review.viewList') }}</RadioButton>
+                <RadioButton value="mindmap">{{ $t('qa.review.viewMindmap') }}</RadioButton>
+              </RadioGroup>
+              <span class="case-total">{{ $t('qa.review.totalCases', { count: filteredCases.length }) }}</span>
+              <Dropdown
+                :disabled="!reviewSelectedIds.length"
+                trigger="click"
+                :menu="{ items: batchMenuItems }"
+                style="margin-left: auto;"
+              >
+                <Button size="small" :disabled="!reviewSelectedIds.length">
+                  {{ $t('qa.review.batchOperation') }}
+                  <IconMore />
+                </Button>
+              </Dropdown>
+            </div>
+            <div class="main-table" v-if="viewMode === 'list'">
+              <Table
+                :data-source="pagedCases"
+                :columns="caseColumns"
+                :loading="loading"
+                :pagination="false"
+                :row-selection="reviewRowSelection"
+                bordered
+                row-key="testCaseId"
+                size="small"
+                :scroll="{ x: 'max-content', y: tableScrollY }"
+              >
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.key === 'priority'">
+                    <Tag :color="priorityColor(record.priority)" size="small">{{ record.priority }}</Tag>
                   </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.review.module')" data-index="moduleName" :width="140" :ellipsis="true" :tooltip="true">
-                  <template #cell="{ record }">
+                  <template v-else-if="column.key === 'moduleName'">
                     {{ record.moduleName || '-' }}
                   </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.review.creator')" :width="100" align="center">
-                  <template #cell="{ record }">
+                  <template v-else-if="column.key === 'caseCreator'">
                     {{ record.caseCreatorName || '-' }}
                   </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.review.reviewers')" :width="220">
-                  <template #cell="{ record }">
+                  <template v-else-if="column.key === 'reviewers'">
                     <!-- 行内编辑态：多选下拉，收起即自动保存 -->
                     <div v-if="editingCaseId === Number(record.testCaseId)" class="reviewer-cell">
-                      <a-select
-                        v-model="reviewerEditIds"
-                        multiple
-                        size="mini"
+                      <Select
+                        v-model:value="reviewerEditIds"
+                        mode="multiple"
+                        size="small"
+                        :options="reviewerOptions"
                         :placeholder="$t('qa.review.reviewerPlaceholder')"
                         :max-tag-count="2"
                         :loading="savingReviewers"
                         style="flex: 1; min-width: 0"
-                        @popup-visible-change="(v) => !v && handleSaveCaseReviewers(record)"
+                        @dropdown-visible-change="(v: boolean) => !v && handleSaveCaseReviewers(record)"
                         @blur="handleSaveCaseReviewers(record)"
-                      >
-                        <a-option v-for="r in detail?.reviewers || []" :key="r.reviewerId" :value="r.reviewerId">
-                          {{ r.reviewerName || `#${r.reviewerId}` }}
-                        </a-option>
-                      </a-select>
+                      />
                     </div>
                     <!-- 展示态：评审人标签 + 编辑入口 -->
                     <div v-else class="reviewer-cell">
-                      <a-tooltip
+                      <Tooltip
                         v-for="item in record.items"
                         :key="item.itemId"
-                        :disabled="!item.comment"
-                        :content="`${item.reviewerName || '#' + item.reviewerId}：${item.comment || ''}`"
-                        position="top"
+                        :title="`${item.reviewerName || '#' + item.reviewerId}：${item.comment || ''}`"
+                        :open="item.comment ? undefined : false"
+                        placement="top"
                       >
-                        <a-tag
+                        <Tag
                           size="small"
-                          :color="item.conclusion === 'PASS' ? 'green' : item.conclusion === 'REJECT' ? 'red' : 'gray'"
+                          :color="item.conclusion === 'PASS' ? 'green' : item.conclusion === 'REJECT' ? 'red' : 'default'"
                         >
                           {{ item.reviewerName || `#${item.reviewerId}` }}
-                        </a-tag>
-                      </a-tooltip>
-                      <a-tooltip v-if="detail?.status === 'REVIEWING' && isCreator" :content="$t('qa.review.adjustReviewers')">
-                        <a-button type="text" size="mini" @click="handleStartEditReviewers(record)">
-                          <template #icon><icon-edit /></template>
-                        </a-button>
-                      </a-tooltip>
+                        </Tag>
+                      </Tooltip>
+                      <Tooltip v-if="detail?.status === 'REVIEWING' && isCreator" :title="$t('qa.review.adjustReviewers')">
+                        <Button type="text" size="small" @click="handleStartEditReviewers(record)">
+                          <template #icon><IconEdit /></template>
+                        </Button>
+                      </Tooltip>
                     </div>
                   </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.review.result')" :width="100" align="center">
-                  <template #cell="{ record }">
-                    <a-tag :color="finalResultColor(record.finalResult)" size="small">{{ finalResultText(record.finalResult) }}</a-tag>
+                  <template v-else-if="column.key === 'finalResult'">
+                    <Tag :color="finalResultColor(record.finalResult)" size="small">{{ finalResultText(record.finalResult) }}</Tag>
                   </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.common.operation')" :width="150" align="center" fixed="right">
-                  <template #cell="{ record }">
+                  <template v-else-if="column.key === 'actions'">
                     <!-- 所有行固定渲染同一组按钮（不适用则禁用），保证操作列内容宽度一致 -->
-                    <a-space :size="4">
-                      <a-button
+                    <Space :size="4">
+                      <Button
                         type="text"
-                        size="mini"
-                        :status="detail?.status !== 'CANCELLED' && isCaseReviewer(record) ? 'success' : undefined"
+                        size="small"
+                        :style="detail?.status !== 'CANCELLED' && isCaseReviewer(record) ? 'color: #00b42a' : undefined"
                         @click="handleReview(record)"
                       >
                         {{ detail?.status !== 'CANCELLED' && isCaseReviewer(record) ? $t('qa.review.op.review') : $t('qa.review.op.view') }}
-                      </a-button>
-                      <a-button
+                      </Button>
+                      <Button
                         type="text"
-                        size="mini"
-                        status="danger"
+                        size="small"
+                        danger
                         :disabled="!(['REVIEWING', 'COMPLETED'].includes(detail?.status) && isCreator)"
                         @click="confirmRemoveCase(record)"
                       >
                         {{ $t('qa.review.unlink') }}
-                      </a-button>
-                    </a-space>
+                      </Button>
+                    </Space>
                   </template>
-                </a-table-column>
-              </template>
-            </a-table>
-          </div>
-          <a-pagination
-            v-if="viewMode === 'list'"
-            :total="filteredCases.length"
-            v-model:current="currentPage"
-            :page-size="pageSize"
-            size="mini"
-            show-total
-            show-jumper
-            :show-page-size="false"
-            @change="(p: number) => currentPage = p"
-            style="margin-top: 8px; flex-shrink: 0; justify-content: center;"
-          >
-            <template #total>{{ $t('qa.review.totalPages', { count: totalPages }) }}</template>
-          </a-pagination>
-          <!-- 脑图视图：根节点跟随左侧模块选中状态 -->
-          <ReviewMindMap
-            v-else
-            class="mindmap-fill"
-            :cases="filteredCases"
-            :module-tree="moduleTree"
-            :selected-module-id="selectedModuleId"
-            :review-status="detail?.status || ''"
-            :is-creator="isCreator"
-            :review-id="reviewId"
-            :reviewers="detail?.reviewers || []"
-            :my-id="myId"
-            @review="handleReview"
-            @remove="confirmRemoveCase"
-            @refresh="loadDetail"
-          />
+                </template>
+              </Table>
             </div>
-          </a-card>
+            <Pagination
+              v-if="viewMode === 'list'"
+              v-model:current="currentPage"
+              :total="filteredCases.length"
+              :page-size="pageSize"
+              size="small"
+              show-total
+              show-quick-jumper
+              :show-size-changer="false"
+              @change="(p: number) => currentPage = p"
+              style="margin-top: 8px; flex-shrink: 0; justify-content: center;"
+            >
+              <template #showTotal>{{ $t('qa.review.totalPages', { count: totalPages }) }}</template>
+            </Pagination>
+            <!-- 脑图视图：根节点跟随左侧模块选中状态 -->
+            <ReviewMindMap
+              v-else
+              class="mindmap-fill"
+              :cases="filteredCases"
+              :module-tree="moduleTree"
+              :selected-module-id="selectedModuleId"
+              :review-status="detail?.status || ''"
+              :is-creator="isCreator"
+              :review-id="reviewId"
+              :reviewers="detail?.reviewers || []"
+              :my-id="myId"
+              @review="handleReview"
+              @remove="confirmRemoveCase"
+              @refresh="loadDetail"
+            />
+              </div>
+            </Card>
+          </div>
         </div>
       </div>
-    </div>
+    </Spin>
 
     <!-- 关联用例抽屉 -->
     <CaseSelectDrawer
@@ -275,12 +252,12 @@
     />
 
     <!-- 新建用例抽屉 -->
-    <a-drawer
-      v-model:visible="caseFormDrawerVisible"
+    <Drawer
+      :open="caseFormDrawerVisible"
       :title="$t('qa.testCase.add')"
       :width="1000"
       :mask-closable="true"
-      @cancel="handleCaseDrawerClose"
+      @close="handleCaseDrawerClose"
     >
       <div class="case-form-wrap">
         <TestCaseForm
@@ -289,12 +266,12 @@
         />
       </div>
       <template #footer>
-        <a-space>
-          <a-button @click="handleCaseDrawerClose">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button type="primary" :loading="savingCase" @click="handleCreateCase">{{ $t('qa.review.saveAndLink') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="handleCaseDrawerClose">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" :loading="savingCase" @click="handleCreateCase">{{ $t('qa.review.saveAndLink') }}</Button>
+        </Space>
       </template>
-    </a-drawer>
+    </Drawer>
   </div>
 </template>
 
@@ -303,10 +280,27 @@
 </script>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, h } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Message, Modal } from '@arco-design/web-vue';
+import {
+  App,
+  Button,
+  Card,
+  Drawer,
+  Dropdown,
+  InputSearch,
+  Pagination,
+  RadioButton,
+  RadioGroup,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Tooltip,
+  Tree,
+} from 'antdv-next';
 import { IconLeft, IconLink, IconPlus, IconEdit, IconMore, IconDelete, IconRight } from '@arco-design/web-vue/es/icon';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { useUserStore } from '@/store';
@@ -327,6 +321,7 @@ const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 const reviewId = Number(route.params.id);
 const myId = computed(() => Number(userStore.id || (userStore.userInfo as any)?.id));
@@ -338,6 +333,8 @@ const viewMode = ref<'list' | 'mindmap'>('list');
 
 // ===== 左侧栏伸缩（与用例列表页同款 resizer） =====
 const windowWidth = ref(window.innerWidth);
+const windowHeight = ref(window.innerHeight);
+const tableScrollY = computed(() => Math.max(200, windowHeight.value - 430));
 const SIDEBAR_DEFAULT_WIDTH = 240;
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 480;
@@ -432,22 +429,35 @@ const selectedModuleId = ref<number | undefined>(undefined);
 
 // 批量操作
 const reviewSelectedIds = ref<number[]>([]);
-const onReviewSelectionChange = (keys: (string | number)[]) => {
-  reviewSelectedIds.value = keys as number[];
-};
+const reviewRowSelection = computed(() => ({
+  type: 'checkbox' as const,
+  selectedRowKeys: reviewSelectedIds.value,
+  onChange: (keys: any[]) => {
+    reviewSelectedIds.value = keys as number[];
+  },
+}));
+
+const batchMenuItems = computed(() => [
+  {
+    key: 'remove',
+    disabled: !reviewSelectedIds.value.length,
+    label: h('span', { style: 'color: #f53f3f' }, [h(IconDelete, { style: 'margin-right: 4px' }), t('qa.review.batchRemove')]),
+    onClick: handleBatchRemoveFromReview,
+  },
+]);
 
 const handleBatchRemoveFromReview = () => {
-  Modal.warning({
+  modal.confirm({
     title: t('qa.review.batchRemove'),
     content: t('qa.review.batchRemoveContent', { count: reviewSelectedIds.value.length }),
-    hideCancel: false,
     okText: t('qa.review.remove'),
+    cancelText: t('qa.common.cancel'),
     onOk: async () => {
       try {
         for (const testCaseId of reviewSelectedIds.value) {
           await removeReviewCase(reviewId, testCaseId);
         }
-        Message.success(t('qa.review.removedCount', { count: reviewSelectedIds.value.length }));
+        message.success(t('qa.review.removedCount', { count: reviewSelectedIds.value.length }));
         reviewSelectedIds.value = [];
         await loadDetail();
       } catch (e) {
@@ -459,6 +469,22 @@ const handleBatchRemoveFromReview = () => {
 const selectedModuleKeys = ref<(string | number)[]>([]);
 
 const caseList = computed<any[]>(() => detail.value?.cases || []);
+
+const reviewerOptions = computed(() => (detail.value?.reviewers || []).map((r: any) => ({
+  label: r.reviewerName || `#${r.reviewerId}`,
+  value: r.reviewerId,
+})));
+
+const caseColumns = computed(() => [
+  { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 140, ellipsis: true },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', width: 200, ellipsis: true },
+  { title: t('qa.testCase.priority'), key: 'priority', width: 80, align: 'center' as const },
+  { title: t('qa.review.module'), dataIndex: 'moduleName', key: 'moduleName', width: 140, ellipsis: true },
+  { title: t('qa.review.creator'), key: 'caseCreator', width: 100, align: 'center' as const },
+  { title: t('qa.review.reviewers'), key: 'reviewers', width: 220 },
+  { title: t('qa.review.result'), key: 'finalResult', width: 100, align: 'center' as const },
+  { title: t('qa.common.operation'), key: 'actions', width: 150, align: 'center' as const, fixed: 'right' as const },
+]);
 
 // 评审进度统计：按用例 finalResult 汇总
 const progressStats = computed(() => {
@@ -604,6 +630,10 @@ const loadModuleTree = async () => {
   }
 };
 
+const onModuleTreeSelect = (selectedKeys: (string | number)[], info: any) => {
+  handleModuleSelect(selectedKeys, info?.node?.dataRef ?? info?.node);
+};
+
 const handleModuleSelect = (selectedKeys: (string | number)[]) => {
   if (selectedKeys.length > 0) {
     selectedModuleId.value = Number(selectedKeys[0]);
@@ -623,12 +653,11 @@ const handleReview = (record: any) => {
 
 const confirmRemoveCase = (record: any) => {
   if (!(['REVIEWING', 'COMPLETED'].includes(detail.value?.status) && isCreator.value)) return;
-  Modal.warning({
+  modal.confirm({
     title: t('qa.review.unlink'),
     content: t('qa.review.unlinkContent'),
     okText: t('qa.review.confirmRemove'),
     cancelText: t('qa.review.thinkAgain'),
-    hideCancel: false,
     onOk: () => handleRemoveCase(record),
   });
 };
@@ -637,10 +666,10 @@ const handleRemoveCase = async (record: any) => {
   try {
     const res: any = await removeReviewCase(reviewId, Number(record.testCaseId));
     if (res.code === 200) {
-      Message.success(t('qa.review.removed'));
+      message.success(t('qa.review.removed'));
       await loadDetail();
     } else {
-      Message.error(res.msg || t('qa.review.removeFailed'));
+      message.error(res.msg || t('qa.review.removeFailed'));
     }
   } catch (e) {
     console.error(e);
@@ -653,10 +682,10 @@ const handleAddCases = async (cases: any[]) => {
   try {
     const res: any = await addReviewCases(reviewId, caseIds);
     if (res.code === 200) {
-      Message.success(t('qa.review.appended', { count: caseIds.length }));
+      message.success(t('qa.review.appended', { count: caseIds.length }));
       await loadDetail();
     } else {
-      Message.error(res.msg || t('qa.review.appendFailed'));
+      message.error(res.msg || t('qa.review.appendFailed'));
     }
   } catch (e) {
     console.error(e);
@@ -675,11 +704,11 @@ const handleCreateCase = async () => {
     if (caseId) {
       const res: any = await addReviewCases(reviewId, [Number(caseId)]);
       if (res.code === 200) {
-        Message.success(t('qa.review.linkedSuccess'));
+        message.success(t('qa.review.linkedSuccess'));
         caseFormDrawerVisible.value = false;
         await loadDetail();
       } else {
-        Message.error(res.msg || t('qa.review.linkFailed'));
+        message.error(res.msg || t('qa.review.linkFailed'));
       }
     }
   } catch (e) {
@@ -727,11 +756,11 @@ const handleSaveCaseReviewers = async (record: any) => {
   try {
     const res: any = await updateReviewCaseReviewers(reviewId, Number(record.testCaseId), reviewerEditIds.value);
     if (res.code === 200) {
-      Message.success(t('qa.review.reviewersAdjusted'));
+      message.success(t('qa.review.reviewersAdjusted'));
       editingCaseId.value = null;
       await loadDetail();
     } else {
-      Message.error(res.msg || t('qa.review.adjustFailed'));
+      message.error(res.msg || t('qa.review.adjustFailed'));
     }
   } catch (e) {
     console.error(e);
@@ -740,14 +769,15 @@ const handleSaveCaseReviewers = async (record: any) => {
   }
 };
 
-const statusColor = (s: string) => ({ REVIEWING: 'gold', COMPLETED: 'green', CANCELLED: 'gray' } as Record<string, string>)[s] || 'gray';
+const statusColor = (s: string) => ({ REVIEWING: 'gold', COMPLETED: 'green', CANCELLED: 'default' } as Record<string, string>)[s] || 'default';
 const statusText = (s: string) => ({ REVIEWING: t('qa.review.status.reviewing'), COMPLETED: t('qa.review.status.completed'), CANCELLED: t('qa.review.status.cancelled') } as Record<string, string>)[s] || s;
-const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'gray';
-const finalResultColor = (r: string) => ({ PASS: 'green', REJECT: 'red', PENDING: 'gray' } as Record<string, string>)[r] || 'gray';
+const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'default';
+const finalResultColor = (r: string) => ({ PASS: 'green', REJECT: 'red', PENDING: 'default' } as Record<string, string>)[r] || 'default';
 const finalResultText = (r: string) => ({ PASS: t('qa.review.resultPass'), REJECT: t('qa.review.resultReject'), PENDING: t('qa.review.resultPending') } as Record<string, string>)[r] || t('qa.review.resultPending');
 
 const onWindowResize = () => {
   windowWidth.value = window.innerWidth;
+  windowHeight.value = window.innerHeight;
 };
 
 onMounted(() => {
@@ -774,7 +804,7 @@ onBeforeUnmount(() => {
   margin-bottom: 12px;
 }
 
-.header-card :deep(.arco-card-body) {
+.header-card :deep(.ant-card-body) {
   padding-top: 12px;
   padding-bottom: 12px;
 }
@@ -796,7 +826,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.pane-card :deep(.arco-card-body) {
+.pane-card :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -1027,8 +1057,28 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
+.detail-spin {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-spin :deep(.ant-spin-container) {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.side-tree-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
 .case-form-wrap {
-  height: calc(100vh - 130px);
+  height: calc(100vh - 180px);
   overflow: hidden;
 }
 </style>

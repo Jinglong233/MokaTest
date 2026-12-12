@@ -4,7 +4,7 @@
       <div class="main-row">
         <!-- 左侧模块树卡片 -->
         <div class="col side-col" :style="sideColStyle">
-          <a-card class="pane-card" size="small">
+          <Card class="pane-card" size="small">
             <ModuleTreeManager
               ref="moduleTreeRef"
               module-type="REVIEW"
@@ -15,12 +15,12 @@
               @select="handleModuleSelect"
             >
               <template #search-extra>
-                <a-button type="primary" size="small" @click="handleAdd">
+                <Button type="primary" size="small" @click="handleAdd">
                   {{ $t('qa.review.add') }}
-                </a-button>
+                </Button>
               </template>
             </ModuleTreeManager>
-          </a-card>
+          </Card>
         </div>
         <div
           class="main-resizer"
@@ -28,184 +28,159 @@
           @mousedown="startResizeSidebar"
         >
           <div v-if="isSidebarCollapsed" class="sidebar-expand-btn">
-            <icon-right class="sidebar-expand-icon" />
+            <IconRight class="sidebar-expand-icon" />
           </div>
           <span v-else class="resizer-line" />
         </div>
         <!-- 右侧评审单列表卡片 -->
         <div class="col content-col">
-          <a-card class="pane-card">
+          <Card class="pane-card">
             <div class="review-main">
-    <a-row class="list-toolbar" justify="space-between" align="center" style="margin-bottom: 12px">
-      <div class="search-items">
-        <div class="search-item">
-          <span class="search-label">{{ $t('qa.review.keyword') }}</span>
-          <a-input
-              v-model="searchKeyword"
-              :placeholder="$t('qa.review.searchPlaceholder')"
-              allow-clear
-              class="search-control"
-              @press-enter="handleSearch"
-          />
-        </div>
-        <div class="search-item">
-          <span class="search-label">{{ $t('qa.testCase.status') }}</span>
-          <a-select v-model="searchStatus" :placeholder="$t('qa.testCase.status')" allow-clear class="search-control">
-            <a-option value="REVIEWING">{{ $t('qa.review.status.reviewing') }}</a-option>
-            <a-option value="COMPLETED">{{ $t('qa.review.status.completed') }}</a-option>
-            <a-option value="CANCELLED">{{ $t('qa.review.status.cancelled') }}</a-option>
-          </a-select>
-        </div>
-        <a-button type="primary" @click="handleSearch">
-          <template #icon><icon-search /></template>
-          {{ $t('qa.common.search') }}
-        </a-button>
-        <a-button @click="handleReset">{{ $t('qa.common.reset') }}</a-button>
-      </div>
-    </a-row>
+              <Row class="list-toolbar" justify="space-between" align="center" :style="{ marginBottom: '12px' }">
+                <div class="search-items">
+                  <div class="search-item">
+                    <span class="search-label">{{ $t('qa.review.keyword') }}</span>
+                    <Input
+                      v-model:value="searchKeyword"
+                      :placeholder="$t('qa.review.searchPlaceholder')"
+                      allow-clear
+                      class="search-control"
+                      @press-enter="handleSearch"
+                    />
+                  </div>
+                  <div class="search-item">
+                    <span class="search-label">{{ $t('qa.testCase.status') }}</span>
+                    <Select
+                      v-model:value="searchStatus"
+                      :placeholder="$t('qa.testCase.status')"
+                      :options="statusOptions"
+                      allow-clear
+                      class="search-control"
+                    />
+                  </div>
+                  <Button type="primary" @click="handleSearch">
+                    <template #icon><IconSearch /></template>
+                    {{ $t('qa.common.search') }}
+                  </Button>
+                  <Button @click="handleReset">{{ $t('qa.common.reset') }}</Button>
+                </div>
+              </Row>
 
-    <div class="table-wrapper">
-      <!-- 批量操作工具栏 -->
-      <div class="batch-bar">
-        <a-dropdown-button
-          size="small"
-          type="outline"
-          :disabled="!selectedIds.length"
-        >
-          {{ $t('qa.review.batchOperation') }}
-          <template #icon><icon-more /></template>
-          <template #content>
-            <a-doption
-              :disabled="!selectedIds.length"
-              @click="moveModalVisible = true; loadMoveModuleTree()"
-            >
-              <template #icon><icon-to-right /></template>
-              {{ $t('qa.review.moveToModule') }}
-            </a-doption>
-            <a-doption
-              :disabled="!selectedIds.length"
-              @click="handleBatchDelete"
-            >
-              <template #icon><icon-delete /></template>
-              <span style="color: #f53f3f;">{{ $t('qa.review.batchDelete') }}</span>
-            </a-doption>
-          </template>
-        </a-dropdown-button>
-      </div>
-      <a-table
-          :data="reviewList"
-          :columns="columns"
-          :loading="loading"
-          :pagination="pagination"
-          :bordered="{ cell: true }"
-          row-key="id"
-          :selected-keys="selectedIds"
-          :row-selection="{ type: 'checkbox', showCheckedAll: true, onlyCurrent: true }"
-          :scroll="{ x: 'max-content' }"
-          @page-change="handlePageChange"
-          @page-size-change="handlePageSizeChange"
-          @selection-change="onSelectionChange"
-      >
-        <template #title="{ record }">
-          <a-tooltip :content="record.title">
-            <span class="review-title-link" @click="handleView(record)">{{ record.title }}</span>
-          </a-tooltip>
-        </template>
-        <template #moduleName="{ record }">
-          <a-tooltip v-if="record.moduleName" :content="record.moduleName">
-            <span>{{ record.moduleName }}</span>
-          </a-tooltip>
-          <span v-else style="color: #86909c">-</span>
-        </template>
-        <template #caseCount="{ record }">
-          {{ record.totalCount ?? record.caseCount ?? (record.cases?.length ?? '-') }}
-        </template>
-        <template #passRate="{ record }">
-          <div class="progress-cell">
-            <a-progress
-                :percent="passRate(record)"
-                :stroke-width="8"
-                size="small"
-                :show-text="false"
-                :color="passRateColor(record)"
-                style="flex: 1"
-            />
-            <span class="progress-text">{{ passRateText(record) }}</span>
-          </div>
-        </template>
-        <template #passRule="{ record }">
-          <a-tag :color="record.passRule === 'MAJORITY' ? 'arcoblue' : 'purple'" size="small">
-            {{ record.passRule === 'MAJORITY' ? $t('qa.review.passRuleMajority') : $t('qa.review.passRuleAll') }}
-          </a-tag>
-        </template>
-        <template #deadline="{ record }">
-          <span v-if="record.deadline">{{ record.deadline }}</span>
-          <span v-else style="color: #86909c;">-</span>
-        </template>
-        <template #status="{ record }">
-          <a-tag :color="statusColor(record.status)" size="small">{{ statusText(record.status) }}</a-tag>
-        </template>
-        <template #creator="{ record }">
-          {{ record.creatorName || record.creatorId || '-' }}
-        </template>
-        <template #actions="{ record }">
-          <a-space :size="0">
-            <a-button
-                v-for="op in visibleOps(record)"
-                :key="op.key"
-                type="text"
-                size="small"
-                :status="op.danger ? 'danger' : undefined"
-                :disabled="op.disabled"
-                @click="op.handler(record)"
-            >
-              {{ op.label }}
-            </a-button>
-            <a-dropdown v-if="overflowOps(record).length" trigger="click">
-              <a-button type="text" size="small">
-                ...
-              </a-button>
-              <template #content>
-                <a-doption
-                    v-for="op in overflowOps(record)"
-                    :key="op.key"
-                    :disabled="op.disabled"
-                    @click="guardAndRun(op, record)"
+              <div class="table-wrapper">
+                <!-- 批量操作工具栏 -->
+                <div class="batch-bar">
+                  <Dropdown
+                    :disabled="!selectedIds.length"
+                    trigger="click"
+                    :menu="{ items: batchMenuItems }"
+                  >
+                    <Button size="small" :disabled="!selectedIds.length">
+                      {{ $t('qa.review.batchOperation') }}
+                      <IconMore />
+                    </Button>
+                  </Dropdown>
+                </div>
+                <Table
+                  :data-source="reviewList"
+                  :columns="columns"
+                  :loading="loading"
+                  :pagination="paginationConfig"
+                  :row-selection="rowSelection"
+                  bordered
+                  row-key="id"
+                  :scroll="{ x: 'max-content' }"
                 >
-                  <span :style="op.danger ? 'color: rgb(var(--danger-6))' : ''">{{ op.label }}</span>
-                </a-doption>
-              </template>
-            </a-dropdown>
-          </a-space>
-        </template>
-      </a-table>
-      </div>
+                  <template #bodyCell="{ column, record }">
+                    <template v-if="column.key === 'reviewTitle'">
+                      <Tooltip :title="record.title">
+                        <span class="review-title-link" @click="handleView(record)">{{ record.title }}</span>
+                      </Tooltip>
+                    </template>
+                    <template v-else-if="column.key === 'moduleName'">
+                      <Tooltip v-if="record.moduleName" :title="record.moduleName">
+                        <span>{{ record.moduleName }}</span>
+                      </Tooltip>
+                      <span v-else style="color: #86909c">-</span>
+                    </template>
+                    <template v-else-if="column.key === 'caseCount'">
+                      {{ record.totalCount ?? record.caseCount ?? (record.cases?.length ?? '-') }}
+                    </template>
+                    <template v-else-if="column.key === 'passRate'">
+                      <div class="progress-cell">
+                        <Progress
+                          :percent="passRatePercent(record)"
+                          :stroke-width="8"
+                          size="small"
+                          :show-info="false"
+                          :stroke-color="passRateColor(record)"
+                          style="flex: 1"
+                        />
+                        <span class="progress-text">{{ passRateText(record) }}</span>
+                      </div>
+                    </template>
+                    <template v-else-if="column.key === 'passRule'">
+                      <Tag :color="record.passRule === 'MAJORITY' ? 'blue' : 'purple'" size="small">
+                        {{ record.passRule === 'MAJORITY' ? $t('qa.review.passRuleMajority') : $t('qa.review.passRuleAll') }}
+                      </Tag>
+                    </template>
+                    <template v-else-if="column.key === 'deadline'">
+                      <span v-if="record.deadline">{{ record.deadline }}</span>
+                      <span v-else style="color: #86909c;">-</span>
+                    </template>
+                    <template v-else-if="column.key === 'status'">
+                      <Tag :color="statusColor(record.status)" size="small">{{ statusText(record.status) }}</Tag>
+                    </template>
+                    <template v-else-if="column.key === 'creator'">
+                      {{ record.creatorName || record.creatorId || '-' }}
+                    </template>
+                    <template v-else-if="column.key === 'actions'">
+                      <Space :size="0">
+                        <Button
+                          v-for="op in visibleOps(record)"
+                          :key="op.key"
+                          type="text"
+                          size="small"
+                          :danger="op.danger"
+                          :disabled="op.disabled"
+                          @click="op.handler(record)"
+                        >
+                          {{ op.label }}
+                        </Button>
+                        <Dropdown v-if="overflowOps(record).length" trigger="click" :menu="overflowMenu(record)">
+                          <Button type="text" size="small">...</Button>
+                        </Dropdown>
+                      </Space>
+                    </template>
+                  </template>
+                </Table>
+              </div>
 
-      <!-- 批量移动模块弹窗 -->
-      <a-modal
-        v-model:visible="moveModalVisible"
-        :title="$t('qa.review.moveToModule')"
-        :width="480"
-        :ok-loading="moveLoading"
-        @ok="handleBatchMove"
-      >
-        <div style="padding: 4px 0;">
-          <div style="margin-bottom: 4px;">{{ $t('qa.review.targetModule') }} <span style="color: #f53f3f;">*</span></div>
-          <a-tree-select
-            v-model="moveTargetModuleId"
-            :data="moveModuleTree"
-            :field-names="{ key: 'id', title: 'moduleName' }"
-            :placeholder="$t('qa.review.targetModulePlaceholder')"
-            allow-clear
-            style="width: 100%; margin-bottom: 12px;"
-          />
-          <p style="color: var(--color-text-3); font-size: 13px;">
-            {{ $t('qa.review.moveTip', { count: selectedIds.length }) }}
-          </p>
-        </div>
-      </a-modal>
+              <!-- 批量移动模块弹窗 -->
+              <Modal
+                v-model:open="moveModalVisible"
+                :title="$t('qa.review.moveToModule')"
+                :width="480"
+                :confirm-loading="moveLoading"
+                @ok="handleBatchMove"
+                @cancel="moveModalVisible = false"
+              >
+                <div style="padding: 4px 0;">
+                  <div style="margin-bottom: 4px;">{{ $t('qa.review.targetModule') }} <span style="color: #f53f3f;">*</span></div>
+                  <TreeSelect
+                    v-model:value="moveTargetModuleId"
+                    :tree-data="moveModuleTree"
+                    :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
+                    :placeholder="$t('qa.review.targetModulePlaceholder')"
+                    allow-clear
+                    style="width: 100%; margin-bottom: 12px;"
+                  />
+                  <p style="color: var(--color-text-3); font-size: 13px;">
+                    {{ $t('qa.review.moveTip', { count: selectedIds.length }) }}
+                  </p>
+                </div>
+              </Modal>
             </div>
-          </a-card>
+          </Card>
         </div>
       </div>
     </div>
@@ -213,12 +188,27 @@
 </template>
 
 <script setup lang="ts">
-import {ref, computed, onMounted, onBeforeUnmount, watch} from 'vue';
-import {useRouter} from 'vue-router';
-import {useI18n} from 'vue-i18n';
-import {Message, Modal} from '@arco-design/web-vue';
-import { IconPlus, IconSearch, IconDown, IconMore, IconToRight, IconDelete, IconRight } from '@arco-design/web-vue/es/icon';
-import {useProjectStore} from '@/store';
+import { ref, computed, onMounted, onBeforeUnmount, watch, h } from 'vue';
+import { useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
+import {
+  App,
+  Button,
+  Card,
+  Dropdown,
+  Input,
+  Modal,
+  Progress,
+  Row,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+  TreeSelect,
+} from 'antdv-next';
+import { IconSearch, IconMore, IconToRight, IconDelete, IconRight } from '@arco-design/web-vue/es/icon';
+import { useProjectStore } from '@/store';
 import useReviewTodoStore from '@/store/modules/review-todo';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';
 import {
@@ -233,7 +223,8 @@ import {
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
 
 const router = useRouter();
-const {t} = useI18n();
+const { t } = useI18n();
+const { message, modal } = App.useApp();
 
 const projectStore = useProjectStore();
 const reviewTodoStore = useReviewTodoStore();
@@ -332,31 +323,76 @@ const searchStatus = ref('');
 const searchModuleId = ref<number | undefined>(undefined);
 const selectedModuleKeys = ref<(string | number)[]>([]);
 const moduleTreeRef = ref<any>(null);
-const pagination = ref({ current: 1, pageSize: 10, total: 0, showTotal: true, showPageSize: true, pageSizeOptions: [10, 20, 50, 100] });
+const pagination = ref({ current: 1, pageSize: 10, total: 0 });
 
-// 主表列定义（:columns 数组 + slotName 方式）
+const statusOptions = computed(() => [
+  { label: t('qa.review.status.reviewing'), value: 'REVIEWING' },
+  { label: t('qa.review.status.completed'), value: 'COMPLETED' },
+  { label: t('qa.review.status.cancelled'), value: 'CANCELLED' },
+]);
+
+// 主表列定义
 const columns = computed(() => [
-  { title: t('qa.review.code'), dataIndex: 'reviewCode', width: 120, ellipsis: true, tooltip: true },
-  { title: t('qa.review.name'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true, slotName: 'title' },
-  { title: t('qa.review.module'), dataIndex: 'moduleName', ellipsis: true, tooltip: true, slotName: 'moduleName' },
-  { title: t('qa.review.caseCount'), dataIndex: 'caseCount', width: 90, align: 'center', slotName: 'caseCount' },
-  { title: t('qa.review.passRate'), width: 160, slotName: 'passRate' },
-  { title: t('qa.review.passRule'), dataIndex: 'passRule', width: 100, align: 'center', slotName: 'passRule' },
-  { title: t('qa.review.deadline'), dataIndex: 'deadline', width: 180, ellipsis: true, tooltip: true, slotName: 'deadline' },
-  { title: t('qa.testCase.status'), dataIndex: 'status', width: 90, align: 'center', slotName: 'status' },
-  { title: t('qa.review.creator'), dataIndex: 'creatorName', width: 100, ellipsis: true, tooltip: true, slotName: 'creator' },
-  { title: t('qa.common.operation'), width: 200, align: 'center', fixed: 'right' as const, slotName: 'actions' },
+  { title: t('qa.review.code'), dataIndex: 'reviewCode', key: 'reviewCode', width: 120, ellipsis: true },
+  { title: t('qa.review.name'), key: 'reviewTitle', width: 200, ellipsis: true },
+  { title: t('qa.review.module'), dataIndex: 'moduleName', key: 'moduleName', ellipsis: true },
+  { title: t('qa.review.caseCount'), key: 'caseCount', width: 90, align: 'center' as const },
+  { title: t('qa.review.passRate'), key: 'passRate', width: 160 },
+  { title: t('qa.review.passRule'), key: 'passRule', width: 100, align: 'center' as const },
+  { title: t('qa.review.deadline'), dataIndex: 'deadline', key: 'deadline', width: 180, ellipsis: true },
+  { title: t('qa.testCase.status'), dataIndex: 'status', key: 'status', width: 90, align: 'center' as const },
+  { title: t('qa.review.creator'), dataIndex: 'creatorName', key: 'creator', width: 100, ellipsis: true },
+  { title: t('qa.common.operation'), key: 'actions', width: 200, align: 'center' as const, fixed: 'right' as const },
 ]);
 
 // 批量操作
 const selectedIds = ref<number[]>([]);
-const onSelectionChange = (keys: (string | number)[]) => {
-  selectedIds.value = keys as number[];
-};
 const moveModalVisible = ref(false);
 const moveTargetModuleId = ref<number | undefined>(undefined);
 const moveLoading = ref(false);
 const moveModuleTree = ref<any[]>([]);
+
+const paginationConfig = computed(() => ({
+  current: pagination.value.current,
+  pageSize: pagination.value.pageSize,
+  total: pagination.value.total,
+  showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '50', '100'],
+  showTotal: (n: number) => `共 ${n} 条`,
+  onChange: (page: number, size: number) => {
+    if (size !== pagination.value.pageSize) {
+      handlePageSizeChange(size);
+    } else {
+      handlePageChange(page);
+    }
+  },
+}));
+
+const rowSelection = computed(() => ({
+  type: 'checkbox' as const,
+  selectedRowKeys: selectedIds.value,
+  onChange: (keys: any[]) => {
+    selectedIds.value = keys as number[];
+  },
+}));
+
+const batchMenuItems = computed(() => [
+  {
+    key: 'move',
+    disabled: !selectedIds.value.length,
+    label: h('span', [h(IconToRight, { style: 'margin-right: 4px' }), t('qa.review.moveToModule')]),
+    onClick: () => {
+      moveModalVisible.value = true;
+      loadMoveModuleTree();
+    },
+  },
+  {
+    key: 'delete',
+    disabled: !selectedIds.value.length,
+    label: h('span', { style: 'color: #f53f3f' }, [h(IconDelete, { style: 'margin-right: 4px' }), t('qa.review.batchDelete')]),
+    onClick: handleBatchDelete,
+  },
+]);
 
 const loadMoveModuleTree = async () => {
   const pid = projectStore.getProjectId as number;
@@ -370,17 +406,17 @@ const loadMoveModuleTree = async () => {
 };
 
 const handleBatchDelete = () => {
-  Modal.warning({
+  modal.confirm({
     title: t('qa.review.batchDelete'),
     content: t('qa.review.batchDeleteContent', { count: selectedIds.value.length }),
     okText: t('qa.common.delete'),
-    okButtonProps: { status: 'danger' },
-    hideCancel: false,
+    cancelText: t('qa.common.cancel'),
+    okButtonProps: { danger: true },
     onOk: async () => {
       try {
         const res: any = await batchDeleteTestCaseReview(selectedIds.value);
         if (res.code === 200) {
-          Message.success(res.msg || t('qa.review.batchDeleteSuccess'));
+          message.success(res.msg || t('qa.review.batchDeleteSuccess'));
           selectedIds.value = [];
           reviewTodoStore.refresh(true);
           // 后台刷新，不阻塞 UI
@@ -395,14 +431,14 @@ const handleBatchDelete = () => {
 
 const handleBatchMove = async () => {
   if (moveTargetModuleId.value === undefined) {
-    Message.warning(t('qa.review.selectTargetModule'));
+    message.warning(t('qa.review.selectTargetModule'));
     return;
   }
   moveLoading.value = true;
   try {
     const res: any = await batchMoveTestCaseReview(selectedIds.value, moveTargetModuleId.value);
     if (res.code === 200) {
-      Message.success(t('qa.review.moveSuccess', { count: selectedIds.value.length }));
+      message.success(t('qa.review.moveSuccess', { count: selectedIds.value.length }));
       selectedIds.value = [];
       moveModalVisible.value = false;
       moveTargetModuleId.value = undefined;
@@ -421,6 +457,7 @@ const passRate = (record: any) => {
   const total = record.caseCount ?? 0;
   return total > 0 ? (record.passCount ?? 0) / total : 0;
 };
+const passRatePercent = (record: any) => Math.round(passRate(record) * 100);
 const passRateText = (record: any) => {
   const total = record.caseCount ?? 0;
   const pass = record.passCount ?? 0;
@@ -441,7 +478,6 @@ interface ReviewOp {
   disabled?: boolean;
   handler: (record: any) => void;
 }
-// 操作列：所有按钮恒可点；不适用场景由后端返回明确错误提示（如"仅创建人可删除"）
 const opsFor = (record: any): ReviewOp[] => [
   { key: 'enter', label: t('qa.review.op.review'), handler: handleEnter },
   { key: 'edit', label: t('qa.review.op.edit'), handler: handleEdit },
@@ -451,6 +487,14 @@ const opsFor = (record: any): ReviewOp[] => [
 // 平铺规则：前2个常显，第3个起进「更多」
 const visibleOps = (record: any) => opsFor(record).slice(0, 2);
 const overflowOps = (record: any) => opsFor(record).slice(2);
+const overflowMenu = (record: any) => ({
+  items: overflowOps(record).map((op) => ({
+    key: op.key,
+    disabled: op.disabled,
+    label: h('span', op.danger ? { style: 'color: #f53f3f' } : {}, op.label),
+    onClick: () => guardAndRun(op, record),
+  })),
+});
 
 const guardAndRun = (op: ReviewOp, record: any) => {
   if (op.disabled) return;
@@ -458,21 +502,20 @@ const guardAndRun = (op: ReviewOp, record: any) => {
 };
 
 const confirmDelete = (record: any) => {
-  Modal.warning({
+  modal.confirm({
     title: t('qa.review.deleteTitle'),
     content: t('qa.review.deleteContent', { name: record.title }),
     okText: t('qa.review.confirmDelete'),
-    okButtonProps: { status: 'danger' },
     cancelText: t('qa.review.thinkAgain'),
-    hideCancel: false,
+    okButtonProps: { danger: true },
     onOk: async () => {
       const res: any = await deleteTestCaseReview(record.id);
       if (res.code === 200) {
-        Message.success(t('qa.review.deleted'));
+        message.success(t('qa.review.deleted'));
         reviewTodoStore.refresh(true);
         await loadData();
       } else {
-        Message.error(res.msg || t('qa.review.deleteFailed'));
+        message.error(res.msg || t('qa.review.deleteFailed'));
       }
     },
   });
@@ -484,12 +527,12 @@ const loadData = async () => {
   loading.value = true;
   try {
     const res: any = await getTestCaseReviewList(
-        pid,
-        searchStatus.value || undefined,
-        searchKeyword.value || undefined,
-        pagination.value.current,
-        pagination.value.pageSize,
-        searchModuleId.value
+      pid,
+      searchStatus.value || undefined,
+      searchKeyword.value || undefined,
+      pagination.value.current,
+      pagination.value.pageSize,
+      searchModuleId.value
     );
     reviewList.value = res.data?.records || [];
     pagination.value.total = res.data?.total || 0;
@@ -558,8 +601,8 @@ const handleEnter = (record: any) => {
 // ==================== 字典 ====================
 
 const statusColor = (status: string) => {
-  const map: Record<string, string> = { REVIEWING: 'gold', COMPLETED: 'green', CANCELLED: 'gray' };
-  return map[status] || 'gray';
+  const map: Record<string, string> = { REVIEWING: 'gold', COMPLETED: 'green', CANCELLED: 'default' };
+  return map[status] || 'default';
 };
 const statusText = (status: string) => {
   const map: Record<string, string> = { REVIEWING: t('qa.review.status.reviewing'), COMPLETED: t('qa.review.status.completed'), CANCELLED: t('qa.review.status.cancelled') };
@@ -576,11 +619,11 @@ onBeforeUnmount(() => {
 });
 
 watch(
-    () => projectStore.getProjectId,
-    (newId) => {
-      if (newId) loadData();
-    },
-    {immediate: true}
+  () => projectStore.getProjectId,
+  (newId) => {
+    if (newId) loadData();
+  },
+  { immediate: true }
 );
 </script>
 
@@ -631,7 +674,7 @@ watch(
   overflow: hidden;
 }
 
-.pane-card :deep(.arco-card-body) {
+.pane-card :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   display: flex;
