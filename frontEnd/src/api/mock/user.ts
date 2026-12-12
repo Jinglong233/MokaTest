@@ -11,6 +11,7 @@ interface MockUser {
   status: number;
   email: string;
   phone: string;
+  avatar?: string;
   teams: Array<{ teamName: string; roleName: string; roleCode: string; status: number }>;
 }
 
@@ -91,6 +92,11 @@ let users: MockUser[] = [
 
 function randomPassword() {
   return `Mk${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// 供 /api/user/getInfo 读取，个人设置的修改在 mock 会话内可回显
+export function getMockCurrentUser(): MockUser | undefined {
+  return users.find((u) => u.id === 1);
 }
 
 export const userMockRoutes: MockRoute[] = [
@@ -178,8 +184,11 @@ export const userMockRoutes: MockRoute[] = [
     url: '/api/user/uploadAvatar',
     response: () => {
       // 内联 SVG 占位头像（免外部依赖）
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#18a058"/><text x="50" y="58" font-size="40" fill="#fff" text-anchor="middle">M</text></svg>`;
-      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#2f6bff"/><text x="50" y="58" font-size="40" fill="#fff" text-anchor="middle">M</text></svg>`;
+      const dataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+      const current = getMockCurrentUser();
+      if (current) current.avatar = dataUrl;
+      return dataUrl;
     },
   },
   {

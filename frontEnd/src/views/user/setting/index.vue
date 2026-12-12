@@ -4,23 +4,23 @@
       <UserPanel/>
     </div>
     <div class="tabs-row">
-      <n-tabs default-value="1" class="setting-tabs">
-        <n-tab-pane name="1" tab="基础信息">
-          <BasicInformation v-if="userInfo!=null" :user-info="userInfo" @refreshUserInfo="resetUserInfo"/>
-        </n-tab-pane>
-        <n-tab-pane name="2" tab="安全设置">
+      <Tabs v-model:active-key="activeKey" class="setting-tabs">
+        <TabPane key="1" tab="基础信息">
+          <BasicInformation v-if="userInfo!=null" :user-info="userInfo" @refresh-user-info="resetUserInfo"/>
+        </TabPane>
+        <TabPane key="2" tab="安全设置">
           <SecuritySettings/>
-        </n-tab-pane>
-        <n-tab-pane name="3" tab="我的项目">
+        </TabPane>
+        <TabPane key="3" tab="我的项目">
           <MyProject/>
-        </n-tab-pane>
-        <n-tab-pane name="4" tab="我的团队">
+        </TabPane>
+        <TabPane key="4" tab="我的团队">
           <MyTeam/>
-        </n-tab-pane>
-        <n-tab-pane name="5" tab="最新消息">
+        </TabPane>
+        <TabPane key="5" tab="最新消息">
           <LatestNotification/>
-        </n-tab-pane>
-      </n-tabs>
+        </TabPane>
+      </Tabs>
     </div>
   </div>
 </template>
@@ -32,7 +32,9 @@
 
 <script lang="ts" setup>
 import {ref, onMounted} from 'vue';
+import {TabPane, Tabs} from 'antdv-next';
 import {useUserStore} from '@/store';
+import type {UserState} from '@/store/modules/user/types';
 import {cloneDeep} from 'lodash-es'
 import UserPanel from "@/views/user/setting/components/user-panel.vue";
 import SecuritySettings from "@/views/user/setting/components/security-settings.vue";
@@ -43,7 +45,8 @@ import LatestNotification from "@/views/user/setting/components/latest-notificat
 
 
 const userStore = useUserStore();
-const userInfo = ref(null);
+const userInfo = ref<UserState | null>(null);
+const activeKey = ref('1');
 
 onMounted(async () => {
   await resetUserInfo();
@@ -78,20 +81,23 @@ const resetUserInfo = async () => {
 
 .setting-tabs {
   height: 100%;
-  display: flex;
-  flex-direction: column;
   padding: 20px 0 0 20px;
   background-color: var(--color-bg-2);
   border-radius: 4px;
 }
 
-.setting-tabs :deep(.n-tabs-pane-wrapper) {
+.setting-tabs :deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-text-4) transparent;
   padding-right: 20px;
+}
+
+.setting-tabs :deep(.ant-tabs-content),
+.setting-tabs :deep(.ant-tabs-tabpane) {
+  height: 100%;
 }
 
 :deep(.section-title) {

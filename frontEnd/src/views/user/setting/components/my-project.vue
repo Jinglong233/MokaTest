@@ -1,34 +1,31 @@
 <template>
-  <n-spin :show="loading" style="width: 100%">
+  <Spin :spinning="loading" style="width: 100%">
     <LoadError v-if="loadError" @retry="loadProjects"/>
     <template v-else>
-      <n-grid cols="2 xl:3" responsive="screen" :x-gap="16" :y-gap="16">
-        <n-grid-item
+      <Row :gutter="[16, 16]">
+        <Col
             v-for="(project, index) in projectList"
             :key="project.id || index"
-            class="my-project-item"
+            :xs="24"
+            :md="12"
+            :xl="8"
         >
-          <n-card hoverable @click="goProject(project)">
-            <n-space vertical :size="4">
-              <n-text strong>{{ project.projectName }}</n-text>
-              <n-text :depth="3" class="project-desc">
-                {{ project.description || '暂无描述' }}
-              </n-text>
-              <n-text :depth="3" style="font-size: 12px">
-                {{ formatTime(project.createTime || project.createdAt) }}
-              </n-text>
-            </n-space>
-          </n-card>
-        </n-grid-item>
-      </n-grid>
-      <n-empty v-if="!loading && projectList.length === 0" description="暂无项目"/>
+          <Card hoverable class="my-project-card" @click="goProject(project)">
+            <div class="project-name">{{ project.projectName }}</div>
+            <div class="project-desc">{{ project.description || '暂无描述' }}</div>
+            <div class="project-time">{{ formatTime(project.createTime || project.createdAt) }}</div>
+          </Card>
+        </Col>
+      </Row>
+      <Empty v-if="!loading && projectList.length === 0" description="暂无项目"/>
     </template>
-  </n-spin>
+  </Spin>
 </template>
 
 <script lang="ts" setup>
 import {onMounted, ref} from "vue";
 import {useRouter} from "vue-router";
+import {Card, Col, Empty, Row, Spin} from "antdv-next";
 import {allProject} from "@/api/MyApi/project";
 import useLoadState from "@/hooks/useLoadState";
 import LoadError from "@/components/load-error/index.vue";
@@ -60,11 +57,14 @@ onMounted(loadProjects);
 </script>
 
 <style scoped lang="less">
-.my-project-item {
-  :deep(.n-card) {
-    cursor: pointer;
-    height: 100%;
-  }
+.my-project-card {
+  cursor: pointer;
+  height: 100%;
+}
+
+.project-name {
+  font-weight: 600;
+  color: var(--color-text-1);
 }
 
 .project-desc {
@@ -73,5 +73,12 @@ onMounted(loadProjects);
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 40px;
+  margin-top: 4px;
+  color: var(--color-text-3);
+}
+
+.project-time {
+  font-size: 12px;
+  color: var(--color-text-3);
 }
 </style>

@@ -1,34 +1,35 @@
 <template>
-  <n-card :bordered="false">
-    <n-space :size="54">
-      <n-upload
+  <Card variant="borderless" class="user-panel-card">
+    <div class="panel-row">
+      <Upload
           :custom-request="customRequest"
-          :show-file-list="false"
+          :show-upload-list="false"
           accept="image/*"
       >
         <div class="avatar-trigger">
-          <n-avatar :size="100" round class="info-avatar">
-            <img v-if="avatarUrl" :src="avatarUrl"/>
-            <span v-else>{{ (userStore.userInfo.username || 'U').slice(0, 1) }}</span>
-          </n-avatar>
+          <Avatar :size="100" shape="circle" :src="avatarUrl || undefined" class="info-avatar">
+            {{ (userStore.userInfo.username || 'U').slice(0, 1) }}
+          </Avatar>
           <div class="avatar-upload-hint">点击上传，图片不超过 1MB</div>
         </div>
-      </n-upload>
-      <n-descriptions :column="2" label-placement="left" class="panel-descriptions">
-        <n-descriptions-item v-for="item in renderData" :key="item.label" :label="`${item.label} :`">
+      </Upload>
+      <Descriptions :column="2" layout="horizontal" class="panel-descriptions">
+        <DescriptionsItem v-for="item in renderData" :key="item.label" :label="`${item.label} :`">
           {{ item.value || '-' }}
-        </n-descriptions-item>
-      </n-descriptions>
-    </n-space>
-  </n-card>
+        </DescriptionsItem>
+      </Descriptions>
+    </div>
+  </Card>
 </template>
 
 <script lang="ts" setup>
 import {computed} from 'vue';
+import {App, Avatar, Card, Descriptions, DescriptionsItem, Upload} from 'antdv-next';
+import type {UploadProps} from 'antdv-next';
 import {useUserStore} from '@/store';
-import {Message} from '@/ui/compat/message';
 import {uploadAvatar} from '@/api/MyApi/user';
 
+const { message } = App.useApp();
 const userStore = useUserStore();
 
 const renderData = computed<any[]>(() => [
@@ -52,46 +53,44 @@ const renderData = computed<any[]>(() => [
 
 const avatarUrl = computed(() => userStore.userInfo.avatar);
 
-const customRequest = ({
-  file,
-  onError,
-  onSuccess,
-}: {
-  file: { file?: File } | File;
-  onError: (e: Error) => void;
-  onSuccess: (data?: unknown) => void;
-}) => {
-  const avatarFile = (file as { file?: File }).file ?? (file as File);
+const customRequest: NonNullable<UploadProps['customRequest']> = ({ file, onError, onSuccess }) => {
+  const avatarFile = file as File;
   (async () => {
     try {
       // 头像文件大小校验：最大 1MB
       if (avatarFile.size > 1 * 1024 * 1024) {
-        Message.error('头像文件大小不能超过 1MB');
-        onError(new Error('头像文件大小不能超过 1MB'));
+        message.error('头像文件大小不能超过 1MB');
+        onError?.(new Error('头像文件大小不能超过 1MB'));
         return;
       }
       // 头像文件格式校验：仅允许图片
       if (!avatarFile.type.startsWith('image/')) {
-        Message.error('头像仅支持图片格式（jpg、png、gif 等）');
-        onError(new Error('头像仅支持图片格式'));
+        message.error('头像仅支持图片格式（jpg、png、gif 等）');
+        onError?.(new Error('头像仅支持图片格式'));
         return;
       }
-      const res = await uploadAvatar(avatarFile);
+      const res: any = await uploadAvatar(avatarFile);
       // 更新 store 中的头像（面板随 computed 自动刷新）
       userStore.setInfo({ avatar: res.data });
-      Message.success('头像更新成功');
-      onSuccess(res.data);
+      message.success('头像更新成功');
+      onSuccess?.(res.data);
     } catch (error) {
-      Message.error('头像上传失败');
-      onError(error as Error);
+      message.error('头像上传失败');
+      onError?.(error as Error);
     }
   })();
 };
 </script>
 
 <style scoped lang="less">
-:deep(.n-card-content) {
+.user-panel-card :deep(.ant-card-body) {
   padding: 14px 0 4px 4px;
+}
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 54px;
 }
 
 .avatar-trigger {
@@ -103,24 +102,23 @@ const customRequest = ({
 
 .info-avatar {
   background: var(--color-fill-2);
+  font-size: 36px;
 }
 
 .avatar-upload-hint {
   text-align: center;
   font-size: 12px;
-  color: rgb(var(--gray-6));
+  color: var(--color-text-3);
   margin-top: 8px;
 }
 
-.panel-descriptions {
-  :deep(.n-descriptions-table-header) {
-    width: 140px;
-    font-weight: normal;
-    color: rgb(var(--gray-8));
-  }
+.panel-descriptions :deep(.ant-descriptions-item-label) {
+  width: 140px;
+  font-weight: normal;
+  color: var(--color-text-2);
+}
 
-  :deep(.n-descriptions-table-content) {
-    padding-left: 8px;
-  }
+.panel-descriptions :deep(.ant-descriptions-item-content) {
+  padding-left: 8px;
 }
 </style>
