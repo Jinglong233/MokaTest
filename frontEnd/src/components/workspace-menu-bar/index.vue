@@ -1,14 +1,14 @@
 <template>
   <div v-if="workspaceStore.hasTabs" class="workspace-menu-bar">
-    <a-space class="workspace-context" size="medium">
+    <Space class="workspace-context" size="middle">
       <div class="team-name">
         <icon-apps />
         <span>{{ workspaceStore.activeTab?.teamName || $t('components.workspaceMenuBar.currentTeam') }}</span>
       </div>
-      <a-divider direction="vertical" />
-      <a-select
+      <Divider type="vertical" />
+      <Select
         :style="{width:'280px'}"
-        :model-value="workspaceStore.activeProjectId"
+        :value="workspaceStore.activeProjectId"
         :placeholder="hasProjects ? $t('components.navbar.selectProject') : $t('components.noProject.title')"
         :disabled="!hasProjects"
         @change="handleProjectChange"
@@ -17,22 +17,21 @@
         <template #prefix>
           {{ hasProjects ? $t('components.workspaceMenuBar.projectPrefix') : $t('components.noProject.title') }}
         </template>
-        <a-option
+        <SelectOption
           v-for="project in dataStore.data"
           :key="project.id"
           :value="project.id"
         >
           <div class="project-option">
             <span class="project-option-name">{{ project.projectName }}</span>
-            <a-tag
+            <Tag
               v-if="project.myRoleName"
-              size="small"
               :color="myRoleTagColor(project.myRoleCode)"
-            >{{ project.myRoleName }}</a-tag>
+            >{{ project.myRoleName }}</Tag>
           </div>
-        </a-option>
-      </a-select>
-    </a-space>
+        </SelectOption>
+      </Select>
+    </Space>
 
     <div class="workspace-menu">
       <Menu mode="horizontal" />
@@ -43,13 +42,14 @@
 <script lang="ts" setup>
 import {computed, onMounted} from 'vue';
 import {useRouter} from 'vue-router';
-import {Message} from '@arco-design/web-vue';
+import {App, Divider, Select, SelectOption, Space, Tag} from 'antdv-next';
 import {useI18n} from 'vue-i18n';
 import {useWorkspaceStore, useProjectStore} from '@/store';
 import useDataStore from '@/store/modules/nav';
 import Menu from '@/components/menu/index.vue';
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const workspaceStore = useWorkspaceStore();
 const projectStore = useProjectStore();
@@ -70,7 +70,7 @@ const myRoleTagColor = (code?: string) => {
     case 'creator':
       return 'orange';
     default:
-      return 'arcoblue';
+      return 'blue';
   }
 };
 
@@ -99,7 +99,7 @@ onMounted(async () => {
     try {
       await dataStore.fetchData();
     } catch (e) {
-      Message.warning(t('components.workspaceMenuBar.loadProjectsFailed'));
+      message.warning(t('components.workspaceMenuBar.loadProjectsFailed'));
     }
   }
 });
@@ -126,8 +126,8 @@ onMounted(async () => {
   justify-content: space-between;
   height: 48px;
   padding: 0 12px;
-  background-color: var(--color-bg-2);
-  border-bottom: 1px solid var(--color-border);
+  background-color: #fff;
+  border-bottom: 1px solid #e5e6eb;
 
   .workspace-context {
     flex-shrink: 0;
@@ -143,7 +143,7 @@ onMounted(async () => {
       width: 120px;
       max-width: 120px;
       font-weight: 500;
-      color: var(--color-text-1);
+      color: #1d2129;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -166,7 +166,7 @@ onMounted(async () => {
     display: flex;
     justify-content: flex-end;
 
-    :deep(.arco-menu-horizontal) {
+    :deep(.ant-menu-horizontal) {
       height: 48px;
       min-height: 48px;
       max-height: 48px;
@@ -176,24 +176,15 @@ onMounted(async () => {
       transition: none;
     }
 
-    :deep(.arco-menu-inner) {
-      height: 48px;
-      min-height: 48px;
-      max-height: 48px;
-      overflow: hidden;
-      white-space: nowrap;
-      transition: none;
-    }
-
-    :deep(.arco-menu-item),
-    :deep(.arco-sub-menu-title) {
+    :deep(.ant-menu-item),
+    :deep(.ant-menu-submenu-title) {
       height: 48px;
       line-height: 48px;
       padding: 0 12px;
       transition: none;
     }
 
-    :deep(.arco-menu-selected-label) {
+    :deep(.ant-menu-item-selected::after) {
       transition: none !important;
     }
   }

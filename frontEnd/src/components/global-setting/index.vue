@@ -1,30 +1,33 @@
 <template>
   <div v-if="!appStore.navbar" class="fixed-settings" @click="setVisible">
-    <a-button type="primary">
+    <Button type="primary">
       <template #icon>
         <icon-settings />
       </template>
-    </a-button>
+    </Button>
   </div>
-  <a-drawer
+  <Drawer
     :width="300"
-    unmount-on-close
-    :visible="visible"
-    :cancel-text="$t('settings.close')"
-    :ok-text="$t('settings.copySettings')"
-    @ok="copySettings"
-    @cancel="cancel"
+    destroy-on-close
+    :open="visible"
+    @close="cancel"
   >
     <template #title> {{ $t('settings.title') }} </template>
     <Block :options="contentOpts" :title="$t('settings.content')" />
     <Block :options="othersOpts" :title="$t('settings.otherSettings')" />
-    <a-alert>{{ $t('settings.alertContent') }}</a-alert>
-  </a-drawer>
+    <Alert>{{ $t('settings.alertContent') }}</Alert>
+    <template #footer>
+      <Space style="display: flex; justify-content: flex-end;">
+        <Button @click="cancel">{{ $t('settings.close') }}</Button>
+        <Button type="primary" @click="copySettings">{{ $t('settings.copySettings') }}</Button>
+      </Space>
+    </template>
+  </Drawer>
 </template>
 
 <script lang="ts" setup>
   import { computed } from 'vue';
-  import { Message } from '@arco-design/web-vue';
+  import { Alert, App, Button, Drawer, Space } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import { useClipboard } from '@vueuse/core';
   import { useAppStore } from '@/store';
@@ -34,6 +37,7 @@
 
   const appStore = useAppStore();
   const { t } = useI18n();
+  const { message } = App.useApp();
   const { copy } = useClipboard();
   const visible = computed(() => appStore.globalSettings);
   const contentOpts = computed(() => [
@@ -77,7 +81,7 @@
   const copySettings = async () => {
     const text = JSON.stringify(appStore.$state, null, 2);
     await copy(text);
-    Message.success(t('settings.copySettings.message'));
+    message.success(t('settings.copySettings.message'));
   };
   const setVisible = () => {
     appStore.updateSettings({ globalSettings: true });

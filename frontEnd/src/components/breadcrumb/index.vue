@@ -1,16 +1,17 @@
 <template>
-  <a-breadcrumb class="container-breadcrumb">
-    <a-breadcrumb-item>
+  <Breadcrumb class="container-breadcrumb">
+    <BreadcrumbItem>
       <icon-apps />
-    </a-breadcrumb-item>
-    <a-breadcrumb-item v-for="item in items" :key="item">
+    </BreadcrumbItem>
+    <BreadcrumbItem v-for="item in items" :key="item">
       {{ $t(item) }}
-    </a-breadcrumb-item>
-  </a-breadcrumb>
+    </BreadcrumbItem>
+  </Breadcrumb>
 </template>
 
 <script lang="ts" setup>
   import { PropType } from 'vue';
+  import { Breadcrumb, BreadcrumbItem } from 'antdv-next';
 
   defineProps({
     items: {
@@ -25,10 +26,10 @@
 <style scoped lang="less">
   .container-breadcrumb {
     margin: 8px 0;
-    :deep(.arco-breadcrumb-item) {
-      color: rgb(var(--gray-6));
+    :deep(.ant-breadcrumb li) {
+      color: #86909c;
       &:last-child {
-        color: rgb(var(--gray-8));
+        color: #1d2129;
       }
     }
   }

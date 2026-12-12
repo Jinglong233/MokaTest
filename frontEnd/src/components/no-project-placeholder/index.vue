@@ -8,18 +8,18 @@
       <div class="placeholder-desc">
         {{ $t('components.noProject.description') }}
       </div>
-      <a-button type="primary" @click="goToProject">
+      <Button type="primary" @click="goToProject">
         <template #icon>
           <IconApps />
         </template>
         {{ $t('components.noProject.create') }}
-      </a-button>
-      <a-button type="text" @click="goBackToList">
+      </Button>
+      <Button type="text" @click="goBackToList">
         <template #icon>
           <IconArrowLeft />
         </template>
         {{ $t('components.noProject.back') }}
-      </a-button>
+      </Button>
     </div>
   </div>
 </template>
@@ -28,6 +28,7 @@
 import { Inbox } from 'lucide-vue-next';
 import { IconApps, IconArrowLeft } from '@arco-design/web-vue/es/icon';
 import { useRouter } from 'vue-router';
+import { Button } from 'antdv-next';
 
 const router = useRouter();
 

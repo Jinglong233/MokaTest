@@ -1,30 +1,23 @@
 <template>
   <div class="collapsible-split">
-    <a-split
-      class="cs-split"
-      v-model:size="size"
-      min="0px"
-      :max="max"
-      :disabled="disabled"
-      @moving-end="handleMovingEnd"
-    >
-      <template #first>
+    <Splitter class="cs-split" @resize-end="handleResizeEnd">
+      <SplitterPanel :size="size" min="0px" :max="max" :resizable="!disabled">
         <div class="cs-pane" v-show="!collapsed">
           <slot name="first" />
         </div>
-      </template>
-      <template #second>
+      </SplitterPanel>
+      <SplitterPanel>
         <div class="cs-pane cs-pane-second">
           <slot name="second" />
         </div>
-      </template>
-    </a-split>
+      </SplitterPanel>
+    </Splitter>
     <!-- 收起后的恢复按钮：悬浮在左边缘 -->
-    <a-tooltip v-if="collapsed" :content="$t('components.collapsibleSplit.expand')" position="right">
-      <a-button class="cs-expand-btn" size="mini" @click="expand">
+    <Tooltip v-if="collapsed" :title="$t('components.collapsibleSplit.expand')" placement="right">
+      <Button class="cs-expand-btn" size="small" @click="expand">
         <template #icon><icon-right /></template>
-      </a-button>
-    </a-tooltip>
+      </Button>
+    </Tooltip>
   </div>
 </template>
 
@@ -37,6 +30,7 @@
  */
 import { ref, watch } from 'vue';
 import { IconRight } from '@arco-design/web-vue/es/icon';
+import { Button, Splitter, SplitterPanel, Tooltip } from 'antdv-next';
 
 const props = withDefaults(defineProps<{
   /** 默认（及恢复）宽度 */
@@ -65,7 +59,8 @@ const collapsed = ref(false);
 const toPx = (v: string | number) => (typeof v === 'number' ? v : parseFloat(v) || 0);
 
 // 拖动结束：低于阈值 → 收起；低于 min 但未达阈值 → 回弹到 min
-const handleMovingEnd = () => {
+const handleResizeEnd = (sizes: number[]) => {
+  size.value = `${sizes[0]}px`;
   const v = toPx(size.value);
   if (v <= props.threshold) {
     collapsed.value = true;

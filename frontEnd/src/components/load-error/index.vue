@@ -5,16 +5,17 @@
     </div>
     <div class="load-error-title">{{ displayTitle }}</div>
     <div class="load-error-desc">{{ displayDescription }}</div>
-    <a-button type="outline" @click="emit('retry')">
+    <Button variant="outlined" @click="emit('retry')">
       <template #icon><icon-refresh /></template>
       {{ $t('components.loadError.retry') }}
-    </a-button>
+    </Button>
   </div>
 </template>
 
 <script setup lang="ts">
   import { computed } from 'vue';
   import { useI18n } from 'vue-i18n';
+  import { Button } from 'antdv-next';
 
   const props = defineProps<{
     title?: string;
@@ -47,21 +48,21 @@
 
   .load-error-icon {
     margin-bottom: 12px;
-    color: rgb(var(--red-5));
+    color: #f53f3f;
     font-size: 36px;
     line-height: 1;
   }
 
   .load-error-title {
     margin-bottom: 4px;
-    color: var(--color-text-1);
+    color: #1d2129;
     font-weight: 500;
     font-size: 15px;
   }
 
   .load-error-desc {
     margin-bottom: 16px;
-    color: var(--color-text-3);
+    color: #86909c;
     font-size: 13px;
   }
 </style>

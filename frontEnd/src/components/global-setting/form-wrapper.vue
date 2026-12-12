@@ -1,12 +1,12 @@
 <template>
-  <a-input-number
+  <InputNumber
     v-if="type === 'number'"
     :style="{ width: '80px' }"
     size="small"
     :default-value="(defaultValue as number)"
     @change="handleChange"
   />
-  <a-switch
+  <Switch
     v-else
     :default-checked="(defaultValue as boolean)"
     size="small"
@@ -15,6 +15,7 @@
 </template>
 
 <script lang="ts" setup>
+  import { InputNumber, Switch } from 'antdv-next';
   const props = defineProps({
     type: {
       type: String,

@@ -1,16 +1,16 @@
 <template>
   <!-- 录制插件获取引导弹窗（关注公众号回复关键词） -->
-  <a-modal
-      :visible="visible"
+  <Modal
+      :open="visible"
       :title="$t('components.recorderGuide.title')"
       :footer="false"
       :width="420"
       @cancel="handleCancel"
   >
     <div class="recorder-modal">
-      <a-alert type="info" :closable="false">
+      <Alert type="info" :closable="false">
         {{ $t('components.recorderGuide.tip') }}
-      </a-alert>
+      </Alert>
       <div class="recorder-steps">
         <div class="step">
           <div class="step-num">1</div>
@@ -30,10 +30,11 @@
         </div>
       </div>
     </div>
-  </a-modal>
+  </Modal>
 </template>
 
 <script lang="ts" setup>
+import { Alert, Modal } from 'antdv-next';
 // 公众号名称与回复关键词（按需修改）
 const OFFICIAL_ACCOUNT_NAME = 'MokaTest';
 const RECORDER_KEYWORD = 'MokaTest录制插件';
@@ -72,7 +73,7 @@ const handleCancel = () => {
         width: 20px;
         height: 20px;
         border-radius: 50%;
-        background: rgb(var(--primary-6));
+        background: #1677ff;
         color: #fff;
         font-size: 12px;
         display: flex;
@@ -83,7 +84,7 @@ const handleCancel = () => {
 
       .step-text {
         font-size: 13px;
-        color: var(--color-text-1);
+        color: #1d2129;
         line-height: 1.6;
 
         .keyword {
@@ -91,8 +92,8 @@ const handleCancel = () => {
           padding: 0 6px;
           margin: 0 2px;
           border-radius: 4px;
-          background: rgb(var(--orange-1));
-          color: rgb(var(--orange-6));
+          background: #fff7e8;
+          color: #ff7d00;
           font-weight: 600;
         }
       }
@@ -105,7 +106,7 @@ const handleCancel = () => {
       .qrcode {
         width: 160px;
         height: 160px;
-        border: 1px solid var(--color-border);
+        border: 1px solid #e5e6eb;
         border-radius: 8px;
         object-fit: cover;
       }
