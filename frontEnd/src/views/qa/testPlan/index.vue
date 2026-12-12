@@ -1,13 +1,13 @@
 <template>
   <div class="test-plan-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testPlan']"/>
-    <a-tabs v-model:active-key="activeMainTab" class="plan-main-tabs" :lazy-load="true">
+    <Tabs v-model:activeKey="activeMainTab" class="plan-main-tabs">
         <!-- Tab: 测试计划列表 -->
-        <a-tab-pane key="list" :title="$t('qa.testPlan.tab.list')">
+        <TabPane key="list" :tab="$t('qa.testPlan.tab.list')">
       <div class="main-row">
         <!-- 左侧模块树 -->
         <div class="col side-col" :style="sideColStyle">
-          <a-card class="tree-card" size="small" :bordered="false">
+          <Card class="tree-card" size="small" :bordered="false">
             <div class="tree-scroll-wrapper">
               <ModuleTreeManager
                   ref="moduleTreeRef"
@@ -20,11 +20,11 @@
                   @select="handleModuleSelect"
               >
                 <template #search-extra>
-                  <a-button v-permission="'qa:testplan:create'" type="primary" size="small" @click="handleAdd">{{ $t('qa.testPlan.createBtn') }}</a-button>
+                  <Button type="primary" size="small" @click="handleAdd">{{ $t('qa.testPlan.createBtn') }}</Button>
                 </template>
               </ModuleTreeManager>
             </div>
-          </a-card>
+          </Card>
         </div>
         <div
             class="main-resizer"
@@ -32,235 +32,222 @@
             @mousedown="startResizeSidebar"
         >
           <div v-if="isSidebarCollapsed" class="sidebar-expand-btn">
-            <icon-right class="sidebar-expand-icon" />
+            <IconRight class="sidebar-expand-icon" />
           </div>
           <span v-else class="resizer-line" />
         </div>
         <!-- 右侧列表 -->
         <div class="col content-col">
-          <a-card class="list-card" :bordered="false">
+          <Card class="list-card" :bordered="false">
           <div class="plan-main">
 
       <!-- 筛选区 -->
-      <a-row :wrap="true" :gutter="[16, 12]" align="center" class="filter-grid" style="margin: 8px 0 16px;">
-        <a-col flex="280px">
+      <Row :wrap="true" :gutter="[16, 12]" align="center" class="filter-grid" :style="{ margin: '8px 0 16px' }">
+        <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.testPlan.name') }}</label>
-            <a-input v-model="searchKeyword" :placeholder="$t('qa.testPlan.name')" allow-clear />
+            <Input v-model:value="searchKeyword" :placeholder="$t('qa.testPlan.name')" allow-clear />
           </div>
-        </a-col>
-        <a-col flex="280px">
+        </Col>
+        <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.testPlan.status') }}</label>
-            <a-select v-model="searchStatus" :placeholder="$t('qa.testPlan.status')" allow-clear>
-              <a-option value="DRAFT">{{ $t('qa.testPlan.status.draft') }}</a-option>
-              <a-option value="READY">{{ $t('qa.testPlan.status.ready') }}</a-option>
-              <a-option value="RUNNING">{{ $t('qa.testPlan.status.running') }}</a-option>
-              <a-option value="COMPLETED">{{ $t('qa.testPlan.status.completed') }}</a-option>
-            </a-select>
+            <Select v-model:value="searchStatus" :placeholder="$t('qa.testPlan.status')" :options="statusOptions" allow-clear />
           </div>
-        </a-col>
-        <a-col flex="auto">
+        </Col>
+        <Col flex="auto">
           <div class="filter-actions">
-            <a-button type="primary" :loading="loading" @click="handleSearch">{{ $t('qa.common.search') }}</a-button>
-            <a-button @click="handleReset">{{ $t('qa.common.reset') }}</a-button>
+            <Button type="primary" :loading="loading" @click="handleSearch">{{ $t('qa.common.search') }}</Button>
+            <Button @click="handleReset">{{ $t('qa.common.reset') }}</Button>
           </div>
-        </a-col>
-      </a-row>
+        </Col>
+      </Row>
 
       <div class="table-wrapper">
-      <a-table
-          :data="planList"
+      <Table
+          :data-source="planList"
           :columns="columns"
           :loading="loading"
-          :pagination="pagination"
-          :bordered="{ wrapper: true, cell: false }"
+          :pagination="paginationConfig"
+          bordered
           row-key="id"
-          :sticky-header="true" :scroll="{ x: '125%', y: '100%' }"
-          @page-change="handlePageChange"
-          @page-size-change="handlePageSizeChange"
+          :scroll="{ x: 'max-content', y: tableScrollY }"
       >
-        <template #planName="{ record }">
-          <a-tooltip :content="record.planName">
-            <span class="plan-name-link" @click="handleViewDetail(record)">{{ record.planName }}</span>
-          </a-tooltip>
-        </template>
-        <template #status="{ record }">
-          <a-tag :color="statusColor(record.status)" size="small">{{ statusText(record.status) }}</a-tag>
-        </template>
-        <template #createUserName="{ record }">{{ record.createUserName || '-' }}</template>
-        <template #passRate="{ record }">
-          <a-progress
-            v-if="record.caseCount > 0"
-            :percent="record.passRate / 100"
-            size="small"
-            :style="{ width: '100%' }"
-          />
-          <span v-else style="color: #86909c;">-</span>
-        </template>
-        <template #execResult="{ record }">
-          <a-tag v-if="record.execResult && record.execResult !== 'NONE'" :color="execResultColor(record.execResult)" size="small">
-            <template #icon><component :is="execResultIcon(record.execResult)" /></template>
-            {{ execResultText(record.execResult) }}
-          </a-tag>
-          <span v-else style="color: #86909c;">-</span>
-        </template>
-        <template #caseCount="{ record }">{{ record.caseCount ?? 0 }}</template>
-        <template #tags="{ record }">
-          <template v-if="record.tags">
-            <a-tag v-for="tag in String(record.tags).split(',').filter(Boolean)" :key="tag" size="small" style="margin-right: 4px">{{ tag }}</a-tag>
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'planName'">
+            <Tooltip :title="record.planName">
+              <span class="plan-name-link" @click="handleViewDetail(record)">{{ record.planName }}</span>
+            </Tooltip>
           </template>
-          <span v-else style="color: #86909c;">-</span>
+          <template v-else-if="column.key === 'status'">
+            <Tag :color="statusColor(record.status)" size="small">{{ statusText(record.status) }}</Tag>
+          </template>
+          <template v-else-if="column.key === 'createUserName'">{{ record.createUserName || '-' }}</template>
+          <template v-else-if="column.key === 'passRate'">
+            <Progress
+              v-if="record.caseCount > 0"
+              :percent="Number(record.passRate) || 0"
+              size="small"
+              :stroke-width="8"
+              :style="{ width: '100%' }"
+            />
+            <span v-else style="color: #86909c;">-</span>
+          </template>
+          <template v-else-if="column.key === 'execResult'">
+            <Tag v-if="record.execResult && record.execResult !== 'NONE'" :color="execResultColor(record.execResult)" size="small">
+              <component :is="execResultIcon(record.execResult)" style="margin-right: 4px" />
+              {{ execResultText(record.execResult) }}
+            </Tag>
+            <span v-else style="color: #86909c;">-</span>
+          </template>
+          <template v-else-if="column.key === 'caseCount'">{{ record.caseCount ?? 0 }}</template>
+          <template v-else-if="column.key === 'tags'">
+            <template v-if="record.tags">
+              <Tag v-for="tag in String(record.tags).split(',').filter(Boolean)" :key="tag" size="small" style="margin-right: 4px">{{ tag }}</Tag>
+            </template>
+            <span v-else style="color: #86909c;">-</span>
+          </template>
+          <template v-else-if="column.key === 'moduleName'">{{ record.moduleName || '-' }}</template>
+          <template v-else-if="column.key === 'actions'">
+            <Space :size="0">
+              <Button
+                  v-for="op in visibleOps(record)"
+                  :key="op.key"
+                  type="text"
+                  size="small"
+                  :danger="op.danger"
+                  @click="op.handler(record)"
+              >
+                {{ op.label }}
+              </Button>
+              <Dropdown v-if="overflowOps(record).length" trigger="click" :menu="overflowMenu(record)">
+                <Button type="text" size="small" @click.stop>
+                  ...
+                </Button>
+              </Dropdown>
+            </Space>
+          </template>
         </template>
-        <template #moduleName="{ record }">{{ record.moduleName || '-' }}</template>
-        <template #actions="{ record }">
-          <a-space :size="0">
-            <a-button
-                v-for="op in visibleOps(record)"
-                :key="op.key"
-                v-permission="op.permission"
-                type="text"
-                size="small"
-                :status="op.danger ? 'danger' : undefined"
-                @click="op.handler(record)"
-            >
-              {{ op.label }}
-            </a-button>
-            <a-dropdown v-if="overflowOps(record).length" trigger="click">
-              <a-button type="text" size="small" @click.stop>
-                ...
-              </a-button>
-              <template #content>
-                <a-doption
-                    v-for="op in overflowOps(record)"
-                    :key="op.key"
-                    v-permission="op.permission"
-                    @click="op.handler(record)"
-                >
-                  <span :style="op.danger ? 'color: rgb(var(--danger-6))' : ''">{{ op.label }}</span>
-                </a-doption>
-              </template>
-            </a-dropdown>
-          </a-space>
-        </template>
-      </a-table>
+      </Table>
       </div>
           </div>
-          </a-card>
+          </Card>
         </div>
       </div>
-        </a-tab-pane>
+        </TabPane>
 
         <!-- Tab: 测试计划报告 -->
-        <a-tab-pane key="report" :title="$t('qa.testPlan.tab.report')">
-          <a-card class="list-card" :bordered="false">
-          <a-row class="list-toolbar" justify="space-between" align="center" style="margin-bottom: 12px">
+        <TabPane key="report" :tab="$t('qa.testPlan.tab.report')">
+          <Card class="list-card" :bordered="false">
+          <Row class="list-toolbar" justify="space-between" align="center" :style="{ marginBottom: '12px' }">
             <div class="search-items">
               <div class="search-item">
                 <span class="search-label">{{ $t('qa.testPlan.report.name') }}</span>
-                <a-input v-model="reportKeyword" :placeholder="$t('qa.testPlan.report.searchPlaceholder')" allow-clear class="search-control" @change="loadReportList" />
+                <Input v-model:value="reportKeyword" :placeholder="$t('qa.testPlan.report.searchPlaceholder')" allow-clear class="search-control" @change="loadReportList" />
               </div>
             </div>
-          </a-row>
-          <a-table
-              :data="reportList"
+          </Row>
+          <Table
+              :data-source="reportList"
               :columns="reportColumns"
               :loading="reportLoading"
-              :pagination="reportPagination"
-              :bordered="{ cell: true }"
+              :pagination="reportPaginationConfig"
+              bordered
               row-key="id"
-              :sticky-header="true"
-              :scroll="{ x: '125%' }"
-              @page-change="handleReportPageChange"
+              :scroll="{ x: 'max-content', y: tableScrollY }"
           >
-            <template #reportName="{ record }">
-              <a-tooltip :content="record.reportName">
-                <span class="plan-name-link" @click="handleViewReport(record)">{{ record.reportName }}</span>
-              </a-tooltip>
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'reportName'">
+                <Tooltip :title="record.reportName">
+                  <span class="plan-name-link" @click="handleViewReport(record)">{{ record.reportName }}</span>
+                </Tooltip>
+              </template>
+              <template v-else-if="column.key === 'reportType'">{{ record.reportType === 'PLAN' ? $t('qa.testPlan.report.typePlan') : record.reportType || '-' }}</template>
+              <template v-else-if="column.key === 'reportExecResult'">
+                <Tag v-if="record.execResult && record.execResult !== 'NONE'" :color="execResultColor(record.execResult)" size="small">
+                  <component :is="execResultIcon(record.execResult)" style="margin-right: 4px" />
+                  {{ execResultText(record.execResult) }}
+                </Tag>
+                <span v-else style="color: #86909c;">-</span>
+              </template>
+              <template v-else-if="column.key === 'reportPassRate'">{{ record.passRate != null ? (record.passRate + '%') : '-' }}</template>
+              <template v-else-if="column.key === 'triggerType'">
+                <Tag size="small" :color="record.triggerType === 'AUTO' ? 'blue' : 'default'">{{ record.triggerType === 'AUTO' ? $t('qa.testPlan.report.triggerAuto') : $t('qa.testPlan.report.triggerManual') }}</Tag>
+              </template>
+              <template v-else-if="column.key === 'reportCreateUserName'">{{ record.createUserName || (record.triggerType === 'AUTO' ? $t('qa.testPlan.report.system') : '-') }}</template>
+              <template v-else-if="column.key === 'reportActions'">
+                <Space>
+                  <Tooltip :title="$t('qa.testPlan.report.exportPdf')">
+                    <Button type="text" size="small" @click="handleExportReport(record)">
+                      <template #icon><IconDownload /></template>
+                    </Button>
+                  </Tooltip>
+                  <Popconfirm :title="$t('qa.testPlan.report.deleteConfirm')" @confirm="handleDeleteReport(record.id)">
+                    <Button type="text" size="small" danger>
+                      <template #icon><IconDelete /></template>
+                    </Button>
+                  </Popconfirm>
+                </Space>
+              </template>
             </template>
-            <template #reportType="{ record }">{{ record.reportType === 'PLAN' ? $t('qa.testPlan.report.typePlan') : record.reportType || '-' }}</template>
-            <template #reportExecResult="{ record }">
-              <a-tag v-if="record.execResult && record.execResult !== 'NONE'" :color="execResultColor(record.execResult)" size="small">
-                <template #icon><component :is="execResultIcon(record.execResult)" /></template>
-                {{ execResultText(record.execResult) }}
-              </a-tag>
-              <span v-else style="color: #86909c;">-</span>
-            </template>
-            <template #reportPassRate="{ record }">{{ record.passRate != null ? (record.passRate + '%') : '-' }}</template>
-            <template #triggerType="{ record }">
-              <a-tag size="small" :color="record.triggerType === 'AUTO' ? 'arcoblue' : 'gray'">{{ record.triggerType === 'AUTO' ? $t('qa.testPlan.report.triggerAuto') : $t('qa.testPlan.report.triggerManual') }}</a-tag>
-            </template>
-            <template #reportCreateUserName="{ record }">{{ record.createUserName || (record.triggerType === 'AUTO' ? $t('qa.testPlan.report.system') : '-') }}</template>
-            <template #reportActions="{ record }">
-              <a-space>
-                <a-tooltip :content="$t('qa.testPlan.report.exportPdf')">
-                  <a-button v-permission="'qa:testplan:view'" type="text" size="small" @click="handleExportReport(record)">
-                    <template #icon><icon-download /></template>
-                  </a-button>
-                </a-tooltip>
-                <a-popconfirm :content="$t('qa.testPlan.report.deleteConfirm')" type="warning" @ok="handleDeleteReport(record.id)">
-                  <a-button v-permission="'qa:testplan:delete'" type="text" size="small" status="danger">
-                    <template #icon><icon-delete /></template>
-                  </a-button>
-                </a-popconfirm>
-              </a-space>
-            </template>
-          </a-table>
-          </a-card>
-        </a-tab-pane>
-      </a-tabs>
+          </Table>
+          </Card>
+        </TabPane>
+      </Tabs>
 
     <!-- 新增/编辑弹窗 -->
-    <a-modal
-        v-model:visible="modalVisible"
+    <Modal
+        v-model:open="modalVisible"
         :title="modalTitle"
-        width="560px"
+        :width="560"
         @ok="handleSave"
         @cancel="handleModalCancel"
         :mask-closable="false"
     >
-      <a-form :model="formData" layout="vertical">
-        <a-form-item :label="$t('qa.testPlan.name')" required>
-          <a-input v-model="formData.planName" :placeholder="$t('qa.testPlan.namePlaceholder')"/>
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.module')">
-          <a-tree-select
-              v-model="formData.moduleId"
-              :data="moduleTreeData"
-              :field-names="{ key: 'id', title: 'moduleName', children: 'children' }"
+      <Form :model="formData" layout="vertical">
+        <FormItem :label="$t('qa.testPlan.name')" required>
+          <Input v-model:value="formData.planName" :placeholder="$t('qa.testPlan.namePlaceholder')"/>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.module')">
+          <TreeSelect
+              v-model:value="formData.moduleId"
+              :tree-data="moduleTreeData"
+              :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
               allow-clear
               :placeholder="$t('qa.testPlan.modulePlaceholder')"
               style="width: 100%"
           />
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.description')">
-          <a-textarea v-model="formData.description" :auto-size="{ minRows: 3 }" :placeholder="$t('qa.testPlan.descPlaceholder')"/>
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.tags')">
-          <a-input-tag v-model="formData.tags" :placeholder="$t('qa.testPlan.tagsPlaceholder')" allow-clear style="width: 100%"/>
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.status')">
-          <a-select v-model="formData.status">
-            <a-option value="DRAFT">{{ $t('qa.testPlan.status.draft') }}</a-option>
-            <a-option value="READY">{{ $t('qa.testPlan.status.ready') }}</a-option>
-            <a-option value="RUNNING">{{ $t('qa.testPlan.status.running') }}</a-option>
-            <a-option value="COMPLETED">{{ $t('qa.testPlan.status.completed') }}</a-option>
-          </a-select>
-        </a-form-item>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item :label="$t('qa.testPlan.startTime')">
-              <a-date-picker v-model="formData.startTime" show-time style="width: 100%;"/>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item :label="$t('qa.testPlan.endTime')">
-              <a-date-picker v-model="formData.endTime" show-time style="width: 100%;"/>
-            </a-form-item>
-          </a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.description')">
+          <TextArea v-model:value="formData.description" :auto-size="{ minRows: 3 }" :placeholder="$t('qa.testPlan.descPlaceholder')"/>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.tags')">
+          <Select
+              v-model:value="formData.tags"
+              mode="tags"
+              :options="[]"
+              :placeholder="$t('qa.testPlan.tagsPlaceholder')"
+              allow-clear
+              style="width: 100%"
+          />
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.status')">
+          <Select v-model:value="formData.status" :options="statusOptions" />
+        </FormItem>
+        <Row :gutter="16">
+          <Col :span="12">
+            <FormItem :label="$t('qa.testPlan.startTime')">
+              <DatePicker v-model:value="formData.startTime" show-time value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%;"/>
+            </FormItem>
+          </Col>
+          <Col :span="12">
+            <FormItem :label="$t('qa.testPlan.endTime')">
+              <DatePicker v-model:value="formData.endTime" show-time value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%;"/>
+            </FormItem>
+          </Col>
+        </Row>
+      </Form>
+    </Modal>
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -271,11 +258,34 @@
 </script>
 
 <script setup lang="ts">
-import {ref, computed, onMounted, onBeforeUnmount, watch, nextTick} from 'vue';
+import {ref, computed, onMounted, onBeforeUnmount, watch, nextTick, h} from 'vue';
 import {useRouter} from 'vue-router';
 import {useI18n} from 'vue-i18n';
-import {Message, Modal} from '@arco-design/web-vue';
-import {IconPlus, IconSearch, IconDelete, IconDownload, IconRight} from '@arco-design/web-vue/es/icon';
+import {
+  App,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Dropdown,
+  Form,
+  FormItem,
+  Input,
+  Modal,
+  Popconfirm,
+  Progress,
+  Row,
+  Select,
+  Space,
+  Table,
+  TabPane,
+  Tabs,
+  Tag,
+  TextArea,
+  Tooltip,
+  TreeSelect,
+} from 'antdv-next';
+import {IconDelete, IconDownload, IconRight} from '@arco-design/web-vue/es/icon';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';
@@ -286,6 +296,7 @@ import {useDirtyGuard, confirmIfDirty} from '@/hooks/useDirtyGuard';
 const router = useRouter();
 const projectStore = useProjectStore();
 const {t} = useI18n();
+const {message, modal} = App.useApp();
 
 const loading = ref(false);
 const activeMainTab = ref('list');
@@ -296,9 +307,32 @@ const searchModuleId = ref<number | undefined>(undefined);
 const selectedModuleKeys = ref<(string | number)[]>([]);
 const moduleTreeRef = ref<any>(null);
 const moduleOptions = ref<any[]>([]);
-const pagination = ref({ current: 1, pageSize: 10, total: 0, showTotal: true, showPageSize: true, pageSizeOptions: [10, 20, 50, 100] });
+const pagination = ref({ current: 1, pageSize: 10, total: 0 });
 
 const statsData = ref({ total: 0, running: 0, completed: 0, draft: 0 });
+
+const statusOptions = computed(() => [
+  { value: 'DRAFT', label: t('qa.testPlan.status.draft') },
+  { value: 'READY', label: t('qa.testPlan.status.ready') },
+  { value: 'RUNNING', label: t('qa.testPlan.status.running') },
+  { value: 'COMPLETED', label: t('qa.testPlan.status.completed') },
+]);
+
+const paginationConfig = computed(() => ({
+  current: pagination.value.current,
+  pageSize: pagination.value.pageSize,
+  total: pagination.value.total,
+  showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '50', '100'],
+  showTotal: (n: number) => `共 ${n} 条`,
+  onChange: (page: number, size: number) => {
+    if (size !== pagination.value.pageSize) {
+      handlePageSizeChange(size);
+    } else {
+      handlePageChange(page);
+    }
+  },
+}));
 
 // ===== 左侧目录树：可拖拽伸缩 + 拖拽隐藏（与用例列表一致） =====
 const SIDEBAR_DEFAULT_WIDTH = 280;
@@ -307,10 +341,13 @@ const SIDEBAR_MAX_WIDTH = 480;
 const SIDEBAR_COLLAPSE_THRESHOLD = 20;
 
 const windowWidth = ref(window.innerWidth);
+const windowHeight = ref(window.innerHeight);
 const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH);
 // 窄屏（<992px）默认折叠侧栏，把空间让给列表
 const isSidebarCollapsed = ref(window.innerWidth < 992);
 const lastSidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH);
+
+const tableScrollY = computed(() => Math.max(240, windowHeight.value - 340));
 
 // 侧栏最大宽度跟随浏览器窗口：不超过窗口的 40%，避免小屏下树把列表挤没
 const sidebarMaxWidth = computed(() =>
@@ -338,6 +375,7 @@ const expandSidebar = () => {
 
 const handleWindowResize = () => {
   windowWidth.value = window.innerWidth;
+  windowHeight.value = window.innerHeight;
 };
 onMounted(() => window.addEventListener('resize', handleWindowResize));
 onBeforeUnmount(() => window.removeEventListener('resize', handleWindowResize));
@@ -477,7 +515,7 @@ const handleEdit = (record: any) => {
 
 const handleSave = async () => {
   if (!formData.value.planName || formData.value.planName.trim() === '') {
-    Message.warning(t('qa.testPlan.namePlaceholder'));
+    message.warning(t('qa.testPlan.namePlaceholder'));
     return;
   }
   try {
@@ -486,7 +524,7 @@ const handleSave = async () => {
     const api = isEdit.value ? updateTestPlan : saveTestPlan;
     const res: any = await api(payload);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.saveSuccess'));
+      message.success(t('qa.testPlan.saveSuccess'));
       modalVisible.value = false;
       if (!isEdit.value && res.data?.id) {
         // 新建计划后自动跳转详情页（对标 MeterSphere v3）
@@ -511,7 +549,7 @@ const handleCopy = async (record: any) => {
     // 获取计划详情（含关联用例）
     const detailRes: any = await getTestPlanDetail(record.id);
     if (detailRes.code !== 200 || !detailRes.data?.plan) {
-      Message.error(t('qa.testPlan.loadDetailFail'));
+      message.error(t('qa.testPlan.loadDetailFail'));
       return;
     }
     const sourcePlan = detailRes.data.plan;
@@ -527,7 +565,7 @@ const handleCopy = async (record: any) => {
     };
     const createRes: any = await saveTestPlan(newPlan);
     if (createRes.code !== 200 || !createRes.data?.id) {
-      Message.error(t('qa.testPlan.copyFail'));
+      message.error(t('qa.testPlan.copyFail'));
       return;
     }
     const newPlanId = createRes.data.id;
@@ -536,11 +574,11 @@ const handleCopy = async (record: any) => {
       const caseIds = sourceCases.map((c: any) => c.testCaseId);
       await addCasesToPlan(newPlanId, caseIds);
     }
-    Message.success(t('qa.testPlan.copySuccess'));
+    message.success(t('qa.testPlan.copySuccess'));
     await loadData();
   } catch (e) {
     console.error(e);
-    Message.error(t('qa.testPlan.copyFail'));
+    message.error(t('qa.testPlan.copyFail'));
   }
 };
 
@@ -548,7 +586,7 @@ const handleDelete = async (id: number) => {
   try {
     const res: any = await deleteTestPlan(id);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.deleteSuccess'));
+      message.success(t('qa.testPlan.deleteSuccess'));
       await loadData();
     }
   } catch (e) {
@@ -567,26 +605,28 @@ const handleExecute = (record: any) => {
 
 // 删除（更多下拉内，用 Modal 确认）
 const handleDeleteConfirm = (id: number) => {
-  Modal.confirm({
+  modal.confirm({
     title: t('qa.testPlan.deleteTitle'),
     content: t('qa.testPlan.deleteConfirm'),
+    okText: t('qa.common.delete'),
+    cancelText: t('qa.common.cancel'),
     onOk: async () => { await handleDelete(id); },
   });
 };
 
 // 主表列定义
 const columns = computed(() => [
-  { title: t('qa.testPlan.code'), dataIndex: 'planCode', width: 100, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.name'), dataIndex: 'planName', width: 260, ellipsis: true, headerAlign: 'left', slotName: 'planName' },
-  { title: t('qa.testPlan.status'), dataIndex: 'status', width: 90, align: 'center', headerAlign: 'center', slotName: 'status' },
-  { title: t('qa.testPlan.creator'), dataIndex: 'createUserName', width: 100, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'createUserName' },
-  { title: t('qa.testPlan.passRate'), dataIndex: 'passRate', width: 130, align: 'center', headerAlign: 'center', slotName: 'passRate' },
-  { title: t('qa.testPlan.execResult'), dataIndex: 'execResult', width: 100, align: 'center', headerAlign: 'center', slotName: 'execResult' },
-  { title: t('qa.testPlan.caseCount'), dataIndex: 'caseCount', width: 80, align: 'center', headerAlign: 'center', slotName: 'caseCount' },
-  { title: t('qa.testPlan.tags'), dataIndex: 'tags', headerAlign: 'left', slotName: 'tags' },
-  { title: t('qa.testPlan.module'), dataIndex: 'moduleName', width: 120, headerAlign: 'left', ellipsis: true, tooltip: true, slotName: 'moduleName' },
-  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', width: 180, ellipsis: true, align: 'center', headerAlign: 'center' },
-  { title: t('qa.common.operation'), width: 200, fixed: 'right' as const, align: 'center', headerAlign: 'center', slotName: 'actions' },
+  { title: t('qa.testPlan.code'), dataIndex: 'planCode', key: 'planCode', width: 100, align: 'center' as const, ellipsis: true },
+  { title: t('qa.testPlan.name'), key: 'planName', width: 260, ellipsis: true },
+  { title: t('qa.testPlan.status'), key: 'status', width: 90, align: 'center' as const },
+  { title: t('qa.testPlan.creator'), key: 'createUserName', width: 100, align: 'center' as const, ellipsis: true },
+  { title: t('qa.testPlan.passRate'), key: 'passRate', width: 130, align: 'center' as const },
+  { title: t('qa.testPlan.execResult'), key: 'execResult', width: 100, align: 'center' as const },
+  { title: t('qa.testPlan.caseCount'), key: 'caseCount', width: 80, align: 'center' as const },
+  { title: t('qa.testPlan.tags'), dataIndex: 'tags', key: 'tags' },
+  { title: t('qa.testPlan.module'), key: 'moduleName', width: 120, ellipsis: true },
+  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', key: 'createTime', width: 180, ellipsis: true, align: 'center' as const },
+  { title: t('qa.common.operation'), key: 'actions', width: 200, fixed: 'right' as const, align: 'center' as const },
 ]);
 
 // 操作列：统一文字按钮，前 2 个常显，第 3 个起收入「更多」下拉
@@ -605,6 +645,13 @@ const opsFor = (record: any): TestPlanOp[] => [
 ];
 const visibleOps = (record: any) => opsFor(record).slice(0, 2);
 const overflowOps = (record: any) => opsFor(record).slice(2);
+const overflowMenu = (record: any) => ({
+  items: overflowOps(record).map((op) => ({
+    key: op.key,
+    label: h('span', op.danger ? { style: 'color: #f53f3f' } : {}, op.label),
+    onClick: () => op.handler(record),
+  })),
+});
 
 // 执行结果汇总展示：NONE 显示 -
 const execResultText = (r: string) => ({
@@ -612,7 +659,7 @@ const execResultText = (r: string) => ({
 } as Record<string, string>)[r] || '-';
 const execResultColor = (r: string) => ({
   ALL_PASS: 'green', NOT_PASS: 'red',
-} as Record<string, string>)[r] || 'gray';
+} as Record<string, string>)[r] || 'default';
 const execResultIcon = (r: string) => ({
   ALL_PASS: 'icon-check-circle-fill', NOT_PASS: 'icon-close-circle-fill',
 } as Record<string, string>)[r] || 'icon-clock-circle';
@@ -621,18 +668,27 @@ const execResultIcon = (r: string) => ({
 const reportList = ref<any[]>([]);
 const reportLoading = ref(false);
 const reportKeyword = ref('');
-const reportPagination = ref({ current: 1, pageSize: 10, total: 0, showTotal: true });
+const reportPagination = ref({ current: 1, pageSize: 10, total: 0 });
+
+const reportPaginationConfig = computed(() => ({
+  current: reportPagination.value.current,
+  pageSize: reportPagination.value.pageSize,
+  total: reportPagination.value.total,
+  showSizeChanger: false,
+  showTotal: (n: number) => `共 ${n} 条`,
+  onChange: (page: number) => handleReportPageChange(page),
+}));
 
 const reportColumns = computed(() => [
-  { title: t('qa.testPlan.report.name'), dataIndex: 'reportName', width: 260, ellipsis: true, slotName: 'reportName' },
-  { title: t('qa.testPlan.report.type'), dataIndex: 'reportType', width: 100, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'reportType' },
-  { title: t('qa.testPlan.name'), dataIndex: 'planName', width: 200, ellipsis: true },
-  { title: t('qa.testPlan.execResult'), dataIndex: 'execResult', width: 100, align: 'center', headerAlign: 'center', slotName: 'reportExecResult' },
-  { title: t('qa.testPlan.passRate'), dataIndex: 'passRate', width: 90, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'reportPassRate' },
-  { title: t('qa.testPlan.report.triggerType'), dataIndex: 'triggerType', width: 100, align: 'center', headerAlign: 'center', slotName: 'triggerType' },
-  { title: t('qa.testPlan.creator'), dataIndex: 'createUserName', width: 100, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'reportCreateUserName' },
-  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', width: 160, ellipsis: true, align: 'center', headerAlign: 'center' },
-  { title: t('qa.common.operation'), width: 120, fixed: 'right' as const, align: 'center', headerAlign: 'center', slotName: 'reportActions' },
+  { title: t('qa.testPlan.report.name'), key: 'reportName', width: 260, ellipsis: true },
+  { title: t('qa.testPlan.report.type'), key: 'reportType', width: 100, align: 'center' as const, ellipsis: true },
+  { title: t('qa.testPlan.name'), dataIndex: 'planName', key: 'planName', width: 200, ellipsis: true },
+  { title: t('qa.testPlan.execResult'), key: 'reportExecResult', width: 100, align: 'center' as const },
+  { title: t('qa.testPlan.passRate'), key: 'reportPassRate', width: 90, align: 'center' as const },
+  { title: t('qa.testPlan.report.triggerType'), key: 'triggerType', width: 100, align: 'center' as const },
+  { title: t('qa.testPlan.creator'), key: 'reportCreateUserName', width: 100, align: 'center' as const, ellipsis: true },
+  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', key: 'createTime', width: 160, ellipsis: true, align: 'center' as const },
+  { title: t('qa.common.operation'), key: 'reportActions', width: 120, fixed: 'right' as const, align: 'center' as const },
 ]);
 
 const loadReportList = async () => {
@@ -667,7 +723,7 @@ const handleDeleteReport = async (id: number) => {
   try {
     const res: any = await deletePlanReport(id);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.deleteSuccess'));
+      message.success(t('qa.testPlan.deleteSuccess'));
       await loadReportList();
     }
   } catch (e) {
@@ -701,8 +757,8 @@ const loadModuleOptions = async () => {
 const moduleTreeData = computed(() => moduleOptions.value);
 
 const statusColor = (status: string) => {
-  const map: Record<string, string> = { DRAFT: 'gray', READY: 'blue', RUNNING: 'gold', COMPLETED: 'green' };
-  return map[status] || 'gray';
+  const map: Record<string, string> = { DRAFT: 'default', READY: 'blue', RUNNING: 'gold', COMPLETED: 'green' };
+  return map[status] || 'default';
 };
 
 const statusText = (status: string) => {
@@ -743,7 +799,7 @@ watch(
   flex-direction: column;
 }
 
-.list-card :deep(.arco-card-body) {
+.list-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -761,23 +817,36 @@ watch(
   overflow: hidden;
 }
 
-.plan-main-tabs :deep(.arco-tabs-content) {
+.plan-main-tabs :deep(.ant-tabs-nav) {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.plan-main-tabs :deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.plan-main-tabs :deep(.ant-tabs-content) {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   padding-top: 8px;
   overflow: hidden;
 }
 
-.plan-main-tabs :deep(.arco-tabs-content-list),
-.plan-main-tabs :deep(.arco-tabs-pane) {
+.plan-main-tabs :deep(.ant-tabs-tabpane) {
   height: 100%;
-}
-
-.plan-main-tabs :deep(.arco-tabs-pane) {
-  display: flex;
-  flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+.plan-main-tabs :deep(.ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden)) {
+  display: flex;
+  flex-direction: column;
 }
 
 // ===== 左右分栏 + 伸缩分隔条（与用例列表一致） =====
@@ -815,7 +884,7 @@ watch(
   flex-direction: column;
 }
 
-.tree-card :deep(.arco-card-body) {
+.tree-card :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -946,8 +1015,8 @@ watch(
   align-items: center;
   gap: 8px;
 
-  :deep(.arco-input-wrapper),
-  :deep(.arco-select-view) {
+  :deep(.ant-input),
+  :deep(.ant-select) {
     flex: 1;
     min-width: 0;
   }
@@ -967,7 +1036,7 @@ watch(
   gap: 8px;
   align-items: center;
 
-  :deep(.arco-btn) {
+  :deep(.ant-btn) {
     min-width: 72px;
   }
 }
@@ -978,19 +1047,6 @@ watch(
   overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-.table-wrapper :deep(.arco-table) {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.table-wrapper :deep(.arco-table-body) {
-  flex: 1;
-  overflow-y: auto;
-}
-.table-wrapper :deep(.arco-table-pagination) {
-  flex-shrink: 0;
 }
 
 .text-ellipsis {

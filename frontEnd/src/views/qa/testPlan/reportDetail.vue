@@ -1,29 +1,30 @@
 <template>
-  <div class="report-detail-page" v-loading="loading">
+  <div class="report-detail-page">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testPlan', report.reportName || $t('qa.testPlan.report.detail')]"/>
+    <Spin :spinning="loading" class="rd-spin">
     <template v-if="content">
       <div class="rd-body">
       <!-- 报告名称 + 计划执行时间 + 导出 -->
-      <a-card class="rd-card rd-header-card" size="small">
+      <Card class="rd-card rd-header-card" size="small">
         <div class="rd-header">
           <div class="rd-title">{{ report.reportName }}</div>
           <div class="rd-header-right">
             <span class="rd-exec-time" v-if="content.startTime || content.endTime">
               {{ $t('qa.testPlan.report.execTime', { start: content.startTime || '-', end: content.endTime || '-' }) }}
             </span>
-            <a-button type="primary" @click="handlePrint">
+            <Button type="primary" @click="handlePrint">
               <template #icon><icon-printer /></template>
               {{ $t('qa.testPlan.report.exportPdf') }}
-            </a-button>
+            </Button>
           </div>
         </div>
-      </a-card>
+      </Card>
 
       <div id="report-print-area">
         <!-- 三个统计卡片 -->
         <div class="rd-stat-row">
           <!-- 报告分析 -->
-          <a-card class="rd-card rd-stat-card" size="small">
+          <Card class="rd-card rd-stat-card" size="small">
               <div class="rd-card-title">{{ $t('qa.testPlan.report.analysis') }}</div>
               <div class="rd-analysis-list">
                 <div class="rd-analysis-item">
@@ -43,16 +44,16 @@
                   <span class="rd-analysis-value" style="color:#f53f3f">{{ content.totalBug || 0 }}</span>
                 </div>
               </div>
-            </a-card>
+            </Card>
 
           <!-- 执行分析（环形图，误报为预留展示位） -->
-          <a-card class="rd-card rd-stat-card" size="small">
+          <Card class="rd-card rd-stat-card" size="small">
               <div class="rd-card-title">{{ $t('qa.testPlan.report.execAnalysis') }}</div>
               <Chart :options="execPieOption" height="200px" />
-            </a-card>
+            </Card>
 
           <!-- 功能用例分析 -->
-          <a-card class="rd-card rd-stat-card" size="small">
+          <Card class="rd-card rd-stat-card" size="small">
               <div class="rd-card-title">{{ $t('qa.testPlan.report.caseAnalysis') }}</div>
               <Chart :options="casePieOption" height="130px" />
               <div class="rd-case-bars">
@@ -64,89 +65,69 @@
                   <span class="rd-case-bar-val">{{ item.value }}（{{ item.rate }}%）</span>
                 </div>
               </div>
-            </a-card>
+            </Card>
           </div>
 
         <!-- 报告总结 -->
-        <a-card class="rd-card rd-section-card" size="small">
+        <Card class="rd-card rd-section-card" size="small">
             <div class="rd-card-title rd-summary-head">
               {{ $t('qa.testPlan.report.summary') }}
-              <a-button size="mini" type="primary" :loading="summarySaving" @click="handleSaveSummary">{{ $t('qa.common.save') }}</a-button>
+              <Button size="small" type="primary" :loading="summarySaving" @click="handleSaveSummary">{{ $t('qa.common.save') }}</Button>
             </div>
             <RichEditor v-model="summary" height="180px" />
-          </a-card>
+          </Card>
 
         <!-- 缺陷列表 -->
-        <a-card class="rd-card rd-section-card" size="small">
+        <Card class="rd-card rd-section-card" size="small">
             <div class="rd-card-title">{{ $t('qa.testPlan.report.bugList', { count: bugList.length }) }}</div>
-            <a-table :data="bugList" :pagination="false" size="small" row-key="bugId" :scroll="{ y: 360 }" class="rd-table">
-              <template #columns>
-                <a-table-column :title="$t('qa.testPlan.exec.bugCode')" :width="130">
-                  <template #cell="{ record }">
-                    <a-link @click="goBug(record)">{{ record.bugCode }}</a-link>
-                  </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.report.bugName')" data-index="title" :ellipsis="true"/>
-                <a-table-column :title="$t('qa.bug.status')" :width="100" align="center" header-align="center">
-                  <template #cell="{ record }">
-                    <a-tag size="small" :color="bugStatusColor(record.status)">{{ bugStatusText(record.status) }}</a-tag>
-                  </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.assignee')" data-index="assigneeName" :width="110" align="center" header-align="center">
-                  <template #cell="{ record }">{{ record.assigneeName || '-' }}</template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.caseCount')" data-index="caseCount" :width="90" align="center" header-align="center"/>
+            <Table :data-source="bugList" :columns="bugColumns" :pagination="false" size="small" row-key="bugId" :scroll="{ y: 360 }" class="rd-table">
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'bugCode'">
+                  <TypographyLink @click="goBug(record)">{{ record.bugCode }}</TypographyLink>
+                </template>
+                <template v-else-if="column.key === 'status'">
+                  <Tag size="small" :color="bugStatusColor(record.status)">{{ bugStatusText(record.status) }}</Tag>
+                </template>
+                <template v-else-if="column.key === 'assigneeName'">{{ record.assigneeName || '-' }}</template>
               </template>
-              <template #empty><a-empty :description="$t('qa.testPlan.report.noBugs')" /></template>
-            </a-table>
-          </a-card>
+              <template #emptyText><Empty :description="$t('qa.testPlan.report.noBugs')" /></template>
+            </Table>
+          </Card>
 
         <!-- 用例明细 -->
-        <a-card class="rd-card rd-section-card" size="small">
+        <Card class="rd-card rd-section-card" size="small">
             <div class="rd-card-title">{{ $t('qa.testPlan.report.caseDetails', { count: caseDetails.length }) }}</div>
-            <a-table :data="caseDetails" :pagination="false" size="small" row-key="planCaseId" :scroll="{ y: 360 }" class="rd-table">
-              <template #columns>
-                <a-table-column :title="$t('qa.testPlan.exec.bugCode')" :width="130">
-                  <template #cell="{ record }">
-                    <a-link @click="goCase(record)">{{ record.caseCode }}</a-link>
-                  </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testCase.name')" data-index="caseName" :ellipsis="true"/>
-                <a-table-column :title="$t('qa.testPlan.execResult')" :width="100" align="center" header-align="center">
-                  <template #cell="{ record }">
-                    <a-tag size="small" :color="resultColor(record.executeResult)">
-                      <template #icon><component :is="resultIcon(record.executeResult)" /></template>
-                      {{ resultText(record.executeResult) }}
-                    </a-tag>
-                  </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.caseLevel')" :width="90" align="center" header-align="center">
-                  <template #cell="{ record }">
-                    <a-tag size="small" :color="priorityColor(record.priority)">
-                      <template #icon><icon-flag /></template>
-                      {{ record.priority || '-' }}
-                    </a-tag>
-                  </template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.module')" data-index="moduleName" :width="130">
-                  <template #cell="{ record }">{{ record.moduleName || '-' }}</template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.executor')" data-index="executorName" :width="100" align="center" header-align="center">
-                  <template #cell="{ record }">{{ record.executorName || '-' }}</template>
-                </a-table-column>
-                <a-table-column :title="$t('qa.testPlan.bugCount')" data-index="bugCount" :width="90" align="center" header-align="center">
-                  <template #cell="{ record }">
-                    <span :style="{ color: record.bugCount > 0 ? '#f53f3f' : '#86909c' }">{{ record.bugCount || 0 }}</span>
-                  </template>
-                </a-table-column>
+            <Table :data-source="caseDetails" :columns="caseColumns" :pagination="false" size="small" row-key="planCaseId" :scroll="{ y: 360 }" class="rd-table">
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'caseCode'">
+                  <TypographyLink @click="goCase(record)">{{ record.caseCode }}</TypographyLink>
+                </template>
+                <template v-else-if="column.key === 'execResult'">
+                  <Tag size="small" :color="resultColor(record.executeResult)">
+                    <component :is="resultIcon(record.executeResult)" style="margin-right: 4px" />
+                    {{ resultText(record.executeResult) }}
+                  </Tag>
+                </template>
+                <template v-else-if="column.key === 'priority'">
+                  <Tag size="small" :color="priorityColor(record.priority)">
+                    <icon-flag style="margin-right: 4px" />
+                    {{ record.priority || '-' }}
+                  </Tag>
+                </template>
+                <template v-else-if="column.key === 'moduleName'">{{ record.moduleName || '-' }}</template>
+                <template v-else-if="column.key === 'executorName'">{{ record.executorName || '-' }}</template>
+                <template v-else-if="column.key === 'bugCount'">
+                  <span :style="{ color: record.bugCount > 0 ? '#f53f3f' : '#86909c' }">{{ record.bugCount || 0 }}</span>
+                </template>
               </template>
-              <template #empty><a-empty :description="$t('qa.testPlan.report.noCases')" /></template>
-            </a-table>
-          </a-card>
+              <template #emptyText><Empty :description="$t('qa.testPlan.report.noCases')" /></template>
+            </Table>
+          </Card>
       </div>
       </div>
     </template>
-    <a-empty v-else-if="!loading" :description="$t('qa.testPlan.report.notFound')" style="margin-top: 80px" />
+    <Empty v-else-if="!loading" :description="$t('qa.testPlan.report.notFound')" style="margin-top: 80px" />
+    </Spin>
   </div>
 </template>
 
@@ -158,7 +139,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import { App, Button, Card, Empty, Spin, Table, Tag, TypographyLink } from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import Chart from '@/components/chart/index.vue';
 import RichEditor from '@/components/rich-editor/index.vue';
@@ -167,6 +148,7 @@ import { getPlanReportDetail, updatePlanReportSummary } from '@/api/MyApi/qa';
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const { message } = App.useApp();
 const reportId = Number(route.params.id);
 
 const loading = ref(false);
@@ -178,6 +160,24 @@ const summarySaving = ref(false);
 
 const bugList = computed<any[]>(() => content.value?.bugList || []);
 const caseDetails = computed<any[]>(() => content.value?.caseDetails || []);
+
+const bugColumns = computed(() => [
+  { title: t('qa.testPlan.exec.bugCode'), key: 'bugCode', width: 130 },
+  { title: t('qa.testPlan.report.bugName'), dataIndex: 'title', key: 'title', ellipsis: true },
+  { title: t('qa.bug.status'), key: 'status', width: 100, align: 'center' as const },
+  { title: t('qa.testPlan.assignee'), key: 'assigneeName', width: 110, align: 'center' as const },
+  { title: t('qa.testPlan.caseCount'), dataIndex: 'caseCount', key: 'caseCount', width: 90, align: 'center' as const },
+]);
+
+const caseColumns = computed(() => [
+  { title: t('qa.testPlan.exec.bugCode'), key: 'caseCode', width: 130 },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', ellipsis: true },
+  { title: t('qa.testPlan.execResult'), key: 'execResult', width: 100, align: 'center' as const },
+  { title: t('qa.testPlan.caseLevel'), key: 'priority', width: 90, align: 'center' as const },
+  { title: t('qa.testPlan.module'), key: 'moduleName', width: 130 },
+  { title: t('qa.testPlan.executor'), key: 'executorName', width: 100, align: 'center' as const },
+  { title: t('qa.testPlan.bugCount'), key: 'bugCount', width: 90, align: 'center' as const },
+]);
 
 const pct = (v: number) => (v == null ? '0%' : `${v}%`);
 
@@ -235,17 +235,17 @@ const bugStatusText = (s: string) => ({
   NEW: t('qa.testPlan.bugStatus.new'), CONFIRMED: t('qa.testPlan.bugStatus.confirmed'), FIXING: t('qa.testPlan.bugStatus.fixing'), FIXED: t('qa.testPlan.bugStatus.fixed'), VERIFIED: t('qa.testPlan.bugStatus.verified'), CLOSED: t('qa.testPlan.bugStatus.closed'), REJECTED: t('qa.testPlan.bugStatus.rejected'),
 } as Record<string, string>)[s] || s || '-';
 const bugStatusColor = (s: string) => ({
-  NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'gray', REJECTED: 'gray',
-} as Record<string, string>)[s] || 'gray';
+  NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'default', REJECTED: 'default',
+} as Record<string, string>)[s] || 'default';
 const resultText = (r: string) => ({ PASS: t('qa.testPlan.result.success'), FAIL: t('qa.testPlan.result.fail'), BLOCK: t('qa.testPlan.result.block'), NA: t('qa.testPlan.result.na') } as Record<string, string>)[r] || t('qa.testPlan.result.unexecuted');
-const resultColor = (r: string) => ({ PASS: 'green', FAIL: 'red', BLOCK: 'orange' } as Record<string, string>)[r] || 'gray';
+const resultColor = (r: string) => ({ PASS: 'green', FAIL: 'red', BLOCK: 'orange' } as Record<string, string>)[r] || 'default';
 const resultIcon = (r: string) => ({
   PASS: 'icon-check-circle-fill',
   FAIL: 'icon-close-circle-fill',
   BLOCK: 'icon-exclamation-circle-fill',
   NA: 'icon-minus-circle-fill',
 } as Record<string, string>)[r] || 'icon-clock-circle';
-const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'gray';
+const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'default';
 
 const loadDetail = async () => {
   if (!reportId) return;
@@ -259,7 +259,7 @@ const loadDetail = async () => {
         content.value = res.data.content ? JSON.parse(res.data.content) : null;
       } catch {
         content.value = null;
-        Message.error(t('qa.testPlan.report.parseFail'));
+        message.error(t('qa.testPlan.report.parseFail'));
       }
       // 从列表「导出」进入时自动打印
       if (route.query.print === '1' && content.value) {
@@ -277,7 +277,7 @@ const handleSaveSummary = async () => {
   summarySaving.value = true;
   try {
     const res: any = await updatePlanReportSummary(reportId, summary.value);
-    if (res.code === 200) Message.success(t('qa.testPlan.saveSuccess'));
+    if (res.code === 200) message.success(t('qa.testPlan.saveSuccess'));
   } catch (e) {
     console.error(e);
   } finally {
@@ -325,8 +325,22 @@ onMounted(loadDetail);
   overflow: hidden;
 }
 
+.rd-spin {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rd-spin :deep(.ant-spin-container) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 // 去掉本页所有卡片边框，卡片之间留出间隔
-.rd-card.arco-card {
+.rd-card.ant-card {
   border: none;
 }
 

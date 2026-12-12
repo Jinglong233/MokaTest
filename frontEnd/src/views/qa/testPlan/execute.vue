@@ -1,13 +1,13 @@
 <template>
   <div class="exec-page">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testPlan', planData.planName || $t('qa.testPlan.execPage')]" />
-    <a-card class="exec-card">
+    <Card class="exec-card">
       <!-- 顶部信息栏 -->
       <div class="exec-header">
-        <a-button size="small" @click="handleBack">
+        <Button size="small" @click="handleBack">
           <template #icon><icon-left /></template>
           {{ $t('qa.testPlan.exec.back') }}
-        </a-button>
+        </Button>
         <div class="exec-title">
           <span class="exec-code">{{ planData.planCode || '' }}</span>
           <span class="exec-name">{{ planData.planName || $t('qa.testPlan.execPage') }}</span>
@@ -17,21 +17,22 @@
         </div>
       </div>
 
-      <div class="exec-body" v-loading="loading">
+      <Spin :spinning="loading" class="exec-spin">
+      <div class="exec-body">
         <!-- 左侧用例卡片列表 -->
         <div class="exec-left">
-          <a-card size="small" class="exec-left-card">
+          <Card size="small" class="exec-left-card">
             <div class="exec-left-filter">
-              <a-input-search
-                v-model="caseKeyword"
+              <InputSearch
+                v-model:value="caseKeyword"
                 :placeholder="$t('qa.testPlan.exec.caseSearchPlaceholder')"
                 allow-clear
                 size="small"
               />
-              <a-radio-group v-model="caseFilter" type="button" size="small" style="margin-top: 8px">
-                <a-radio value="ALL">{{ $t('qa.common.all') }}</a-radio>
-                <a-radio value="TODO">{{ $t('qa.testPlan.result.unexecuted') }}</a-radio>
-              </a-radio-group>
+              <RadioGroup v-model:value="caseFilter" style="margin-top: 8px">
+                <RadioButton value="ALL">{{ $t('qa.common.all') }}</RadioButton>
+                <RadioButton value="TODO">{{ $t('qa.testPlan.result.unexecuted') }}</RadioButton>
+              </RadioGroup>
             </div>
             <div class="exec-left-scroll">
               <template v-if="pagedCases.length">
@@ -55,20 +56,21 @@
                   </span>
                 </div>
               </template>
-              <a-empty v-else :description="$t('qa.testPlan.exec.noCase')" style="margin-top: 40px" />
+              <Empty v-else :description="$t('qa.testPlan.exec.noCase')" style="margin-top: 40px" />
             </div>
             <div class="exec-left-pager">
-              <a-pagination
+              <Pagination
                 :total="filteredCases.length"
                 v-model:current="currentPage"
                 :page-size="pageSize"
-                size="mini"
-                show-total
-                :show-page-size="false"
+                size="small"
+                :show-size-changer="false"
                 @change="(p: number) => (currentPage = p)"
-              />
+              >
+                <template #showTotal="{ total }">共 {{ total }} 条</template>
+              </Pagination>
             </div>
-          </a-card>
+          </Card>
         </div>
 
         <!-- 右侧用例详情 + Tab -->
@@ -79,9 +81,9 @@
               <div class="case-head">
                 <div class="case-head-row1">
                   <div class="case-head-name">{{ caseDetail?.caseName || currentCase.caseName }}</div>
-                  <a-button v-permission="'qa:testcase:update'" type="outline" size="small" @click="editDrawerVisible = true">
+                  <Button type="default" size="small" @click="editDrawerVisible = true">
                     <template #icon><icon-edit /></template>{{ $t('qa.testPlan.action.edit') }}
-                  </a-button>
+                  </Button>
                 </div>
                 <div class="case-head-meta">
                   <span class="meta-item">
@@ -89,13 +91,13 @@
                     <span class="meta-label">{{ $t('qa.testPlan.module') }}</span>
                     {{ currentCase.moduleName || '-' }}
                   </span>
-                  <a-divider direction="vertical" />
+                  <Divider type="vertical" />
                   <span class="meta-item">
                     <icon-star-fill :size="14" class="meta-icon-priority" />
                     <span class="meta-label">{{ $t('qa.testCase.priority') }}</span>
                     {{ currentCase.priority || '-' }}
                   </span>
-                  <a-divider direction="vertical" />
+                  <Divider type="vertical" />
                   <span class="meta-item">
                     <icon-check-circle-fill v-if="currentCase.executeResult === 'PASS'" :size="14" class="status-icon-pass" />
                     <icon-close-circle-fill v-else-if="currentCase.executeResult === 'FAIL'" :size="14" class="status-icon-fail" />
@@ -107,173 +109,150 @@
                 </div>
               </div>
 
-              <a-tabs v-model:active-key="activeTabKey" type="line" class="exec-tabs">
+              <Tabs v-model:activeKey="activeTabKey" type="line" class="exec-tabs">
                 <!-- 基本信息 -->
-                <a-tab-pane key="basic" :title="$t('qa.testPlan.exec.tab.basic')">
-                  <a-descriptions :column="1" size="small">
-                    <a-descriptions-item :label="$t('qa.testCase.code')">{{ currentCase.caseCode }}</a-descriptions-item>
-                    <a-descriptions-item :label="$t('qa.testPlan.module')">{{ currentCase.moduleName || '-' }}</a-descriptions-item>
-                    <a-descriptions-item :label="$t('qa.testPlan.caseLevel')">
-                      <a-tag v-if="currentCase.priority" :color="priorityColor(currentCase.priority)" size="small">{{ currentCase.priority }}</a-tag>
+                <TabPane key="basic" :tab="$t('qa.testPlan.exec.tab.basic')">
+                  <Descriptions :column="1" size="small">
+                    <DescriptionsItem :label="$t('qa.testCase.code')">{{ currentCase.caseCode }}</DescriptionsItem>
+                    <DescriptionsItem :label="$t('qa.testPlan.module')">{{ currentCase.moduleName || '-' }}</DescriptionsItem>
+                    <DescriptionsItem :label="$t('qa.testPlan.caseLevel')">
+                      <Tag v-if="currentCase.priority" :color="priorityColor(currentCase.priority)" size="small">{{ currentCase.priority }}</Tag>
                       <span v-else>-</span>
-                    </a-descriptions-item>
-                    <a-descriptions-item :label="$t('qa.testPlan.creator')">{{ caseDetail?.createUserName || '-' }}</a-descriptions-item>
-                    <a-descriptions-item :label="$t('qa.testPlan.createTime')">{{ caseDetail?.createTime || '-' }}</a-descriptions-item>
-                  </a-descriptions>
-                </a-tab-pane>
+                    </DescriptionsItem>
+                    <DescriptionsItem :label="$t('qa.testPlan.creator')">{{ caseDetail?.createUserName || '-' }}</DescriptionsItem>
+                    <DescriptionsItem :label="$t('qa.testPlan.createTime')">{{ caseDetail?.createTime || '-' }}</DescriptionsItem>
+                  </Descriptions>
+                </TabPane>
 
                 <!-- 详情 -->
-                <a-tab-pane key="info" :title="$t('qa.testPlan.exec.tab.info')">
+                <TabPane key="info" :tab="$t('qa.testPlan.exec.tab.info')">
                   <div class="dd-section-title">{{ $t('qa.testCase.preCondition') }}</div>
                   <div v-if="caseDetail?.preCondition" class="pre-condition-view" v-html="caseDetail.preCondition"></div>
                   <div v-else class="pre-condition-empty">{{ $t('qa.testPlan.none') }}</div>
 
                   <div class="dd-section-title">{{ $t('qa.testCase.steps') }}</div>
-                  <a-table
+                  <Table
                     v-if="caseSteps.length"
-                    :data="caseSteps"
+                    :data-source="caseSteps"
+                    :columns="stepColumns"
                     :pagination="false"
                     size="small"
-                    row-key="index"
-                    :bordered="{ cell: true }"
+                    :row-key="(_record: any, index: number) => index"
+                    bordered
                   >
-                    <template #columns>
-                      <a-table-column title="#" :width="50" align="center">
-                        <template #cell="{ rowIndex }">
-                          <span class="step-no">{{ rowIndex + 1 }}</span>
-                        </template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testCase.step')">
-                        <template #cell="{ record }">
-                          <div v-html="record.step || '-'"></div>
-                        </template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testCase.expected')">
-                        <template #cell="{ record }">
-                          <div v-html="record.expected || '-'"></div>
-                        </template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testPlan.actualResult')" :width="220">
-                        <template #cell="{ rowIndex }">
-                          <a-textarea
-                            v-model="stepEdits[rowIndex].actualResult"
-                            :auto-size="{ minRows: 1, maxRows: 4 }"
-                            :placeholder="$t('qa.testPlan.actualResultPlaceholder')"
-                            allow-clear
-                          />
-                        </template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testPlan.stepResult')" :width="140">
-                        <template #cell="{ rowIndex }">
-                          <a-select v-model="stepEdits[rowIndex].stepResult" :placeholder="$t('qa.testPlan.result.unexecuted')" allow-clear size="small">
-                            <a-option value="PASS">{{ $t('qa.testPlan.result.success') }}</a-option>
-                            <a-option value="FAIL">{{ $t('qa.testPlan.result.fail') }}</a-option>
-                            <a-option value="BLOCK">{{ $t('qa.testPlan.result.block') }}</a-option>
-                          </a-select>
-                        </template>
-                      </a-table-column>
+                    <template #bodyCell="{ column, record, index }">
+                      <template v-if="column.key === 'no'">
+                        <span class="step-no">{{ index + 1 }}</span>
+                      </template>
+                      <template v-else-if="column.key === 'step'">
+                        <div v-html="record.step || '-'"></div>
+                      </template>
+                      <template v-else-if="column.key === 'expected'">
+                        <div v-html="record.expected || '-'"></div>
+                      </template>
+                      <template v-else-if="column.key === 'actualResult'">
+                        <TextArea
+                          v-model:value="stepEdits[index].actualResult"
+                          :auto-size="{ minRows: 1, maxRows: 4 }"
+                          :placeholder="$t('qa.testPlan.actualResultPlaceholder')"
+                          allow-clear
+                        />
+                      </template>
+                      <template v-else-if="column.key === 'stepResult'">
+                        <Select v-model:value="stepEdits[index].stepResult" :placeholder="$t('qa.testPlan.result.unexecuted')" :options="stepResultOptions" allow-clear size="small" />
+                      </template>
                     </template>
-                  </a-table>
-                  <a-empty v-else :description="$t('qa.testPlan.noSteps')" />
-                </a-tab-pane>
+                  </Table>
+                  <Empty v-else :description="$t('qa.testPlan.noSteps')" />
+                </TabPane>
 
                 <!-- 缺陷：关联当前计划用例的 BUG（plan_case_id 维度） -->
-                <a-tab-pane key="bugs">
-                  <template #title>{{ $t('qa.testPlan.exec.tab.bugs') }} <span v-if="bugList.length" class="tab-count">{{ bugList.length }}</span></template>
+                <TabPane key="bugs">
+                  <template #tab>{{ $t('qa.testPlan.exec.tab.bugs') }} <span v-if="bugList.length" class="tab-count">{{ bugList.length }}</span></template>
                   <div style="margin-bottom: 8px; display: flex; gap: 8px">
-                    <a-button size="small" @click="openBugBindDrawer">
+                    <Button size="small" @click="openBugBindDrawer">
                       <template #icon><icon-link /></template>{{ $t('qa.testPlan.exec.bindBug') }}
-                    </a-button>
-                    <a-button size="small" type="primary" @click="openNewBugDrawer">
+                    </Button>
+                    <Button size="small" type="primary" @click="openNewBugDrawer">
                       <template #icon><icon-plus /></template>{{ $t('qa.bug.add') }}
-                    </a-button>
+                    </Button>
                   </div>
-                  <a-table v-if="bugList.length" :data="bugList" :pagination="false" size="small" row-key="id">
-                    <template #columns>
-                      <a-table-column :title="$t('qa.testPlan.exec.bugCode')" :width="120">
-                        <template #cell="{ record }">{{ record.bugCode }}</template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testPlan.exec.bugName')" data-index="title" :ellipsis="true" />
-                      <a-table-column :title="$t('qa.bug.status')" :width="90">
-                        <template #cell="{ record }">
-                          <a-tag size="small" :color="bugStatusColor(record.status)">{{ bugStatusText(record.status) }}</a-tag>
-                        </template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testPlan.creator')" :width="100">
-                        <template #cell="{ record }">{{ record.reporterName || '-' }}</template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.testPlan.assignee')" :width="100">
-                        <template #cell="{ record }">{{ record.assigneeName || '-' }}</template>
-                      </a-table-column>
-                      <a-table-column :title="$t('qa.common.operation')" :width="110">
-                        <template #cell="{ record }">
-                          <a-popconfirm :content="$t('qa.testPlan.exec.unbindConfirm')" type="warning" @ok="handleUnbindBug(record)">
-                            <a-button type="text" size="small" status="warning">{{ $t('qa.testPlan.exec.unbind') }}</a-button>
-                          </a-popconfirm>
-                        </template>
-                      </a-table-column>
+                  <Table v-if="bugList.length" :data-source="bugList" :columns="bugColumns" :pagination="false" size="small" row-key="id">
+                    <template #bodyCell="{ column, record }">
+                      <template v-if="column.key === 'bugCode'">{{ record.bugCode }}</template>
+                      <template v-else-if="column.key === 'status'">
+                        <Tag size="small" :color="bugStatusColor(record.status)">{{ bugStatusText(record.status) }}</Tag>
+                      </template>
+                      <template v-else-if="column.key === 'reporterName'">{{ record.reporterName || '-' }}</template>
+                      <template v-else-if="column.key === 'assigneeName'">{{ record.assigneeName || '-' }}</template>
+                      <template v-else-if="column.key === 'actions'">
+                        <Popconfirm :title="$t('qa.testPlan.exec.unbindConfirm')" @confirm="handleUnbindBug(record)">
+                          <Button type="text" size="small" style="color: #ff7d00">{{ $t('qa.testPlan.exec.unbind') }}</Button>
+                        </Popconfirm>
+                      </template>
                     </template>
-                  </a-table>
-                  <a-empty v-else :description="$t('qa.testPlan.noBugs')" />
-                </a-tab-pane>
+                  </Table>
+                  <Empty v-else :description="$t('qa.testPlan.noBugs')" />
+                </TabPane>
 
                 <!-- 执行历史 -->
-                <a-tab-pane key="history" :title="$t('qa.testPlan.exec.tab.history')">
-                  <a-timeline v-if="execHistory.length">
-                    <a-timeline-item v-for="item in execHistory" :key="item.id">
+                <TabPane key="history" :tab="$t('qa.testPlan.exec.tab.history')">
+                  <Timeline v-if="execHistory.length">
+                    <TimelineItem v-for="item in execHistory" :key="item.id">
                       <div class="hist-time">{{ item.executeTime }}</div>
                       <div>
-                        <a-tag :color="resultColor(item.result)" size="small">{{ resultText(item.result) }}</a-tag>
+                        <Tag :color="resultColor(item.result)" size="small">{{ resultText(item.result) }}</Tag>
                         <span v-if="item.executeUserName || item.executeUserId" class="hist-user">
                           {{ $t('qa.testPlan.exec.executorWithName', { name: item.executeUserName || ($t('qa.testPlan.exec.defaultUser') + item.executeUserId) }) }}
                         </span>
                       </div>
                       <div v-if="item.remark" class="hist-remark">{{ item.remark }}</div>
-                    </a-timeline-item>
-                  </a-timeline>
-                  <a-empty v-else :description="$t('qa.testPlan.noHistory')" style="padding: 40px 0" />
-                </a-tab-pane>
-              </a-tabs>
+                    </TimelineItem>
+                  </Timeline>
+                  <Empty v-else :description="$t('qa.testPlan.noHistory')" style="padding: 40px 0" />
+                </TabPane>
+              </Tabs>
             </template>
-            <a-empty v-else :description="$t('qa.testPlan.selectCase')" style="margin-top: 80px" />
+            <Empty v-else :description="$t('qa.testPlan.selectCase')" style="margin-top: 80px" />
           </div>
 
           <!-- 执行面板（固定底部）：结果单选 成功/失败/阻塞，初始未执行 -->
           <div class="exec-panel" v-if="currentCase">
             <div class="exec-panel-title">
               {{ $t('qa.testPlan.execResult') }}
-              <a-tag v-if="currentCase.executeResult && currentCase.executeResult !== 'UNEXECUTED'" size="small" :color="resultColor(currentCase.executeResult)">
+              <Tag v-if="currentCase.executeResult && currentCase.executeResult !== 'UNEXECUTED'" size="small" :color="resultColor(currentCase.executeResult)">
                 {{ $t('qa.testPlan.exec.current', { result: resultText(currentCase.executeResult) }) }}
-              </a-tag>
-              <a-tag v-else size="small" color="gray">{{ $t('qa.testPlan.result.unexecuted') }}</a-tag>
+              </Tag>
+              <Tag v-else size="small" color="default">{{ $t('qa.testPlan.result.unexecuted') }}</Tag>
             </div>
             <div class="exec-panel-body">
-              <a-radio-group v-model="execForm.result">
-                <a-radio value="PASS">
+              <RadioGroup v-model:value="execForm.result">
+                <Radio value="PASS">
                   <icon-check-circle-fill :size="18" class="status-icon-pass" />{{ $t('qa.testPlan.result.success') }}
-                </a-radio>
-                <a-radio value="FAIL">
+                </Radio>
+                <Radio value="FAIL">
                   <icon-close-circle-fill :size="18" class="status-icon-fail" />{{ $t('qa.testPlan.result.fail') }}
-                </a-radio>
-                <a-radio value="BLOCK">
+                </Radio>
+                <Radio value="BLOCK">
                   <icon-exclamation-circle-fill :size="18" class="status-icon-block" />{{ $t('qa.testPlan.result.block') }}
-                </a-radio>
-              </a-radio-group>
-              <a-textarea
-                v-model="execForm.remark"
+                </Radio>
+              </RadioGroup>
+              <TextArea
+                v-model:value="execForm.remark"
                 :auto-size="{ minRows: 2, maxRows: 4 }"
                 :placeholder="$t('qa.testPlan.exec.remarkPlaceholder')"
                 style="flex: 1"
               />
-              <a-space direction="vertical">
-                <a-button type="primary" :loading="submitting" @click="handleSubmit(true)">{{ $t('qa.testPlan.exec.submitNext') }}</a-button>
-                <a-button :loading="submitting" @click="handleSubmit(false)">{{ $t('qa.testPlan.exec.submit') }}</a-button>
-              </a-space>
+              <Space direction="vertical">
+                <Button type="primary" :loading="submitting" @click="handleSubmit(true)">{{ $t('qa.testPlan.exec.submitNext') }}</Button>
+                <Button :loading="submitting" @click="handleSubmit(false)">{{ $t('qa.testPlan.exec.submit') }}</Button>
+              </Space>
             </div>
           </div>
         </div>
       </div>
-    </a-card>
+      </Spin>
+    </Card>
 
     <!-- 关联已有BUG抽屉（共享组件，差量绑定 planCaseId） -->
     <BugBindDrawer
@@ -283,13 +262,12 @@
     />
 
     <!-- 新建BUG抽屉：复用 BUG 表单，planCaseId/testCaseId 通过 initialData 带入完成关联 -->
-    <a-drawer
-      v-model:visible="newBugVisible"
+    <Drawer
+      v-model:open="newBugVisible"
       :title="$t('qa.bug.add')"
       :width="920"
-      :footer="true"
-      :body-style="{ padding: '0', height: '100%', overflow: 'hidden' }"
-      @cancel="newBugVisible = false"
+      :styles="{ body: { padding: '0', height: '100%', overflow: 'hidden' } }"
+      @close="newBugVisible = false"
     >
       <div class="new-bug-body">
         <BugForm
@@ -309,12 +287,12 @@
         />
       </div>
       <template #footer>
-        <a-space>
-          <a-button @click="newBugVisible = false">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button type="primary" :loading="newBugSaving" @click="handleNewBugSave">{{ $t('qa.common.save') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="newBugVisible = false">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" :loading="newBugSaving" @click="handleNewBugSave">{{ $t('qa.common.save') }}</Button>
+        </Space>
       </template>
-    </a-drawer>
+    </Drawer>
     <CaseDetailDrawer
       v-model:visible="editDrawerVisible"
       :case-id="currentCase?.testCaseId || null"
@@ -334,7 +312,32 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Message } from '@arco-design/web-vue';
+import {
+  App,
+  Button,
+  Card,
+  Descriptions,
+  DescriptionsItem,
+  Divider,
+  Drawer,
+  Empty,
+  InputSearch,
+  Pagination,
+  Popconfirm,
+  Radio,
+  RadioButton,
+  RadioGroup,
+  Select,
+  Space,
+  Spin,
+  Table,
+  TabPane,
+  Tabs,
+  Tag,
+  TextArea,
+  Timeline,
+  TimelineItem,
+} from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import BugForm from '@/views/qa/bug/components/BugForm.vue';
 import BugBindDrawer from '@/views/qa/components/BugBindDrawer.vue';
@@ -352,6 +355,7 @@ const route = useRoute();
 const router = useRouter();
 const projectStore = useProjectStore();
 const { t } = useI18n();
+const { message } = App.useApp();
 
 const planId = Number(route.params.planId);
 const initialPlanCaseId = route.query.planCaseId ? Number(route.query.planCaseId) : null;
@@ -369,6 +373,29 @@ const currentPage = ref(1);
 const pageSize = 10;
 const submitting = ref(false);
 const execForm = ref<{ result: string; remark: string }>({ result: '', remark: '' });
+
+const stepResultOptions = [
+  { value: 'PASS', label: t('qa.testPlan.result.success') },
+  { value: 'FAIL', label: t('qa.testPlan.result.fail') },
+  { value: 'BLOCK', label: t('qa.testPlan.result.block') },
+];
+
+const stepColumns = computed(() => [
+  { title: '#', key: 'no', width: 50, align: 'center' as const },
+  { title: t('qa.testCase.step'), key: 'step' },
+  { title: t('qa.testCase.expected'), key: 'expected' },
+  { title: t('qa.testPlan.actualResult'), key: 'actualResult', width: 220 },
+  { title: t('qa.testPlan.stepResult'), key: 'stepResult', width: 140 },
+]);
+
+const bugColumns = computed(() => [
+  { title: t('qa.testPlan.exec.bugCode'), key: 'bugCode', width: 120 },
+  { title: t('qa.testPlan.exec.bugName'), dataIndex: 'title', key: 'title', ellipsis: true },
+  { title: t('qa.bug.status'), key: 'status', width: 90 },
+  { title: t('qa.testPlan.creator'), key: 'reporterName', width: 100 },
+  { title: t('qa.testPlan.assignee'), key: 'assigneeName', width: 100 },
+  { title: t('qa.common.operation'), key: 'actions', width: 110 },
+]);
 
 // 编辑用例抽屉（同评审工作台）
 const editDrawerVisible = ref(false);
@@ -441,9 +468,9 @@ const resultText = (r: string) => ({
   PASS: t('qa.testPlan.result.success'), FAIL: t('qa.testPlan.result.fail'), BLOCK: t('qa.testPlan.result.block'), NA: t('qa.testPlan.result.na'),
 } as Record<string, string>)[r] || t('qa.testPlan.result.unexecuted');
 const resultColor = (r: string) => ({
-  PASS: 'green', FAIL: 'red', BLOCK: 'orange', NA: 'gray',
-} as Record<string, string>)[r] || 'gray';
-const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'gray';
+  PASS: 'green', FAIL: 'red', BLOCK: 'orange', NA: 'default',
+} as Record<string, string>)[r] || 'default';
+const priorityColor = (p: string) => ({ P0: 'red', P1: 'orange', P2: 'blue' } as Record<string, string>)[p] || 'default';
 
 // ===== 缺陷 tab =====
 const bugList = computed<any[]>(() => currentCase.value?.bugList || []);
@@ -451,8 +478,8 @@ const bugStatusText = (s: string) => ({
   NEW: t('qa.testPlan.bugStatus.new'), CONFIRMED: t('qa.testPlan.bugStatus.confirmed'), FIXING: t('qa.testPlan.bugStatus.fixing'), FIXED: t('qa.testPlan.bugStatus.fixed'), VERIFIED: t('qa.testPlan.bugStatus.verified'), CLOSED: t('qa.testPlan.bugStatus.closed'), REJECTED: t('qa.testPlan.bugStatus.rejected'),
 } as Record<string, string>)[s] || s || '-';
 const bugStatusColor = (s: string) => ({
-  NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'gray', REJECTED: 'gray',
-} as Record<string, string>)[s] || 'gray';
+  NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'green', VERIFIED: 'cyan', CLOSED: 'default', REJECTED: 'default',
+} as Record<string, string>)[s] || 'default';
 
 // 关联已有BUG抽屉（共享组件）
 const bugBindVisible = ref(false);
@@ -468,12 +495,12 @@ const handleUnbindBug = async (record: any) => {
   try {
     const res: any = await bindBugPlanCase(record.id, null);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.exec.unbindSuccess'));
+      message.success(t('qa.testPlan.exec.unbindSuccess'));
       await loadDetail(true);
     }
   } catch (e) {
     console.error(e);
-    Message.error(t('qa.testPlan.exec.opFail'));
+    message.error(t('qa.testPlan.exec.opFail'));
   }
 };
 
@@ -493,7 +520,7 @@ const handleNewBugSave = async () => {
   try {
     const ok = await newBugFormRef.value.save();
     if (ok) {
-      Message.success(t('qa.testPlan.exec.bugCreated'));
+      message.success(t('qa.testPlan.exec.bugCreated'));
       newBugVisible.value = false;
       await loadDetail(true);
     }
@@ -556,7 +583,7 @@ const selectCase = async (c: any) => {
 const handleSubmit = async (next: boolean) => {
   if (!currentCase.value) return;
   if (!execForm.value.result) {
-    Message.warning(t('qa.testPlan.exec.selectResult'));
+    message.warning(t('qa.testPlan.exec.selectResult'));
     return;
   }
   submitting.value = true;
@@ -569,7 +596,7 @@ const handleSubmit = async (next: boolean) => {
       stepEdits.value
     );
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.exec.recorded'));
+      message.success(t('qa.testPlan.exec.recorded'));
       const currentId = currentCase.value.id;
       await loadDetail(true);
       // 刷新执行历史
@@ -584,7 +611,7 @@ const handleSubmit = async (next: boolean) => {
         if (target) {
           selectCase(target);
         } else {
-          Message.success(t('qa.testPlan.exec.allDone'));
+          message.success(t('qa.testPlan.exec.allDone'));
         }
       }
     }
@@ -620,12 +647,26 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.exec-card :deep(.arco-card-body) {
+.exec-card :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.exec-spin {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.exec-spin :deep(.ant-spin-container) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .exec-header {
@@ -663,14 +704,14 @@ onMounted(() => {
   min-height: 0;
 }
 
-.exec-left :deep(.arco-card) {
+.exec-left :deep(.ant-card) {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
-.exec-left :deep(.arco-card-body) {
+.exec-left :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -687,7 +728,7 @@ onMounted(() => {
   padding-top: 6px;
   border-top: 1px solid var(--color-border-2);
 }
-.exec-left-pager :deep(.arco-pagination) {
+.exec-left-pager :deep(.ant-pagination) {
   justify-content: center;
 }
 
@@ -818,14 +859,10 @@ onMounted(() => {
   gap: 16px;
 }
 /* 选项文字保持默认色，不随选中变色 */
-.exec-panel-body :deep(.arco-radio) {
+.exec-panel-body :deep(.ant-radio-wrapper) {
   color: var(--color-text-1);
 }
-.exec-panel-body :deep(.arco-radio:hover),
-.exec-panel-body :deep(.arco-radio-checked) {
-  color: var(--color-text-1);
-}
-.exec-panel-body :deep(.arco-radio) svg {
+.exec-panel-body :deep(.ant-radio-wrapper) svg {
   margin-right: 4px;
   vertical-align: -2px;
 }

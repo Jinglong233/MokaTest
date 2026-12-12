@@ -4,7 +4,7 @@
     <!-- 画布右上角悬浮工具栏（与用例库脑图一致） -->
     <div class="mindmap-toolbar-top">
       <span class="hint">{{ $t('qa.testPlan.mindmap.tpCount', { count: testPoints.length }) }}</span>
-      <a-button size="mini" type="primary" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</a-button>
+      <Button size="small" type="primary" :loading="saving" @click="handleSave">{{ $t('qa.common.save') }}</Button>
     </div>
   </div>
 </template>
@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import {ref, onMounted, onBeforeUnmount, nextTick} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {App, Button} from 'antdv-next';
 import MindMap from 'simple-mind-map/dist/simpleMindMap.esm.min.js';
 import 'simple-mind-map/dist/simpleMindMap.esm.min.css';
 import {getTestPoints, saveTestPoints} from '@/api/MyApi/qa';
@@ -28,6 +28,7 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const mapRef = ref<HTMLElement>();
 let mind: any = null;
@@ -245,13 +246,13 @@ async function handleSave() {
     const tps = extractTestPoints();
     const res: any = await saveTestPoints(props.planId, tps);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.saveSuccess'));
+      message.success(t('qa.testPlan.saveSuccess'));
       dirty.value = false;
       await loadTestPoints();
     }
   } catch (e) {
     console.error(e);
-    Message.error(t('qa.testPlan.saveFail'));
+    message.error(t('qa.testPlan.saveFail'));
   } finally {
     saving.value = false;
   }

@@ -3,55 +3,55 @@
     <Breadcrumb :items="['menu.qa', 'menu.qa.testPlan', planData.planName || $t('qa.testPlan.detail')]"/>
 
     <!-- 计划基本信息 -->
-    <a-card class="plan-info-card" size="small">
+    <Card class="plan-info-card" size="small">
       <div class="plan-header-row">
         <span class="plan-title">{{ planData.planName || '-' }}</span>
-        <a-space>
-          <a-button v-permission="'qa:testplan:update'" @click="showEditModal">
+        <Space>
+          <Button @click="showEditModal">
             <template #icon><icon-edit /></template>
             {{ $t('qa.testPlan.action.edit') }}
-          </a-button>
-          <a-button v-permission="'qa:testplan:create'" @click="handleCopyPlan">
+          </Button>
+          <Button @click="handleCopyPlan">
             <template #icon><icon-copy /></template>
             {{ $t('qa.testPlan.action.copy') }}
-          </a-button>
-          <a-popconfirm :content="$t('qa.testPlan.deleteConfirm')" type="warning" @ok="handleDeletePlan">
-            <a-button v-permission="'qa:testplan:delete'" status="danger">
+          </Button>
+          <Popconfirm :title="$t('qa.testPlan.deleteConfirm')" @confirm="handleDeletePlan">
+            <Button danger>
               <template #icon><icon-delete /></template>
               {{ $t('qa.common.delete') }}
-            </a-button>
-          </a-popconfirm>
-          <a-button v-permission="'qa:testplan:execute'" @click="handleGenerateReport">
+            </Button>
+          </Popconfirm>
+          <Button @click="handleGenerateReport">
             <template #icon><icon-file /></template>
             {{ $t('qa.testPlan.generateReport') }}
-          </a-button>
-        </a-space>
+          </Button>
+        </Space>
       </div>
       <div class="plan-progress-row">
         <span class="plan-progress-text">{{ $t('qa.testPlan.execProgress', { done: resultStats.total - resultStats.unexec, total: resultStats.total, rate: resultStats.total > 0 ? Math.round(resultStats.pass / resultStats.total * 100) : 0 }) }}</span>
       </div>
       <!-- 执行结果占比条：成功绿/失败红/阻塞橙/未执行灰 -->
       <div class="plan-progress-bar-bg">
-        <a-tooltip v-if="resultStats.pass" :content="`${$t('qa.testPlan.result.success')} ${resultStats.pass}`">
+        <Tooltip v-if="resultStats.pass" :title="`${$t('qa.testPlan.result.success')} ${resultStats.pass}`">
           <div class="seg seg-pass" :style="{ width: (resultStats.pass / resultStats.total * 100) + '%' }"></div>
-        </a-tooltip>
-        <a-tooltip v-if="resultStats.fail" :content="`${$t('qa.testPlan.result.fail')} ${resultStats.fail}`">
+        </Tooltip>
+        <Tooltip v-if="resultStats.fail" :title="`${$t('qa.testPlan.result.fail')} ${resultStats.fail}`">
           <div class="seg seg-fail" :style="{ width: (resultStats.fail / resultStats.total * 100) + '%' }"></div>
-        </a-tooltip>
-        <a-tooltip v-if="resultStats.block" :content="`${$t('qa.testPlan.result.block')} ${resultStats.block}`">
+        </Tooltip>
+        <Tooltip v-if="resultStats.block" :title="`${$t('qa.testPlan.result.block')} ${resultStats.block}`">
           <div class="seg seg-block" :style="{ width: (resultStats.block / resultStats.total * 100) + '%' }"></div>
-        </a-tooltip>
-        <a-tooltip v-if="resultStats.unexec" :content="`${$t('qa.testPlan.result.unexecuted')} ${resultStats.unexec}`">
+        </Tooltip>
+        <Tooltip v-if="resultStats.unexec" :title="`${$t('qa.testPlan.result.unexecuted')} ${resultStats.unexec}`">
           <div class="seg seg-unexec" :style="{ width: (resultStats.unexec / resultStats.total * 100) + '%' }"></div>
-        </a-tooltip>
+        </Tooltip>
       </div>
-    </a-card>
+    </Card>
 
     <!-- 用例执行列表 -->
-    <a-tabs :active-key="activeTab" type="line" size="small" class="plan-main-tabs" @change="handleTabChange">
+    <Tabs :active-key="activeTab" type="line" size="small" class="plan-main-tabs" @change="handleTabChange">
         <!-- Tab: 测试规划（脑图） -->
-        <a-tab-pane key="mindmap" :title="$t('qa.testPlan.tab.mindmap')">
-          <a-card class="list-card" :bordered="false">
+        <TabPane key="mindmap" :tab="$t('qa.testPlan.tab.mindmap')">
+          <Card class="list-card" :bordered="false">
           <MindMapExec
               v-if="activeTab === 'mindmap'"
               ref="mindMapRef"
@@ -60,44 +60,43 @@
               :plan-name="planData.planName || ''"
               @open-drawer="handleOpenCaseDrawer"
           />
-          </a-card>
-        </a-tab-pane>
+          </Card>
+        </TabPane>
 
         <!-- Tab: 功能用例 -->
-        <a-tab-pane key="cases">
-          <template #title>
+        <TabPane key="cases">
+          <template #tab>
             {{ $t('qa.testPlan.tab.cases') }}
             <span class="tab-count-badge">{{ caseList.length }}</span>
           </template>
           <div class="case-view-wrap">
             <!-- 列表/脑图 视图切换 -->
             <div class="case-view-toggle">
-              <a-radio-group v-model="caseViewMode" type="button" size="small">
-                <a-radio value="list"><icon-list /> {{ $t('qa.testPlan.view.list') }}</a-radio>
-                <a-radio value="mindmap"><icon-mind-mapping /> {{ $t('qa.testPlan.view.mindmap') }}</a-radio>
-              </a-radio-group>
+              <RadioGroup v-model:value="caseViewMode" size="small">
+                <RadioButton value="list"><icon-list /> {{ $t('qa.testPlan.view.list') }}</RadioButton>
+                <RadioButton value="mindmap"><icon-mind-mapping /> {{ $t('qa.testPlan.view.mindmap') }}</RadioButton>
+              </RadioGroup>
             </div>
           <div class="main-row">
             <!-- 左栏：树筛选（列表/脑图两种视图共用） -->
             <div class="col side-col" :style="sideColStyle">
-              <a-card class="tree-card" size="small" :bordered="false">
+              <Card class="tree-card" size="small" :bordered="false">
                 <div class="case-tree-panel">
-              <a-radio-group v-model="treeMode" type="button" size="small" @change="onTreeModeChange" class="tree-mode-switch">
-                <a-radio value="testpoint">{{ $t('qa.testPlan.tree.testpoint') }}</a-radio>
-                <a-radio value="module">{{ $t('qa.testPlan.module') }}</a-radio>
-              </a-radio-group>
-              <a-input-search v-model="treeKeyword" :placeholder="$t('qa.testPlan.tree.searchPlaceholder')" allow-clear size="small" class="tree-search" />
+              <RadioGroup v-model:value="treeMode" @change="onTreeModeChange" class="tree-mode-switch">
+                <RadioButton value="testpoint">{{ $t('qa.testPlan.tree.testpoint') }}</RadioButton>
+                <RadioButton value="module">{{ $t('qa.testPlan.module') }}</RadioButton>
+              </RadioGroup>
+              <InputSearch v-model:value="treeKeyword" :placeholder="$t('qa.testPlan.tree.searchPlaceholder')" allow-clear size="small" class="tree-search" />
               <div class="case-tree-scroll">
-                <a-tree
-                  v-model:expanded-keys="treeExpandedKeys"
-                  :data="filteredTreeData"
+                <Tree
+                  v-model:expandedKeys="treeExpandedKeys"
+                  :tree-data="filteredTreeData"
                   :field-names="treeFieldNames"
-                  :animation="false"
                   :selected-keys="selectedTreeKeys"
                   :block-node="true"
                   @select="onTreeSelect"
                 >
-                  <template #title="node">
+                  <template #titleRender="node">
                     <span class="tree-node-title-row">
                       <template v-if="treeMode === 'testpoint'">
                         <icon-apps v-if="node.key === 0" style="font-size: 12px; color: var(--color-text-3); margin-right: 4px; flex-shrink: 0" />
@@ -113,10 +112,10 @@
                       <span class="tree-node-count">{{ treeMode === 'testpoint' ? (node.count ?? 0) : (node.caseCount ?? 0) }}</span>
                     </span>
                   </template>
-                </a-tree>
+                </Tree>
               </div>
                 </div>
-              </a-card>
+              </Card>
             </div>
             <div
                 class="main-resizer"
@@ -130,282 +129,249 @@
             </div>
             <!-- 右侧：用例列表 / 脑图 -->
             <div class="col content-col">
-              <a-card class="list-card" :bordered="false" v-show="caseViewMode === 'list'">
+              <Card class="list-card" :bordered="false" v-show="caseViewMode === 'list'">
                 <div class="case-list-panel">
       <!-- 用例筛选工具栏 -->
       <div class="case-filter-toolbar">
-        <a-space>
-          <a-input
-              v-model="caseFilterKeyword"
+        <Space>
+          <Input
+              v-model:value="caseFilterKeyword"
               :placeholder="$t('qa.testPlan.caseSearchPlaceholder')"
               allow-clear
               style="width: 200px;"
               @change="selectedCaseKeys = []"
           />
-          <a-select
-              v-model="caseFilterResult"
+          <Select
+              v-model:value="caseFilterResult"
               :placeholder="$t('qa.testPlan.execResult')"
+              :options="caseResultOptions"
               allow-clear
               style="width: 130px;"
               @change="selectedCaseKeys = []"
-          >
-            <a-option value="PASS">{{ $t('qa.testPlan.result.success') }}</a-option>
-            <a-option value="FAIL">{{ $t('qa.testPlan.result.fail') }}</a-option>
-            <a-option value="BLOCK">{{ $t('qa.testPlan.result.block') }}</a-option>
-            <a-option value="UNEXECUTED">{{ $t('qa.testPlan.result.unexecuted') }}</a-option>
-          </a-select>
-          <a-select
-              v-model="caseFilterPriority"
+          />
+          <Select
+              v-model:value="caseFilterPriority"
               :placeholder="$t('qa.testCase.priority')"
+              :options="casePriorityOptions"
               allow-clear
               style="width: 110px;"
               @change="selectedCaseKeys = []"
-          >
-            <a-option value="P0">P0</a-option>
-            <a-option value="P1">P1</a-option>
-            <a-option value="P2">P2</a-option>
-          </a-select>
-          <a-button @click="handleResetCaseFilter">
+          />
+          <Button @click="handleResetCaseFilter">
             <template #icon><icon-refresh /></template>
             {{ $t('qa.common.reset') }}
-          </a-button>
-        </a-space>
+          </Button>
+        </Space>
       </div>
 
       <!-- 批量操作工具栏 -->
       <div v-if="selectedCaseKeys.length > 0" class="batch-toolbar">
         <span class="batch-count">{{ $t('qa.testPlan.selectedCount', { count: selectedCaseKeys.length }) }}</span>
-        <a-divider direction="vertical" />
-        <a-space>
-          <a-button v-permission="'qa:testplan:execute'" type="text" size="small" @click="handleBatchExecute('PASS')">
+        <Divider type="vertical" />
+        <Space>
+          <Button type="text" size="small" @click="handleBatchExecute('PASS')">
             <template #icon><icon-check style="color: rgb(var(--success-6));" /></template>
             {{ $t('qa.testPlan.batchPass') }}
-          </a-button>
-          <a-button v-permission="'qa:testplan:execute'" type="text" size="small" status="danger" @click="handleBatchExecute('FAIL')">
+          </Button>
+          <Button type="text" size="small" danger @click="handleBatchExecute('FAIL')">
             <template #icon><icon-close /></template>
             {{ $t('qa.testPlan.batchFail') }}
-          </a-button>
-          <a-button v-permission="'qa:testplan:execute'" type="text" size="small" @click="handleBatchExecute('BLOCK')">
+          </Button>
+          <Button type="text" size="small" @click="handleBatchExecute('BLOCK')">
             <template #icon><icon-exclamation-circle style="color: rgb(var(--warning-6));" /></template>
             {{ $t('qa.testPlan.batchBlock') }}
-          </a-button>
-          <a-popconfirm :content="$t('qa.testPlan.batchRemoveConfirm', { count: selectedCaseKeys.length })" type="warning" @ok="handleBatchRemove">
-            <a-button v-permission="'qa:testplan:update'" type="text" size="small" status="danger">
+          </Button>
+          <Popconfirm :title="$t('qa.testPlan.batchRemoveConfirm', { count: selectedCaseKeys.length })" @confirm="handleBatchRemove">
+            <Button type="text" size="small" danger>
               <template #icon><icon-delete /></template>
               {{ $t('qa.testPlan.batchRemove') }}
-            </a-button>
-          </a-popconfirm>
-          <a-divider direction="vertical" />
-          <a-button type="text" size="small" @click="handleClearSelection">{{ $t('qa.testPlan.clearSelection') }}</a-button>
-        </a-space>
+            </Button>
+          </Popconfirm>
+          <Divider type="vertical" />
+          <Button type="text" size="small" @click="handleClearSelection">{{ $t('qa.testPlan.clearSelection') }}</Button>
+        </Space>
       </div>
 
-      <a-table
-          :data="filteredCaseList"
+      <Table
+          :data-source="filteredCaseList"
           :columns="columns"
           :loading="loading"
           row-key="id"
-          :sticky-header="true" :scroll="{ x: '125%' }"
-          :row-selection="{ type: 'checkbox', showCheckedAll: true }"
-          v-model:selectedKeys="selectedCaseKeys"
+          :scroll="{ x: 'max-content', y: tableScrollY }"
+          :row-selection="caseRowSelection"
       >
-        <template #caseName="{ record }">
-          <a-tooltip :content="record.caseName">
-            <a-link @click="handlePreviewCase(record)">{{ record.caseName }}</a-link>
-          </a-tooltip>
-        </template>
-        <template #priority="{ record }">
-          <a-tag :color="priorityColor(record.priority)" size="small">
-            <template #icon><icon-flag /></template>
-            {{ record.priority }}
-          </a-tag>
-        </template>
-        <template #executeResult="{ record }">
-          <!-- 行内编辑执行结果，选择即保存 -->
-          <a-select
-            :model-value="record.executeResult || 'UNEXECUTED'"
-            size="small"
-            :trigger-props="{ autoFitPopupMinWidth: true }"
-            @change="(val: any) => handleInlineExecute(record, val)"
-          >
-            <a-option value="UNEXECUTED">
-              <icon-clock-circle :style="{ color: resultIconColor('UNEXECUTED'), marginRight: '4px' }" />{{ $t('qa.testPlan.result.unexecuted') }}
-            </a-option>
-            <a-option value="PASS">
-              <icon-check-circle-fill :style="{ color: resultIconColor('PASS'), marginRight: '4px' }" />{{ $t('qa.testPlan.result.success') }}
-            </a-option>
-            <a-option value="FAIL">
-              <icon-close-circle-fill :style="{ color: resultIconColor('FAIL'), marginRight: '4px' }" />{{ $t('qa.testPlan.result.fail') }}
-            </a-option>
-            <a-option value="BLOCK">
-              <icon-exclamation-circle-fill :style="{ color: resultIconColor('BLOCK'), marginRight: '4px' }" />{{ $t('qa.testPlan.result.block') }}
-            </a-option>
-          </a-select>
-        </template>
-        <template #bugCount="{ record }">
-          <a-tag
-            v-if="record.bugList && record.bugList.length"
-            color="red"
-            size="small"
-            style="cursor: pointer;"
-            @click="handleOpenBugListDrawer(record)"
-          >
-            {{ record.bugList.length }}
-          </a-tag>
-          <span v-else style="color: #86909c;">0</span>
-        </template>
-        <template #actions="{ record }">
-          <a-space class="op-icons" :size="0">
-            <a-button
-              v-for="op in visibleOps(record)"
-              :key="op.key"
-              v-permission="op.permission"
-              type="text"
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'caseName'">
+            <Tooltip :title="record.caseName">
+              <TypographyLink @click="handlePreviewCase(record)">{{ record.caseName }}</TypographyLink>
+            </Tooltip>
+          </template>
+          <template v-else-if="column.key === 'priority'">
+            <Tag :color="priorityColor(record.priority)" size="small">
+              <icon-flag style="margin-right: 4px" />
+              {{ record.priority }}
+            </Tag>
+          </template>
+          <template v-else-if="column.key === 'executeResult'">
+            <!-- 行内编辑执行结果，选择即保存 -->
+            <Select
+              :value="record.executeResult || 'UNEXECUTED'"
               size="small"
-              :status="op.danger ? 'danger' : undefined"
-              :disabled="op.disabled"
-              @click="op.handler(record)"
+              :options="executeResultOptions"
+              @change="(val: any) => handleInlineExecute(record, val)"
+            />
+          </template>
+          <template v-else-if="column.key === 'bugCount'">
+            <Tag
+              v-if="record.bugList && record.bugList.length"
+              color="red"
+              size="small"
+              style="cursor: pointer;"
+              @click="handleOpenBugListDrawer(record)"
             >
-              {{ op.label }}
-            </a-button>
-            <a-dropdown v-if="overflowOps(record).length" trigger="click">
-              <a-button type="text" size="small">
-                ...
-              </a-button>
-              <template #content>
-                <a-doption
-                  v-for="op in overflowOps(record)"
-                  :key="op.key"
-                  v-permission="op.permission"
-                  :disabled="op.disabled"
-                  @click="guardAndRun(op, record)"
-                >
-                  <span :style="op.danger ? 'color: rgb(var(--danger-6))' : ''">{{ op.label }}</span>
-                </a-doption>
-              </template>
-            </a-dropdown>
-          </a-space>
+              {{ record.bugList.length }}
+            </Tag>
+            <span v-else style="color: #86909c;">0</span>
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <Space class="op-icons" :size="0">
+              <Button
+                v-for="op in visibleOps(record)"
+                :key="op.key"
+                type="text"
+                size="small"
+                :danger="op.danger"
+                :disabled="op.disabled"
+                @click="op.handler(record)"
+              >
+                {{ op.label }}
+              </Button>
+              <Dropdown v-if="overflowOps(record).length" trigger="click" :menu="overflowMenu(record)">
+                <Button type="text" size="small">
+                  ...
+                </Button>
+              </Dropdown>
+            </Space>
+          </template>
         </template>
-      </a-table>
+      </Table>
                 </div>
-              </a-card>
+              </Card>
               <!-- 脑图视图（跟随左栏树选中联动过滤，模块模式根节点显示选中模块名） -->
               <CaseMindMap v-if="caseViewMode === 'mindmap'" :plan-id="planId" :filter-case-ids="mindmapFilterIds" :root-label="mindmapRootLabel" :flat-cases="mindmapFlat" :group-by-module="mindmapGroupByModule" :module-list="flatModuleList" class="case-mindmap-fill" @refresh="loadPlanDetail" />
             </div>
           </div>
           </div>
-        </a-tab-pane>
+        </TabPane>
 
         <!-- Tab: 缺陷列表 -->
-        <a-tab-pane key="bugs">
-          <template #title>
+        <TabPane key="bugs">
+          <template #tab>
             {{ $t('qa.testPlan.tab.bugs') }}
             <span class="tab-count-badge">{{ planBugList.length }}</span>
           </template>
-          <a-card class="list-card" :bordered="false">
-          <a-table :data="planBugList" :columns="bugListColumns" row-key="id" :sticky-header="true">
-            <template #bugTitle="{ record }">
-              <a-tooltip :content="record.title">
-                <a-link @click="handleOpenBugDetail(record)">{{ record.title }}</a-link>
-              </a-tooltip>
+          <Card class="list-card" :bordered="false">
+          <Table :data-source="planBugList" :columns="bugListColumns" row-key="id" :scroll="{ x: 'max-content', y: tableScrollY }">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'bugTitle'">
+                <Tooltip :title="record.title">
+                  <TypographyLink @click="handleOpenBugDetail(record)">{{ record.title }}</TypographyLink>
+                </Tooltip>
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <Tag :color="bugStatusColor(record.status)" size="small">{{ bugStatusText(record.status) }}</Tag>
+              </template>
+              <template v-else-if="column.key === 'caseCount'">{{ record.caseCount ?? 0 }}</template>
+              <template v-else-if="column.key === 'assigneeName'">{{ record.assigneeName || '-' }}</template>
+              <template v-else-if="column.key === 'createTime'">{{ record.createTime || '-' }}</template>
             </template>
-            <template #status="{ record }">
-              <a-tag :color="bugStatusColor(record.status)" size="small">{{ bugStatusText(record.status) }}</a-tag>
-            </template>
-            <template #caseCount="{ record }">{{ record.caseCount ?? 0 }}</template>
-            <template #assigneeName="{ record }">{{ record.assigneeName || '-' }}</template>
-            <template #createTime="{ record }">{{ record.createTime || '-' }}</template>
-          </a-table>
-          <a-empty v-if="planBugList.length === 0" :description="$t('qa.testPlan.noPlanBugs')" style="padding: 40px 0;" />
-          </a-card>
-        </a-tab-pane>
+          </Table>
+          <Empty v-if="planBugList.length === 0" :description="$t('qa.testPlan.noPlanBugs')" style="padding: 40px 0;" />
+          </Card>
+        </TabPane>
 
         <!-- Tab: 执行历史 -->
-        <a-tab-pane key="history" :title="$t('qa.testPlan.tab.history')">
-          <a-card class="list-card" :bordered="false">
-          <a-table :data="planHistoryList" :columns="historyColumns" row-key="id" :sticky-header="true" :scroll="{ x: '125%' }">
-            <template #historyResult="{ record }">
-              <a-tag :color="resultColor(record.executeResult)" size="small">
-                <template #icon><component :is="resultIcon(record.executeResult)" /></template>
-                {{ resultText(record.executeResult) }}
-              </a-tag>
+        <TabPane key="history" :tab="$t('qa.testPlan.tab.history')">
+          <Card class="list-card" :bordered="false">
+          <Table :data-source="planHistoryList" :columns="historyColumns" row-key="id" :scroll="{ x: 'max-content', y: tableScrollY }">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'historyResult'">
+                <Tag :color="resultColor(record.executeResult)" size="small">
+                  <component :is="resultIcon(record.executeResult)" style="margin-right: 4px" />
+                  {{ resultText(record.executeResult) }}
+                </Tag>
+              </template>
             </template>
-          </a-table>
-          <a-empty v-if="planHistoryList.length === 0" :description="$t('qa.testPlan.noHistory')" style="padding: 40px 0;" />
-          </a-card>
-        </a-tab-pane>
-      </a-tabs>
+          </Table>
+          <Empty v-if="planHistoryList.length === 0" :description="$t('qa.testPlan.noHistory')" style="padding: 40px 0;" />
+          </Card>
+        </TabPane>
+      </Tabs>
 
     <!-- 编辑计划弹窗 -->
-    <a-modal
-        v-model:visible="editModalVisible"
+    <Modal
+        v-model:open="editModalVisible"
         :title="$t('qa.testPlan.modal.edit')"
-        width="560px"
+        :width="560"
         @ok="handleSaveEdit"
         @cancel="editModalVisible = false"
         :mask-closable="false"
     >
-      <a-form :model="editForm" layout="vertical">
-        <a-form-item :label="$t('qa.testPlan.name')" required>
-          <a-input v-model="editForm.planName" :placeholder="$t('qa.testPlan.namePlaceholder')"/>
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.module')">
-          <a-tree-select
-              v-model="editForm.moduleId"
-              :data="moduleTreeData"
-              :field-names="{ key: 'id', title: 'moduleName', children: 'children' }"
+      <Form :model="editForm" layout="vertical">
+        <FormItem :label="$t('qa.testPlan.name')" required>
+          <Input v-model:value="editForm.planName" :placeholder="$t('qa.testPlan.namePlaceholder')"/>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.module')">
+          <TreeSelect
+              v-model:value="editForm.moduleId"
+              :tree-data="moduleTreeData"
+              :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
               allow-clear
               :placeholder="$t('qa.testPlan.modulePlaceholder')"
               style="width: 100%"
           />
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.description')">
-          <a-textarea v-model="editForm.description" :auto-size="{ minRows: 3 }" :placeholder="$t('qa.testPlan.descPlaceholder')"/>
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.tags')">
-          <a-input-tag v-model="editForm.tags" :placeholder="$t('qa.testPlan.tagsPlaceholder')" allow-clear style="width: 100%"/>
-        </a-form-item>
-        <a-form-item :label="$t('qa.testPlan.status')">
-          <a-select v-model="editForm.status">
-            <a-option value="DRAFT">{{ $t('qa.testPlan.status.draft') }}</a-option>
-            <a-option value="READY">{{ $t('qa.testPlan.status.ready') }}</a-option>
-            <a-option value="RUNNING">{{ $t('qa.testPlan.status.running') }}</a-option>
-            <a-option value="COMPLETED">{{ $t('qa.testPlan.status.completed') }}</a-option>
-          </a-select>
-        </a-form-item>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item :label="$t('qa.testPlan.startTime')">
-              <a-date-picker v-model="editForm.startTime" show-time style="width: 100%;"/>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item :label="$t('qa.testPlan.endTime')">
-              <a-date-picker v-model="editForm.endTime" show-time style="width: 100%;"/>
-            </a-form-item>
-          </a-col>
-        </a-row>
-      </a-form>
-    </a-modal>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.description')">
+          <TextArea v-model:value="editForm.description" :auto-size="{ minRows: 3 }" :placeholder="$t('qa.testPlan.descPlaceholder')"/>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.tags')">
+          <Select v-model:value="editForm.tags" mode="tags" :options="[]" :placeholder="$t('qa.testPlan.tagsPlaceholder')" allow-clear style="width: 100%"/>
+        </FormItem>
+        <FormItem :label="$t('qa.testPlan.status')">
+          <Select v-model:value="editForm.status" :options="planStatusEditOptions"/>
+        </FormItem>
+        <Row :gutter="16">
+          <Col :span="12">
+            <FormItem :label="$t('qa.testPlan.startTime')">
+              <DatePicker v-model:value="editForm.startTime" show-time value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%;"/>
+            </FormItem>
+          </Col>
+          <Col :span="12">
+            <FormItem :label="$t('qa.testPlan.endTime')">
+              <DatePicker v-model:value="editForm.endTime" show-time value-format="YYYY-MM-DD HH:mm:ss" style="width: 100%;"/>
+            </FormItem>
+          </Col>
+        </Row>
+      </Form>
+    </Modal>
 
     <!-- 用例预览抽屉 -->
-    <a-drawer
-        v-model:visible="previewVisible"
+    <Drawer
+        :open="previewVisible"
         :title="previewData.caseName"
-        width="600px"
-        :mask-closable="true"
-        :footer="false"
+        :width="600"
+        @close="previewVisible = false"
     >
-      <a-descriptions :data="[
-        { label: $t('qa.testCase.code'), value: previewData.caseCode },
-        { label: $t('qa.testCase.type'), value: caseTypeText(previewData.caseType) },
-        { label: $t('qa.testCase.priority'), value: previewData.priority },
-        { label: $t('qa.testPlan.execResult'), value: resultText(previewData.executeResult) },
-      ]" layout="inline-vertical" :column="2" :label-style="{ fontWeight: 'bold' }"/>
-      <a-divider/>
+      <Descriptions :column="2" layout="vertical" :label-style="{ fontWeight: 'bold' }">
+        <DescriptionsItem :label="$t('qa.testCase.code')">{{ previewData.caseCode }}</DescriptionsItem>
+        <DescriptionsItem :label="$t('qa.testCase.type')">{{ caseTypeText(previewData.caseType) }}</DescriptionsItem>
+        <DescriptionsItem :label="$t('qa.testCase.priority')">{{ previewData.priority }}</DescriptionsItem>
+        <DescriptionsItem :label="$t('qa.testPlan.execResult')">{{ resultText(previewData.executeResult) }}</DescriptionsItem>
+      </Descriptions>
+      <Divider/>
       <h4 style="margin-bottom: 8px;">{{ $t('qa.testCase.preCondition') }}</h4>
       <div class="rich-text-preview" v-html="renderHtml(previewData.preCondition, $t('qa.testPlan.none'))"/>
-      <a-divider/>
+      <Divider/>
       <h4 style="margin-bottom: 8px;">{{ $t('qa.testCase.steps') }}</h4>
       <div v-if="previewData.testSteps && previewData.testSteps.length">
         <div v-for="(step, index) in previewData.testSteps" :key="index" style="margin-bottom: 12px;">
@@ -416,7 +382,7 @@
         </div>
       </div>
       <div v-else style="color: #86909c;">{{ $t('qa.testPlan.noSteps') }}</div>
-    </a-drawer>
+    </Drawer>
 
     <!-- BUG详情抽屉（复用BUG池同款，支持编辑/评论/操作日志） -->
     <BugDetailDrawer
@@ -426,19 +392,19 @@
     />
 
     <!-- BUG预览抽屉 -->
-    <a-drawer        v-model:visible="bugPreviewVisible"
+    <Drawer
+        :open="bugPreviewVisible"
         :title="$t('qa.testPlan.bugDetail')"
-        width="560px"
-        :mask-closable="true"
-        :footer="false"
+        :width="560"
+        @close="bugPreviewVisible = false"
     >
       <div class="bug-preview-body">
         <!-- 标题区 -->
         <div class="bug-preview-title">{{ bugPreviewData.title }}</div>
         <div class="bug-preview-tags">
-          <a-tag :color="bugStatusColor(bugPreviewData.status)" size="large">{{ bugStatusText(bugPreviewData.status) }}</a-tag>
-          <a-tag :color="severityColor(bugPreviewData.severity)" size="large">{{ severityText(bugPreviewData.severity) }}</a-tag>
-          <a-tag :color="priorityColor(bugPreviewData.priority)" size="large">{{ bugPreviewData.priority }}</a-tag>
+          <Tag :color="bugStatusColor(bugPreviewData.status)">{{ bugStatusText(bugPreviewData.status) }}</Tag>
+          <Tag :color="severityColor(bugPreviewData.severity)">{{ severityText(bugPreviewData.severity) }}</Tag>
+          <Tag :color="priorityColor(bugPreviewData.priority)">{{ bugPreviewData.priority }}</Tag>
         </div>
 
         <!-- 元信息区 -->
@@ -507,20 +473,19 @@
       </div>
 
       <div class="bug-preview-footer">
-        <a-space>
-          <a-button @click="bugPreviewVisible = false">{{ $t('qa.testPlan.close') }}</a-button>
-          <a-button v-permission="'qa:bug:update'" type="primary" @click="handleEditBugFromPreview">{{ $t('qa.testPlan.action.edit') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="bugPreviewVisible = false">{{ $t('qa.testPlan.close') }}</Button>
+          <Button type="primary" @click="handleEditBugFromPreview">{{ $t('qa.testPlan.action.edit') }}</Button>
+        </Space>
       </div>
-    </a-drawer>
+    </Drawer>
 
     <!-- BUG列表抽屉（某用例下的全部BUG） -->
-    <a-drawer
-        v-model:visible="bugListDrawerVisible"
+    <Drawer
+        :open="bugListDrawerVisible"
         :title="bugListDrawerTitle"
-        width="480px"
-        :mask-closable="true"
-        :footer="false"
+        :width="480"
+        @close="bugListDrawerVisible = false"
     >
       <div v-if="bugListDrawerCaseId">
         <div
@@ -535,17 +500,17 @@
               @click="handlePreviewBug(bug.id)"
             >
               <div class="bug-drawer-header">
-                <a-tag :color="bugStatusColor(bug.status)" size="small">{{ bugStatusText(bug.status) }}</a-tag>
+                <Tag :color="bugStatusColor(bug.status)" size="small">{{ bugStatusText(bug.status) }}</Tag>
                 <span class="bug-drawer-code">{{ bug.bugCode }}</span>
-                <span class="bug-drawer-severity" :style="{ color: severityColor(bug.severity) }">{{ severityText(bug.severity) }}</span>
+                <span class="bug-drawer-severity" :style="{ color: severityTextColor(bug.severity) }">{{ severityText(bug.severity) }}</span>
               </div>
               <div class="bug-drawer-title" :title="bug.title">{{ bug.title }}</div>
             </div>
           </div>
-          <a-empty v-else :description="$t('qa.testPlan.noLinkedBugs')" />
+          <Empty v-else :description="$t('qa.testPlan.noLinkedBugs')" />
         </div>
       </div>
-    </a-drawer>
+    </Drawer>
 
     <!-- 测试点关联用例抽屉（复用 CaseSelectDrawer：模块树筛选 + 多选 + 确认，剔除已加入计划的用例） -->
     <CaseSelectDrawer
@@ -556,183 +521,147 @@
     />
 
     <!-- 提BUG弹窗 -->
-    <a-modal
+    <Modal
         class="qa-edit-modal"
-        v-model:visible="bugModalVisible"
+        v-model:open="bugModalVisible"
         :title="bugFormIsEdit ? $t('qa.bug.edit') : $t('qa.testPlan.submitBug')"
-        width="960px"
+        :width="960"
         @ok="handleConfirmBug"
         @cancel="bugModalVisible = false"
         :mask-closable="false"
     >
       <div class="modal-scroll-body">
-        <a-form :model="bugForm" layout="vertical">
+        <Form :model="bugForm" layout="vertical">
           <!-- 关联信息（只读） -->
-          <a-divider orientation="left" style="margin-top: 0;">
+          <Divider orientation="left" style="margin-top: 0;">
             <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">{{ $t('qa.testPlan.bugSection.related') }}</span>
-          </a-divider>
-          <a-row :gutter="24">
-            <a-col :span="12">
-              <a-form-item :label="$t('qa.testPlan.bug.case')">
-                <a-input :model-value="bugFormCaseName" disabled/>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item :label="$t('qa.testPlan.bug.requirement')">
-                <a-input :model-value="bugFormRequirementTitle || '-'" disabled/>
-              </a-form-item>
-            </a-col>
-          </a-row>
+          </Divider>
+          <Row :gutter="24">
+            <Col :span="12">
+              <FormItem :label="$t('qa.testPlan.bug.case')">
+                <Input :value="bugFormCaseName" disabled/>
+              </FormItem>
+            </Col>
+            <Col :span="12">
+              <FormItem :label="$t('qa.testPlan.bug.requirement')">
+                <Input :value="bugFormRequirementTitle || '-'" disabled/>
+              </FormItem>
+            </Col>
+          </Row>
 
           <!-- 基本信息 -->
-          <a-divider orientation="left">
+          <Divider orientation="left">
             <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">{{ $t('qa.testPlan.bugSection.basic') }}</span>
-          </a-divider>
-          <a-form-item :label="$t('qa.testPlan.bug.title')" required>
-            <a-input v-model="bugForm.title" :placeholder="$t('qa.testPlan.bug.titlePlaceholder')" size="large"/>
-          </a-form-item>
+          </Divider>
+          <FormItem :label="$t('qa.testPlan.bug.title')" required>
+            <Input v-model:value="bugForm.title" :placeholder="$t('qa.testPlan.bug.titlePlaceholder')" size="large"/>
+          </FormItem>
 
-          <a-row :gutter="24">
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.bug.severity')">
-                <a-select v-model="bugForm.severity">
-                  <a-option value="FATAL">{{ $t('qa.testPlan.severity.fatal') }}</a-option>
-                  <a-option value="SERIOUS">{{ $t('qa.testPlan.severity.serious') }}</a-option>
-                  <a-option value="NORMAL">{{ $t('qa.testPlan.severity.normal') }}</a-option>
-                  <a-option value="TIPS">{{ $t('qa.testPlan.severity.tips') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.bug.priority')">
-                <a-select v-model="bugForm.priority">
-                  <a-option value="URGENT">{{ $t('qa.testPlan.priority.urgent') }}</a-option>
-                  <a-option value="HIGH">{{ $t('qa.testPlan.priority.high') }}</a-option>
-                  <a-option value="MEDIUM">{{ $t('qa.testPlan.priority.medium') }}</a-option>
-                  <a-option value="LOW">{{ $t('qa.testPlan.priority.low') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.bug.status')">
-                <a-select v-model="bugForm.status">
-                  <a-option value="NEW">{{ $t('qa.testPlan.bugStatus.new') }}</a-option>
-                  <a-option value="CONFIRMED">{{ $t('qa.testPlan.bugStatus.confirmed') }}</a-option>
-                  <a-option value="FIXING">{{ $t('qa.testPlan.bugStatus.fixing') }}</a-option>
-                  <a-option value="FIXED">{{ $t('qa.testPlan.bugStatus.fixed') }}</a-option>
-                  <a-option value="VERIFIED">{{ $t('qa.testPlan.bugStatus.verified') }}</a-option>
-                  <a-option value="CLOSED">{{ $t('qa.testPlan.bugStatus.closed') }}</a-option>
-                  <a-option value="REJECTED">{{ $t('qa.testPlan.bugStatus.rejected') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-          </a-row>
+          <Row :gutter="24">
+            <Col :span="8">
+              <FormItem :label="$t('qa.bug.severity')">
+                <Select v-model:value="bugForm.severity" :options="bugSeverityOptions"/>
+              </FormItem>
+            </Col>
+            <Col :span="8">
+              <FormItem :label="$t('qa.bug.priority')">
+                <Select v-model:value="bugForm.priority" :options="bugPriorityOptions"/>
+              </FormItem>
+            </Col>
+            <Col :span="8">
+              <FormItem :label="$t('qa.bug.status')">
+                <Select v-model:value="bugForm.status" :options="bugStatusOptions"/>
+              </FormItem>
+            </Col>
+          </Row>
 
           <!-- 环境信息 -->
-          <a-divider orientation="left">
+          <Divider orientation="left">
             <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">{{ $t('qa.testPlan.bugSection.env') }}</span>
-          </a-divider>
-          <a-row :gutter="24">
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.testPlan.module')">
-                <a-select v-model="bugForm.moduleId" allow-clear :placeholder="$t('qa.testPlan.moduleSelectPlaceholder')">
-                  <a-option v-for="mod in moduleOptions" :key="mod.id" :value="mod.id">{{ mod.moduleName }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.testPlan.bug.environment')">
-                <a-select v-model="bugForm.environment" :placeholder="$t('qa.testPlan.envPlaceholder')" allow-clear>
-                  <a-option value="TEST">{{ $t('qa.testPlan.env.test') }}</a-option>
-                  <a-option value="STAGING">{{ $t('qa.testPlan.env.staging') }}</a-option>
-                  <a-option value="PROD">{{ $t('qa.testPlan.env.prod') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.testPlan.bug.deadline')">
-                <a-date-picker v-model="bugForm.deadline" value-format="YYYY-MM-DD" :placeholder="$t('qa.testPlan.deadlinePlaceholder')"
+          </Divider>
+          <Row :gutter="24">
+            <Col :span="8">
+              <FormItem :label="$t('qa.testPlan.module')">
+                <Select v-model:value="bugForm.moduleId" allow-clear :options="moduleSelectOptions" :placeholder="$t('qa.testPlan.moduleSelectPlaceholder')"/>
+              </FormItem>
+            </Col>
+            <Col :span="8">
+              <FormItem :label="$t('qa.testPlan.bug.environment')">
+                <Select v-model:value="bugForm.environment" :options="bugEnvironmentOptions" :placeholder="$t('qa.testPlan.envPlaceholder')" allow-clear/>
+              </FormItem>
+            </Col>
+            <Col :span="8">
+              <FormItem :label="$t('qa.testPlan.bug.deadline')">
+                <DatePicker v-model:value="bugForm.deadline" value-format="YYYY-MM-DD" :placeholder="$t('qa.testPlan.deadlinePlaceholder')"
                                style="width: 100%"/>
-              </a-form-item>
-            </a-col>
-          </a-row>
+              </FormItem>
+            </Col>
+          </Row>
 
           <!-- 版本与复现 -->
-          <a-divider orientation="left">
+          <Divider orientation="left">
             <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">{{ $t('qa.testPlan.bugSection.version') }}</span>
-          </a-divider>
-          <a-row :gutter="24">
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.testPlan.bug.foundVersion')">
-                <a-input v-model="bugForm.foundVersion" :placeholder="$t('qa.testPlan.versionPlaceholder', { version: 'v1.0.0' })"/>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.testPlan.bug.fixedVersion')">
-                <a-input v-model="bugForm.fixedVersion" :placeholder="$t('qa.testPlan.versionPlaceholder', { version: 'v1.0.1' })"/>
-              </a-form-item>
-            </a-col>
-            <a-col :span="8">
-              <a-form-item :label="$t('qa.testPlan.bug.reproduceRate')">
-                <a-select v-model="bugForm.reproduceRate" :placeholder="$t('qa.testPlan.reproduceRatePlaceholder')" allow-clear>
-                  <a-option value="ALWAYS">{{ $t('qa.testPlan.reproduce.always') }}</a-option>
-                  <a-option value="OFTEN">{{ $t('qa.testPlan.reproduce.often') }}</a-option>
-                  <a-option value="SOMETIMES">{{ $t('qa.testPlan.reproduce.sometimes') }}</a-option>
-                  <a-option value="RARE">{{ $t('qa.testPlan.reproduce.rare') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-          </a-row>
+          </Divider>
+          <Row :gutter="24">
+            <Col :span="8">
+              <FormItem :label="$t('qa.testPlan.bug.foundVersion')">
+                <Input v-model:value="bugForm.foundVersion" :placeholder="$t('qa.testPlan.versionPlaceholder', { version: 'v1.0.0' })"/>
+              </FormItem>
+            </Col>
+            <Col :span="8">
+              <FormItem :label="$t('qa.testPlan.bug.fixedVersion')">
+                <Input v-model:value="bugForm.fixedVersion" :placeholder="$t('qa.testPlan.versionPlaceholder', { version: 'v1.0.1' })"/>
+              </FormItem>
+            </Col>
+            <Col :span="8">
+              <FormItem :label="$t('qa.testPlan.bug.reproduceRate')">
+                <Select v-model:value="bugForm.reproduceRate" :options="bugReproduceOptions" :placeholder="$t('qa.testPlan.reproduceRatePlaceholder')" allow-clear/>
+              </FormItem>
+            </Col>
+          </Row>
 
           <!-- 详细描述 -->
-          <a-divider orientation="left">
+          <Divider orientation="left">
             <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">{{ $t('qa.testPlan.bugSection.detail') }}</span>
-          </a-divider>
-          <a-form-item :label="$t('qa.testPlan.bug.description')">
+          </Divider>
+          <FormItem :label="$t('qa.testPlan.bug.description')">
             <RichEditor v-model="bugForm.description" :placeholder="$t('qa.testPlan.bug.descPlaceholder')" @uploaded="handleUploadedBugFile"/>
-          </a-form-item>
-          <a-form-item :label="$t('qa.bug.reproduce')">
+          </FormItem>
+          <FormItem :label="$t('qa.bug.reproduce')">
             <RichEditor v-model="bugForm.reproduceSteps" :placeholder="$t('qa.testPlan.bug.reproducePlaceholder')" @uploaded="handleUploadedBugFile"/>
-          </a-form-item>
+          </FormItem>
 
           <!-- 其他 -->
-          <a-divider orientation="left">
+          <Divider orientation="left">
             <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">{{ $t('qa.testPlan.bugSection.other') }}</span>
-          </a-divider>
-          <a-row :gutter="24">
-            <a-col :span="12">
-              <a-form-item :label="$t('qa.testPlan.tags')">
-                <a-input-tag v-model="bugForm.tags" :placeholder="$t('qa.testPlan.bug.tagsPlaceholder')" allow-clear/>
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item v-if="bugForm.status === 'CLOSED'" :label="$t('qa.testPlan.bug.closeReason')">
-                <a-select v-model="bugForm.closeReason" :placeholder="$t('qa.testPlan.closeReasonPlaceholder')" allow-clear>
-                  <a-option value="FIXED">{{ $t('qa.testPlan.closeReason.fixed') }}</a-option>
-                  <a-option value="DUPLICATE">{{ $t('qa.testPlan.closeReason.duplicate') }}</a-option>
-                  <a-option value="NOT_BUG">{{ $t('qa.testPlan.closeReason.notBug') }}</a-option>
-                  <a-option value="CANNOT_REPRODUCE">{{ $t('qa.testPlan.closeReason.cannotReproduce') }}</a-option>
-                  <a-option value="WONT_FIX">{{ $t('qa.testPlan.closeReason.wontFix') }}</a-option>
-                </a-select>
-              </a-form-item>
-            </a-col>
-          </a-row>
-          <a-form-item :label="$t('qa.bug.assignee')">
-            <a-select
-                v-model="bugForm.assigneeId"
+          </Divider>
+          <Row :gutter="24">
+            <Col :span="12">
+              <FormItem :label="$t('qa.testPlan.tags')">
+                <Select v-model:value="bugForm.tags" mode="tags" :options="[]" :placeholder="$t('qa.testPlan.bug.tagsPlaceholder')" allow-clear style="width: 100%"/>
+              </FormItem>
+            </Col>
+            <Col :span="12">
+              <FormItem v-if="bugForm.status === 'CLOSED'" :label="$t('qa.testPlan.bug.closeReason')">
+                <Select v-model:value="bugForm.closeReason" :options="bugCloseReasonOptions" :placeholder="$t('qa.testPlan.closeReasonPlaceholder')" allow-clear/>
+              </FormItem>
+            </Col>
+          </Row>
+          <FormItem :label="$t('qa.bug.assignee')">
+            <Select
+                v-model:value="bugForm.assigneeId"
                 allow-clear
-                allow-search
+                show-search
                 :filter-option="false"
+                :options="userSelectOptions"
                 :placeholder="$t('qa.testPlan.userSearchPlaceholder')"
                 @search="handleSearchUser"
                 @dropdown-visible-change="handleUserDropdownVisibleChange"
-            >
-              <a-option v-for="u in userOptions" :key="u.id" :value="u.id">{{ u.nickname || u.username }}</a-option>
-            </a-select>
-          </a-form-item>
-        </a-form>
+            />
+          </FormItem>
+        </Form>
       </div>
-    </a-modal>
+    </Modal>
 
   </div>
   <NoProjectPlaceholder v-else />
@@ -744,16 +673,16 @@
 </script>
 
 <script setup lang="ts">
-import {ref, onMounted, onBeforeUnmount, computed, watch, nextTick} from 'vue';
+import {ref, onMounted, onBeforeUnmount, computed, watch, nextTick, h} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
 import {useI18n} from 'vue-i18n';
 import {useDirtyGuard, confirmIfDirty} from '@/hooks/useDirtyGuard';
-import {Message, Modal} from '@arco-design/web-vue';
 import {
-  IconCheck, IconClose,
-  IconExclamationCircle, IconDelete, IconFile, IconRefresh,
-  IconEdit, IconCopy
-} from '@arco-design/web-vue/es/icon';
+  App, Button, Card, Col, DatePicker, Descriptions, DescriptionsItem, Divider, Drawer,
+  Dropdown, Empty, Form, FormItem, Input, InputSearch, Modal, Popconfirm, Radio, RadioButton,
+  RadioGroup, Row, Select, Space, Table, TabPane, Tabs, Tag, TextArea, Tooltip, Tree, TreeSelect,
+  TypographyLink,
+} from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import MindMapExec from './MindMapExec.vue';
 import CaseMindMap from './CaseMindMap.vue';
@@ -778,14 +707,7 @@ const route = useRoute();
 const router = useRouter();
 const projectStore = useProjectStore();
 const {t} = useI18n();
-
-// 用于渲染 dropdownRender 插槽中的 VNode
-const VNodeRenderer = {
-  props: ['vnodes'],
-  render() {
-    return this.vnodes;
-  }
-};
+const {message, modal} = App.useApp();
 
 const planId = computed(() => Number(route.params.planId));
 
@@ -1127,15 +1049,15 @@ const handleBatchExecute = async (result: string) => {
   try {
     const res: any = await batchExecutePlanCases(planId.value, selectedCaseKeys.value.map(k => Number(k)), result);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.batchExecDone', { count: selectedCaseKeys.value.length }));
+      message.success(t('qa.testPlan.batchExecDone', { count: selectedCaseKeys.value.length }));
       selectedCaseKeys.value = [];
       await loadPlanDetail();
     } else {
-      Message.error(res.msg || t('qa.testPlan.batchExecFail'));
+      message.error(res.msg || t('qa.testPlan.batchExecFail'));
     }
   } catch (e: any) {
     console.error(e);
-    Message.error(e?.response?.data?.msg || t('qa.testPlan.batchExecFail'));
+    message.error(e?.response?.data?.msg || t('qa.testPlan.batchExecFail'));
   }
 };
 
@@ -1146,12 +1068,12 @@ const handleBatchRemove = async () => {
     for (const id of ids) {
       await removeCaseFromPlan(id);
     }
-    Message.success(t('qa.testPlan.batchRemoveDone', { count: ids.length }));
+    message.success(t('qa.testPlan.batchRemoveDone', { count: ids.length }));
     selectedCaseKeys.value = [];
     await loadPlanDetail();
   } catch (e: any) {
     console.error(e);
-    Message.error(t('qa.testPlan.batchRemoveFail'));
+    message.error(t('qa.testPlan.batchRemoveFail'));
     await loadPlanDetail();
   }
 };
@@ -1166,7 +1088,7 @@ const currentTpId = ref<string>('');
 
 const handleOpenCaseDrawer = (tpId: string) => {
   if (tpId === 'unassigned') {
-    Message.info(t('qa.testPlan.unassignedHint'));
+    message.info(t('qa.testPlan.unassignedHint'));
     return;
   }
   currentTpId.value = tpId;
@@ -1183,12 +1105,12 @@ const handleCaseSelectConfirm = async (cases: any[]) => {
   try {
     const res: any = await addCasesToPlan(planId.value, newIds);
     if (res.code !== 200) {
-      Message.error(res.msg || t('qa.testPlan.addToPlanFail'));
+      message.error(res.msg || t('qa.testPlan.addToPlanFail'));
       return;
     }
   } catch (e: any) {
     console.error(e);
-    Message.error(e?.response?.data?.msg || t('qa.testPlan.addToPlanFail'));
+    message.error(e?.response?.data?.msg || t('qa.testPlan.addToPlanFail'));
     return;
   }
   // 替换测试点全部关联（已有+新选）→ saveTestPoints → loadTestPoints 刷新脑图节点数，handleSave 提示“保存成功”
@@ -1280,11 +1202,11 @@ const handleGenerateReport = async () => {
     if (res.code === 200 && res.data?.id) {
       router.push({ name: 'TestPlanReportDetail', params: { id: res.data.id } });
     } else {
-      Message.error(res.msg || t('qa.testPlan.generateReportFail'));
+      message.error(res.msg || t('qa.testPlan.generateReportFail'));
     }
   } catch (e: any) {
     console.error(e);
-    Message.error(e?.response?.data?.msg || t('qa.testPlan.generateReportFail'));
+    message.error(e?.response?.data?.msg || t('qa.testPlan.generateReportFail'));
   } finally {
     reportLoading.value = false;
   }
@@ -1340,7 +1262,7 @@ const showEditModal = () => {
 
 const handleSaveEdit = async () => {
   if (!editForm.value.planName || editForm.value.planName.trim() === '') {
-    Message.warning(t('qa.testPlan.namePlaceholder'));
+    message.warning(t('qa.testPlan.namePlaceholder'));
     return;
   }
   try {
@@ -1348,7 +1270,7 @@ const handleSaveEdit = async () => {
     if (Array.isArray(payload.tags)) payload.tags = payload.tags.join(',');
     const res: any = await updateTestPlan(payload);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.saveSuccess'));
+      message.success(t('qa.testPlan.saveSuccess'));
       editModalVisible.value = false;
       await loadPlanDetail();
     }
@@ -1370,18 +1292,18 @@ const handleCopyPlan = async () => {
     };
     const createRes: any = await saveTestPlan(newPlan);
     if (createRes.code !== 200 || !createRes.data?.id) {
-      Message.error(t('qa.testPlan.copyFail'));
+      message.error(t('qa.testPlan.copyFail'));
       return;
     }
     const newPlanId = createRes.data.id;
     if (caseList.value.length > 0) {
       await addCasesToPlan(newPlanId, caseList.value.map((c: any) => c.testCaseId));
     }
-    Message.success(t('qa.testPlan.copySuccess'));
+    message.success(t('qa.testPlan.copySuccess'));
     router.push({ name: 'TestPlanDetail', params: { planId: newPlanId } });
   } catch (e) {
     console.error(e);
-    Message.error(t('qa.testPlan.copyFail'));
+    message.error(t('qa.testPlan.copyFail'));
   }
 };
 
@@ -1389,7 +1311,7 @@ const handleDeletePlan = async () => {
   try {
     const res: any = await deleteTestPlan(planId.value);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.deleteSuccess'));
+      message.success(t('qa.testPlan.deleteSuccess'));
       router.push({ name: 'TestPlan' });
     }
   } catch (e) {
@@ -1401,7 +1323,7 @@ const handleDeletePlan = async () => {
 const handleUnrelateTestPoint = async (record: any) => {
   try {
     const res: any = await updateCaseTestPoint(planId.value, record.id, null);
-    if (res.code === 200) { Message.success(t('qa.testPlan.exec.unbindSuccess')); await loadPlanDetail(); }
+    if (res.code === 200) { message.success(t('qa.testPlan.exec.unbindSuccess')); await loadPlanDetail(); }
   } catch (e) { console.error(e); }
 };
 
@@ -1410,12 +1332,12 @@ const handleInlineExecute = async (record: any, result: string) => {
   try {
     const res: any = await executePlanCase(record.id, result);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.exec.recorded'));
+      message.success(t('qa.testPlan.exec.recorded'));
       await loadPlanDetail();
     }
   } catch (e) {
     console.error(e);
-    Message.error(t('qa.testPlan.saveFail'));
+    message.error(t('qa.testPlan.saveFail'));
   }
 };
 
@@ -1433,15 +1355,13 @@ interface PlanCaseOp {
   permission?: string;
   handler: (record: any) => void;
 }
-// 取消关联用 Modal.confirm 替代 popconfirm，条件渲染在 opsFor 内按 testPointId 判断
+// 取消关联用 modal.confirm，条件渲染在 opsFor 内按 testPointId 判断
 const confirmUnrelateTestPoint = (record: any) => {
-  Modal.warning({
+  modal.confirm({
     title: t('qa.testPlan.unrelateTitle'),
     content: t('qa.testPlan.unrelateConfirm'),
     okText: t('qa.testPlan.unrelateOk'),
-    okButtonProps: { status: 'warning' },
     cancelText: t('qa.testPlan.unrelateCancel'),
-    hideCancel: false,
     onOk: async () => {
       await handleUnrelateTestPoint(record);
     },
@@ -1458,47 +1378,137 @@ const opsFor = (record: any): PlanCaseOp[] => {
 // 平铺规则：前2个固定平铺，其余进「更多」
 const visibleOps = (record: any) => opsFor(record).slice(0, 2);
 const overflowOps = (record: any) => opsFor(record).slice(2);
+const overflowMenu = (record: any) => ({
+  items: overflowOps(record).map(op => ({
+    key: op.key,
+    disabled: op.disabled,
+    label: h('span', op.danger ? {style: 'color: #f53f3f'} : {}, op.label),
+    onClick: () => guardAndRun(op, record),
+  })),
+});
 const guardAndRun = (op: PlanCaseOp, record: any) => {
   if (op.disabled) return;
   op.handler(record);
 };
 
+const resultIconColor = (result: string) => {
+  const map: Record<string, string> = { PASS: '#00b42a', FAIL: '#f53f3f', BLOCK: '#ff7d00', NA: '#86909c', UNEXECUTED: '#86909c' };
+  return map[result] || '#86909c';
+};
+const executeResultOptions = computed(() => [
+  { value: 'UNEXECUTED', label: t('qa.testPlan.result.unexecuted') },
+  { value: 'PASS', label: t('qa.testPlan.result.success') },
+  { value: 'FAIL', label: t('qa.testPlan.result.fail') },
+  { value: 'BLOCK', label: t('qa.testPlan.result.block') },
+]);
+
 // 主表列定义（用例执行列表）
 const columns = computed(() => [
-  { title: t('qa.testCase.code'), dataIndex: 'caseCode', width: 120, ellipsis: true, tooltip: true },
-  { title: t('qa.testCase.name'), dataIndex: 'caseName', width: 200, ellipsis: true, tooltip: true, slotName: 'caseName' },
-  { title: t('qa.testPlan.testPoint'), dataIndex: 'testPointName', width: 140, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.caseLevel'), dataIndex: 'priority', width: 80, slotName: 'priority' },
-  { title: t('qa.testPlan.tags'), dataIndex: 'tags', width: 120, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', width: 180, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.updateTime'), dataIndex: 'updateTime', width: 180, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', width: 90, ellipsis: true, tooltip: true, slotName: 'executeResult' },
-  { title: t('qa.testPlan.module'), dataIndex: 'moduleName', ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.bugCount'), width: 80, slotName: 'bugCount' },
-  { title: t('qa.testPlan.creator'), dataIndex: 'createUserName', width: 100, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', width: 100, ellipsis: true, tooltip: true },
-  { title: t('qa.common.operation'), width: 200, fixed: 'right' as const, slotName: 'actions' },
+  { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 120, ellipsis: true },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', width: 200, ellipsis: true },
+  { title: t('qa.testPlan.testPoint'), dataIndex: 'testPointName', key: 'testPointName', width: 140, ellipsis: true },
+  { title: t('qa.testPlan.caseLevel'), dataIndex: 'priority', key: 'priority', width: 80 },
+  { title: t('qa.testPlan.tags'), dataIndex: 'tags', key: 'tags', width: 120, ellipsis: true },
+  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', key: 'createTime', width: 180, ellipsis: true },
+  { title: t('qa.testPlan.updateTime'), dataIndex: 'updateTime', key: 'updateTime', width: 180, ellipsis: true },
+  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', key: 'executeResult', width: 90, ellipsis: true },
+  { title: t('qa.testPlan.module'), dataIndex: 'moduleName', key: 'moduleName', ellipsis: true },
+  { title: t('qa.testPlan.bugCount'), key: 'bugCount', width: 80 },
+  { title: t('qa.testPlan.creator'), dataIndex: 'createUserName', key: 'createUserName', width: 100, ellipsis: true },
+  { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', key: 'executeUserName', width: 100, ellipsis: true },
+  { title: t('qa.common.operation'), key: 'actions', width: 200, fixed: 'right' as const },
 ]);
+
+const caseResultOptions = computed(() => [
+  { value: 'UNEXECUTED', label: t('qa.testPlan.result.unexecuted') },
+  { value: 'PASS', label: t('qa.testPlan.result.success') },
+  { value: 'FAIL', label: t('qa.testPlan.result.fail') },
+  { value: 'BLOCK', label: t('qa.testPlan.result.block') },
+]);
+const casePriorityOptions = computed(() => [
+  { value: 'P0', label: 'P0' },
+  { value: 'P1', label: 'P1' },
+  { value: 'P2', label: 'P2' },
+]);
+
+const caseRowSelection = computed(() => ({
+  selectedRowKeys: selectedCaseKeys.value,
+  preserveSelectedRowKeys: true,
+  onChange: (keys: any[]) => {
+    selectedCaseKeys.value = keys;
+  },
+}));
 
 // 缺陷列表子表列定义
 const bugListColumns = computed(() => [
-  { title: t('qa.bug.code'), dataIndex: 'bugCode', width: 120, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.exec.bugName'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true, slotName: 'bugTitle' },
-  { title: t('qa.testPlan.bugStatusLabel'), dataIndex: 'status', width: 90, align: 'center', headerAlign: 'center', slotName: 'status' },
-  { title: t('qa.testPlan.bugCaseCount'), dataIndex: 'caseCount', width: 110, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'caseCount' },
-  { title: t('qa.testPlan.assignee'), dataIndex: 'assigneeName', width: 100, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'assigneeName' },
-  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', width: 180, align: 'center', headerAlign: 'center', ellipsis: true, tooltip: true, slotName: 'createTime' },
+  { title: t('qa.bug.code'), dataIndex: 'bugCode', key: 'bugCode', width: 120, ellipsis: true },
+  { title: t('qa.testPlan.exec.bugName'), dataIndex: 'title', key: 'bugTitle', width: 200, ellipsis: true },
+  { title: t('qa.testPlan.bugStatusLabel'), dataIndex: 'status', key: 'status', width: 90, align: 'center' as const },
+  { title: t('qa.testPlan.bugCaseCount'), dataIndex: 'caseCount', key: 'caseCount', width: 110, align: 'center' as const, ellipsis: true },
+  { title: t('qa.testPlan.assignee'), dataIndex: 'assigneeName', key: 'assigneeName', width: 100, align: 'center' as const, ellipsis: true },
+  { title: t('qa.testPlan.createTime'), dataIndex: 'createTime', key: 'createTime', width: 180, align: 'center' as const, ellipsis: true },
 ]);
 
 // 执行历史子表列定义
 const historyColumns = computed(() => [
-  { title: t('qa.testCase.code'), dataIndex: 'caseCode', width: 120, ellipsis: true, tooltip: true },
-  { title: t('qa.testCase.name'), dataIndex: 'caseName', width: 200, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', width: 90, slotName: 'historyResult' },
-  { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', width: 100, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.execTime'), dataIndex: 'executeTime', width: 180, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.remark'), dataIndex: 'executeRemark', width: 200, ellipsis: true, tooltip: true },
+  { title: t('qa.testCase.code'), dataIndex: 'caseCode', key: 'caseCode', width: 120, ellipsis: true },
+  { title: t('qa.testCase.name'), dataIndex: 'caseName', key: 'caseName', width: 200, ellipsis: true },
+  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', key: 'historyResult', width: 90 },
+  { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', key: 'executeUserName', width: 100, ellipsis: true },
+  { title: t('qa.testPlan.execTime'), dataIndex: 'executeTime', key: 'executeTime', width: 180, ellipsis: true },
+  { title: t('qa.testPlan.remark'), dataIndex: 'executeRemark', key: 'executeRemark', width: 200, ellipsis: true },
 ]);
+
+// 弹窗/下拉选项
+const planStatusEditOptions = computed(() => [
+  { value: 'DRAFT', label: t('qa.testPlan.status.draft') },
+  { value: 'READY', label: t('qa.testPlan.status.ready') },
+  { value: 'RUNNING', label: t('qa.testPlan.status.running') },
+  { value: 'COMPLETED', label: t('qa.testPlan.status.completed') },
+]);
+const bugSeverityOptions = computed(() => [
+  { value: 'FATAL', label: t('qa.testPlan.severity.fatal') },
+  { value: 'SERIOUS', label: t('qa.testPlan.severity.serious') },
+  { value: 'NORMAL', label: t('qa.testPlan.severity.normal') },
+  { value: 'TIPS', label: t('qa.testPlan.severity.tips') },
+]);
+const bugPriorityOptions = computed(() => [
+  { value: 'URGENT', label: t('qa.testPlan.priority.urgent') },
+  { value: 'HIGH', label: t('qa.testPlan.priority.high') },
+  { value: 'MEDIUM', label: t('qa.testPlan.priority.medium') },
+  { value: 'LOW', label: t('qa.testPlan.priority.low') },
+]);
+const bugStatusOptions = computed(() => [
+  { value: 'NEW', label: t('qa.testPlan.bugStatus.new') },
+  { value: 'CONFIRMED', label: t('qa.testPlan.bugStatus.confirmed') },
+  { value: 'FIXING', label: t('qa.testPlan.bugStatus.fixing') },
+  { value: 'FIXED', label: t('qa.testPlan.bugStatus.fixed') },
+  { value: 'VERIFIED', label: t('qa.testPlan.bugStatus.verified') },
+  { value: 'CLOSED', label: t('qa.testPlan.bugStatus.closed') },
+  { value: 'REJECTED', label: t('qa.testPlan.bugStatus.rejected') },
+]);
+const bugEnvironmentOptions = computed(() => [
+  { value: 'TEST', label: t('qa.testPlan.env.test') },
+  { value: 'STAGING', label: t('qa.testPlan.env.staging') },
+  { value: 'PROD', label: t('qa.testPlan.env.prod') },
+]);
+const bugReproduceOptions = computed(() => [
+  { value: 'ALWAYS', label: t('qa.testPlan.reproduce.always') },
+  { value: 'OFTEN', label: t('qa.testPlan.reproduce.often') },
+  { value: 'SOMETIMES', label: t('qa.testPlan.reproduce.sometimes') },
+  { value: 'RARE', label: t('qa.testPlan.reproduce.rare') },
+]);
+const bugCloseReasonOptions = computed(() => [
+  { value: 'FIXED', label: t('qa.testPlan.closeReason.fixed') },
+  { value: 'DUPLICATE', label: t('qa.testPlan.closeReason.duplicate') },
+  { value: 'NOT_BUG', label: t('qa.testPlan.closeReason.notBug') },
+  { value: 'CANNOT_REPRODUCE', label: t('qa.testPlan.closeReason.cannotReproduce') },
+  { value: 'WONT_FIX', label: t('qa.testPlan.closeReason.wontFix') },
+]);
+const moduleSelectOptions = computed(() => moduleOptions.value.map((m: any) => ({ value: m.id, label: m.moduleName })));
+const userSelectOptions = computed(() => userOptions.value.map((u: any) => ({ value: u.id, label: u.nickname || u.username })));
+
+const tableScrollY = Math.max(240, window.innerHeight - 340);
 
 // 打开提BUG弹窗（新增）
 const handleGenerateBug = async (record: any) => {
@@ -1563,7 +1573,7 @@ const handleGenerateBug = async (record: any) => {
 // 提交BUG
 const handleConfirmBug = async () => {
   if (!bugForm.value.title || bugForm.value.title.trim() === '') {
-    Message.warning(t('qa.testPlan.bug.titlePlaceholder'));
+    message.warning(t('qa.testPlan.bug.titlePlaceholder'));
     return;
   }
   try {
@@ -1576,13 +1586,13 @@ const handleConfirmBug = async () => {
       res = await updateBug(payload);
     } else {
       if (!bugFormPlanCaseId.value) {
-        Message.error(t('qa.testPlan.missingPlanCaseId'));
+        message.error(t('qa.testPlan.missingPlanCaseId'));
         return;
       }
       res = await generateBugFromPlanCase(bugFormPlanCaseId.value, payload);
     }
     if (res.code === 200) {
-      Message.success(bugFormIsEdit.value ? t('qa.testPlan.bug.updateSuccess') : t('qa.testPlan.bug.createSuccess'));
+      message.success(bugFormIsEdit.value ? t('qa.testPlan.bug.updateSuccess') : t('qa.testPlan.bug.createSuccess'));
       // 计算并删除被移除的富文本图片
       const currentFileIds = collectBugFileIds();
       const allSessionFileIds = new Set<string>([...initialBugFileIds.value, ...uploadedBugFileIds.value]);
@@ -1596,11 +1606,11 @@ const handleConfirmBug = async () => {
       bugModalVisible.value = false;
       await loadPlanDetail();
     } else {
-      Message.error(res.msg || t('qa.testPlan.saveFail'));
+      message.error(res.msg || t('qa.testPlan.saveFail'));
     }
   } catch (e: any) {
     console.error(e);
-    Message.error(e?.response?.data?.msg || t('qa.testPlan.saveFail'));
+    message.error(e?.response?.data?.msg || t('qa.testPlan.saveFail'));
   }
 };
 
@@ -1635,8 +1645,12 @@ const severityText = (severity: string) => {
   return map[severity] || severity;
 };
 const severityColor = (severity: string) => {
-  const map: Record<string, string> = { FATAL: 'red', SERIOUS: 'orange', NORMAL: 'blue', TIPS: 'gray' };
-  return map[severity] || 'gray';
+  const map: Record<string, string> = { FATAL: 'red', SERIOUS: 'orange', NORMAL: 'blue', TIPS: 'default' };
+  return map[severity] || 'default';
+};
+const severityTextColor = (severity: string) => {
+  const map: Record<string, string> = { FATAL: '#f53f3f', SERIOUS: '#ff7d00', NORMAL: '#165dff', TIPS: '#86909c' };
+  return map[severity] || '#86909c';
 };
 const bugStatusText = (status: string) => {
   const map: Record<string, string> = {
@@ -1648,9 +1662,9 @@ const bugStatusText = (status: string) => {
 const bugStatusColor = (status: string) => {
   const map: Record<string, string> = {
     NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'blue',
-    VERIFIED: 'cyan', CLOSED: 'gray', REJECTED: 'gray'
+    VERIFIED: 'cyan', CLOSED: 'default', REJECTED: 'default'
   };
-  return map[status] || 'gray';
+  return map[status] || 'default';
 };
 const environmentText = (env: string) => {
   const map: Record<string, string> = { TEST: t('qa.testPlan.env.test'), STAGING: t('qa.testPlan.env.staging'), PROD: t('qa.testPlan.env.prod') };
@@ -1730,12 +1744,12 @@ const caseTypeText = (type: string) => {
 
 const priorityColor = (priority: string) => {
   const map: Record<string, string> = { P0: 'red', P1: 'orange', P2: 'blue' };
-  return map[priority] || 'gray';
+  return map[priority] || 'default';
 };
 
 const resultColor = (result: string) => {
-  const map: Record<string, string> = { PASS: 'green', FAIL: 'red', BLOCK: 'orange', NA: 'gray', UNEXECUTED: 'gray' };
-  return map[result] || 'gray';
+  const map: Record<string, string> = { PASS: 'green', FAIL: 'red', BLOCK: 'orange', NA: 'default', UNEXECUTED: 'default' };
+  return map[result] || 'default';
 };
 
 const resultText = (result: string) => {
@@ -1753,11 +1767,6 @@ const resultIcon = (result: string) => {
     UNEXECUTED: 'icon-clock-circle',
   };
   return map[result] || 'icon-clock-circle';
-};
-// 执行结果图标颜色（用于下拉选项等非 tag 场景）
-const resultIconColor = (result: string) => {
-  const map: Record<string, string> = { PASS: '#00b42a', FAIL: '#f53f3f', BLOCK: '#ff7d00', NA: '#86909c', UNEXECUTED: '#86909c' };
-  return map[result] || '#86909c';
 };
 
 const statusText = (status: string) => {
@@ -1833,21 +1842,22 @@ onMounted(() => {
   flex-direction: column;
   overflow: hidden;
 }
-.plan-main-tabs :deep(.arco-tabs-content-wrapper) {
+.plan-main-tabs :deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
-.plan-main-tabs :deep(.arco-tabs-content) {
+.plan-main-tabs :deep(.ant-tabs-content) {
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
-.plan-main-tabs :deep(.arco-tabs-content-list),
-.plan-main-tabs :deep(.arco-tabs-pane) {
+.plan-main-tabs :deep(.ant-tabs-tabpane) {
   height: 100%;
 }
-.plan-main-tabs :deep(.arco-tabs-pane) {
+.plan-main-tabs :deep(.ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden)) {
+  display: flex;
+  flex-direction: column;
   overflow: auto;
 }
 
@@ -1971,11 +1981,8 @@ onMounted(() => {
 
 /* 操作列图标 */
 .op-icons {
-  :deep(.arco-btn) {
+  :deep(.ant-btn) {
     padding: 0 4px;
-    font-size: 15px;
-  }
-  :deep(.arco-btn .arco-icon) {
     font-size: 15px;
   }
 }
@@ -2089,7 +2096,7 @@ onMounted(() => {
   :deep(a) { color: rgb(var(--primary-6)); }
 }
 .qa-edit-modal {
-  :deep(.arco-modal-body) {
+  :deep(.ant-modal-body) {
     padding: 0;
   }
 }
@@ -2354,7 +2361,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 }
-.tree-card :deep(.arco-card-body) {
+.tree-card :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -2369,7 +2376,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 }
-.list-card :deep(.arco-card-body) {
+.list-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -2442,7 +2449,7 @@ onMounted(() => {
   padding: 0 4px;
   display: flex;
 }
-.tree-mode-switch :deep(.arco-radio-button) {
+.tree-mode-switch :deep(.ant-radio-button-wrapper) {
   flex: 1;
   text-align: center;
 }
@@ -2456,13 +2463,13 @@ onMounted(() => {
   min-height: 0;
   padding: 0 4px;
 }
-.case-tree-scroll :deep(.arco-tree-node-title) {
+.case-tree-scroll :deep(.ant-tree-node-content-wrapper) {
   white-space: nowrap;
   flex: 1;
   min-width: 0;
 }
 /* 计数钉在整行最右侧：节点容器全宽 + 绝对定位，而不是跟在名称后面 */
-.case-tree-scroll :deep(.arco-tree-node) {
+.case-tree-scroll :deep(.ant-tree-treenode) {
   position: relative;
 }
 .tree-node-title-row {
@@ -2492,7 +2499,7 @@ onMounted(() => {
   flex-direction: column;
   min-height: 0;
 }
-.case-list-panel :deep(.arco-table) {
+.case-list-panel :deep(.ant-table) {
   flex: 1;
 }
 

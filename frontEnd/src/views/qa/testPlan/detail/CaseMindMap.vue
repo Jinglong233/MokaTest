@@ -4,9 +4,7 @@
     <!-- 画布右上角悬浮工具栏：加载提示 + 主题切换 -->
     <div class="case-mindmap-toolbar-top">
       <span v-if="loadingDetail" class="hint loading">{{ $t('qa.testPlan.mindmap.loadingDetail') }}</span>
-      <a-select v-model="currentTheme" size="mini" style="width: 96px" @change="onThemeChange">
-        <a-option v-for="t in THEME_OPTIONS" :key="t.value" :value="t.value">{{ t.label }}</a-option>
-      </a-select>
+      <Select v-model:value="currentTheme" size="small" :options="THEME_OPTIONS" style="width: 96px" @change="onThemeChange" />
     </div>
     <!-- 选中用例节点后出现的操作按钮组：评定 / 关联BUG / 新建BUG（节点下方，选中期间常驻） -->
     <div
@@ -14,45 +12,41 @@
       class="case-hover-group"
       :style="{ left: hoverBtn.x + 'px', top: hoverBtn.y + 'px' }"
     >
-      <a-tooltip :content="$t('qa.testPlan.mindmap.assess')" :mini="true">
-        <a-button v-permission="'qa:testplan:execute'" type="primary" shape="circle" size="mini" @click.stop="openExecModal(hoverBtn.node)">
+      <Tooltip :title="$t('qa.testPlan.mindmap.assess')">
+        <Button type="primary" shape="circle" size="small" @click.stop="openExecModal(hoverBtn.node)">
           <icon-check-circle />
-        </a-button>
-      </a-tooltip>
-      <a-tooltip :content="$t('qa.testPlan.mindmap.detail')" :mini="true">
-        <a-button shape="circle" size="mini" @click.stop="openDetailDrawer">
+        </Button>
+      </Tooltip>
+      <Tooltip :title="$t('qa.testPlan.mindmap.detail')">
+        <Button shape="circle" size="small" @click.stop="openDetailDrawer">
           <icon-eye />
-        </a-button>
-      </a-tooltip>
+        </Button>
+      </Tooltip>
       <!-- BUG 下拉：新建BUG / 关联BUG -->
-      <a-dropdown position="bottom" @select="handleBugAction">
-        <a-tooltip content="BUG" :mini="true">
-          <a-button v-permission="'qa:bug:view'" shape="circle" size="mini" @click.stop>
+      <Tooltip title="BUG">
+        <Dropdown trigger="click" :menu="bugMenu">
+          <Button shape="circle" size="small" @click.stop>
             <icon-bug />
-          </a-button>
-        </a-tooltip>
-        <template #content>
-          <a-doption v-permission="'qa:bug:create'" value="new">{{ $t('qa.bug.add') }}</a-doption>
-          <a-doption v-permission="'qa:bug:view'" value="bind">{{ $t('qa.testPlan.mindmap.bindBug') }}</a-doption>
-        </template>
-      </a-dropdown>
-      <a-tooltip :content="$t('qa.testPlan.mindmap.changeExecutor')" :mini="true">
-        <a-button v-permission="'qa:testplan:update'" shape="circle" size="mini" @click.stop="openExecutorModal">
+          </Button>
+        </Dropdown>
+      </Tooltip>
+      <Tooltip :title="$t('qa.testPlan.mindmap.changeExecutor')">
+        <Button shape="circle" size="small" @click.stop="openExecutorModal">
           <icon-user />
-        </a-button>
-      </a-tooltip>
-      <a-popconfirm :content="$t('qa.testPlan.mindmap.removeConfirm')" type="warning" @ok="handleRemoveCase">
-        <a-tooltip :content="$t('qa.testPlan.mindmap.unrelateCase')" :mini="true">
-          <a-button v-permission="'qa:testplan:update'" status="danger" shape="circle" size="mini" @click.stop>
+        </Button>
+      </Tooltip>
+      <Popconfirm :title="$t('qa.testPlan.mindmap.removeConfirm')" @confirm="handleRemoveCase">
+        <Tooltip :title="$t('qa.testPlan.mindmap.unrelateCase')">
+          <Button danger shape="circle" size="small" @click.stop>
             <icon-delete />
-          </a-button>
-        </a-tooltip>
-      </a-popconfirm>
+          </Button>
+        </Tooltip>
+      </Popconfirm>
     </div>
 
     <!-- 右键用例节点：完整执行评定面板（对齐执行页详情 tab + 底部执行面板） -->
-    <a-modal
-      v-model:visible="execModal.visible"
+    <Modal
+      v-model:open="execModal.visible"
       :title="$t('qa.testPlan.mindmap.execTitle', { name: execModal.caseName })"
       :width="900"
       :mask-closable="false"
@@ -64,51 +58,49 @@
         <div v-else class="pre-empty">{{ $t('qa.testPlan.none') }}</div>
 
         <div class="dd-section-title">{{ $t('qa.testCase.steps') }}</div>
-        <a-table
+        <Table
           v-if="execModal.stepEdits.length"
-          :data="execModal.stepEdits"
+          :data-source="execModal.stepEdits"
           :columns="stepColumns"
           :pagination="false"
           size="small"
-          row-key="index"
-          :bordered="{ cell: true }"
+          :row-key="(_record: any, index: number) => index"
+          bordered
         >
-          <template #stepNo="{ rowIndex }">
-            <span class="step-no">{{ rowIndex + 1 }}</span>
+          <template #bodyCell="{ column, record, index }">
+            <template v-if="column.key === 'stepNo'">
+              <span class="step-no">{{ index + 1 }}</span>
+            </template>
+            <template v-else-if="column.key === 'stepDesc'">
+              <div v-html="record.step || '-'"></div>
+            </template>
+            <template v-else-if="column.key === 'stepExpected'">
+              <div v-html="record.expected || '-'"></div>
+            </template>
+            <template v-else-if="column.key === 'stepActual'">
+              <TextArea
+                v-model:value="record.actualResult"
+                :auto-size="{ minRows: 1, maxRows: 4 }"
+                :placeholder="$t('qa.testPlan.actualResultPlaceholder')"
+                allow-clear
+              />
+            </template>
+            <template v-else-if="column.key === 'stepResult'">
+              <Select v-model:value="record.stepResult" :placeholder="$t('qa.testPlan.result.unexecuted')" allow-clear size="small" :options="stepResultOptions" />
+            </template>
           </template>
-          <template #stepDesc="{ record }">
-            <div v-html="record.step || '-'"></div>
-          </template>
-          <template #stepExpected="{ record }">
-            <div v-html="record.expected || '-'"></div>
-          </template>
-          <template #stepActual="{ record }">
-            <a-textarea
-              v-model="record.actualResult"
-              :auto-size="{ minRows: 1, maxRows: 4 }"
-              :placeholder="$t('qa.testPlan.actualResultPlaceholder')"
-              allow-clear
-            />
-          </template>
-          <template #stepResult="{ record }">
-            <a-select v-model="record.stepResult" :placeholder="$t('qa.testPlan.result.unexecuted')" allow-clear size="small">
-              <a-option value="PASS">{{ $t('qa.testPlan.result.success') }}</a-option>
-              <a-option value="FAIL">{{ $t('qa.testPlan.result.fail') }}</a-option>
-              <a-option value="BLOCK">{{ $t('qa.testPlan.result.block') }}</a-option>
-            </a-select>
-          </template>
-        </a-table>
-        <a-empty v-else :description="$t('qa.testPlan.noSteps')" />
+        </Table>
+        <Empty v-else :description="$t('qa.testPlan.noSteps')" />
 
         <div class="dd-section-title">{{ $t('qa.testPlan.execResult') }}</div>
         <div class="exec-form-row">
-          <a-radio-group v-model="execModal.result">
-            <a-radio value="PASS"><span class="result-text pass">{{ $t('qa.testPlan.result.success') }}</span></a-radio>
-            <a-radio value="FAIL"><span class="result-text fail">{{ $t('qa.testPlan.result.fail') }}</span></a-radio>
-            <a-radio value="BLOCK"><span class="result-text block">{{ $t('qa.testPlan.result.block') }}</span></a-radio>
-          </a-radio-group>
-          <a-textarea
-            v-model="execModal.remark"
+          <RadioGroup v-model:value="execModal.result">
+            <Radio value="PASS"><span class="result-text pass">{{ $t('qa.testPlan.result.success') }}</span></Radio>
+            <Radio value="FAIL"><span class="result-text fail">{{ $t('qa.testPlan.result.fail') }}</span></Radio>
+            <Radio value="BLOCK"><span class="result-text block">{{ $t('qa.testPlan.result.block') }}</span></Radio>
+          </RadioGroup>
+          <TextArea
+            v-model:value="execModal.remark"
             :auto-size="{ minRows: 2, maxRows: 4 }"
             :placeholder="$t('qa.testPlan.exec.remarkPlaceholder')"
             style="flex: 1"
@@ -116,12 +108,12 @@
         </div>
       </div>
       <template #footer>
-        <a-space>
-          <a-button @click="execModal.visible = false">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button v-permission="'qa:testplan:execute'" type="primary" :loading="execModal.submitting" @click="handleExecSubmit">{{ $t('qa.testPlan.exec.submit') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="execModal.visible = false">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" :loading="execModal.submitting" @click="handleExecSubmit">{{ $t('qa.testPlan.exec.submit') }}</Button>
+        </Space>
       </template>
-    </a-modal>
+    </Modal>
 
     <!-- 关联已有BUG抽屉（共享组件，同执行页） -->
     <BugBindDrawer
@@ -130,13 +122,12 @@
     />
 
     <!-- 新建BUG抽屉（同执行页：BugForm，planCaseId/testCaseId 通过 initialData 带入） -->
-    <a-drawer
-      v-model:visible="newBugVisible"
+    <Drawer
+      :open="newBugVisible"
       :title="$t('qa.bug.add')"
       :width="920"
-      :footer="true"
-      :body-style="{ padding: '0', height: '100%', overflow: 'hidden' }"
-      @cancel="newBugVisible = false"
+      :styles="{ body: { padding: '0', height: '100%', overflow: 'hidden' } }"
+      @close="newBugVisible = false"
     >
       <div class="new-bug-body">
         <BugForm
@@ -155,61 +146,57 @@
         />
       </div>
       <template #footer>
-        <a-space>
-          <a-button @click="newBugVisible = false">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button type="primary" :loading="newBugSaving" @click="handleNewBugSave">{{ $t('qa.common.save') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="newBugVisible = false">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" :loading="newBugSaving" @click="handleNewBugSave">{{ $t('qa.common.save') }}</Button>
+        </Space>
       </template>
-    </a-drawer>
+    </Drawer>
 
     <!-- 修改执行人弹窗 -->
-    <a-modal
-      v-model:visible="executorModal.visible"
+    <Modal
+      v-model:open="executorModal.visible"
       :title="$t('qa.testPlan.mindmap.changeExecutor')"
       :width="420"
       :mask-closable="false"
       @cancel="executorModal.visible = false"
     >
-      <a-select
-        v-model="executorModal.executorId"
-        allow-search
+      <Select
+        v-model:value="executorModal.executorId"
+        show-search
         allow-clear
         :filter-option="false"
+        :options="executorSelectOptions"
         :placeholder="$t('qa.testPlan.userSearchPlaceholder')"
         style="width: 100%"
         @search="loadExecutorOptions"
-      >
-        <a-option v-for="u in executorOptions" :key="u.id" :value="u.id">{{ u.nickname || u.username }}</a-option>
-      </a-select>
+      />
       <template #footer>
-        <a-space>
-          <a-button @click="executorModal.visible = false">{{ $t('qa.common.cancel') }}</a-button>
-          <a-button type="primary" :loading="executorModal.saving" @click="handleExecutorSave">{{ $t('qa.common.save') }}</a-button>
-        </a-space>
+        <Space>
+          <Button @click="executorModal.visible = false">{{ $t('qa.common.cancel') }}</Button>
+          <Button type="primary" :loading="executorModal.saving" @click="handleExecutorSave">{{ $t('qa.common.save') }}</Button>
+        </Space>
       </template>
-    </a-modal>
+    </Modal>
     <!-- 用例详情抽屉：基本信息 / 缺陷列表 / 执行历史 -->
-    <a-drawer
-      v-model:visible="detailDrawer.visible"
+    <Drawer
+      :open="detailDrawer.visible"
       :title="detailDrawer.caseName"
       :width="620"
-      :footer="false"
+      @close="detailDrawer.visible = false"
     >
-      <a-tabs v-model:active-key="detailDrawer.tab">
-        <a-tab-pane key="info" :title="$t('qa.testPlan.exec.tab.basic')">
-          <a-descriptions
-            :data="[
-              { label: $t('qa.testCase.code'), value: detailDrawer.detail?.caseCode || '-' },
-              { label: $t('qa.testCase.type'), value: caseTypeText(detailDrawer.detail?.caseType) },
-              { label: $t('qa.testCase.priority'), value: detailDrawer.detail?.priority || '-' },
-              { label: $t('qa.testPlan.execResult'), value: resultText(detailDrawer.caseInfo?.executeResult) },
-            ]"
-            layout="inline-vertical" :column="2" :label-style="{ fontWeight: 'bold' }"
-          />
-          <a-divider/>
+      <Tabs v-model:activeKey="detailDrawer.tab">
+        <TabPane key="info" :tab="$t('qa.testPlan.exec.tab.basic')">
+          <Descriptions layout="vertical" :column="2" :label-style="{ fontWeight: 'bold' }">
+            <DescriptionsItem :label="$t('qa.testCase.code')">{{ detailDrawer.detail?.caseCode || '-' }}</DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.testCase.type')">{{ caseTypeText(detailDrawer.detail?.caseType) }}</DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.testCase.priority')">{{ detailDrawer.detail?.priority || '-' }}</DescriptionsItem>
+            <DescriptionsItem :label="$t('qa.testPlan.execResult')">{{ resultText(detailDrawer.caseInfo?.executeResult) }}</DescriptionsItem>
+          </Descriptions>
+          <Divider/>
           <h4 style="margin-bottom: 8px;">{{ $t('qa.testCase.preCondition') }}</h4>
           <div class="rich-text-preview" v-html="renderHtml(detailDrawer.detail?.preCondition, $t('qa.testPlan.none'))"/>
-          <a-divider/>
+          <Divider/>
           <h4 style="margin-bottom: 8px;">{{ $t('qa.testCase.steps') }}</h4>
           <div v-if="detailSteps.length">
             <div v-for="(step, index) in detailSteps" :key="index" style="margin-bottom: 12px;">
@@ -220,43 +207,50 @@
             </div>
           </div>
           <div v-else style="color: #86909c;">{{ $t('qa.testPlan.noSteps') }}</div>
-        </a-tab-pane>
-        <a-tab-pane key="bugs">
-          <template #title>
+        </TabPane>
+        <TabPane key="bugs">
+          <template #tab>
             {{ $t('qa.testPlan.tab.bugs') }}
             <span class="tab-count-badge">{{ detailDrawer.bugs.length }}</span>
           </template>
-          <a-table :data="detailDrawer.bugs" :columns="bugColumns" row-key="id" size="small" :pagination="false">
-            <template #bugStatus="{ record }">
-              <a-tag :color="bugStatusColor(record.status)" size="small">{{ bugStatusText(record.status) }}</a-tag>
+          <Table :data-source="detailDrawer.bugs" :columns="bugColumns" row-key="id" size="small" :pagination="false">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'bugStatus'">
+                <Tag :color="bugStatusColor(record.status)" size="small">{{ bugStatusText(record.status) }}</Tag>
+              </template>
+              <template v-else-if="column.key === 'bugSeverity'">
+                <Tag :color="severityColor(record.severity)" size="small">{{ severityText(record.severity) }}</Tag>
+              </template>
             </template>
-            <template #bugSeverity="{ record }">
-              <a-tag :color="severityColor(record.severity)" size="small">{{ severityText(record.severity) }}</a-tag>
-            </template>
-          </a-table>
-          <a-empty v-if="!detailDrawer.bugs.length" :description="$t('qa.testPlan.noLinkedBugs')" style="padding: 40px 0;" />
-        </a-tab-pane>
-        <a-tab-pane key="history">
-          <template #title>
+          </Table>
+          <Empty v-if="!detailDrawer.bugs.length" :description="$t('qa.testPlan.noLinkedBugs')" style="padding: 40px 0;" />
+        </TabPane>
+        <TabPane key="history">
+          <template #tab>
             {{ $t('qa.testPlan.tab.history') }}
             <span class="tab-count-badge">{{ detailDrawer.history.length }}</span>
           </template>
-          <a-table :data="detailDrawer.history" :columns="historyColumns" row-key="id" size="small" :pagination="false">
-            <template #historyResult="{ record }">
-              <a-tag :color="resultColor(record.executeResult)" size="small">{{ resultText(record.executeResult) }}</a-tag>
+          <Table :data-source="detailDrawer.history" :columns="historyColumns" row-key="id" size="small" :pagination="false">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'historyResult'">
+                <Tag :color="resultColor(record.executeResult)" size="small">{{ resultText(record.executeResult) }}</Tag>
+              </template>
             </template>
-          </a-table>
-          <a-empty v-if="!detailDrawer.history.length" :description="$t('qa.testPlan.noHistory')" style="padding: 40px 0;" />
-        </a-tab-pane>
-      </a-tabs>
-    </a-drawer>
+          </Table>
+          <Empty v-if="!detailDrawer.history.length" :description="$t('qa.testPlan.noHistory')" style="padding: 40px 0;" />
+        </TabPane>
+      </Tabs>
+    </Drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, onMounted, onBeforeUnmount, nextTick, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from '@arco-design/web-vue';
+import {
+  App, Button, Descriptions, DescriptionsItem, Divider, Drawer, Dropdown, Empty, Modal,
+  Popconfirm, Radio, RadioGroup, Select, Space, Table, TabPane, Tabs, Tag, TextArea, Tooltip,
+} from 'antdv-next';
 import MindMap from 'simple-mind-map/dist/simpleMindMap.esm.min.js';
 import 'simple-mind-map/dist/simpleMindMap.esm.min.css';
 import {getTestPoints, getTestCaseDetail, executePlanCaseWithSteps, assignPlanCaseExecutor, removeCaseFromPlan, getTestCaseExecutionHistory, getBugListByPlanCase} from '@/api/MyApi/qa';
@@ -267,6 +261,7 @@ import BugBindDrawer from '@/views/qa/components/BugBindDrawer.vue';
 
 const projectStore = useProjectStore();
 const {t} = useI18n();
+const {message} = App.useApp();
 
 const props = defineProps<{
   planId: number;
@@ -769,7 +764,7 @@ async function openExecModal(node: any) {
     }));
   } catch (err) {
     console.error('[CaseMindMap] 加载用例详情失败:', err);
-    Message.error(t('qa.testPlan.mindmap.loadDetailFail'));
+    message.error(t('qa.testPlan.mindmap.loadDetailFail'));
   } finally {
     execModal.value.loading = false;
   }
@@ -791,7 +786,7 @@ async function handleExecSubmit() {
   const m = execModal.value;
   if (!m.caseInfo) return;
   if (!m.result) {
-    Message.warning(t('qa.testPlan.exec.selectResult'));
+    message.warning(t('qa.testPlan.exec.selectResult'));
     return;
   }
   m.submitting = true;
@@ -804,7 +799,7 @@ async function handleExecSubmit() {
       m.stepEdits.map(s => ({actualResult: s.actualResult, stepResult: s.stepResult}))
     );
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.exec.recorded'));
+      message.success(t('qa.testPlan.exec.recorded'));
       m.visible = false;
       // refreshMindData 内部会保持所有节点的展开/折叠状态（含本用例已展开的详情）
       await refreshMindData();
@@ -824,10 +819,12 @@ const newBugSaving = ref(false);
 const newBugFormRef = ref();
 
 // BUG 下拉动作：新建 / 关联
-function handleBugAction(val: any) {
-  if (val === 'new') openNewBugDrawer();
-  else if (val === 'bind') openBugBindDrawer();
-}
+const bugMenu = computed(() => ({
+  items: [
+    { key: 'new', label: t('qa.bug.add'), onClick: () => openNewBugDrawer() },
+    { key: 'bind', label: t('qa.testPlan.mindmap.bindBug'), onClick: () => openBugBindDrawer() },
+  ],
+}));
 
 function resolveBugCaseInfo(): any {
   const uid = hoverBtn.value.node?.nodeData?.data?.uid || selectedCaseUid || '';
@@ -854,7 +851,7 @@ async function handleNewBugSave() {
   try {
     const ok = await newBugFormRef.value.save();
     if (ok) {
-      Message.success(t('qa.testPlan.exec.bugCreated'));
+      message.success(t('qa.testPlan.exec.bugCreated'));
       newBugVisible.value = false;
     }
   } catch (e) {
@@ -922,47 +919,52 @@ const resultText = (r?: string) => {
 };
 const resultColor = (r?: string) => {
   const map: Record<string, string> = { PASS: 'green', FAIL: 'red', BLOCK: 'orange' };
-  return map[r || ''] || 'gray';
+  return map[r || ''] || 'default';
 };
 const bugStatusText = (s?: string) => {
   const map: Record<string, string> = { NEW: t('qa.testPlan.bugStatus.new'), CONFIRMED: t('qa.testPlan.bugStatus.confirmed'), FIXING: t('qa.testPlan.bugStatus.fixing'), FIXED: t('qa.testPlan.bugStatus.fixed'), VERIFIED: t('qa.testPlan.bugStatus.verified'), CLOSED: t('qa.testPlan.bugStatus.closed'), REJECTED: t('qa.testPlan.bugStatus.rejected') };
   return map[s || ''] || s || '-';
 };
 const bugStatusColor = (s?: string) => {
-  const map: Record<string, string> = { NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'blue', VERIFIED: 'cyan', CLOSED: 'gray', REJECTED: 'gray' };
-  return map[s || ''] || 'gray';
+  const map: Record<string, string> = { NEW: 'red', CONFIRMED: 'orange', FIXING: 'gold', FIXED: 'blue', VERIFIED: 'cyan', CLOSED: 'default', REJECTED: 'default' };
+  return map[s || ''] || 'default';
 };
 const severityText = (s?: string) => {
   const map: Record<string, string> = { FATAL: t('qa.testPlan.severity.fatal'), SERIOUS: t('qa.testPlan.severity.serious'), NORMAL: t('qa.testPlan.severity.normal'), TIPS: t('qa.testPlan.severity.tips') };
   return map[s || ''] || s || '-';
 };
 const severityColor = (s?: string) => {
-  const map: Record<string, string> = { FATAL: 'red', SERIOUS: 'orange', NORMAL: 'blue', TIPS: 'gray' };
-  return map[s || ''] || 'gray';
+  const map: Record<string, string> = { FATAL: 'red', SERIOUS: 'orange', NORMAL: 'blue', TIPS: 'default' };
+  return map[s || ''] || 'default';
 };
 
-// ===== 表格列定义（:columns 数组 + slotName 自定义渲染） =====
+// ===== 表格列定义（:columns 数组 + #bodyCell 自定义渲染） =====
 // 执行评定弹窗 - 测试步骤表
 const stepColumns = computed(() => [
-  { title: '#', width: 50, align: 'center', slotName: 'stepNo' },
-  { title: t('qa.testCase.step'), ellipsis: true, tooltip: true, slotName: 'stepDesc' },
-  { title: t('qa.testCase.expected'), ellipsis: true, tooltip: true, slotName: 'stepExpected' },
-  { title: t('qa.testPlan.actualResult'), width: 220, slotName: 'stepActual' },
-  { title: t('qa.testPlan.stepResult'), width: 130, slotName: 'stepResult' },
+  { title: '#', key: 'stepNo', width: 50, align: 'center' as const },
+  { title: t('qa.testCase.step'), key: 'stepDesc', ellipsis: true },
+  { title: t('qa.testCase.expected'), key: 'stepExpected', ellipsis: true },
+  { title: t('qa.testPlan.actualResult'), key: 'stepActual', width: 220 },
+  { title: t('qa.testPlan.stepResult'), key: 'stepResult', width: 130 },
+]);
+const stepResultOptions = computed(() => [
+  { value: 'PASS', label: t('qa.testPlan.result.success') },
+  { value: 'FAIL', label: t('qa.testPlan.result.fail') },
+  { value: 'BLOCK', label: t('qa.testPlan.result.block') },
 ]);
 // 用例详情抽屉 - 缺陷列表表
 const bugColumns = computed(() => [
-  { title: t('qa.bug.code'), dataIndex: 'bugCode', width: 120, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.exec.bugName'), dataIndex: 'title', width: 200, ellipsis: true, tooltip: true },
-  { title: t('qa.bug.status'), dataIndex: 'status', width: 90, align: 'center', slotName: 'bugStatus' },
-  { title: t('qa.bug.severity'), dataIndex: 'severity', width: 90, align: 'center', slotName: 'bugSeverity' },
+  { title: t('qa.bug.code'), dataIndex: 'bugCode', key: 'bugCode', width: 120, ellipsis: true },
+  { title: t('qa.testPlan.exec.bugName'), dataIndex: 'title', key: 'title', width: 200, ellipsis: true },
+  { title: t('qa.bug.status'), dataIndex: 'status', key: 'bugStatus', width: 90, align: 'center' as const },
+  { title: t('qa.bug.severity'), dataIndex: 'severity', key: 'bugSeverity', width: 90, align: 'center' as const },
 ]);
 // 用例详情抽屉 - 执行历史表
 const historyColumns = computed(() => [
-  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', width: 90, slotName: 'historyResult' },
-  { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', width: 100, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.execTime'), dataIndex: 'executeTime', width: 180, ellipsis: true, tooltip: true },
-  { title: t('qa.testPlan.remark'), dataIndex: 'executeRemark', ellipsis: true, tooltip: true },
+  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', key: 'historyResult', width: 90 },
+  { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', key: 'executeUserName', width: 100, ellipsis: true },
+  { title: t('qa.testPlan.execTime'), dataIndex: 'executeTime', key: 'executeTime', width: 180, ellipsis: true },
+  { title: t('qa.testPlan.remark'), dataIndex: 'executeRemark', key: 'executeRemark', ellipsis: true },
 ]);
 
 // ===== 修改执行人 =====
@@ -970,6 +972,7 @@ const executorModal = ref<{ visible: boolean; saving: boolean; caseInfo: any; ex
   {visible: false, saving: false, caseInfo: null, executorId: undefined}
 );
 const executorOptions = ref<any[]>([]);
+const executorSelectOptions = computed(() => executorOptions.value.map((u: any) => ({ value: u.id, label: u.nickname || u.username })));
 
 async function loadExecutorOptions(keyword?: string) {
   try {
@@ -996,23 +999,23 @@ async function handleExecutorSave() {
   const m = executorModal.value;
   if (!m.caseInfo) return;
   if (!m.executorId) {
-    Message.warning(t('qa.testPlan.mindmap.selectExecutor'));
+    message.warning(t('qa.testPlan.mindmap.selectExecutor'));
     return;
   }
   m.saving = true;
   try {
     const res: any = await assignPlanCaseExecutor(m.caseInfo.planCaseId, m.executorId);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.mindmap.executorUpdated'));
+      message.success(t('qa.testPlan.mindmap.executorUpdated'));
       m.visible = false;
       await refreshMindData();
       emit('refresh');
     } else {
-      Message.error(res.msg || t('qa.testPlan.saveFail'));
+      message.error(res.msg || t('qa.testPlan.saveFail'));
     }
   } catch (e: any) {
     console.error(e);
-    Message.error(e?.response?.data?.msg || t('qa.testPlan.saveFail'));
+    message.error(e?.response?.data?.msg || t('qa.testPlan.saveFail'));
   } finally {
     m.saving = false;
   }
@@ -1025,17 +1028,17 @@ async function handleRemoveCase() {
   try {
     const res: any = await removeCaseFromPlan(info.planCaseId);
     if (res.code === 200) {
-      Message.success(t('qa.testPlan.mindmap.removed'));
+      message.success(t('qa.testPlan.mindmap.removed'));
       hoverBtn.value.visible = false;
       selectedCaseUid = null;
       await refreshMindData();
       emit('refresh');
     } else {
-      Message.error(res.msg || t('qa.testPlan.mindmap.removeFail'));
+      message.error(res.msg || t('qa.testPlan.mindmap.removeFail'));
     }
   } catch (e: any) {
     console.error(e);
-    Message.error(e?.response?.data?.msg || t('qa.testPlan.mindmap.removeFail'));
+    message.error(e?.response?.data?.msg || t('qa.testPlan.mindmap.removeFail'));
   }
 }
 
@@ -1268,7 +1271,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 6px;
 }
-.case-hover-group :deep(.arco-btn) {
+.case-hover-group :deep(.ant-btn) {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .new-bug-body { height: 100%; overflow: hidden; }
