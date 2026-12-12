@@ -243,7 +243,7 @@ defineExpose({
 
 <style scoped>
 .api-debug-panel {
-  padding: 12px;
+  padding: 8px;
   background: #fff;
   height: 100%;
   display: flex;
@@ -261,7 +261,7 @@ defineExpose({
 
 .outer-tabs :deep(.ant-tabs-nav) {
   flex-shrink: 0;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 /* SQL 接口只有一个 Tab（用例列表不适用），隐藏外层 Tab 条，内容区自动占满。

@@ -1981,7 +1981,7 @@ defineExpose({
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .form-toolbar .toolbar-name {
@@ -2018,7 +2018,7 @@ defineExpose({
   flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .env-serve-row .serve-select {
@@ -2032,7 +2032,7 @@ defineExpose({
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 /* 组合式 URL 地址栏：方法 + 路径一体化 */
@@ -2190,7 +2190,7 @@ defineExpose({
 
 .inner-tabs :deep(.ant-tabs-nav) {
   flex-shrink: 0;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .inner-tabs :deep(.ant-tabs-content-holder) {

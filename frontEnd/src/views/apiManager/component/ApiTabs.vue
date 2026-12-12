@@ -512,7 +512,7 @@
   }
 
   .api-tabs :deep(.ant-tabs-nav) {
-    margin-bottom: 8px;
+    margin-bottom: 4px;
   }
 
   .api-tabs :deep(.ant-tabs-body-holder) {
