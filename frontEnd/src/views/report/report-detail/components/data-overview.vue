@@ -1,12 +1,12 @@
 <template>
   <div>
-    <n-spin :show="false" style="width: 100%">
-      <n-card class="general-card">
-        <n-grid cols="2 m:4" responsive="screen" :x-gap="16">
-          <n-grid-item v-for="(item, idx) in renderData" :key="idx">
+    <Spin :spinning="false" style="width: 100%">
+      <Card class="general-card">
+        <Row :gutter="16">
+          <Col v-for="(item, idx) in renderData" :key="idx" :xs="12" :md="6">
             <div class="stat-item">
               <span class="statistic-prefix" :style="{ background: item.prefix.background }">
-                <n-icon :component="item.prefix.icon" :style="{ color: item.prefix.iconColor }"/>
+                <component :is="item.prefix.icon" :style="{ color: item.prefix.iconColor }"/>
               </span>
               <div class="statistic-main">
                 <div class="statistic-title">{{ item.title }}</div>
@@ -14,31 +14,22 @@
                   {{ item.value }} <span class="statistic-suffix">{{ item.suffix }}</span>
                 </div>
                 <div v-if="item.hasItem" class="boxes-container">
-                  <n-tooltip>
-                    <template #trigger>
-                      <div class="box box-1">{{ item.hasItem.success }}</div>
-                    </template>
-                    成功数量
-                  </n-tooltip>
-                  <n-tooltip>
-                    <template #trigger>
-                      <div class="box box-2">{{ item.hasItem.error }}</div>
-                    </template>
-                    失败数量
-                  </n-tooltip>
-                  <n-tooltip>
-                    <template #trigger>
-                      <div class="box box-3">{{ item.hasItem.skip }}</div>
-                    </template>
-                    跳过数量
-                  </n-tooltip>
+                  <Tooltip title="成功数量">
+                    <div class="box box-1">{{ item.hasItem.success }}</div>
+                  </Tooltip>
+                  <Tooltip title="失败数量">
+                    <div class="box box-2">{{ item.hasItem.error }}</div>
+                  </Tooltip>
+                  <Tooltip title="跳过数量">
+                    <div class="box box-3">{{ item.hasItem.skip }}</div>
+                  </Tooltip>
                 </div>
               </div>
             </div>
-          </n-grid-item>
-        </n-grid>
-      </n-card>
-    </n-spin>
+          </Col>
+        </Row>
+      </Card>
+    </Spin>
   </div>
 </template>
 
@@ -51,6 +42,7 @@ import {
   GitNetworkOutline,
   ListOutline,
 } from '@vicons/ionicons5';
+import {Card, Col, Row, Spin, Tooltip} from 'antdv-next';
 import useThemes from '@/hooks/themes';
 
 
@@ -131,7 +123,7 @@ const renderData = computed<Array<{
 }
 
 .statistic-title {
-  color: var(--color-text-2);
+  color: #4e5969;
   font-weight: bold;
   font-size: 13px;
 }
@@ -141,13 +133,13 @@ const renderData = computed<Array<{
   align-items: baseline;
   font-size: 24px;
   font-weight: 700;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .statistic-suffix {
   font-size: 13px;
   font-weight: 400;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .statistic-prefix {
@@ -157,7 +149,7 @@ const renderData = computed<Array<{
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  color: var(--color-white);
+  color: #fff;
   font-size: 16px;
   border-radius: 6px;
 }

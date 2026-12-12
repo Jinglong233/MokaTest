@@ -1,48 +1,53 @@
 <template>
-  <n-card
+  <Card
       class="scene-progress-card"
       :class="{ active }"
       style="cursor: pointer; margin-bottom: 10px;"
       @click="emits('select')"
   >
-    <template #header>
+    <template #title>
       <span style="font-size: 13px;">场景名称：{{ sceneKey.split('_')[1] }}</span>
     </template>
-    <template #header-extra>
-      <n-button quaternary size="tiny" @click.stop="emits('detail')">
+    <template #extra>
+      <Button type="text" size="small" @click.stop="emits('detail')">
         详情
-      </n-button>
+      </Button>
     </template>
-    <n-space :size="12" align="center">
-      <n-progress
+    <Space :size="12" align="center">
+      <Progress
           type="circle"
-          :percentage="calcPercent(summary.SUCCESS)"
-          color="#18a058"
+          :percent="calcPercent(summary.SUCCESS)"
+          stroke-color="#18a058"
           :stroke-width="8"
+          :width="100"
       >
         <span class="progress-label">{{ summary.SUCCESS }} 成</span>
-      </n-progress>
-      <n-progress
+      </Progress>
+      <Progress
           type="circle"
-          :percentage="calcPercent(summary.FAILURE)"
-          color="#d03050"
+          :percent="calcPercent(summary.FAILURE)"
+          stroke-color="#d03050"
           :stroke-width="8"
+          :width="100"
       >
         <span class="progress-label">{{ summary.FAILURE }} 败</span>
-      </n-progress>
-      <n-progress
+      </Progress>
+      <Progress
           type="circle"
-          :percentage="calcPercent(summary.SKIPPED)"
-          color="#86909c"
+          :percent="calcPercent(summary.SKIPPED)"
+          stroke-color="#86909c"
           :stroke-width="8"
+          :width="100"
       >
         <span class="progress-label">{{ summary.SKIPPED }} 跳</span>
-      </n-progress>
-    </n-space>
-  </n-card>
+      </Progress>
+    </Space>
+  </Card>
 </template>
 
 <script lang="ts" setup>
+import {Button, Card, Progress, Space} from 'antdv-next';
+
 const props = defineProps<{
   sceneKey: string;
   summary: { SUCCESS: number; FAILURE: number; SKIPPED: number };
@@ -64,11 +69,11 @@ const calcPercent = (count: number) => {
 <style scoped>
 .scene-progress-card.active {
   border-color: #2080f0;
-  background-color: var(--color-primary-light-1);
+  background-color: #e8f3ff;
 }
 
 .progress-label {
   font-size: 11px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 </style>

@@ -4,46 +4,44 @@
       <Breadcrumb
           :items="['menu.list.reportList', 'menu.report.reportDetail']"
       />
-      <n-space vertical :size="16" style="width: 100%">
-        <n-card>
-          <template #header>
-            <n-space align="center">
-              <n-button quaternary @click="router.back()">
+      <Space direction="vertical" :size="16" style="width: 100%">
+        <Card>
+          <template #title>
+            <Space align="center" :size="8">
+              <Button type="text" @click="router.back()">
                 <template #icon>
-                  <n-icon :component="ArrowUndoOutline"/>
+                  <ArrowUndoOutline/>
                 </template>
                 返回
-              </n-button>
-              <n-icon :component="PersonOutline" style="color: #3cc071"/>
+              </Button>
+              <PersonOutline style="color: #3cc071"/>
               执行者：
-              <n-avatar :size="32" round>
-                <img
-                    alt="avatar"
-                    src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
-                />
-              </n-avatar>
+              <Avatar
+                  :size="32"
+                  src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
+              />
               「{{ reportInfo.executionUserName }}」
               任务名称：[{{ reportInfo.planName }}]
-              <n-icon :component="CalendarClearOutline" style="color: #0960bd"/>
+              <CalendarClearOutline style="color: #0960bd"/>
               开始时间：【{{ reportInfo.createTime }}】
               结束时间：【{{ reportInfo.endTime }}】
-            </n-space>
+            </Space>
           </template>
-          <template #header-extra>
-            <n-button v-if="sceneListOverview['failed'] && Object.values(sceneListOverview['failed']).length > 0 "
-                      type="primary" @click="failSceneRetry()">失败场景执行
-            </n-button>
+          <template #extra>
+            <Button v-if="sceneListOverview['failed'] && Object.values(sceneListOverview['failed']).length > 0 "
+                    type="primary" @click="failSceneRetry()">失败场景执行
+            </Button>
           </template>
           <DataOverview :report-detail="reportInfo"/>
-        </n-card>
-      </n-space>
+        </Card>
+      </Space>
     </div>
-    <n-grid cols="1 l:5" responsive="screen" :x-gap="12" class="report-detail-body">
-      <n-grid-item style="height: 100%; min-height: 0;">
-        <n-card class="detail-card" title="场景结果" style="height: 100%;">
-          <n-tabs default-value="all" class="detail-tabs">
-            <n-tab-pane name="all" tab="全部">
-              <n-scrollbar style="height: 100%;">
+    <Row :gutter="12" class="report-detail-body">
+      <Col :xs="24" :lg="5" style="height: 100%; min-height: 0; margin-bottom: 12px;">
+        <Card class="detail-card" title="场景结果" style="height: 100%;">
+          <Tabs default-active-key="all" class="detail-tabs">
+            <TabPane key="all" tab="全部">
+              <div class="scroll-pane">
                 <SceneProgressCard
                     v-for="(value, key) in sceneListOverview['all']"
                     :key="key"
@@ -53,10 +51,10 @@
                     @select="selectScene(key as string)"
                     @detail="goSceneDetail(String(key).split('_')[0])"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-            <n-tab-pane name="success" tab="成功">
-              <n-scrollbar style="height: 100%;">
+              </div>
+            </TabPane>
+            <TabPane key="success" tab="成功">
+              <div class="scroll-pane">
                 <SceneProgressCard
                     v-for="(value, key) in sceneListOverview['success']"
                     :key="key"
@@ -66,10 +64,10 @@
                     @select="selectScene(key as string)"
                     @detail="goSceneDetail(String(key).split('_')[0])"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-            <n-tab-pane name="failed" tab="失败">
-              <n-scrollbar style="height: 100%;">
+              </div>
+            </TabPane>
+            <TabPane key="failed" tab="失败">
+              <div class="scroll-pane">
                 <SceneProgressCard
                     v-for="(value, key) in sceneListOverview['failed']"
                     :key="key"
@@ -79,81 +77,73 @@
                     @select="selectScene(key as string)"
                     @detail="goSceneDetail(String(key).split('_')[0])"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-          </n-tabs>
-        </n-card>
-      </n-grid-item>
-      <n-grid-item span="4" style="height: 100%; min-height: 0;">
-        <n-card class="detail-card" style="height: 100%; width: 100%;" title="场景步骤">
-          <n-tabs v-model:value="activeStepTab" class="detail-tabs">
-            <n-tab-pane name="all" tab="全部">
-              <n-scrollbar style="height: 100%;">
-                <n-tree
+              </div>
+            </TabPane>
+          </Tabs>
+        </Card>
+      </Col>
+      <Col :xs="24" :lg="19" style="height: 100%; min-height: 0;">
+        <Card class="detail-card" style="height: 100%; width: 100%;" title="场景步骤">
+          <Tabs v-model:active-key="activeStepTab" class="detail-tabs">
+            <TabPane key="all" tab="全部">
+              <div class="scroll-pane">
+                <Tree
                     style="width: 100%"
                     v-if="currentSelectSceneReport['all'] && currentSelectSceneReport['all'].length > 0"
-                    :data="currentSelectSceneReport['all']"
-                    key-field="id"
-                    label-field="title"
-                    children-field="children"
-                    block-line
-                    :render-label="renderStepLabel"
-                    :node-props="stepNodeProps"
+                    :tree-data="currentSelectSceneReport['all']"
+                    :field-names="{ key: 'id', title: 'title', children: 'children' }"
+                    block-node
+                    :title-render="renderStepLabel"
+                    @select="onStepNodeSelect"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-            <n-tab-pane name="success" tab="成功">
-              <n-scrollbar style="height: 100%;">
-                <n-tree
+              </div>
+            </TabPane>
+            <TabPane key="success" tab="成功">
+              <div class="scroll-pane">
+                <Tree
                     v-if="currentSelectSceneReport['success'] && currentSelectSceneReport['success'].length > 0"
-                    :data="currentSelectSceneReport['success']"
-                    key-field="id"
-                    label-field="title"
-                    children-field="children"
-                    block-line
-                    :render-label="renderStepLabel"
-                    :node-props="stepNodeProps"
+                    :tree-data="currentSelectSceneReport['success']"
+                    :field-names="{ key: 'id', title: 'title', children: 'children' }"
+                    block-node
+                    :title-render="renderStepLabel"
+                    @select="onStepNodeSelect"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-            <n-tab-pane name="failure" tab="失败">
-              <n-scrollbar style="height: 100%;">
-                <n-tree
+              </div>
+            </TabPane>
+            <TabPane key="failure" tab="失败">
+              <div class="scroll-pane">
+                <Tree
                     v-if="currentSelectSceneReport['failure'] && currentSelectSceneReport['failure'].length > 0"
-                    :data="currentSelectSceneReport['failure']"
-                    key-field="id"
-                    label-field="title"
-                    children-field="children"
-                    block-line
-                    :render-label="renderStepLabel"
-                    :node-props="stepNodeProps"
+                    :tree-data="currentSelectSceneReport['failure']"
+                    :field-names="{ key: 'id', title: 'title', children: 'children' }"
+                    block-node
+                    :title-render="renderStepLabel"
+                    @select="onStepNodeSelect"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-            <n-tab-pane name="skipped" tab="跳过">
-              <n-scrollbar style="height: 100%;">
-                <n-tree
+              </div>
+            </TabPane>
+            <TabPane key="skipped" tab="跳过">
+              <div class="scroll-pane">
+                <Tree
                     v-if="currentSelectSceneReport['skipped'] && currentSelectSceneReport['skipped'].length > 0"
-                    :data="currentSelectSceneReport['skipped']"
-                    key-field="id"
-                    label-field="title"
-                    children-field="children"
-                    block-line
-                    :render-label="renderStepLabel"
-                    :node-props="stepNodeProps"
+                    :tree-data="currentSelectSceneReport['skipped']"
+                    :field-names="{ key: 'id', title: 'title', children: 'children' }"
+                    block-node
+                    :title-render="renderStepLabel"
+                    @select="onStepNodeSelect"
                 />
-              </n-scrollbar>
-            </n-tab-pane>
-          </n-tabs>
+              </div>
+            </TabPane>
+          </Tabs>
           <StepDebugResultDraw :step-result="currentSelectStep" :visible="drawerVisible" @cancel="closeDraw"/>
           <ApiStepDebugResult
               :visible="apiDrawerVisible"
               :step-result="currentApiStepResult"
               @update:visible="apiDrawerVisible = $event"
           />
-        </n-card>
-      </n-grid-item>
-    </n-grid>
+        </Card>
+      </Col>
+    </Row>
   </div>
 </template>
 
@@ -166,7 +156,7 @@
 import DataOverview from "@/views/report/report-detail/components/data-overview.vue";
 import SceneProgressCard from '@/views/report/report-detail/components/scene-progress-card.vue';
 import {useI18n} from 'vue-i18n';
-import {computed, defineComponent, h, onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, h, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import {
   ArrowUndoOutline,
@@ -176,18 +166,17 @@ import {
   PersonOutline,
   RemoveCircleOutline,
 } from '@vicons/ionicons5';
-import {NBadge, NIcon, NTag} from 'naive-ui';
+import {App, Avatar, Badge, Button, Card, Col, Row, Space, TabPane, Tabs, Tag, Tree} from 'antdv-next';
 import {Report} from "@/types/domain/Report";
 import {getReportDetail, reRunFailScene} from "@/api/MyApi/report";
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import StepDebugResultDraw from "@/views/scene/component/StepDebugResultDraw.vue";
 import ApiStepDebugResult from "@/views/scene/component/ApiStepDebugResult.vue";
 import {StepExecutionType} from "@/types/enum/StepExecutionType";
-import {Message} from "@/ui/compat/message";
-import {Modal} from "@/ui/compat/modal";
 import {PlanCategory} from "@/types/enum/plan/PlanCategory";
 
 const {t} = useI18n();
+const {message, modal} = App.useApp();
 
 
 const reportInfo = ref<Report>({});
@@ -277,25 +266,27 @@ onUnmounted(() => {
   stopPolling();
 })
 
-// 步骤树节点：点击选中并打开结果
-const stepNodeProps = ({ option }: { option: any }) => ({
-  onclick: () => showStepResult(option.id),
-});
+// 步骤树节点点击：选中并打开结果
+const onStepNodeSelect = (_selectedKeys: any[], info: any) => {
+  const node = info?.node;
+  if (node?.id != null) {
+    showStepResult(node.id);
+  }
+};
 
 // 步骤树节点自定义渲染（badge 序号+步骤类型标签+名称+状态图标）
-const renderStepLabel = ({ option }: { option: any }) => {
-  const el = option;
+const renderStepLabel = (el: any) => {
   const status = getStepStatus(el);
   const statusIcon = () => {
-    if (status === StepExecutionType.SUCCESS) return h(NIcon, { component: CheckmarkCircleOutline, style: 'color: #18a058; font-size: 20px;' });
-    if (status === StepExecutionType.SKIPPED) return h(NIcon, { component: RemoveCircleOutline, style: 'color: #c2c8d5; font-size: 20px;' });
-    if (status === StepExecutionType.FAILURE) return h(NIcon, { component: CloseCircleOutline, style: 'color: #d03050; font-size: 20px;' });
+    if (status === StepExecutionType.SUCCESS) return h(CheckmarkCircleOutline, { style: 'color: #18a058; font-size: 20px;' });
+    if (status === StepExecutionType.SKIPPED) return h(RemoveCircleOutline, { style: 'color: #c2c8d5; font-size: 20px;' });
+    if (status === StepExecutionType.FAILURE) return h(CloseCircleOutline, { style: 'color: #d03050; font-size: 20px;' });
     return null;
   };
   return h('div', { class: 'step-node-card', style: { backgroundColor: el.step?.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : '' } }, [
     h('div', { class: 'step-node-inner' }, [
-      h(NBadge, { value: el.step?.orderIndex, show: el.step?.orderIndex != null, type: 'info' }),
-      h(NTag, { size: 'small', bordered: false }, { default: () => getStepTypeChinese(el.step?.stepType || el.stepType) }),
+      h(Badge, { count: el.step?.orderIndex, showZero: true, color: '#1677ff' }),
+      h(Tag, { bordered: false }, { default: () => getStepTypeChinese(el.step?.stepType || el.stepType) }),
       h('span', { class: 'step-node-name' }, el.step?.stepName || ''),
       h('div', { class: 'step-node-status' }, [statusIcon()]),
     ]),
@@ -321,9 +312,9 @@ const showStepResult = (stepResultId: any) => {
   if (foundStep) {
     // 判断步骤如果是跳过状态就禁止执行后续步骤
     if (getStepStatus(foundStep) === "SKIPPED") {
-      Message.warning({
+      message.warning({
         content: '跳过步骤没执行结果',
-        duration: 1000
+        duration: 1
       })
       return;
     }
@@ -773,7 +764,7 @@ const failSceneRetry = async () => {
   }
 
   // 出现弹窗
-  Modal.confirm({
+  modal.confirm({
     title: '重执行失败场景',
     content: '该操作会重新执行失败的场景，重新执行的场景结果会被汇总到当前报告中，是否继续？',
     onOk: async () => {
@@ -783,18 +774,18 @@ const failSceneRetry = async () => {
       });
 
       if (result.data === true) {
-        Message.success({
+        message.success({
           content: '重执行成功',
-          duration: 1000
+          duration: 1
         });
         // 回退到报告列表
         router.push({
           name: 'ReportList'
         })
       } else {
-        Message.error({
+        message.error({
           content: '重执行失败，请重试',
-          duration: 1000
+          duration: 1
         });
       }
     },
@@ -827,7 +818,7 @@ const failSceneRetry = async () => {
   flex-direction: column;
 }
 
-.detail-card :deep(.n-card__content) {
+.detail-card :deep(.ant-card-body) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -835,29 +826,38 @@ const failSceneRetry = async () => {
   flex-direction: column;
 }
 
-.detail-card :deep(.n-tabs) {
+.detail-card :deep(.ant-tabs) {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.detail-card :deep(.n-tabs-pane-wrapper) {
+.detail-card :deep(.ant-tabs-content-holder) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
-.detail-card :deep(.n-tabs-pane-wrapper .n-tab-pane) {
+.detail-card :deep(.ant-tabs-content) {
+  height: 100%;
+}
+
+.detail-card :deep(.ant-tabs-tabpane) {
   height: 100%;
   overflow: hidden;
 }
 
-:deep(.n-tree-node) {
+.scroll-pane {
+  height: 100%;
+  overflow: auto;
+}
+
+:deep(.ant-tree-treenode) {
   width: 100% !important;
 }
 
-:deep(.n-tree-node-content) {
+:deep(.ant-tree-node-content-wrapper) {
   width: 100% !important;
 }
 
@@ -867,7 +867,7 @@ const failSceneRetry = async () => {
   border: 1px solid transparent;
   border-radius: 6px;
   box-sizing: border-box;
-  background: var(--color-bg-1);
+  background: #f7f8fa;
 }
 
 .step-node-inner {
@@ -883,7 +883,7 @@ const failSceneRetry = async () => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .step-node-status {

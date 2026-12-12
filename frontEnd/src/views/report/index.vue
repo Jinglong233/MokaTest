@@ -1,78 +1,109 @@
 <template>
   <div class="report-page">
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.reportList']"/>
-    <n-card class="report-card general-card" :title="$t('menu.list.reportList')">
+    <Card class="report-card general-card" :title="$t('menu.list.reportList')">
       <div class="report-toolbar">
-        <n-flex :wrap="false" align="flex-start">
-          <n-form
+        <div class="toolbar-row">
+          <Form
               :model="reportSearchForm"
-              label-placement="left"
-              :label-width="70"
+              layout="horizontal"
+              label-align="left"
+              :label-col="{ style: { width: '70px' } }"
+              :wrapper-col="{ style: { flex: '1' } }"
+              class="search-form"
               style="flex: 1; min-width: 0"
           >
-            <n-grid cols="1 m:2 l:4" responsive="screen" :x-gap="16">
-              <n-grid-item>
-                <n-form-item path="reportName" label="报告名称" :show-feedback="false">
-                  <n-input v-model:value="reportSearchForm.reportName" placeholder="输入报告名称"/>
-                </n-form-item>
-              </n-grid-item>
-              <n-grid-item>
-                <n-form-item path="planName" label="任务名称" :show-feedback="false">
-                  <n-input v-model:value="reportSearchForm.planName" placeholder="输入任务名称"/>
-                </n-form-item>
-              </n-grid-item>
-              <n-grid-item>
-                <n-form-item path="taskType" label="任务类型" :show-feedback="false">
-                  <n-select
+            <Row :gutter="16">
+              <Col :xs="24" :md="12" :lg="6">
+                <FormItem name="reportName" label="报告名称">
+                  <Input v-model:value="reportSearchForm.reportName" placeholder="输入报告名称"/>
+                </FormItem>
+              </Col>
+              <Col :xs="24" :md="12" :lg="6">
+                <FormItem name="planName" label="任务名称">
+                  <Input v-model:value="reportSearchForm.planName" placeholder="输入任务名称"/>
+                </FormItem>
+              </Col>
+              <Col :xs="24" :md="12" :lg="6">
+                <FormItem name="taskType" label="任务类型">
+                  <Select
                       v-model:value="reportSearchForm.taskType"
                       :options="taskTypeOptions"
                       placeholder="选择任务类型"
-                      clearable
+                      allow-clear
                   />
-                </n-form-item>
-              </n-grid-item>
-              <n-grid-item>
-                <n-form-item path="status" label="状态" :show-feedback="false">
-                  <n-select
+                </FormItem>
+              </Col>
+              <Col :xs="24" :md="12" :lg="6">
+                <FormItem name="status" label="状态">
+                  <Select
                       v-model:value="reportSearchForm.status"
                       :options="statusOptions"
                       placeholder="选择状态"
-                      clearable
+                      allow-clear
                   />
-                </n-form-item>
-              </n-grid-item>
-            </n-grid>
-          </n-form>
-          <n-space vertical :size="18">
-            <n-button type="primary" @click="search">
+                </FormItem>
+              </Col>
+            </Row>
+          </Form>
+          <Space direction="vertical" :size="18">
+            <Button type="primary" @click="search">
               <template #icon>
-                <n-icon :component="SearchOutline"/>
+                <SearchOutline/>
               </template>
               搜索
-            </n-button>
-            <n-button @click="reset">
+            </Button>
+            <Button @click="reset">
               <template #icon>
-                <n-icon :component="RefreshOutline"/>
+                <RefreshOutline/>
               </template>
               重置
-            </n-button>
-          </n-space>
-        </n-flex>
+            </Button>
+          </Space>
+        </div>
       </div>
       <div class="table-wrapper">
-        <n-data-table
+        <Table
             row-key="id"
-            remote
             :loading="loading"
-            :pagination="pagination"
+            :pagination="paginationConfig"
             :columns="columns"
-            :data="renderData"
-            :bordered="false"
-            :max-height="'100%'"
-            @update:page="onPageChange"
-        />
+            :data-source="renderData"
+            :scroll="{ y: 'calc(100vh - 300px)' }"
+        >
+          <template #bodyCell="{ column, record, index }">
+            <template v-if="column.key === 'index'">
+              {{ index + 1 + (pagination.current - 1) * pagination.pageSize }}
+            </template>
+            <template v-else-if="column.key === 'taskType'">
+              <Tag v-if="record.taskType === TaskType.NORMAL" color="blue">
+                <ThumbsUpOutline style="margin-right: 4px"/>普通任务
+              </Tag>
+              <Tag v-else-if="record.taskType === TaskType.TIMING" color="blue">
+                <TimeOutline style="margin-right: 4px"/>定时任务
+              </Tag>
+              <Tag v-else color="red">
+                <HelpCircleOutline style="margin-right: 4px"/>未知类型
+              </Tag>
+            </template>
+            <template v-else-if="column.key === 'status'">
+              <Tag v-if="record.status === 1" color="blue">已完成</Tag>
+              <Tag v-else color="blue">
+                <Spin size="small" style="margin-right: 4px"/>进行中
+              </Tag>
+            </template>
+            <template v-else-if="column.key === 'options'">
+              <Space :size="4">
+                <Button type="text" :disabled="record.status === 0" @click="getReportDetail(record.id)">查看</Button>
+                <Popconfirm v-if="record.status === 1" title="确认删除该报告吗？" @confirm="handleDeleteReport(record.id)">
+                  <Button type="text" danger>删除</Button>
+                </Popconfirm>
+              </Space>
+            </template>
+          </template>
+        </Table>
       </div>
-    </n-card>
+    </Card>
   </div>
 </template>
 
@@ -82,11 +113,25 @@
 </script>
 
 <script lang="ts" setup>
-import {computed, h, reactive, ref, watch} from 'vue';
+import {computed, reactive, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {RefreshOutline, SearchOutline, ThumbsUpOutline, TimeOutline, HelpCircleOutline} from '@vicons/ionicons5';
-import {NButton, NIcon, NPopconfirm, NSpace, NSpin, NTag} from 'naive-ui';
-import type {DataTableColumns, PaginationInfo} from 'naive-ui';
+import {
+  App,
+  Button,
+  Card,
+  Col,
+  Form,
+  FormItem,
+  Input,
+  Popconfirm,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+} from 'antdv-next';
 import useLoading from '@/hooks/loading';
 import {reportPageList, deleteReport} from "@/api/MyApi/report";
 import {useRouter} from "vue-router";
@@ -94,12 +139,11 @@ import {ReportQueryDTO} from "@/types/dto/queryDTO/ReportQueryDTO";
 import {BasePageQueryDTO} from "@/types/dto/queryDTO/BasePageQueryDTO";
 import {TaskType} from "@/types/enum/task/TaskType";
 import {useProjectStore} from "@/store";
-import PERMISSIONS from "@/constants/permissions";
-import {Message} from "@/ui/compat/message";
 
 const router = useRouter();
 const {loading, setLoading} = useLoading(true);
 const {t} = useI18n();
+const {message} = App.useApp();
 const renderData = ref<any[]>([]);
 const reportSearchForm = ref<ReportQueryDTO>(new ReportQueryDTO());
 
@@ -120,78 +164,30 @@ const pagination = reactive({
   ...basePagination,
   current: 1,
   total: 0,
-  showSizePicker: true,
-  prefix: ({ itemCount }: PaginationInfo) => `共 ${itemCount} 条`,
 });
 
-const columns = computed<DataTableColumns<any>>(() => [
-  {
-    title: t('序号'),
-    key: 'index',
-    width: 70,
-    render(_row, rowIndex) {
-      return String(rowIndex + 1 + (pagination.current - 1) * pagination.pageSize);
-    },
+const paginationConfig = computed(() => ({
+  current: pagination.current,
+  pageSize: pagination.pageSize,
+  total: pagination.total,
+  showSizeChanger: true,
+  showTotal: (total: number) => `共 ${total} 条`,
+  onChange: (page: number, pageSize: number) => {
+    if (pageSize && pageSize !== pagination.pageSize) {
+      pagination.pageSize = pageSize;
+    }
+    onPageChange(page);
   },
-  {
-    title: '报告名称',
-    key: 'reportName',
-  },
-  {
-    title: '任务类型',
-    key: 'taskType',
-    render(row) {
-      const mkTag = (icon: any, text: string) =>
-          h(NTag, { type: 'info', size: 'small' }, {
-            icon: () => h(NIcon, { component: icon }),
-            default: () => text,
-          });
-      if (row.taskType === TaskType.NORMAL) return mkTag(ThumbsUpOutline, '普通任务');
-      if (row.taskType === TaskType.TIMING) return mkTag(TimeOutline, '定时任务');
-      return h(NTag, { type: 'error', size: 'small' }, {
-        icon: () => h(NIcon, { component: HelpCircleOutline }),
-        default: () => '未知类型',
-      });
-    },
-  },
-  {
-    title: '任务名称',
-    key: 'planName',
-  },
-  {
-    title: '执行者',
-    key: 'executionUserName',
-  },
-  {
-    title: '状态',
-    key: 'status',
-    render(row) {
-      if (row.status === 1) return h(NTag, { type: 'info', size: 'small' }, { default: () => '已完成' });
-      return h(NTag, { type: 'info', size: 'small' }, {
-        icon: () => h(NSpin, { size: 14 }),
-        default: () => '进行中',
-      });
-    },
-  },
-  {
-    title: '操作',
-    key: 'options',
-    render(row) {
-      const children = [
-        h(NButton, { text: true, disabled: row.status === 0, onClick: () => getReportDetail(row.id) },
-            { default: () => '查看' }),
-      ];
-      if (row.status === 1) {
-        children.push(
-            h(NPopconfirm, { onPositiveClick: () => handleDeleteReport(row.id) }, {
-              trigger: () => h(NButton, { text: true, type: 'error' }, { default: () => '删除' }),
-              default: () => '确认删除该报告吗？',
-            })
-        );
-      }
-      return h(NSpace, { size: 4, wrap: false }, { default: () => children });
-    },
-  },
+}));
+
+const columns = computed<any[]>(() => [
+  { title: t('序号'), key: 'index', width: 70 },
+  { title: '报告名称', key: 'reportName', dataIndex: 'reportName' },
+  { title: '任务类型', key: 'taskType' },
+  { title: '任务名称', key: 'planName', dataIndex: 'planName' },
+  { title: '执行者', key: 'executionUserName', dataIndex: 'executionUserName' },
+  { title: '状态', key: 'status' },
+  { title: '操作', key: 'options' },
 ]);
 
 const fetchData = async () => {
@@ -240,13 +236,13 @@ const handleDeleteReport = async (reportId: number) => {
   try {
     const res = await deleteReport(reportId);
     if (res.data === true) {
-      Message.success('删除成功');
+      message.success('删除成功');
       await fetchData();
     } else {
-      Message.error('删除失败');
+      message.error('删除失败');
     }
   } catch (e: any) {
-    Message.error(e?.response?.data?.msg || '删除失败');
+    message.error(e?.response?.data?.msg || '删除失败');
   }
 }
 
@@ -280,7 +276,7 @@ watch(
   flex-direction: column;
 }
 
-.report-card :deep(.n-card__content) {
+.report-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
   min-height: 0;
@@ -292,6 +288,16 @@ watch(
 .report-toolbar {
   flex: 0 0 auto;
   margin-bottom: 16px;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.search-form :deep(.ant-form-item) {
+  margin-bottom: 0;
 }
 
 .table-wrapper {
