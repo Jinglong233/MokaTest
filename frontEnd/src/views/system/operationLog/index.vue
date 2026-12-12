@@ -1,197 +1,199 @@
 <template>
   <div class="operation-log-page">
     <Breadcrumb :items="['menu.system', 'menu.system.operationLog']"/>
-    <n-card class="general-card" title="操作日志">
+    <Card variant="borderless" class="log-card" title="操作日志">
       <!-- 筛选栏 -->
-      <n-flex justify="space-between" :wrap="true" style="margin-bottom: 16px">
-        <n-flex :wrap="true">
-          <n-select
+      <div class="filter-bar">
+        <div class="filter-left">
+          <Select
             v-model:value="searchModule"
             :options="moduleOptions"
             placeholder="所属模块"
-            clearable
+            allow-clear
             style="width: 140px"
           />
-          <n-select
+          <Select
             v-model:value="searchType"
             :options="typeOptions"
             placeholder="操作类型"
-            clearable
+            allow-clear
             style="width: 140px"
           />
-          <n-select
+          <Select
             v-model:value="searchTargetType"
             :options="targetTypeOptions"
             placeholder="对象类型"
-            clearable
+            allow-clear
             style="width: 140px"
           />
-          <n-select
+          <Select
             v-model:value="searchOperatorId"
             :options="userOptions"
             placeholder="操作人"
-            clearable
-            filterable
-            remote
+            allow-clear
+            style="width: 140px"
+            show-search
+            :filter-option="false"
             :loading="userLoading"
-            style="width: 160px"
             @search="handleSearchUser"
-            @update:show="handleUserDropdownOpen"
+            @open-change="handleUserDropdownOpen"
           />
-          <n-select
+          <Select
             v-model:value="searchStatus"
             :options="statusOptions"
             placeholder="状态"
-            clearable
-            style="width: 100px"
+            allow-clear
+            style="width: 120px"
           />
-          <n-input
+          <Input
             v-model:value="searchIp"
             placeholder="搜索IP"
-            clearable
+            allow-clear
             style="width: 140px"
-            @keydown.enter="handleSearch"
+            @press-enter="handleSearch"
           />
-          <n-input
+          <Input
             v-model:value="searchKeyword"
             placeholder="搜索描述或对象名称"
-            clearable
-            style="width: 200px"
-            @keydown.enter="handleSearch"
+            allow-clear
+            style="width: 180px"
+            @press-enter="handleSearch"
           />
-          <n-date-picker
+          <DateRangePicker
             v-model:value="searchTimeRange"
-            type="datetimerange"
-            clearable
+            show-time
+            format="YYYY-MM-DD HH:mm:ss"
+            allow-clear
             style="width: 340px"
           />
-          <n-button type="primary" @click="handleSearch">
+          <Button type="primary" @click="handleSearch">
             <template #icon>
-              <n-icon :component="SearchOutline"/>
+              <SearchOutline class="btn-icon"/>
             </template>
             查询
-          </n-button>
-          <n-button @click="handleReset">重置</n-button>
-        </n-flex>
-        <n-flex :wrap="true">
-          <n-button
-            type="error"
-            secondary
+          </Button>
+          <Button @click="handleReset">重置</Button>
+        </div>
+        <div class="filter-right">
+          <Button
+            danger
+            ghost
             :disabled="selectedIds.length === 0"
             @click="handleBatchDelete"
           >
             <template #icon>
-              <n-icon :component="TrashOutline"/>
+              <TrashOutline class="btn-icon"/>
             </template>
             批量删除
-          </n-button>
-          <n-popconfirm @positive-click="handleClear">
-            <template #trigger>
-              <n-button type="error" secondary>
-                <template #icon>
-                  <n-icon :component="BrushOutline"/>
-                </template>
-                清空
-              </n-button>
-            </template>
-            确定清空全部操作日志吗？该操作不可恢复！
-          </n-popconfirm>
-          <n-button @click="handleExport">
+          </Button>
+          <Popconfirm
+            title="确定清空全部操作日志吗？该操作不可恢复！"
+            ok-text="清空"
+            cancel-text="取消"
+            @confirm="handleClear"
+          >
+            <Button danger ghost>
+              <template #icon>
+                <BrushOutline class="btn-icon"/>
+              </template>
+              清空
+            </Button>
+          </Popconfirm>
+          <Button @click="handleExport">
             <template #icon>
-              <n-icon :component="DownloadOutline"/>
+              <DownloadOutline class="btn-icon"/>
             </template>
             导出
-          </n-button>
-        </n-flex>
-      </n-flex>
+          </Button>
+        </div>
+      </div>
 
       <!-- 表格 -->
       <LoadError v-if="loadError" @retry="loadList"/>
-      <n-data-table
+      <Table
         v-else
-        v-model:checked-row-keys="selectedIds"
-        remote
-        striped
+        class="log-table"
         :columns="columns"
-        :data="logList"
+        :data-source="logList"
         :loading="loading"
-        :pagination="pagination"
         :row-key="rowKey"
-        :max-height="tableHeight"
-        :scroll-x="1250"
-        @update:page="handlePageChange"
-        @update:page-size="handlePageSizeChange"
+        :row-selection="{ selectedRowKeys: selectedIds, onChange: handleSelectionChange, fixed: true }"
+        :scroll="{ x: 1250, y: tableHeight }"
+        :pagination="pagination"
+        :row-class-name="rowClassName"
+        @change="handleTableChange"
       />
-    </n-card>
+    </Card>
 
     <!-- 详情弹窗：宽度随视口自适应，内容区限高内部滚动 -->
-    <n-modal
-      v-model:show="detailVisible"
-      preset="card"
-      :style="{ width: detailModalWidth + 'px' }"
+    <Modal
+      :open="detailVisible"
+      :width="detailModalWidth"
+      :footer="null"
+      :destroy-on-hidden="true"
+      @cancel="detailVisible = false"
     >
-      <template #header>
-        <div style="display: flex; align-items: center; gap: 8px">
-          <span style="font-size: 16px; font-weight: 600">操作详情</span>
-          <n-tag
+      <template #title>
+        <div class="detail-modal-title">
+          <span>操作详情</span>
+          <Tag
             v-if="detailData.responseCode"
-            :type="detailData.responseCode === 200 ? 'success' : 'error'"
-            size="small"
+            :color="detailData.responseCode === 200 ? 'success' : 'error'"
           >
             {{ detailData.responseCode === 200 ? '成功' : '失败' }}
-          </n-tag>
+          </Tag>
         </div>
       </template>
 
       <div v-if="detailData.id" class="detail-body" :style="{ maxHeight: detailBodyMaxHeight + 'px' }">
         <!-- 头部信息：两列布局，响应/UserAgent 一并收编 -->
-        <n-descriptions :column="2" size="small" bordered label-placement="left">
-          <n-descriptions-item label="操作时间">{{ detailData.operateTime }}</n-descriptions-item>
-          <n-descriptions-item label="操作人">{{ detailData.operatorName || '-' }}</n-descriptions-item>
-          <n-descriptions-item label="操作">
-            <n-space :size="4">
-              <n-tag size="small">{{ moduleText(detailData.module) }}</n-tag>
-              <n-tag :type="typeTagType(detailData.operateType)" size="small">{{ typeText(detailData.operateType, detailData.targetType) }}</n-tag>
-            </n-space>
-          </n-descriptions-item>
-          <n-descriptions-item label="对象">
+        <Descriptions :column="2" size="small" bordered layout="horizontal">
+          <DescriptionsItem label="操作时间">{{ detailData.operateTime }}</DescriptionsItem>
+          <DescriptionsItem label="操作人">{{ detailData.operatorName || '-' }}</DescriptionsItem>
+          <DescriptionsItem label="操作">
+            <Space :size="4">
+              <Tag>{{ moduleText(detailData.module) }}</Tag>
+              <Tag :color="typeTagColor(detailData.operateType)">{{ typeText(detailData.operateType, detailData.targetType) }}</Tag>
+            </Space>
+          </DescriptionsItem>
+          <DescriptionsItem label="对象">
             <span v-if="detailData.targetName">{{ detailData.targetName }}</span>
-            <span v-else style="color: #86909c">-</span>
-            <n-tag v-if="detailData.targetType" size="tiny" style="margin-left: 8px">
+            <span v-else class="detail-muted">-</span>
+            <Tag v-if="detailData.targetType" style="margin-left: 8px">
               {{ targetTypeText(detailData.targetType) }}<span v-if="!isMemberType(detailData.targetType)">#{{ detailData.targetId || '-' }}</span>
-            </n-tag>
-          </n-descriptions-item>
-          <n-descriptions-item label="耗时">{{ detailData.durationMs ? detailData.durationMs + 'ms' : '-' }}</n-descriptions-item>
-          <n-descriptions-item label="IP">
+            </Tag>
+          </DescriptionsItem>
+          <DescriptionsItem label="耗时">{{ detailData.durationMs ? detailData.durationMs + 'ms' : '-' }}</DescriptionsItem>
+          <DescriptionsItem label="IP">
             <span style="font-family: monospace">{{ detailData.ip || '-' }}</span>
-          </n-descriptions-item>
-          <n-descriptions-item v-if="detailData.responseCode || detailData.responseMsg" label="响应">
-            <n-space :size="4">
-              <n-tag :type="detailData.responseCode === 200 ? 'success' : 'error'" size="small">{{ detailData.responseCode }}</n-tag>
+          </DescriptionsItem>
+          <DescriptionsItem v-if="detailData.responseCode || detailData.responseMsg" label="响应">
+            <Space :size="4">
+              <Tag :color="detailData.responseCode === 200 ? 'success' : 'error'">{{ detailData.responseCode }}</Tag>
               <span v-if="detailData.responseMsg">{{ detailData.responseMsg }}</span>
-            </n-space>
-          </n-descriptions-item>
-          <n-descriptions-item v-if="detailData.userAgent" label="User Agent" :span="2">
-            <span style="font-size: 12px; color: #86909c; word-break: break-all">{{ detailData.userAgent }}</span>
-          </n-descriptions-item>
-        </n-descriptions>
+            </Space>
+          </DescriptionsItem>
+          <DescriptionsItem v-if="detailData.userAgent" label="User Agent">
+            <span class="detail-ua">{{ detailData.userAgent }}</span>
+          </DescriptionsItem>
+        </Descriptions>
 
-        <n-divider style="margin: 16px 0"/>
+        <Divider style="margin: 16px 0"/>
 
         <!-- 创建内容 / 删除前数据 -->
         <div v-if="isFieldList(detailData.description)" class="detail-section">
           <div class="detail-section-title">
-            <n-icon v-if="detailData.operateType === 'CREATE'" :component="AddOutline" :size="16"/>
-            <n-icon v-else-if="detailData.operateType === 'DELETE'" :component="TrashOutline" :size="16"/>
-            <n-icon v-else :component="DocumentOutline" :size="16"/>
+            <AddOutline v-if="detailData.operateType === 'CREATE'" class="section-icon"/>
+            <TrashOutline v-else-if="detailData.operateType === 'DELETE'" class="section-icon"/>
+            <DocumentOutline v-else class="section-icon"/>
             <span>{{ detailData.operateType === 'DELETE' ? '删除前数据' : '创建内容' }}</span>
           </div>
           <template v-for="group in groupedFieldList" :key="group.name">
-            <n-divider title-placement="left" class="log-divider">
+            <Divider title-placement="left" class="log-divider">
               <span class="log-group-title">{{ group.name }}</span>
-            </n-divider>
-            <n-descriptions :column="1" size="small" bordered>
-              <n-descriptions-item v-for="item in group.items" :key="item.field" :label="item.label || item.field">
+            </Divider>
+            <Descriptions :column="1" size="small" bordered>
+              <DescriptionsItem v-for="item in group.items" :key="item.field" :label="item.label || item.field">
                 <!-- 测试步骤 -->
                 <div v-if="item.field === 'testSteps'" class="steps-preview">
                   <div v-for="(step, idx) in parseSteps(item.value)" :key="idx" class="step-card">
@@ -214,84 +216,85 @@
                 <span v-else-if="item.displayValue">{{ item.displayValue }}</span>
                 <span v-else-if="item.value !== undefined && item.value !== null && item.value !== ''">{{ formatFieldValue(item.field, item.value) }}</span>
                 <span v-else class="field-empty">（空）</span>
-              </n-descriptions-item>
-            </n-descriptions>
+              </DescriptionsItem>
+            </Descriptions>
           </template>
         </div>
 
-        <!-- 字段变更对比：n-table 三列（字段/修改前/修改后） -->
+        <!-- 字段变更对比：三列（字段/修改前/修改后） -->
         <div v-else-if="hasFieldChanges(detailData.description)" class="detail-section">
           <div class="detail-section-title">
-            <n-icon :component="SwapHorizontalOutline" :size="16"/>
+            <SwapHorizontalOutline class="section-icon"/>
             <span>字段变更</span>
           </div>
           <template v-for="group in groupedChanges" :key="group.name">
-            <n-divider title-placement="left" class="log-divider">
+            <Divider title-placement="left" class="log-divider">
               <span class="log-group-title">{{ group.name }}</span>
-            </n-divider>
-            <n-table :bordered="true" size="small" class="compare-table">
-              <thead>
-                <tr>
-                  <th style="width: 140px">字段</th>
-                  <th>修改前</th>
-                  <th>修改后</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="record in group.items" :key="record.field">
-                  <td>{{ record.label || record.field }}</td>
-                  <td>
-                    <div v-if="record.field === 'testSteps'" class="steps-preview">
-                      <div v-for="(step, idx) in parseSteps(record.old)" :key="idx" class="step-card">
-                        <div class="step-card-header">步骤 {{ idx + 1 }}</div>
-                        <div class="step-card-body">
-                          <div class="step-row">
-                            <span class="step-row-label">步骤描述</span>
-                            <div class="step-row-content" v-html="sanitizeHtml(step.step)"></div>
-                          </div>
-                          <div class="step-row">
-                            <span class="step-row-label">预期结果</span>
-                            <div class="step-row-content" v-html="sanitizeHtml(step.expected)"></div>
-                          </div>
+            </Divider>
+            <Table
+              class="compare-table"
+              size="small"
+              bordered
+              :columns="compareColumns"
+              :data-source="group.items"
+              :pagination="false"
+              :row-key="(record: any) => record.field"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'field'">
+                  {{ record.label || record.field }}
+                </template>
+                <template v-else-if="column.key === 'old'">
+                  <div v-if="record.field === 'testSteps'" class="steps-preview">
+                    <div v-for="(step, idx) in parseSteps(record.old)" :key="idx" class="step-card">
+                      <div class="step-card-header">步骤 {{ idx + 1 }}</div>
+                      <div class="step-card-body">
+                        <div class="step-row">
+                          <span class="step-row-label">步骤描述</span>
+                          <div class="step-row-content" v-html="sanitizeHtml(step.step)"></div>
+                        </div>
+                        <div class="step-row">
+                          <span class="step-row-label">预期结果</span>
+                          <div class="step-row-content" v-html="sanitizeHtml(step.expected)"></div>
                         </div>
                       </div>
                     </div>
-                    <div v-else-if="isRichTextField(record.field)" v-html="sanitizeHtml(record.old)" class="rich-text-preview compare-old-text"></div>
-                    <span v-else-if="record.oldDisplayValue" class="compare-old-text">{{ record.oldDisplayValue }}</span>
-                    <span v-else-if="record.old !== undefined && record.old !== null && record.old !== ''" class="compare-old-text">{{ formatFieldValue(record.field, record.old) }}</span>
-                    <span v-else class="field-empty">（空）</span>
-                  </td>
-                  <td>
-                    <div v-if="record.field === 'testSteps'" class="steps-preview">
-                      <div v-for="(step, idx) in parseSteps(record.ne)" :key="idx" class="step-card">
-                        <div class="step-card-header">步骤 {{ idx + 1 }}</div>
-                        <div class="step-card-body">
-                          <div class="step-row">
-                            <span class="step-row-label">步骤描述</span>
-                            <div class="step-row-content" v-html="sanitizeHtml(step.step)"></div>
-                          </div>
-                          <div class="step-row">
-                            <span class="step-row-label">预期结果</span>
-                            <div class="step-row-content" v-html="sanitizeHtml(step.expected)"></div>
-                          </div>
+                  </div>
+                  <div v-else-if="isRichTextField(record.field)" v-html="sanitizeHtml(record.old)" class="rich-text-preview compare-old-text"></div>
+                  <span v-else-if="record.oldDisplayValue" class="compare-old-text">{{ record.oldDisplayValue }}</span>
+                  <span v-else-if="record.old !== undefined && record.old !== null && record.old !== ''" class="compare-old-text">{{ formatFieldValue(record.field, record.old) }}</span>
+                  <span v-else class="field-empty">（空）</span>
+                </template>
+                <template v-else>
+                  <div v-if="record.field === 'testSteps'" class="steps-preview">
+                    <div v-for="(step, idx) in parseSteps(record.ne)" :key="idx" class="step-card">
+                      <div class="step-card-header">步骤 {{ idx + 1 }}</div>
+                      <div class="step-card-body">
+                        <div class="step-row">
+                          <span class="step-row-label">步骤描述</span>
+                          <div class="step-row-content" v-html="sanitizeHtml(step.step)"></div>
+                        </div>
+                        <div class="step-row">
+                          <span class="step-row-label">预期结果</span>
+                          <div class="step-row-content" v-html="sanitizeHtml(step.expected)"></div>
                         </div>
                       </div>
                     </div>
-                    <div v-else-if="isRichTextField(record.field)" v-html="sanitizeHtml(record.ne)" class="rich-text-preview compare-new-text"></div>
-                    <span v-else-if="record.neDisplayValue" class="compare-new-text">{{ record.neDisplayValue }}</span>
-                    <span v-else-if="record.ne !== undefined && record.ne !== null && record.ne !== ''" class="compare-new-text">{{ formatFieldValue(record.field, record.ne) }}</span>
-                    <span v-else class="field-empty">（空）</span>
-                  </td>
-                </tr>
-              </tbody>
-            </n-table>
+                  </div>
+                  <div v-else-if="isRichTextField(record.field)" v-html="sanitizeHtml(record.ne)" class="rich-text-preview compare-new-text"></div>
+                  <span v-else-if="record.neDisplayValue" class="compare-new-text">{{ record.neDisplayValue }}</span>
+                  <span v-else-if="record.ne !== undefined && record.ne !== null && record.ne !== ''" class="compare-new-text">{{ formatFieldValue(record.field, record.ne) }}</span>
+                  <span v-else class="field-empty">（空）</span>
+                </template>
+              </template>
+            </Table>
           </template>
         </div>
 
         <!-- 纯文本描述 -->
         <div v-else-if="detailData.description" class="detail-section">
           <div class="detail-section-title">
-            <n-icon :component="InformationCircleOutline" :size="16"/>
+            <InformationCircleOutline class="section-icon"/>
             <span>描述</span>
           </div>
           <div class="detail-text-block">{{ detailData.description }}</div>
@@ -300,21 +303,38 @@
         <!-- 请求参数 -->
         <div v-if="detailData.requestParams" class="detail-section">
           <div class="detail-section-title">
-            <n-icon :component="CodeSlashOutline" :size="16"/>
+            <CodeSlashOutline class="section-icon"/>
             <span>请求参数</span>
           </div>
           <pre class="code-block">{{ formatJson(detailData.requestParams) }}</pre>
         </div>
       </div>
-    </n-modal>
+    </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, reactive, computed, h, defineComponent } from 'vue';
-import type { VNodeChild } from 'vue';
-import { NIcon, NPopconfirm, NSpace, NTag, NTooltip, NButton } from 'naive-ui';
-import type { DataTableColumns, PaginationInfo } from 'naive-ui';
+import type { Component } from 'vue';
+import type { Dayjs } from 'dayjs';
+import {
+  App,
+  Button,
+  Card,
+  DateRangePicker,
+  Descriptions,
+  DescriptionsItem,
+  Divider,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Tooltip,
+} from 'antdv-next';
+import type { TableColumnsType } from 'antdv-next';
 import {
   AddOutline,
   BrushOutline,
@@ -328,7 +348,6 @@ import {
   TrashOutline,
 } from '@vicons/ionicons5';
 import dayjs from 'dayjs';
-import { Message } from '@/ui/compat/message';
 import {
   getOperationLogList,
   getOperationLogDetail,
@@ -345,13 +364,21 @@ import { sanitizeHtml } from '@/utils/sanitize';
 import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
 
+const { message } = App.useApp();
+
+const iconVNode = (icon: Component, style: Record<string, string> = {}) =>
+  h(icon, { style: { width: '1em', height: '1em', ...style } });
+
 // 变更摘要组件（行内展示用；模板字符串组件与表格 render 共用）
 const TECH_FIELDS = ['id','createTime','updateTime','createUserId','updateUserId','createdAt','updatedAt','createUserName','projectId','deleted','isDeleted','deletedAt','serialVersionUID','reqCode','bugCode','caseCode','planCode'];
 
 const ChangeSummary = defineComponent({
-  props: ['description', 'operateType'],
-  setup(props: any) {
-    const parseItems = (desc: string): any[] => {
+  props: {
+    description: { type: String, default: '' },
+    operateType: { type: String, default: '' },
+  },
+  setup(props) {
+    const parseItems = (desc?: string): any[] => {
       if (!desc) return [];
       try {
         const parsed = JSON.parse(desc);
@@ -360,37 +387,39 @@ const ChangeSummary = defineComponent({
         return [];
       }
     };
-    const items = parseItems(props.description);
-    const isChange = items.length > 0 && items[0].ne !== undefined;
-    const isList = !isChange && items.length > 0 && items[0].value !== undefined;
-    const shown = items.slice(0, 3);
-    const extra = items.length - shown.length;
-    return {
-      items, shown, extra, isChange, isList,
-      description: props.description,
-      operateType: props.operateType,
+    return () => {
+      const items = parseItems(props.description);
+      const isChange = items.length > 0 && items[0].ne !== undefined;
+      const isList = !isChange && items.length > 0 && items[0].value !== undefined;
+      const shown = items.slice(0, 3);
+      const extra = items.length - shown.length;
+      if (isChange || isList) {
+        const tagColor = isChange ? 'processing' : props.operateType === 'DELETE' ? 'error' : 'success';
+        const prefix = isChange ? '修改了' : props.operateType === 'DELETE' ? '删除前包含' : '包含';
+        return h('div', null, [
+          h(
+            Space,
+            { size: 4, wrap: true },
+            {
+              default: () => [
+                h('span', { class: 'ol-summary-hint' }, `${prefix} ${items.length} 个字段`),
+                ...shown.map((item) =>
+                  h(Tag, { key: item.field, color: tagColor, class: 'ol-summary-tag' }, {
+                    default: () => item.label || item.field,
+                  })
+                ),
+                extra > 0 ? h('span', { class: 'ol-summary-hint' }, `+${extra}`) : null,
+              ].filter(Boolean),
+            }
+          ),
+        ]);
+      }
+      if (props.description) {
+        return h('span', { class: 'ol-ellipsis', title: props.description }, props.description);
+      }
+      return h('span', { class: 'ol-muted' }, '-');
     };
   },
-  template: `
-    <div v-if="isChange || isList">
-      <n-space :size="4" :wrap="true">
-        <span style="color: #86909c; font-size: 12px;">
-          {{ isChange ? '修改了' : (operateType === 'DELETE' ? '删除前包含' : '包含') }} {{ items.length }} 个字段
-        </span>
-        <n-tag
-          v-for="(item, idx) in shown"
-          :key="idx"
-          size="tiny"
-          :type="isChange ? 'info' : (operateType === 'DELETE' ? 'error' : 'success')"
-        >
-          {{ item.label || item.field }}
-        </n-tag>
-        <span v-if="extra > 0" style="color: #86909c; font-size: 12px;">+{{ extra }}</span>
-      </n-space>
-    </div>
-    <span v-else-if="description" class="text-ellipsis" :title="description">{{ description }}</span>
-    <span v-else style="color: #86909c;">-</span>
-  `,
 });
 
 const { loading, loadError, track } = useLoadState();
@@ -426,16 +455,16 @@ const searchOperatorId = ref<number | null>(null);
 const searchStatus = ref<string | null>(null);
 const searchIp = ref('');
 const searchKeyword = ref('');
-const searchTimeRange = ref<[number, number] | null>(null);
+const searchTimeRange = ref<[Dayjs, Dayjs] | null>(null);
 
 const pagination = reactive({
-  page: 1,
+  current: 1,
   pageSize: 20,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 30, 50],
+  total: 0,
+  showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '30', '50'],
   showQuickJumper: true,
-  prefix: ({ itemCount }: PaginationInfo) => `共 ${itemCount} 条`,
+  showTotal: (total: number) => `共 ${total} 条`,
 });
 
 // 详情弹窗
@@ -492,21 +521,20 @@ const targetTypeText = (type: string) => targetTypeLabelMap.value[type] || type;
 // 成员类对象的 targetId 是用户ID，拼 #id 会误导成成员主键，不展示
 const isMemberType = (targetType?: string) => ['teamMember', 'projectMember'].includes(targetType || '');
 
-// 操作类型标签（naive 原生 type）
-type TagType = 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error';
-const typeTagType = (type: string): TagType => {
-  const map: Record<string, TagType> = {
+// 操作类型标签色（antd 语义色）
+const typeTagColor = (type: string): string => {
+  const map: Record<string, string> = {
     CREATE: 'success',
-    UPDATE: 'info',
+    UPDATE: 'processing',
     DELETE: 'error',
     EXECUTE: 'warning',
     TRANSITION: 'default',
     LOGIN: 'default',
     LOGOUT: 'default',
-    IMPORT: 'info',
-    EXPORT: 'info',
-    BIND: 'info',
-    UNBIND: 'info',
+    IMPORT: 'processing',
+    EXPORT: 'processing',
+    BIND: 'processing',
+    UNBIND: 'processing',
     SORT: 'default',
     BATCH_DELETE: 'error',
   };
@@ -808,6 +836,15 @@ const getFieldGroup = (targetType: string, field: string): string => {
   return '其他信息';
 };
 
+const sortGroups = (groupMap: Map<string, any[]>) =>
+  Array.from(groupMap.entries())
+    .map(([name, items]) => ({ name, items }))
+    .sort((a, b) => {
+      const idxA = groupOrder.indexOf(a.name);
+      const idxB = groupOrder.indexOf(b.name);
+      return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+    });
+
 // 字段变更 - 按分组
 const groupedChanges = computed(() => {
   if (!detailData.value.description) return [];
@@ -826,13 +863,7 @@ const groupedChanges = computed(() => {
     groupMap.get(groupName)!.push(item);
   });
 
-  return Array.from(groupMap.entries())
-    .map(([name, items]) => ({ name, items }))
-    .sort((a, b) => {
-      const idxA = groupOrder.indexOf(a.name);
-      const idxB = groupOrder.indexOf(b.name);
-      return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
-    });
+  return sortGroups(groupMap);
 });
 
 // 字段列表（CREATE/DELETE）- 按分组
@@ -853,29 +884,31 @@ const groupedFieldList = computed(() => {
     groupMap.get(groupName)!.push(item);
   });
 
-  return Array.from(groupMap.entries())
-    .map(([name, items]) => ({ name, items }))
-    .sort((a, b) => {
-      const idxA = groupOrder.indexOf(a.name);
-      const idxB = groupOrder.indexOf(b.name);
-      return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
-    });
+  return sortGroups(groupMap);
 });
 
 const rowKey = (row: any) => row.id;
 
-const columns: DataTableColumns<any> = [
-  { title: '操作时间', key: 'operateTime', width: 165 },
-  { title: '操作人', key: 'operatorName', width: 110 },
+const rowClassName = (_row: any, index: number) => (index % 2 === 1 ? 'ol-striped-row' : '');
+
+const compareColumns: TableColumnsType<any> = [
+  { title: '字段', key: 'field', width: 140 },
+  { title: '修改前', key: 'old' },
+  { title: '修改后', key: 'new' },
+];
+
+const columns: TableColumnsType<any> = [
+  { title: '操作时间', dataIndex: 'operateTime', key: 'operateTime', width: 165 },
+  { title: '操作人', dataIndex: 'operatorName', key: 'operatorName', width: 110 },
   {
     title: '操作类型',
     key: 'operateType',
     width: 150,
-    render(row) {
-      return h(NSpace, { size: 4, wrap: false }, {
+    render(_, row) {
+      return h(Space, { size: 4, wrap: false }, {
         default: () => [
-          h(NTag, { size: 'small' }, { default: () => moduleText(row.module) }),
-          h(NTag, { type: typeTagType(row.operateType), size: 'small' }, { default: () => typeText(row.operateType, row.targetType) }),
+          h(Tag, { class: 'ol-tag' }, { default: () => moduleText(row.module) }),
+          h(Tag, { class: 'ol-tag', color: typeTagColor(row.operateType) }, { default: () => typeText(row.operateType, row.targetType) }),
         ],
       });
     },
@@ -884,25 +917,24 @@ const columns: DataTableColumns<any> = [
     title: '对象',
     key: 'targetName',
     width: 220,
-    render(row) {
-      const children: VNodeChild[] = [];
+    render(_, row) {
+      const children: any[] = [];
       if (row.targetType) {
         const idText = row.targetId && !isMemberType(row.targetType) ? `#${row.targetId}` : '';
-        children.push(h(NTag, { size: 'small' }, { default: () => `${targetTypeText(row.targetType)}${idText}` }));
+        children.push(h(Tag, { class: 'ol-tag' }, { default: () => `${targetTypeText(row.targetType)}${idText}` }));
       }
       children.push(
-        h(NTooltip, { placement: 'top-start', disabled: !row.targetName }, {
-          trigger: () => h('span', { class: 'text-ellipsis', style: 'max-width: 110px' }, row.targetName || '-'),
-          default: () => row.targetName,
+        h(Tooltip, { title: row.targetName || undefined }, {
+          default: () => h('span', { class: 'ol-ellipsis' }, row.targetName || '-'),
         })
       );
-      return h(NSpace, { size: 4, wrap: false }, { default: () => children });
+      return h(Space, { size: 4, wrap: false }, { default: () => children });
     },
   },
   {
     title: '变更摘要',
     key: 'description',
-    render(row) {
+    render(_, row) {
       return h(ChangeSummary, { description: row.description, operateType: row.operateType });
     },
   },
@@ -911,22 +943,23 @@ const columns: DataTableColumns<any> = [
     key: 'responseCode',
     width: 80,
     align: 'center',
-    render(row) {
-      if (row.responseCode === 200) return h(NTag, { type: 'success', size: 'small' }, { default: () => '成功' });
-      if (row.responseCode) return h(NTag, { type: 'error', size: 'small' }, { default: () => '失败' });
-      return h('span', { style: 'color: #86909c' }, '-');
+    render(_, row) {
+      if (row.responseCode === 200) return h(Tag, { color: 'success' }, { default: () => '成功' });
+      if (row.responseCode) return h(Tag, { color: 'error' }, { default: () => '失败' });
+      return h('span', { class: 'ol-muted' }, '-');
     },
   },
   {
     title: '耗时',
+    dataIndex: 'durationMs',
     key: 'durationMs',
     width: 90,
     align: 'right',
-    render(row) {
+    render(_, row) {
       if (row.durationMs != null) {
-        return h('span', { style: 'color: #86909c; font-size: 12px' }, `${row.durationMs}ms`);
+        return h('span', { class: 'ol-muted ol-duration' }, `${row.durationMs}ms`);
       }
-      return h('span', { style: 'color: #86909c' }, '-');
+      return h('span', { class: 'ol-muted' }, '-');
     },
   },
   {
@@ -935,25 +968,34 @@ const columns: DataTableColumns<any> = [
     width: 130,
     fixed: 'right',
     align: 'center',
-    render(row) {
-      return h(NSpace, { size: 4, wrap: false }, {
+    render(_, row) {
+      return h(Space, { size: 4, wrap: false }, {
         default: () => [
-          h(NTooltip, null, {
-            trigger: () =>
-              h(NButton, { size: 'small', quaternary: true, onClick: () => openDetail(row) },
-                { icon: () => h(NIcon, { component: EyeOutline }) }),
-            default: () => '详情',
+          h(Tooltip, { title: '详情' }, {
+            default: () => h(
+              Button,
+              { size: 'small', type: 'text', onClick: () => openDetail(row) },
+              { icon: () => iconVNode(EyeOutline) }
+            ),
           }),
-          h(NPopconfirm, { onPositiveClick: () => handleDelete(row) }, {
-            trigger: () =>
-              h(NTooltip, null, {
-                trigger: () =>
-                  h(NButton, { size: 'small', quaternary: true, type: 'error' },
-                    { icon: () => h(NIcon, { component: TrashOutline }) }),
-                default: () => '删除',
+          h(
+            Popconfirm,
+            {
+              title: '确定删除该条日志吗？',
+              okText: '删除',
+              cancelText: '取消',
+              onConfirm: () => handleDelete(row),
+            },
+            {
+              default: () => h(Tooltip, { title: '删除' }, {
+                default: () => h(
+                  Button,
+                  { size: 'small', type: 'text', danger: true },
+                  { icon: () => iconVNode(TrashOutline) }
+                ),
               }),
-            default: () => '确定删除该条日志吗？',
-          }),
+            }
+          ),
         ],
       });
     },
@@ -970,10 +1012,10 @@ const buildParams = () => {
     ip: searchIp.value || undefined,
     keyword: searchKeyword.value || undefined,
   };
-  if (searchTimeRange.value && searchTimeRange.value.length === 2) {
-    // date-picker 返回时间戳，统一格式化成 MySQL 可识别的字符串
-    params.startTime = dayjs(searchTimeRange.value[0]).format('YYYY-MM-DD HH:mm:ss');
-    params.endTime = dayjs(searchTimeRange.value[1]).format('YYYY-MM-DD HH:mm:ss');
+  if (searchTimeRange.value) {
+    const [start, end] = searchTimeRange.value;
+    params.startTime = dayjs(start).format('YYYY-MM-DD HH:mm:ss');
+    params.endTime = dayjs(end).format('YYYY-MM-DD HH:mm:ss');
   }
   return params;
 };
@@ -981,26 +1023,36 @@ const buildParams = () => {
 const loadList = async () => {
   const params: any = {
     ...buildParams(),
-    pageNum: pagination.page,
+    pageNum: pagination.current,
     pageSize: pagination.pageSize,
   };
   const res: any = await track(getOperationLogList(params));
   if (res?.code === 200) {
     logList.value = res.data.list || [];
-    pagination.itemCount = res.data.total || 0;
+    pagination.total = res.data.total || 0;
     selectedIds.value = [];
   } else {
     loadError.value = true;
   }
 };
 
+const handleSelectionChange = (keys: (string | number)[]) => {
+  selectedIds.value = keys.map((k) => Number(k));
+};
+
+const handleTableChange = (pagi: any) => {
+  pagination.current = pagi.current;
+  pagination.pageSize = pagi.pageSize;
+  loadList();
+};
+
 const handleDelete = async (record: any) => {
   const res: any = await deleteOperationLog(record.id);
   if (res?.code === 200) {
-    Message.success('删除成功');
+    message.success('删除成功');
     loadList();
   } else {
-    Message.error(res?.msg || '删除失败');
+    message.error(res?.msg || '删除失败');
   }
 };
 
@@ -1008,21 +1060,21 @@ const handleBatchDelete = async () => {
   if (selectedIds.value.length === 0) return;
   const res: any = await batchDeleteOperationLog(selectedIds.value);
   if (res?.code === 200) {
-    Message.success(`已删除 ${selectedIds.value.length} 条日志`);
+    message.success(`已删除 ${selectedIds.value.length} 条日志`);
     loadList();
   } else {
-    Message.error(res?.msg || '批量删除失败');
+    message.error(res?.msg || '批量删除失败');
   }
 };
 
 const handleClear = async () => {
   const res: any = await clearOperationLog();
   if (res?.code === 200) {
-    Message.success('已清空操作日志');
-    pagination.page = 1;
+    message.success('已清空操作日志');
+    pagination.current = 1;
     loadList();
   } else {
-    Message.error(res?.msg || '清空失败');
+    message.error(res?.msg || '清空失败');
   }
 };
 
@@ -1040,12 +1092,12 @@ const handleExport = async () => {
     a.click();
     URL.revokeObjectURL(url);
   } catch (e) {
-    Message.error('导出失败');
+    message.error('导出失败');
   }
 };
 
 const handleSearch = () => {
-  pagination.page = 1;
+  pagination.current = 1;
   loadList();
 };
 
@@ -1059,18 +1111,7 @@ const handleReset = () => {
   searchKeyword.value = '';
   searchTimeRange.value = null;
   userOptions.value = [];
-  pagination.page = 1;
-  loadList();
-};
-
-const handlePageChange = (page: number) => {
-  pagination.page = page;
-  loadList();
-};
-
-const handlePageSizeChange = (pageSize: number) => {
-  pagination.pageSize = pageSize;
-  pagination.page = 1;
+  pagination.current = 1;
   loadList();
 };
 
@@ -1087,17 +1128,97 @@ onUnmounted(() => {
 });
 </script>
 
+<style lang="less">
+/* 表格 render 函数创建的元素不带 scoped 属性，样式挂全局（ol- 前缀防串页） */
+.ol-muted {
+  color: var(--color-text-3);
+}
+
+.ol-duration {
+  font-size: 12px;
+}
+
+.ol-ellipsis {
+  display: inline-block;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ol-summary-hint {
+  color: var(--color-text-3);
+  font-size: 12px;
+}
+
+.ol-summary-tag {
+  margin-inline-end: 0;
+}
+
+.ol-tag {
+  margin-inline-end: 0;
+}
+
+.ol-striped-row > td {
+  background: var(--color-fill-1);
+}
+</style>
+
 <style scoped>
 .operation-log-page {
   padding: 16px;
 }
 
-.text-ellipsis {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.log-card {
+  border-radius: 8px;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filter-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  width: 1em;
+  height: 1em;
+}
+
+.detail-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.detail-muted {
+  color: var(--color-text-3);
+}
+
+.detail-ua {
+  font-size: 12px;
+  color: var(--color-text-3);
+  word-break: break-all;
 }
 
 /* 详情弹窗内容区：限高内部滚动 */
@@ -1117,7 +1238,12 @@ onUnmounted(() => {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 10px;
-  color: rgb(var(--primary-6));
+  color: var(--color-primary-6);
+}
+
+.section-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .detail-text-block {
@@ -1155,7 +1281,7 @@ onUnmounted(() => {
 .log-group-title {
   font-size: 14px;
   font-weight: 600;
-  color: rgb(var(--primary-6));
+  color: var(--color-primary-6);
 }
 
 /* 变更对比表格：长内容顶对齐 */
@@ -1165,7 +1291,7 @@ onUnmounted(() => {
 
 /* 空值 */
 .field-empty {
-  color: #86909c;
+  color: var(--color-text-3);
   font-style: italic;
 }
 
@@ -1188,7 +1314,7 @@ onUnmounted(() => {
 }
 
 .step-card {
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid var(--color-border-2);
   border-radius: 6px;
   overflow: hidden;
   background: var(--color-bg-2);
@@ -1200,7 +1326,7 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 600;
   color: var(--color-text-2);
-  border-bottom: 1px solid var(--color-neutral-3);
+  border-bottom: 1px solid var(--color-border-2);
 }
 
 .step-card-body {
@@ -1218,7 +1344,7 @@ onUnmounted(() => {
 
 .step-row-label {
   font-size: 12px;
-  color: #86909c;
+  color: var(--color-text-3);
   font-weight: 500;
 }
 

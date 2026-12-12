@@ -1,104 +1,117 @@
 <template>
   <div class="login-log-page">
-    <n-card class="general-card" title="登录日志">
+    <Card variant="borderless" class="log-card" title="登录日志">
       <!-- 筛选栏 -->
-      <n-flex justify="space-between" :wrap="true" style="margin-bottom: 16px">
-        <n-flex :wrap="true">
-          <n-select
+      <div class="filter-bar">
+        <div class="filter-left">
+          <Select
             v-model:value="searchStatus"
             :options="statusOptions"
             placeholder="状态"
-            clearable
-            style="width: 100px"
+            allow-clear
+            style="width: 120px"
           />
-          <n-input
+          <Input
             v-model:value="searchKeyword"
             placeholder="搜索用户名或昵称"
-            clearable
+            allow-clear
             style="width: 180px"
-            @keydown.enter="handleSearch"
+            @press-enter="handleSearch"
           />
-          <n-input
+          <Input
             v-model:value="searchIp"
             placeholder="搜索IP"
-            clearable
-            style="width: 150px"
-            @keydown.enter="handleSearch"
+            allow-clear
+            style="width: 140px"
+            @press-enter="handleSearch"
           />
-          <n-date-picker
+          <DateRangePicker
             v-model:value="searchTimeRange"
-            type="datetimerange"
-            clearable
+            show-time
+            format="YYYY-MM-DD HH:mm:ss"
+            allow-clear
             style="width: 340px"
           />
-          <n-button type="primary" @click="handleSearch">
+          <Button type="primary" @click="handleSearch">
             <template #icon>
-              <n-icon :component="SearchOutline"/>
+              <SearchOutline class="btn-icon"/>
             </template>
             查询
-          </n-button>
-          <n-button @click="handleReset">重置</n-button>
-        </n-flex>
-        <n-flex :wrap="true">
-          <n-button
-              type="error"
-              secondary
-              :disabled="selectedIds.length === 0"
-              @click="handleBatchDelete"
+          </Button>
+          <Button @click="handleReset">重置</Button>
+        </div>
+        <div class="filter-right">
+          <Button
+            danger
+            ghost
+            :disabled="selectedIds.length === 0"
+            @click="handleBatchDelete"
           >
             <template #icon>
-              <n-icon :component="TrashOutline"/>
+              <TrashOutline class="btn-icon"/>
             </template>
             批量删除
-          </n-button>
-          <n-popconfirm @positive-click="handleClear">
-            <template #trigger>
-              <n-button type="error" secondary>
-                <template #icon>
-                  <n-icon :component="BrushOutline"/>
-                </template>
-                清空
-              </n-button>
-            </template>
-            确定清空全部登录日志吗？该操作不可恢复！
-          </n-popconfirm>
-          <n-button @click="handleExport">
+          </Button>
+          <Popconfirm
+            title="确定清空全部登录日志吗？该操作不可恢复！"
+            ok-text="清空"
+            cancel-text="取消"
+            @confirm="handleClear"
+          >
+            <Button danger ghost>
+              <template #icon>
+                <BrushOutline class="btn-icon"/>
+              </template>
+              清空
+            </Button>
+          </Popconfirm>
+          <Button @click="handleExport">
             <template #icon>
-              <n-icon :component="DownloadOutline"/>
+              <DownloadOutline class="btn-icon"/>
             </template>
             导出
-          </n-button>
-        </n-flex>
-      </n-flex>
+          </Button>
+        </div>
+      </div>
 
       <!-- 表格 -->
       <LoadError v-if="loadError" @retry="loadList"/>
-      <n-data-table
-          v-else
-          v-model:checked-row-keys="selectedIds"
-          remote
-          striped
-          :columns="columns"
-          :data="logList"
-          :loading="loading"
-          :pagination="pagination"
-          :row-key="rowKey"
-          :max-height="tableHeight"
-          :scroll-x="1300"
-          @update:page="handlePageChange"
-          @update:page-size="handlePageSizeChange"
+      <Table
+        v-else
+        class="log-table"
+        :columns="columns"
+        :data-source="logList"
+        :loading="loading"
+        :row-key="rowKey"
+        :row-selection="{ selectedRowKeys: selectedIds, onChange: handleSelectionChange, fixed: true }"
+        :scroll="{ x: 1130, y: tableHeight }"
+        :pagination="pagination"
+        :row-class-name="rowClassName"
+        @change="handleTableChange"
       />
-    </n-card>
+    </Card>
   </div>
 </template>
 
 <script setup lang="ts">
-import {h, onMounted, onUnmounted, reactive, ref} from 'vue';
-import {NButton, NIcon, NPopconfirm, NTag, NTooltip} from 'naive-ui';
-import type {DataTableColumns, PaginationInfo} from 'naive-ui';
-import {BrushOutline, DownloadOutline, SearchOutline, TrashOutline} from '@vicons/ionicons5';
+import { h, onMounted, onUnmounted, reactive, ref } from 'vue';
+import type { Component } from 'vue';
+import type { Dayjs } from 'dayjs';
+import {
+  App,
+  Button,
+  Card,
+  DateRangePicker,
+  Input,
+  Popconfirm,
+  Select,
+  Table,
+  Tag,
+  Tooltip,
+} from 'antdv-next';
+import type { TableColumnsType } from 'antdv-next';
+import { BrushOutline, DownloadOutline, SearchOutline, TrashOutline } from '@vicons/ionicons5';
 import dayjs from 'dayjs';
-import {Message} from '@/ui/compat/message';
 import {
   getLoginLogList,
   deleteLoginLog,
@@ -106,11 +119,16 @@ import {
   clearLoginLog,
   exportLoginLog,
 } from '@/api/MyApi/loginLog';
-import {parseBrowser, parseOs} from '@/utils/uaParse';
+import { parseBrowser, parseOs } from '@/utils/uaParse';
 import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
 
-const {loading, loadError, track} = useLoadState();
+const { message } = App.useApp();
+
+const iconVNode = (icon: Component, style: Record<string, string> = {}) =>
+  h(icon, { style: { width: '1em', height: '1em', ...style } });
+
+const { loading, loadError, track } = useLoadState();
 const logList = ref<any[]>([]);
 const selectedIds = ref<number[]>([]);
 
@@ -123,20 +141,20 @@ const calcTableHeight = () => {
 const searchStatus = ref<string | null>(null);
 const searchKeyword = ref('');
 const searchIp = ref('');
-const searchTimeRange = ref<[number, number] | null>(null);
+const searchTimeRange = ref<[Dayjs, Dayjs] | null>(null);
 const statusOptions = [
-  {label: '成功', value: 'SUCCESS'},
-  {label: '失败', value: 'FAIL'},
+  { label: '成功', value: 'SUCCESS' },
+  { label: '失败', value: 'FAIL' },
 ];
 
 const pagination = reactive({
-  page: 1,
+  current: 1,
   pageSize: 20,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 30, 50],
+  total: 0,
+  showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '30', '50'],
   showQuickJumper: true,
-  prefix: ({itemCount}: PaginationInfo) => `共 ${itemCount} 条`,
+  showTotal: (total: number) => `共 ${total} 条`,
 });
 
 interface LoginLogRow {
@@ -153,96 +171,79 @@ interface LoginLogRow {
 
 const rowKey = (row: LoginLogRow) => row.id;
 
-const columns: DataTableColumns<LoginLogRow> = [
-  {type: 'selection'},
-  {title: '时间', key: 'operateTime', width: 165},
+const rowClassName = (_row: LoginLogRow, index: number) => (index % 2 === 1 ? 'll-striped-row' : '');
+
+const columns: TableColumnsType<LoginLogRow> = [
+  { title: '时间', dataIndex: 'operateTime', key: 'operateTime', width: 165 },
   {
     title: '用户',
     key: 'username',
-    width: 170,
-    render(row) {
+    width: 160,
+    render(_, row) {
       const name = row.nickname || row.username || '-';
-      const children = [h('span', null, name)];
+      const children: any[] = [h('span', null, name)];
       if (row.nickname && row.username) {
-        children.push(h('span', {style: 'color: #86909c; font-size: 12px'}, `(${row.username})`));
+        children.push(h('span', { class: 'll-username' }, `(${row.username})`));
       }
-      return h('div', {style: 'display: inline-flex; align-items: baseline; gap: 4px'}, children);
+      return h('div', { class: 'll-user' }, children);
     },
   },
   {
     title: '状态',
     key: 'status',
-    width: 80,
+    width: 70,
     align: 'center',
-    render(row) {
+    render(_, row) {
       const success = row.status === 'SUCCESS';
-      return h(
-          NTag,
-          {size: 'small', type: success ? 'success' : 'error'},
-          {default: () => (success ? '成功' : '失败')}
-      );
+      return h(Tag, { color: success ? 'success' : 'error' }, { default: () => (success ? '成功' : '失败') });
     },
   },
   {
     title: '失败原因',
     key: 'message',
-    width: 130,
-    render(row) {
+    width: 110,
+    render(_, row) {
       return row.message
-          ? h('span', {style: 'color: #d03050'}, row.message)
-          : h('span', {style: 'color: #86909c'}, '-');
+        ? h('span', { class: 'll-danger' }, row.message)
+        : h('span', { class: 'll-muted' }, '-');
     },
   },
   {
     title: 'IP',
     key: 'ip',
     width: 130,
-    render(row) {
-      return h('span', {style: 'font-family: monospace'}, row.ip || '-');
+    render(_, row) {
+      return h('span', { class: 'll-mono' }, row.ip || '-');
     },
   },
   {
     title: '归属地',
     key: 'ipRegion',
-    width: 160,
-    render(row) {
+    width: 130,
+    render(_, row) {
       return row.ipRegion
-          ? h(
-              NTag,
-              {size: 'small', type: row.ipRegion === '内网IP' ? 'default' : 'info'},
-              {default: () => row.ipRegion}
-          )
-          : h('span', {style: 'color: #86909c'}, '-');
+        ? h(Tag, { color: row.ipRegion === '内网IP' ? 'default' : 'processing' }, { default: () => row.ipRegion })
+        : h('span', { class: 'll-muted' }, '-');
     },
   },
   {
     title: '浏览器',
     key: 'browser',
-    width: 110,
-    render(row) {
-      return h(
-          NTooltip,
-          {placement: 'top-start'},
-          {
-            trigger: () => h('span', null, parseBrowser(row.userAgent)),
-            default: () => row.userAgent,
-          }
-      );
+    width: 120,
+    render(_, row) {
+      return h(Tooltip, { title: row.userAgent }, {
+        default: () => h('span', null, parseBrowser(row.userAgent)),
+      });
     },
   },
   {
     title: '操作系统',
     key: 'os',
-    width: 110,
-    render(row) {
-      return h(
-          NTooltip,
-          {placement: 'top-start'},
-          {
-            trigger: () => h('span', null, parseOs(row.userAgent)),
-            default: () => row.userAgent,
-          }
-      );
+    width: 130,
+    render(_, row) {
+      return h(Tooltip, { title: row.userAgent }, {
+        default: () => h('span', null, parseOs(row.userAgent)),
+      });
     },
   },
   {
@@ -251,19 +252,28 @@ const columns: DataTableColumns<LoginLogRow> = [
     width: 80,
     align: 'center',
     fixed: 'right',
-    render(row) {
+    render(_, row) {
       return h(
-          NPopconfirm,
-          {onPositiveClick: () => handleDelete(row)},
-          {
-            trigger: () =>
-                h(
-                    NButton,
-                    {size: 'small', type: 'error', quaternary: true},
-                    {icon: () => h(NIcon, {component: TrashOutline})}
-                ),
-            default: () => '确定删除该条日志吗？',
-          }
+        Popconfirm,
+        {
+          title: '确定删除该条日志吗？',
+          okText: '删除',
+          cancelText: '取消',
+          onConfirm: () => handleDelete(row),
+        },
+        {
+          default: () => h(
+            Tooltip,
+            { title: '删除' },
+            {
+              default: () => h(
+                Button,
+                { size: 'small', type: 'text', danger: true },
+                { icon: () => iconVNode(TrashOutline) }
+              ),
+            }
+          ),
+        }
       );
     },
   },
@@ -275,10 +285,10 @@ const buildParams = () => {
     keyword: searchKeyword.value || undefined,
     ip: searchIp.value || undefined,
   };
-  if (searchTimeRange.value && searchTimeRange.value.length === 2) {
-    // date-picker 返回时间戳，统一格式化成 MySQL 可识别的字符串
-    params.startTime = dayjs(searchTimeRange.value[0]).format('YYYY-MM-DD HH:mm:ss');
-    params.endTime = dayjs(searchTimeRange.value[1]).format('YYYY-MM-DD HH:mm:ss');
+  if (searchTimeRange.value) {
+    const [start, end] = searchTimeRange.value;
+    params.startTime = dayjs(start).format('YYYY-MM-DD HH:mm:ss');
+    params.endTime = dayjs(end).format('YYYY-MM-DD HH:mm:ss');
   }
   return params;
 };
@@ -286,21 +296,31 @@ const buildParams = () => {
 const loadList = async () => {
   const params: any = {
     ...buildParams(),
-    pageNum: pagination.page,
+    pageNum: pagination.current,
     pageSize: pagination.pageSize,
   };
   const res: any = await track(getLoginLogList(params));
   if (res?.code === 200) {
     logList.value = res.data.list || [];
-    pagination.itemCount = res.data.total || 0;
+    pagination.total = res.data.total || 0;
     selectedIds.value = [];
   } else {
     loadError.value = true;
   }
 };
 
+const handleSelectionChange = (keys: (string | number)[]) => {
+  selectedIds.value = keys.map((k) => Number(k));
+};
+
+const handleTableChange = (pagi: any) => {
+  pagination.current = pagi.current;
+  pagination.pageSize = pagi.pageSize;
+  loadList();
+};
+
 const handleSearch = () => {
-  pagination.page = 1;
+  pagination.current = 1;
   loadList();
 };
 
@@ -309,17 +329,17 @@ const handleReset = () => {
   searchKeyword.value = '';
   searchIp.value = '';
   searchTimeRange.value = null;
-  pagination.page = 1;
+  pagination.current = 1;
   loadList();
 };
 
 const handleDelete = async (record: any) => {
   const res: any = await deleteLoginLog(record.id);
   if (res?.code === 200) {
-    Message.success('删除成功');
+    message.success('删除成功');
     loadList();
   } else {
-    Message.error(res?.msg || '删除失败');
+    message.error(res?.msg || '删除失败');
   }
 };
 
@@ -327,21 +347,21 @@ const handleBatchDelete = async () => {
   if (selectedIds.value.length === 0) return;
   const res: any = await batchDeleteLoginLog(selectedIds.value);
   if (res?.code === 200) {
-    Message.success(`已删除 ${selectedIds.value.length} 条日志`);
+    message.success(`已删除 ${selectedIds.value.length} 条日志`);
     loadList();
   } else {
-    Message.error(res?.msg || '批量删除失败');
+    message.error(res?.msg || '批量删除失败');
   }
 };
 
 const handleClear = async () => {
   const res: any = await clearLoginLog();
   if (res?.code === 200) {
-    Message.success('已清空登录日志');
-    pagination.page = 1;
+    message.success('已清空登录日志');
+    pagination.current = 1;
     loadList();
   } else {
-    Message.error(res?.msg || '清空失败');
+    message.error(res?.msg || '清空失败');
   }
 };
 
@@ -359,19 +379,8 @@ const handleExport = async () => {
     a.click();
     URL.revokeObjectURL(url);
   } catch (e) {
-    Message.error('导出失败');
+    message.error('导出失败');
   }
-};
-
-const handlePageChange = (page: number) => {
-  pagination.page = page;
-  loadList();
-};
-
-const handlePageSizeChange = (pageSize: number) => {
-  pagination.pageSize = pageSize;
-  pagination.page = 1;
-  loadList();
 };
 
 onMounted(() => {
@@ -385,16 +394,71 @@ onUnmounted(() => {
 });
 </script>
 
+<style lang="less">
+/* 表格 render 函数创建的元素不带 scoped 属性，样式挂全局（ll- 前缀防串页） */
+.ll-muted {
+  color: var(--color-text-3);
+}
+
+.ll-danger {
+  color: #d03050;
+}
+
+.ll-mono {
+  font-family: 'Menlo', 'Monaco', monospace;
+}
+
+.ll-user {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.ll-username {
+  color: var(--color-text-3);
+  font-size: 12px;
+}
+
+.ll-striped-row > td {
+  background: var(--color-fill-1);
+}
+</style>
+
 <style scoped>
 .login-log-page {
   padding: 16px;
 }
 
-.text-ellipsis {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.log-card {
+  border-radius: 8px;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filter-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-icon {
+  width: 1em;
+  height: 1em;
 }
 </style>
