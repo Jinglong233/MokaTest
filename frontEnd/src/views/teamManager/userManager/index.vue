@@ -34,38 +34,44 @@
     <div v-if="viewMode === 'team'">
       <!-- 搜索栏 -->
       <Card class="search-card">
-        <Form :model="queryForm" layout="inline">
-          <FormItem label="关键词" name="keyword">
-            <Input
-              v-model:value="queryForm.keyword"
-              placeholder="用户名/昵称"
-              allow-clear
-              style="width: 180px"
-              @press-enter="handleSearch"
-            />
-          </FormItem>
-          <FormItem label="角色" name="roleId">
-            <Select
-              v-model:value="queryForm.roleId"
-              :options="roleSelectOptions"
-              placeholder="全部角色"
-              allow-clear
-              style="width: 140px"
-              @change="handleSearch"
-            />
-          </FormItem>
-          <FormItem label="状态" name="status">
-            <Select
-              v-model:value="queryForm.status"
-              :options="statusOptions"
-              placeholder="全部状态"
-              allow-clear
-              style="width: 120px"
-              @change="handleSearch"
-            />
-          </FormItem>
-          <FormItem>
-            <Space :size="8">
+        <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid">
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">关键词</label>
+              <Input
+                v-model:value="queryForm.keyword"
+                placeholder="用户名/昵称"
+                allow-clear
+                @press-enter="handleSearch"
+              />
+            </div>
+          </Col>
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">角色</label>
+              <Select
+                v-model:value="queryForm.roleId"
+                :options="roleSelectOptions"
+                placeholder="全部角色"
+                allow-clear
+                @change="handleSearch"
+              />
+            </div>
+          </Col>
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">状态</label>
+              <Select
+                v-model:value="queryForm.status"
+                :options="statusOptions"
+                placeholder="全部状态"
+                allow-clear
+                @change="handleSearch"
+              />
+            </div>
+          </Col>
+          <Col flex="auto">
+            <div class="filter-actions">
               <Button type="primary" @click="handleSearch">
                 <template #icon>
                   <SearchOutline class="tm-icon"/>
@@ -73,9 +79,9 @@
                 搜索
               </Button>
               <Button @click="handleReset">重置</Button>
-            </Space>
-          </FormItem>
-        </Form>
+            </div>
+          </Col>
+        </Row>
       </Card>
 
       <!-- 成员表格 -->
@@ -358,6 +364,7 @@
     Button,
     Card,
     Checkbox,
+    Col,
     Descriptions,
     DescriptionsItem,
     Divider,
@@ -368,6 +375,7 @@
     Modal,
     Popconfirm,
     Result,
+    Row,
     Select,
     Space,
     Switch,
@@ -1480,10 +1488,38 @@
 
   .search-card {
     margin-bottom: 16px;
+  }
 
-    :deep(.ant-form-item) {
-      margin-bottom: 0;
+  .filter-grid {
+    margin: 0;
+  }
+
+  .filter-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    :deep(.ant-input-affix-wrapper),
+    :deep(.ant-input),
+    :deep(.ant-select) {
+      flex: 1;
+      min-width: 0;
     }
+  }
+
+  .filter-label {
+    width: 72px;
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--color-text-2);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .invite-hint {

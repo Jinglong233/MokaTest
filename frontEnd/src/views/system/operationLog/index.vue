@@ -5,74 +5,92 @@
       <!-- 筛选栏 -->
       <div class="filter-bar">
         <div class="filter-left">
-          <Select
-            v-model:value="searchModule"
-            :options="moduleOptions"
-            placeholder="所属模块"
-            allow-clear
-            style="width: 140px"
-          />
-          <Select
-            v-model:value="searchType"
-            :options="typeOptions"
-            placeholder="操作类型"
-            allow-clear
-            style="width: 140px"
-          />
-          <Select
-            v-model:value="searchTargetType"
-            :options="targetTypeOptions"
-            placeholder="对象类型"
-            allow-clear
-            style="width: 140px"
-          />
-          <Select
-            v-model:value="searchOperatorId"
-            :options="userOptions"
-            placeholder="操作人"
-            allow-clear
-            style="width: 140px"
-            show-search
-            :filter-option="false"
-            :loading="userLoading"
-            @search="handleSearchUser"
-            @open-change="handleUserDropdownOpen"
-          />
-          <Select
-            v-model:value="searchStatus"
-            :options="statusOptions"
-            placeholder="状态"
-            allow-clear
-            style="width: 120px"
-          />
-          <Input
-            v-model:value="searchIp"
-            placeholder="搜索IP"
-            allow-clear
-            style="width: 140px"
-            @press-enter="handleSearch"
-          />
-          <Input
-            v-model:value="searchKeyword"
-            placeholder="搜索描述或对象名称"
-            allow-clear
-            style="width: 180px"
-            @press-enter="handleSearch"
-          />
-          <DateRangePicker
-            v-model:value="searchTimeRange"
-            show-time
-            format="YYYY-MM-DD HH:mm:ss"
-            allow-clear
-            style="width: 340px"
-          />
-          <Button type="primary" @click="handleSearch">
-            <template #icon>
-              <SearchOutline class="btn-icon"/>
-            </template>
-            查询
-          </Button>
-          <Button @click="handleReset">重置</Button>
+          <div class="filter-field">
+            <label class="filter-label">所属模块</label>
+            <Select
+              v-model:value="searchModule"
+              :options="moduleOptions"
+              placeholder="所属模块"
+              allow-clear
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">操作类型</label>
+            <Select
+              v-model:value="searchType"
+              :options="typeOptions"
+              placeholder="操作类型"
+              allow-clear
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">对象类型</label>
+            <Select
+              v-model:value="searchTargetType"
+              :options="targetTypeOptions"
+              placeholder="对象类型"
+              allow-clear
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">操作人</label>
+            <Select
+              v-model:value="searchOperatorId"
+              :options="userOptions"
+              placeholder="操作人"
+              allow-clear
+              show-search
+              :filter-option="false"
+              :loading="userLoading"
+              @search="handleSearchUser"
+              @open-change="handleUserDropdownOpen"
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">状态</label>
+            <Select
+              v-model:value="searchStatus"
+              :options="statusOptions"
+              placeholder="状态"
+              allow-clear
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">IP</label>
+            <Input
+              v-model:value="searchIp"
+              placeholder="搜索IP"
+              allow-clear
+              @press-enter="handleSearch"
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">描述</label>
+            <Input
+              v-model:value="searchKeyword"
+              placeholder="搜索描述或对象名称"
+              allow-clear
+              @press-enter="handleSearch"
+            />
+          </div>
+          <div class="filter-field filter-field-range">
+            <label class="filter-label">时间</label>
+            <DateRangePicker
+              v-model:value="searchTimeRange"
+              show-time
+              format="YYYY-MM-DD HH:mm:ss"
+              allow-clear
+            />
+          </div>
+          <div class="filter-actions">
+            <Button type="primary" @click="handleSearch">
+              <template #icon>
+                <SearchOutline class="btn-icon"/>
+              </template>
+              查询
+            </Button>
+            <Button @click="handleReset">重置</Button>
+          </div>
         </div>
         <div class="filter-right">
           <Button
@@ -1179,7 +1197,7 @@ onUnmounted(() => {
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 12px 16px;
   margin-bottom: 16px;
 }
 
@@ -1187,9 +1205,43 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px 16px;
   flex: 1;
   min-width: 0;
+}
+
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 264px;
+}
+
+.filter-field-range {
+  width: 544px;
+}
+
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.filter-field :deep(.ant-input-affix-wrapper),
+.filter-field :deep(.ant-input),
+.filter-field :deep(.ant-select),
+.filter-field :deep(.ant-picker) {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .filter-right {

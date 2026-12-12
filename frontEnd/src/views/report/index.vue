@@ -3,64 +3,58 @@
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.reportList']"/>
     <Card class="report-card general-card" :title="$t('menu.list.reportList')">
       <div class="report-toolbar">
-        <div class="toolbar-row">
-          <Form
-              :model="reportSearchForm"
-              layout="horizontal"
-              label-align="left"
-              :label-col="{ style: { width: '70px' } }"
-              :wrapper-col="{ style: { flex: '1' } }"
-              class="search-form"
-              style="flex: 1; min-width: 0"
-          >
-            <Row :gutter="16">
-              <Col :xs="24" :md="12" :lg="6">
-                <FormItem name="reportName" label="报告名称">
-                  <Input v-model:value="reportSearchForm.reportName" placeholder="输入报告名称"/>
-                </FormItem>
-              </Col>
-              <Col :xs="24" :md="12" :lg="6">
-                <FormItem name="planName" label="任务名称">
-                  <Input v-model:value="reportSearchForm.planName" placeholder="输入任务名称"/>
-                </FormItem>
-              </Col>
-              <Col :xs="24" :md="12" :lg="6">
-                <FormItem name="taskType" label="任务类型">
-                  <Select
-                      v-model:value="reportSearchForm.taskType"
-                      :options="taskTypeOptions"
-                      placeholder="选择任务类型"
-                      allow-clear
-                  />
-                </FormItem>
-              </Col>
-              <Col :xs="24" :md="12" :lg="6">
-                <FormItem name="status" label="状态">
-                  <Select
-                      v-model:value="reportSearchForm.status"
-                      :options="statusOptions"
-                      placeholder="选择状态"
-                      allow-clear
-                  />
-                </FormItem>
-              </Col>
-            </Row>
-          </Form>
-          <Space direction="vertical" :size="18">
-            <Button type="primary" @click="search">
-              <template #icon>
-                <SearchOutline/>
-              </template>
-              搜索
-            </Button>
-            <Button @click="reset">
-              <template #icon>
-                <RefreshOutline/>
-              </template>
-              重置
-            </Button>
-          </Space>
-        </div>
+        <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid">
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">报告名称</label>
+              <Input v-model:value="reportSearchForm.reportName" placeholder="输入报告名称"/>
+            </div>
+          </Col>
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">任务名称</label>
+              <Input v-model:value="reportSearchForm.planName" placeholder="输入任务名称"/>
+            </div>
+          </Col>
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">任务类型</label>
+              <Select
+                  v-model:value="reportSearchForm.taskType"
+                  :options="taskTypeOptions"
+                  placeholder="选择任务类型"
+                  allow-clear
+              />
+            </div>
+          </Col>
+          <Col flex="280px">
+            <div class="filter-field">
+              <label class="filter-label">状态</label>
+              <Select
+                  v-model:value="reportSearchForm.status"
+                  :options="statusOptions"
+                  placeholder="选择状态"
+                  allow-clear
+              />
+            </div>
+          </Col>
+          <Col flex="auto">
+            <div class="filter-actions">
+              <Button type="primary" @click="search">
+                <template #icon>
+                  <SearchOutline/>
+                </template>
+                搜索
+              </Button>
+              <Button @click="reset">
+                <template #icon>
+                  <RefreshOutline/>
+                </template>
+                重置
+              </Button>
+            </div>
+          </Col>
+        </Row>
       </div>
       <div class="table-wrapper">
         <Table
@@ -121,8 +115,6 @@ import {
   Button,
   Card,
   Col,
-  Form,
-  FormItem,
   Input,
   Popconfirm,
   Row,
@@ -290,14 +282,36 @@ watch(
   margin-bottom: 16px;
 }
 
-.toolbar-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
+.filter-grid {
+  margin: 0;
 }
 
-.search-form :deep(.ant-form-item) {
-  margin-bottom: 0;
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  :deep(.ant-input-affix-wrapper),
+  :deep(.ant-input),
+  :deep(.ant-select) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .table-wrapper {

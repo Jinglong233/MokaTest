@@ -96,37 +96,38 @@
       <div class="element-col element-right-col">
         <Card class="element-card element-list-card">
           <!--        顶部元素操作-->
-          <Row>
-            <Col :span="14">
-              <Form :model="searchElementForm" layout="inline">
-                <FormItem name="elementName">
-                  <Input v-model:value="searchElementForm.elementName" placeholder="输入元素名称"/>
-                </FormItem>
-                <FormItem name="locatorType">
-                  <Select v-model:value="searchElementForm.locatorType" placeholder="输入定位类型" allow-clear :options="locatorTypeSelectOptions">
-                  </Select>
-                </FormItem>
-                <FormItem>
-                  <Button type="primary" @click="searchElementList">搜索</Button>
-                </FormItem>
-                <FormItem>
-                  <Button type="dashed" @click="resetElementList">重置</Button>
-                </FormItem>
-              </Form>
+          <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 0 0 16px;">
+            <Col flex="280px">
+              <div class="filter-field">
+                <label class="filter-label">元素名称</label>
+                <Input v-model:value="searchElementForm.elementName" placeholder="输入元素名称"/>
+              </div>
             </Col>
-
-            <Col :offset="6" :span="2">
-              <Button type="primary" @click="userAddOrUpdateElement('新建')">
-                <template #icon>
-                  <icon-plus/>
-                </template>
-                新建元素
-              </Button>
+            <Col flex="280px">
+              <div class="filter-field">
+                <label class="filter-label">定位类型</label>
+                <Select v-model:value="searchElementForm.locatorType" placeholder="输入定位类型" allow-clear :options="locatorTypeSelectOptions">
+                </Select>
+              </div>
             </Col>
-            <Col :span="2">
-              <Dropdown trigger="click" :menu="{ items: batchMenuItems }" @menu-click="(info) => info.key === 'batchDelete' && handleBatchDelete()">
-                <Button type="primary"> 批量操作</Button>
-              </Dropdown>
+            <Col flex="auto">
+              <div class="filter-actions">
+                <Button type="primary" @click="searchElementList">搜索</Button>
+                <Button type="dashed" @click="resetElementList">重置</Button>
+              </div>
+            </Col>
+            <Col flex="none">
+              <div class="filter-right-actions">
+                <Button type="primary" @click="userAddOrUpdateElement('新建')">
+                  <template #icon>
+                    <icon-plus/>
+                  </template>
+                  新建元素
+                </Button>
+                <Dropdown trigger="click" :menu="{ items: batchMenuItems }" @menu-click="(info) => info.key === 'batchDelete' && handleBatchDelete()">
+                  <Button type="primary"> 批量操作</Button>
+                </Dropdown>
+              </div>
             </Col>
           </Row>
           <Table row-key="id" :columns="elementColumns" :data-source="elementList"
@@ -1179,7 +1180,36 @@ watch(
 }
 
 .element-list-card :deep(.ant-card-body) {
-  padding: 12px;
+  padding: 24px 16px 16px;
+}
+
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  :deep(.ant-input-affix-wrapper),
+  :deep(.ant-input),
+  :deep(.ant-select) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.filter-actions,
+.filter-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .element-pagination {

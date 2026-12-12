@@ -65,7 +65,7 @@
         </div>
       </div>
       <!-- 筛选区 -->
-      <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 8px 0 16px;">
+      <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 0 0 16px;">
         <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.requirement.name') }}</label>
@@ -2029,7 +2029,7 @@ watch(
 
 // 筛选区（a-row + a-col 栅格，gutter 控制间距）
 .filter-grid {
-  margin: 8px 0 16px;
+  margin: 0 0 16px;
 }
 
 .filter-field {

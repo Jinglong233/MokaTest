@@ -115,12 +115,14 @@
           </RadioGroup>
         </div>
         <Space :size="8">
-          <Input
-              v-model:value="teamKeyword"
-              placeholder="搜索团队名称"
-              allow-clear
-              style="width: 240px"
-          />
+          <div class="filter-field">
+            <label class="filter-label">团队名称</label>
+            <Input
+                v-model:value="teamKeyword"
+                placeholder="搜索团队名称"
+                allow-clear
+            />
+          </div>
           <Button v-if="isSuperAdmin" type="primary" size="small" @click="createTeamVisible = true">
             <template #icon>
               <AddOutline class="ov-icon"/>
@@ -803,5 +805,27 @@ onMounted(() => {
     font-weight: 600;
     color: var(--color-text-1);
   }
+}
+
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 264px;
+}
+
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.filter-field :deep(.ant-input-affix-wrapper),
+.filter-field :deep(.ant-input) {
+  flex: 1;
+  min-width: 0;
 }
 </style>

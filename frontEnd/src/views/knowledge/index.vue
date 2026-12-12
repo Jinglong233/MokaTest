@@ -4,15 +4,17 @@
 
     <Card class="general-card">
       <!-- 顶部操作区 -->
-      <div class="toolbar" style="margin-top: 15px">
-        <Input
-            v-model:value="keyword"
-            placeholder="搜索文档标题"
-            style="width: 260px"
-            allow-clear
-            @keydown.enter="loadData"
-            @clear="loadData"
-        />
+      <div class="toolbar">
+        <div class="filter-field">
+          <label class="filter-label">标题</label>
+          <Input
+              v-model:value="keyword"
+              placeholder="搜索文档标题"
+              allow-clear
+              @keydown.enter="loadData"
+              @clear="loadData"
+          />
+        </div>
         <Space :size="8">
           <Button v-permission="'knowledge:create'" type="primary" @click="openEditor()">
             <template #icon>
@@ -50,7 +52,7 @@
           :data-source="list"
           :loading="loading"
           :pagination="false"
-          style="margin-top: 12px"
+          style="margin-top: 16px"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'title'">
@@ -307,6 +309,29 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
+}
+
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 264px;
+}
+
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.filter-field :deep(.ant-input-affix-wrapper),
+.filter-field :deep(.ant-input) {
+  flex: 1;
+  min-width: 0;
 }
 
 .chunk-card {

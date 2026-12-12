@@ -3,7 +3,7 @@
     <Breadcrumb :items="['menu.qa', 'menu.qa.bug']" />
     <Card class="bug-card general-card" :bordered="false">
       <!-- 筛选区 -->
-      <Row :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 8px 0 16px;">
+      <Row :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 0 0 16px;">
         <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.bug.bugName') }}</label>

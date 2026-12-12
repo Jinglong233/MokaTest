@@ -36,7 +36,7 @@
         <div class="col content-col">
           <Card class="pane-card">
             <div class="review-main">
-              <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" :style="{ margin: '8px 0 16px' }">
+              <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" :style="{ margin: '0 0 16px' }">
                 <Col flex="280px">
                   <div class="filter-field">
                     <label class="filter-label">{{ $t('qa.review.keyword') }}</label>

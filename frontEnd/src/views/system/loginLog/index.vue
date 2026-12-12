@@ -4,41 +4,51 @@
       <!-- 筛选栏 -->
       <div class="filter-bar">
         <div class="filter-left">
-          <Select
-            v-model:value="searchStatus"
-            :options="statusOptions"
-            placeholder="状态"
-            allow-clear
-            style="width: 120px"
-          />
-          <Input
-            v-model:value="searchKeyword"
-            placeholder="搜索用户名或昵称"
-            allow-clear
-            style="width: 180px"
-            @press-enter="handleSearch"
-          />
-          <Input
-            v-model:value="searchIp"
-            placeholder="搜索IP"
-            allow-clear
-            style="width: 140px"
-            @press-enter="handleSearch"
-          />
-          <DateRangePicker
-            v-model:value="searchTimeRange"
-            show-time
-            format="YYYY-MM-DD HH:mm:ss"
-            allow-clear
-            style="width: 340px"
-          />
-          <Button type="primary" @click="handleSearch">
-            <template #icon>
-              <SearchOutline class="btn-icon"/>
-            </template>
-            查询
-          </Button>
-          <Button @click="handleReset">重置</Button>
+          <div class="filter-field">
+            <label class="filter-label">状态</label>
+            <Select
+              v-model:value="searchStatus"
+              :options="statusOptions"
+              placeholder="状态"
+              allow-clear
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">用户名</label>
+            <Input
+              v-model:value="searchKeyword"
+              placeholder="搜索用户名或昵称"
+              allow-clear
+              @press-enter="handleSearch"
+            />
+          </div>
+          <div class="filter-field">
+            <label class="filter-label">IP</label>
+            <Input
+              v-model:value="searchIp"
+              placeholder="搜索IP"
+              allow-clear
+              @press-enter="handleSearch"
+            />
+          </div>
+          <div class="filter-field filter-field-range">
+            <label class="filter-label">时间</label>
+            <DateRangePicker
+              v-model:value="searchTimeRange"
+              show-time
+              format="YYYY-MM-DD HH:mm:ss"
+              allow-clear
+            />
+          </div>
+          <div class="filter-actions">
+            <Button type="primary" @click="handleSearch">
+              <template #icon>
+                <SearchOutline class="btn-icon"/>
+              </template>
+              查询
+            </Button>
+            <Button @click="handleReset">重置</Button>
+          </div>
         </div>
         <div class="filter-right">
           <Button
@@ -438,7 +448,7 @@ onUnmounted(() => {
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 12px 16px;
   margin-bottom: 16px;
 }
 
@@ -446,9 +456,43 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px 16px;
   flex: 1;
   min-width: 0;
+}
+
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 264px;
+}
+
+.filter-field-range {
+  width: 544px;
+}
+
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-text-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.filter-field :deep(.ant-input-affix-wrapper),
+.filter-field :deep(.ant-input),
+.filter-field :deep(.ant-select),
+.filter-field :deep(.ant-picker) {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .filter-right {

@@ -42,7 +42,7 @@
           <div class="plan-main">
 
       <!-- 筛选区 -->
-      <Row :wrap="true" :gutter="[16, 12]" align="center" class="filter-grid" :style="{ margin: '8px 0 16px' }">
+      <Row :wrap="true" :gutter="[16, 12]" align="center" class="filter-grid" :style="{ margin: '0 0 16px' }">
         <Col flex="280px">
           <div class="filter-field">
             <label class="filter-label">{{ $t('qa.testPlan.name') }}</label>
