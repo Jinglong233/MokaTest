@@ -1,65 +1,64 @@
 <template>
   <div>
-    <a-drawer
-        :visible="visible"
+    <Drawer
+        :open="visible"
         :width="900"
-        @cancel="handleCancel"
-        :footer="false"
-        unmountOnClose
+        @close="handleCancel"
+        destroy-on-close
     >
       <template #title>
-        <a-space align="center">
-          <a-tag color="arcoblue">{{ stepTypeLabel }}</a-tag>
+        <Space align="center">
+          <Tag color="blue">{{ stepTypeLabel }}</Tag>
           <span>{{ stepName }}</span>
-          <a-tag v-if="status === 'SUCCESS'" color="green">{{ $t('scene.result.success') }}</a-tag>
-          <a-tag v-else-if="status === 'FAILURE'" color="red">{{ $t('scene.result.failure') }}</a-tag>
-          <a-tag v-else color="gray">{{ $t('scene.result.skipped') }}</a-tag>
-          <a-tag v-if="hasChildren" color="orange">{{ $t('scene.apiResult.childTimes', { count: childrenCount }) }}</a-tag>
-        </a-space>
+          <Tag v-if="status === 'SUCCESS'" color="green">{{ $t('scene.result.success') }}</Tag>
+          <Tag v-else-if="status === 'FAILURE'" color="red">{{ $t('scene.result.failure') }}</Tag>
+          <Tag v-else color="default">{{ $t('scene.result.skipped') }}</Tag>
+          <Tag v-if="hasChildren" color="orange">{{ $t('scene.apiResult.childTimes', { count: childrenCount }) }}</Tag>
+        </Space>
       </template>
 
       <!-- 有子步骤结果时（循环/条件步骤）：用 tab 展示每一次执行，与 UI 场景一致 -->
       <div v-if="hasChildren" class="loop-result-tabs">
-        <a-tabs type="card-gutter" :default-active-key="0" lazy-load>
-          <a-tab-pane v-for="(child, index) in childrenResults" :key="index">
-            <template #title>
+        <Tabs type="card" :default-active-key="0">
+          <TabPane v-for="(child, index) in childrenResults" :key="index">
+            <template #tab>
               <span>{{ $t('scene.apiResult.nthTime', { index: Number(index) + 1 }) }}</span>
-              <a-tag v-if="child.result?.status === 'SUCCESS'" color="green" size="small" style="margin-left: 4px">{{ $t('scene.result.success') }}</a-tag>
-              <a-tag v-else-if="child.result?.status === 'FAILURE'" color="red" size="small" style="margin-left: 4px">{{ $t('scene.result.failure') }}</a-tag>
-              <a-tag v-else color="gray" size="small" style="margin-left: 4px">{{ $t('scene.result.skipped') }}</a-tag>
+              <Tag v-if="child.result?.status === 'SUCCESS'" color="green" style="margin-left: 4px">{{ $t('scene.result.success') }}</Tag>
+              <Tag v-else-if="child.result?.status === 'FAILURE'" color="red" style="margin-left: 4px">{{ $t('scene.result.failure') }}</Tag>
+              <Tag v-else color="default" style="margin-left: 4px">{{ $t('scene.result.skipped') }}</Tag>
             </template>
-            <a-space align="center" style="margin-bottom: 8px">
+            <Space align="center" style="margin-bottom: 8px">
               <span>{{ child.step?.stepName || $t('scene.node.unnamedStep') }}</span>
-              <a-tag v-if="child.result?.response?.statusCode" size="small"
-                     :color="child.result.response.statusCode >= 200 && child.result.response.statusCode < 300 ? 'green' : 'red'">
+              <Tag v-if="child.result?.response?.statusCode"
+                   :color="child.result.response.statusCode >= 200 && child.result.response.statusCode < 300 ? 'green' : 'red'">
                 {{ child.result.response.statusCode }}
-              </a-tag>
-              <a-tag v-if="child.result?.timeConsuming != null" color="arcoblue" size="small">
+              </Tag>
+              <Tag v-if="child.result?.timeConsuming != null" color="blue">
                 {{ child.result.timeConsuming }}ms
-              </a-tag>
-              <a-typography-text v-if="child.result?.errorMessage" type="danger" style="font-size: 12px">
+              </Tag>
+              <TypographyText v-if="child.result?.errorMessage" type="danger" style="font-size: 12px">
                 {{ child.result.errorMessage }}
-              </a-typography-text>
-            </a-space>
+              </TypographyText>
+            </Space>
             <div class="api-result-host">
               <ApiDebugResult
                   v-if="child.result?.response"
                   :debug-result="child.result.response"
                   :api-type="apiTypeOf(child.step, child.result.response)"
               />
-              <a-empty v-else :description="$t('scene.apiResult.noResponse')"/>
+              <Empty v-else :description="$t('scene.apiResult.noResponse')"/>
             </div>
-          </a-tab-pane>
-        </a-tabs>
+          </TabPane>
+        </Tabs>
       </div>
 
       <!-- 无子步骤时（普通 API 请求）：直接展示结果 -->
       <div v-else>
         <!-- 错误信息（如条件评估异常、请求发送失败等无响应数据的失败） -->
-        <a-alert v-if="errorMessage" type="error" show-icon style="margin-bottom: 12px">
-          <template #title>{{ $t('scene.apiResult.execFailed') }}</template>
-          {{ errorMessage }}
-        </a-alert>
+        <Alert v-if="errorMessage" type="error" show-icon style="margin-bottom: 12px"
+               :message="$t('scene.apiResult.execFailed')">
+          <template #description>{{ errorMessage }}</template>
+        </Alert>
         <!-- 条件/断言评估结果（IF/断言步骤：展示每个条件的求值明细） -->
         <div v-if="assertResultList.length > 0" class="condition-results">
           <div class="condition-results-title">{{ $t('scene.apiResult.condResults') }}</div>
@@ -73,7 +72,7 @@
         <div v-if="whileAssertResultList.length > 0" class="condition-results">
           <div class="condition-results-title">{{ $t('scene.apiResult.loopCondResults') }}</div>
           <div v-for="item in whileAssertResultList" :key="item.index" class="condition-item">
-            <a-tag size="small" color="arcoblue">{{ $t('scene.apiResult.nthRound', { index: item.cycle }) }}</a-tag>
+            <Tag color="blue">{{ $t('scene.apiResult.nthRound', { index: item.cycle }) }}</Tag>
             <icon-check-circle-fill v-if="item.success" class="cond-icon cond-success"/>
             <icon-close-circle-fill v-else class="cond-icon cond-failure"/>
             <span class="cond-tip">{{ item.assertTip || item.assertType || '—' }}</span>
@@ -85,10 +84,10 @@
               :api-type="apiTypeOf(normalizedStepResult?.step, response)"
           />
         </div>
-        <a-empty v-else-if="!errorMessage && assertResultList.length === 0 && whileAssertResultList.length === 0"
-                 :description="$t('scene.debugResult.empty')"/>
+        <Empty v-else-if="!errorMessage && assertResultList.length === 0 && whileAssertResultList.length === 0"
+               :description="$t('scene.debugResult.empty')"/>
       </div>
-    </a-drawer>
+    </Drawer>
   </div>
 </template>
 
@@ -96,6 +95,7 @@
 import {computed} from 'vue';
 import {useI18n} from 'vue-i18n';
 import ApiDebugResult from "@/views/apiManager/component/ApiDebugResult.vue";
+import {Alert, Drawer, Empty, Space, TabPane, Tabs, Tag, TypographyText} from 'antdv-next';
 
 interface Props {
   visible: boolean;
@@ -209,14 +209,14 @@ const whileAssertResultList = computed(() => {
 .condition-results {
   margin-bottom: 12px;
   padding: 12px;
-  border: 1px solid var(--color-border-2);
+  border: 1px solid #f0f0f0;
   border-radius: 4px;
 }
 
 .condition-results-title {
   font-weight: 500;
   margin-bottom: 8px;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .condition-item {
@@ -225,7 +225,7 @@ const whileAssertResultList = computed(() => {
   gap: 6px;
   padding: 4px 0;
   font-size: 13px;
-  color: var(--color-text-2);
+  color: #4e5969;
 }
 
 .cond-icon {
@@ -234,11 +234,11 @@ const whileAssertResultList = computed(() => {
 }
 
 .cond-success {
-  color: rgb(var(--green-6));
+  color: #00b42a;
 }
 
 .cond-failure {
-  color: rgb(var(--red-6));
+  color: #f53f3f;
 }
 
 .cond-tip {

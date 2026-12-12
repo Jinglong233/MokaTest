@@ -3,54 +3,55 @@
   <div class="element-select">
     <!--  定位来源单选：选哪个以哪个为准，两边数据都保留  -->
     <div class="locator-source-switch" :class="`source-${(localElement.locatorSource || 'LIBRARY').toLowerCase()}`">
-      <a-radio-group v-model="localElement.locatorSource" type="button" :disabled="disabled"
-                     @change="updateParent">
-        <a-radio value="LIBRARY">库选元素</a-radio>
-        <a-radio value="CUSTOM">自定义元素</a-radio>
-      </a-radio-group>
+      <RadioGroup v-model:value="localElement.locatorSource" option-type="button" :disabled="disabled"
+                  @change="updateParent">
+        <Radio value="LIBRARY">库选元素</Radio>
+        <Radio value="CUSTOM">自定义元素</Radio>
+      </RadioGroup>
     </div>
 
     <!--  库选元素面板：左目录树 + 右元素列表  -->
     <div v-show="localElement.locatorSource !== 'CUSTOM'" class="element-picker">
           <!--    左侧目录树-->
           <div class="folder-pane">
-            <a-card class="element-tree-card">
-              <a-button type="text" style="width: 100%;padding: 0" @click="allElement()">
+            <Card class="element-tree-card">
+              <Button type="text" style="width: 100%;padding: 0" @click="allElement()">
                 <template #icon>
                   <icon-select-all/>
                 </template>
                 全部元素
-              </a-button>
+              </Button>
               <div class="element-tree-scroll">
-                <a-tree :data="folderTree"
-                        :selected-keys="selectedFolder"
-                        block-node
-                        show-line
-                        @select="selectFolder"
-                        :fieldNames="{
-                  key: 'id',
-                  title: 'elementName',
-                  }"
+                <Tree :tree-data="folderTree"
+                      :selected-keys="selectedFolder"
+                      block-node
+                      show-line
+                      @select="selectFolder"
+                      :fieldNames="{
+                        key: 'id',
+                        title: 'elementName',
+                        children: 'children',
+                      }"
                 >
-                  <template #switcher-icon="node, { isLeaf }">
+                  <template #switcherIcon>
                     <icon-folder style="font-size: 16px;"/>
                   </template>
-                </a-tree>
+                </Tree>
               </div>
-            </a-card>
+            </Card>
           </div>
           <!--    右侧元素列表-->
           <div class="element-pane">
-            <a-card class="element-list-card">
+            <Card class="element-list-card">
               <!--        搜索-->
-              <a-input v-model="searchElementForm.elementName"
-                       :disabled="disabled"
-                       allow-clear
-                       placeholder="搜索元素名称"
-                       class="element-search-input"
-                       @input="debounceSearch"
-                       @press-enter="searchElement"
-                       @clear="searchElement"/>
+              <Input v-model:value="searchElementForm.elementName"
+                     :disabled="disabled"
+                     allow-clear
+                     placeholder="搜索元素名称"
+                     class="element-search-input"
+                     @change="debounceSearch"
+                     @press-enter="searchElement"
+                     @clear="searchElement"/>
               <!--        元素列表：仅元素名，原生滚动条 -->
               <div class="element-list">
                 <div v-if="elementList.length === 0" class="element-empty">
@@ -65,29 +66,27 @@
                   <span class="element-item-name">{{ element.elementName }}</span>
                 </div>
               </div>
-            </a-card>
+            </Card>
           </div>
         </div>
 
     <!--  自定义元素面板  -->
     <div v-show="localElement.locatorSource === 'CUSTOM'">
-        <a-form :model="localElement.customLocator">
-          <a-form-item field="customLocator.locatorType" label="定位方式">
-            <a-select v-model="localElement.customLocator.locatorType" @change="updateParent"
-                      :disabled="disabled">
-              <a-option v-for="opt in locatorTypeOptions" :key="opt.value" :value="opt.value">{{ $t(opt.labelKey) }}</a-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item field="customLocator.locatorValue" label="定位值">
-            <a-input v-model="localElement.customLocator.locatorValue" @change="updateParent"
-                     :disabled="disabled"
-                     :placeholder="localElement.customLocator?.locatorType === 'ROLE' ? '格式：角色::名称，如 button::登录' : '请输入定位值'"/>
-          </a-form-item>
-        </a-form>
-        <a-button style="width: 100%;" @click="userAddOrUpdateElement('新建', localElement.customLocator)"
-                  :disabled="disabled">
+        <Form :model="localElement.customLocator">
+          <FormItem name="customLocator.locatorType" label="定位方式">
+            <Select v-model:value="localElement.customLocator.locatorType" :options="locatorTypeSelectOptions"
+                    @change="updateParent" :disabled="disabled" style="width: 100%"/>
+          </FormItem>
+          <FormItem name="customLocator.locatorValue" label="定位值">
+            <Input v-model:value="localElement.customLocator.locatorValue" @change="updateParent"
+                   :disabled="disabled"
+                   :placeholder="localElement.customLocator?.locatorType === 'ROLE' ? '格式：角色::名称，如 button::登录' : '请输入定位值'"/>
+          </FormItem>
+        </Form>
+        <Button style="width: 100%;" @click="userAddOrUpdateElement('新建', localElement.customLocator)"
+                :disabled="disabled">
           添加到元素管理
-        </a-button>
+        </Button>
     </div>
 
     <!--  当前生效定位链：仅库选元素时显示所选元素的只读定位链（有序）  -->
@@ -99,53 +98,50 @@
       </div>
       <div v-for="(item, idx) in effectiveLocatorChain" :key="idx" class="effective-chain-item">
         <span class="effective-chain-index">{{ idx + 1 }}</span>
-        <a-tag size="small">{{ locatorTypeLabel(item.type) }}</a-tag>
+        <Tag>{{ locatorTypeLabel(item.type) }}</Tag>
         <span class="effective-value" :title="item.value">{{ item.value }}</span>
-        <a-tooltip :content="$t('scene.elementSelect.copyValue')">
-          <a-button type="text" size="mini" class="effective-copy" @click="copyChainValue(item.value)">
+        <Tooltip :title="$t('scene.elementSelect.copyValue')">
+          <Button type="text" size="small" class="effective-copy" @click="copyChainValue(item.value)">
             <icon-copy/>
-          </a-button>
-        </a-tooltip>
+          </Button>
+        </Tooltip>
       </div>
     </div>
 
     <!--添加元素对话框-->
-    <a-modal v-model:visible="addOrUpdateElementVisible" title="新建元素" @cancel="handleElementCancel"
-             @before-ok="handleElementBeforeOk">
-      <a-form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules">
-        <a-form-item field="parentId" label="所属目录" required>
-          <a-tree-select
-              :data="folderTree"
+    <Modal v-model:open="addOrUpdateElementVisible" title="新建元素" @cancel="handleElementCancel"
+           @ok="handleElementOk">
+      <Form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules">
+        <FormItem name="parentId" label="所属目录" required>
+          <TreeSelect
+              :tree-data="folderTree"
               placeholder="元素所属目录"
               :fieldNames="{
-                key: 'id',
-                title: 'elementName',
-            }"
-              v-model="addOrUpdateElementForm.parentId"
-          >
-            <template #tree-slot-icon>
-              <icon-folder/>
-            </template>
-          </a-tree-select>
-        </a-form-item>
-        <a-form-item field="elementName" label="元素名称" required>
-          <a-input v-model="addOrUpdateElementForm.elementName"/>
-        </a-form-item>
-        <a-form-item field="locatorType" label="定位方式" required>
-          <a-select v-model="addOrUpdateElementForm.locatorType">
-            <a-option v-for="opt in locatorTypeOptions" :key="opt.value" :value="opt.value">{{ $t(opt.labelKey) }}</a-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item field="locatorValue" label="定位值" required>
-          <a-input v-model="addOrUpdateElementForm.locatorValue"
-                   :placeholder="addOrUpdateElementForm.locatorType === 'ROLE' ? '格式：角色::名称，如 button::登录' : '请输入定位值'"/>
-        </a-form-item>
-        <a-form-item field="description" label="元素描述">
-          <a-textarea v-model="addOrUpdateElementForm.description" allow-clear :max-length="50" show-word-limit
-                      :auto-size="true"/>
-        </a-form-item>
-      </a-form>
-    </a-modal>
+                value: 'id',
+                label: 'elementName',
+                children: 'children',
+              }"
+              v-model:value="addOrUpdateElementForm.parentId"
+              style="width: 100%"
+          />
+        </FormItem>
+        <FormItem name="elementName" label="元素名称" required>
+          <Input v-model:value="addOrUpdateElementForm.elementName"/>
+        </FormItem>
+        <FormItem name="locatorType" label="定位方式" required>
+          <Select v-model:value="addOrUpdateElementForm.locatorType" :options="locatorTypeSelectOptions"
+                  style="width: 100%"/>
+        </FormItem>
+        <FormItem name="locatorValue" label="定位值" required>
+          <Input v-model:value="addOrUpdateElementForm.locatorValue"
+                 :placeholder="addOrUpdateElementForm.locatorType === 'ROLE' ? '格式：角色::名称，如 button::登录' : '请输入定位值'"/>
+        </FormItem>
+        <FormItem name="description" label="元素描述">
+          <TextArea v-model:value="addOrUpdateElementForm.description" allow-clear :maxlength="50" show-count
+                    :auto-size="true"/>
+        </FormItem>
+      </Form>
+    </Modal>
   </div>
 </template>
 
@@ -153,7 +149,7 @@
 import {IconFolder} from '@arco-design/web-vue/es/icon';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message} from "@arco-design/web-vue";
+import {App, Button, Card, Form, FormItem, Input, Modal, Radio, RadioGroup, Select, Tag, TextArea, Tooltip, Tree, TreeSelect} from 'antdv-next';
 import {ElementVO} from "@/types/vo/ElementVO";
 import {Element, LocatorChainItem} from "@/types/domain/Element";
 import {LOCATOR_TYPE_OPTIONS} from "@/types/enum/element/ElementLocatorType";
@@ -192,9 +188,12 @@ interface Emits {
 const emit = defineEmits<Emits>()
 
 const {t} = useI18n();
+const { message } = App.useApp();
 
 // 定位类型下拉选项（含 TEXT_CONTAINS）
 const locatorTypeOptions = LOCATOR_TYPE_OPTIONS;
+const locatorTypeSelectOptions = computed(() =>
+    locatorTypeOptions.map((o: any) => ({label: t(o.labelKey), value: o.value})));
 
 // 定位类型展示文案
 const locatorTypeLabel = (type?: string) => {
@@ -240,9 +239,9 @@ watch(() => props.modelValue?.locator?.id, async (elementId) => {
     // 将此定位变为自定义
     localElement.value.locator = new Element();
     localElement.value.locatorSource = 'CUSTOM';
-    Message.warning({
+    message.warning({
       content: t('scene.elementSelect.deletedFallback'),
-      duration: 2500
+      duration: 2.5
     });
     updateParent();
   } else if (result.data?.locatorChain?.length) {
@@ -277,9 +276,9 @@ const copyChainValue = async (value?: string) => {
   if (!value) return;
   try {
     await navigator.clipboard.writeText(value);
-    Message.success({content: t('scene.elementSelect.copySuccess'), duration: 1000});
+    message.success({content: t('scene.elementSelect.copySuccess'), duration: 1});
   } catch (e) {
-    Message.warning({content: t('scene.elementSelect.copyFailed'), duration: 1500});
+    message.warning({content: t('scene.elementSelect.copyFailed'), duration: 1500});
   }
 };
 
@@ -411,9 +410,17 @@ const addElementFormRules = {
 }
 
 // 确认添加元素
+const handleElementOk = async () => {
+  const ok = await handleElementBeforeOk();
+  if (ok) {
+    addOrUpdateElementVisible.value = false;
+  }
+}
+
 const handleElementBeforeOk = async () => {
-  const error = await addElementFormRef.value?.validate()
-  if (error) {
+  try {
+    await addElementFormRef.value?.validate()
+  } catch (e) {
     return false
   }
 
@@ -429,7 +436,7 @@ const handleElementBeforeOk = async () => {
     result = await add(addOrUpdateElementForm.value)
   }
   if (result.data === true) {
-    Message.success({
+    message.success({
       content: `${modalMode.value}成功`,
       duration: 1000
     })
@@ -450,13 +457,13 @@ const handleElementBeforeOk = async () => {
       localElement.value.locator = {...newElement};
       localElement.value.locatorSource = 'LIBRARY';
       updateParent();
-      Message.success({
+      message.success({
         content: '已自动选中新元素',
-        duration: 1500
+        duration: 1.5
       });
     }
   } else {
-    Message.error({
+    message.error({
       content: result.msg,
       duration: 1000
     })
@@ -526,10 +533,10 @@ const debounceSearch = () => {
   margin-bottom: 12px;
 }
 
-.locator-source-switch.source-custom :deep(.arco-radio-button.arco-radio-checked) {
-  color: rgb(var(--green-6));
-  border-color: rgb(var(--green-6));
-  background-color: rgb(var(--green-1));
+.locator-source-switch.source-custom :deep(.ant-radio-button-wrapper-checked) {
+  color: #00b42a;
+  border-color: #00b42a;
+  background-color: #e8ffea;
 }
 
 /* 左目录树 + 右元素列表两栏布局 */
@@ -559,7 +566,7 @@ const debounceSearch = () => {
   padding: 0;
 }
 
-.element-tree-card :deep(.arco-card-body) {
+.element-tree-card :deep(.ant-card-body) {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -578,7 +585,7 @@ const debounceSearch = () => {
   position: relative;
 }
 
-.element-list-card :deep(.arco-card-body) {
+.element-list-card :deep(.ant-card-body) {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -595,7 +602,7 @@ const debounceSearch = () => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 4px;
   padding: 4px;
   box-sizing: border-box;
@@ -604,7 +611,7 @@ const debounceSearch = () => {
 .element-empty {
   padding: 32px 0;
   text-align: center;
-  color: var(--color-text-3);
+  color: #86909c;
   font-size: 13px;
 }
 
@@ -620,12 +627,12 @@ const debounceSearch = () => {
 }
 
 .element-item:hover {
-  background-color: var(--color-fill-2);
+  background-color: #f2f3f5;
 }
 
 .element-item.is-selected {
-  border-color: rgb(var(--arcoblue-6));
-  background-color: rgb(var(--arcoblue-1));
+  border-color: #1677ff;
+  background-color: #e8f3ff;
 }
 
 .element-item.is-disabled {
@@ -639,31 +646,25 @@ const debounceSearch = () => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 /* 表单校验错误态不应传导给组件内部输入控件（搜索框、自定义定位输入等），
    错误文案由外层 form-item 统一展示 */
-.element-select :deep(.arco-input-wrapper.arco-input-error),
-.element-select :deep(.arco-input-wrapper.arco-input-error:hover),
-.element-select :deep(.arco-input-wrapper.arco-input-error:focus-within),
-.element-select :deep(.arco-select-view-single.arco-select-view-error),
-.element-select :deep(.arco-select-view-single.arco-select-view-error:hover),
-.element-select :deep(.arco-select-view-single.arco-select-view-error:focus-within),
-.element-select :deep(.arco-textarea-wrapper.arco-textarea-error),
-.element-select :deep(.arco-textarea-wrapper.arco-textarea-error:hover),
-.element-select :deep(.arco-textarea-wrapper.arco-textarea-error:focus-within) {
-  border-color: var(--color-neutral-3);
-  background-color: var(--color-bg-2);
+.element-select :deep(.ant-input-status-error),
+.element-select :deep(.ant-input-affix-wrapper-status-error),
+.element-select :deep(.ant-select-status-error .ant-select-selector) {
+  border-color: #e5e6eb;
+  background-color: #fff;
   box-shadow: none;
 }
 
 /* 当前生效定位链（只读） */
 .effective-locator-chain {
   padding: 6px 8px;
-  border: 1px dashed var(--color-neutral-3);
+  border: 1px dashed #e5e6eb;
   border-radius: 4px;
-  background-color: var(--color-fill-1);
+  background-color: #f7f8fa;
   min-width: 0;
 }
 
@@ -678,7 +679,7 @@ const debounceSearch = () => {
   flex: 1;
   min-width: 0;
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .effective-chain-item {
@@ -693,13 +694,13 @@ const debounceSearch = () => {
   width: 16px;
   text-align: center;
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .effective-label {
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--color-text-2);
+  color: #4e5969;
 }
 
 .effective-value {
@@ -709,7 +710,7 @@ const debounceSearch = () => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .effective-copy {

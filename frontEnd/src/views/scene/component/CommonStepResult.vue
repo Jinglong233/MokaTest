@@ -1,38 +1,38 @@
 <template>
   <div class="common-step-result">
     <!-- 基本信息 -->
-    <a-descriptions :column="1">
-      <a-descriptions-item :label="$t('scene.result.timeCost')">
-        <a-tag>{{ (value.timeConsuming || 0) / 1000 }} {{ $t('scene.result.seconds') }}</a-tag>
-      </a-descriptions-item>
-      <a-descriptions-item :label="$t('scene.result.status')">
-        <a-tag v-if="value.status === StepExecutionType.SUCCESS" color="#00b42a">{{ $t('scene.result.success') }}</a-tag>
-        <a-tag v-else-if="value.status === StepExecutionType.FAILURE" color="#f53f3f">{{ $t('scene.result.failure') }}</a-tag>
-        <a-tag v-else-if="value.status === StepExecutionType.SKIPPED" color="#86909c">{{ $t('scene.result.skipped') }}</a-tag>
-        <a-tag v-else color="#86909c">{{ $t('scene.result.unknown') }}</a-tag>
-      </a-descriptions-item>
-      <a-descriptions-item v-if="value.status === StepExecutionType.FAILURE" :label="$t('scene.result.failReason')">
-        <a-collapse>
-          <a-collapse-item :header="$t('scene.result.failDetail')">
+    <Descriptions :column="1">
+      <DescriptionsItem :label="$t('scene.result.timeCost')">
+        <Tag>{{ (value.timeConsuming || 0) / 1000 }} {{ $t('scene.result.seconds') }}</Tag>
+      </DescriptionsItem>
+      <DescriptionsItem :label="$t('scene.result.status')">
+        <Tag v-if="value.status === StepExecutionType.SUCCESS" color="#00b42a">{{ $t('scene.result.success') }}</Tag>
+        <Tag v-else-if="value.status === StepExecutionType.FAILURE" color="#f53f3f">{{ $t('scene.result.failure') }}</Tag>
+        <Tag v-else-if="value.status === StepExecutionType.SKIPPED" color="#86909c">{{ $t('scene.result.skipped') }}</Tag>
+        <Tag v-else color="#86909c">{{ $t('scene.result.unknown') }}</Tag>
+      </DescriptionsItem>
+      <DescriptionsItem v-if="value.status === StepExecutionType.FAILURE" :label="$t('scene.result.failReason')">
+        <Collapse>
+          <CollapsePanel :header="$t('scene.result.failDetail')">
             <template
                 v-if="value.errorMessage && value.errorMessage.includes('TIMEOUT_ERROR')"
                 v-for="line in value.errorMessage.split('\n')"
                 :key="line"
             >
-              <a-typography-paragraph>{{ line }}</a-typography-paragraph>
+              <TypographyParagraph>{{ line }}</TypographyParagraph>
             </template>
-            <a-typography-text v-else>{{ value.errorMessage }}</a-typography-text>
-          </a-collapse-item>
-        </a-collapse>
-      </a-descriptions-item>
+            <TypographyText v-else>{{ value.errorMessage }}</TypographyText>
+          </CollapsePanel>
+        </Collapse>
+      </DescriptionsItem>
       <!-- AI 失败分诊结果（triageCategory/triageDetail 随报告 JSON 下发） -->
-      <a-descriptions-item v-if="value.triageCategory" :label="$t('scene.result.aiTriage')">
-        <a-space align="start">
-          <a-tag :color="triageColor">{{ triageText }}</a-tag>
-          <a-typography-text style="white-space: pre-wrap;">{{ triageDetailText }}</a-typography-text>
-        </a-space>
-      </a-descriptions-item>
-    </a-descriptions>
+      <DescriptionsItem v-if="value.triageCategory" :label="$t('scene.result.aiTriage')">
+        <Space align="start">
+          <Tag :color="triageColor">{{ triageText }}</Tag>
+          <TypographyText style="white-space: pre-wrap;">{{ triageDetailText }}</TypographyText>
+        </Space>
+      </DescriptionsItem>
+    </Descriptions>
 
     <!-- SCRIPT 步骤：脚本日志（UI 场景走 additionalInfo；API 场景成功时日志在 errorMessage） -->
     <template v-if="isScriptStep && scriptLogs">
@@ -55,171 +55,169 @@
     <template v-if="(isAssertStep || isIfStep || isScriptStep) && assertResultList.length > 0">
       <div class="section-title" style="border-color: #00b42a">
         {{ isIfStep ? $t('scene.result.judgeResult') : $t('scene.result.assertResult') }}
-        <a-space style="margin-left: 12px">
-          <a-tag color="green">{{ $t('scene.result.pass') }} {{ assertPassCount }}</a-tag>
-          <a-tag color="red">{{ $t('scene.result.fail') }} {{ assertFailCount }}</a-tag>
-        </a-space>
+        <Space style="margin-left: 12px">
+          <Tag color="green">{{ $t('scene.result.pass') }} {{ assertPassCount }}</Tag>
+          <Tag color="red">{{ $t('scene.result.fail') }} {{ assertFailCount }}</Tag>
+        </Space>
       </div>
-      <a-collapse>
-        <a-collapse-item
+      <Collapse>
+        <CollapsePanel
             v-for="(assertDetail, idx) in assertResultList"
             :key="`assert-${idx}`"
             :header="$t('scene.result.assertHeader', { name: isIfStep ? $t('scene.result.judge') : $t('scene.result.assert'), index: idx + 1, type: assertTypeMap[assertDetail.assertType] || assertDetail.assertType || '' })"
         >
           <template #extra>
-            <a-tag :color="assertDetail.success === true ? 'green' : 'red'">
+            <Tag :color="assertDetail.success === true ? 'green' : 'red'">
               {{ assertDetail.success === true ? $t('scene.result.pass') : $t('scene.result.fail') }}
-            </a-tag>
+            </Tag>
           </template>
-          <a-descriptions :column="1" size="small">
-            <a-descriptions-item :label="$t('scene.result.assertType')">
+          <Descriptions :column="1" size="small">
+            <DescriptionsItem :label="$t('scene.result.assertType')">
               {{ assertTypeMap[assertDetail.assertType] || assertDetail.assertType || '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item v-if="assertDetail.assertRelationship" :label="$t('scene.result.assertRelation')">
+            </DescriptionsItem>
+            <DescriptionsItem v-if="assertDetail.assertRelationship" :label="$t('scene.result.assertRelation')">
               {{ assertRelationshipMap[assertDetail.assertRelationship] || assertDetail.assertRelationship }}
-            </a-descriptions-item>
-            <a-descriptions-item v-if="assertDetail.assertTip" :label="$t('scene.result.tip')">
+            </DescriptionsItem>
+            <DescriptionsItem v-if="assertDetail.assertTip" :label="$t('scene.result.tip')">
               {{ assertDetail.assertTip }}
-            </a-descriptions-item>
-            <a-descriptions-item v-if="assertDetail.actualValue != null" :label="$t('scene.result.actualValue')">
-              <a-typography-text copyable>{{ assertDetail.actualValue }}</a-typography-text>
-            </a-descriptions-item>
-            <a-descriptions-item v-if="assertDetail.source" :label="$t('scene.result.source')">
+            </DescriptionsItem>
+            <DescriptionsItem v-if="assertDetail.actualValue != null" :label="$t('scene.result.actualValue')">
+              <TypographyText copyable>{{ assertDetail.actualValue }}</TypographyText>
+            </DescriptionsItem>
+            <DescriptionsItem v-if="assertDetail.source" :label="$t('scene.result.source')">
               {{ sourceMap[assertDetail.source] || assertDetail.source }}
-            </a-descriptions-item>
-          </a-descriptions>
-        </a-collapse-item>
-      </a-collapse>
+            </DescriptionsItem>
+          </Descriptions>
+        </CollapsePanel>
+      </Collapse>
     </template>
 
     <!-- EXTRACT 步骤：提取结果直接展示 -->
     <template v-if="isExtractStep && extractResultList.length > 0">
       <div class="section-title" style="border-color: #165dff">{{ $t('scene.result.extractResult') }}</div>
-      <a-collapse>
-        <a-collapse-item
+      <Collapse>
+        <CollapsePanel
             v-for="(extractItem, idx) in extractResultList"
             :key="`extract-${idx}`"
             :header="$t('scene.result.varHeader', { key: extractItem.key })"
         >
-          <a-typography-text copyable>{{ extractItem.value }}</a-typography-text>
-        </a-collapse-item>
-      </a-collapse>
+          <TypographyText copyable>{{ extractItem.value }}</TypographyText>
+        </CollapsePanel>
+      </Collapse>
     </template>
 
     <!-- WHILE 步骤：循环判断结果直接展示 -->
     <template v-if="isWhileStep && hasWhileAssertResults">
       <div class="section-title" style="border-color: #ff7d00">{{ $t('scene.result.whileResult') }}</div>
-      <a-collapse>
-        <a-collapse-item
+      <Collapse>
+        <CollapsePanel
             v-for="(assertList, cycleIndex) in value.whileAssertResults"
             :key="`while-${cycleIndex}`"
             :header="$t('scene.result.whileIteration', { index: cycleIndex })"
         >
-          <a-collapse>
-            <a-collapse-item
+          <Collapse>
+            <CollapsePanel
                 v-for="(assertDetail, assertIdx) in assertList"
                 :key="`while-assert-${assertIdx}`"
                 :header="$t('scene.result.assertHeader', { name: $t('scene.result.judge'), index: Number(assertIdx) + 1, type: assertTypeMap[assertDetail.assertType] || assertDetail.assertType || '' })"
             >
               <template #extra>
-                <a-tag :color="assertDetail.success === true ? 'green' : 'red'">
+                <Tag :color="assertDetail.success === true ? 'green' : 'red'">
                   {{ assertDetail.success === true ? $t('scene.result.pass') : $t('scene.result.fail') }}
-                </a-tag>
+                </Tag>
               </template>
-              <a-descriptions :column="1" size="small">
-                <a-descriptions-item :label="$t('scene.result.assertType')">
+              <Descriptions :column="1" size="small">
+                <DescriptionsItem :label="$t('scene.result.assertType')">
                   {{ assertTypeMap[assertDetail.assertType] || assertDetail.assertType || '-' }}
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.assertRelationship" :label="$t('scene.result.assertRelation')">
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.assertRelationship" :label="$t('scene.result.assertRelation')">
                   {{ assertRelationshipMap[assertDetail.assertRelationship] || assertDetail.assertRelationship }}
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.assertTip" :label="$t('scene.result.tip')">
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.assertTip" :label="$t('scene.result.tip')">
                   {{ assertDetail.assertTip }}
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.actualValue != null" :label="$t('scene.result.actualValue')">
-                  <a-typography-text copyable>{{ assertDetail.actualValue }}</a-typography-text>
-                </a-descriptions-item>
-              </a-descriptions>
-            </a-collapse-item>
-          </a-collapse>
-        </a-collapse-item>
-      </a-collapse>
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.actualValue != null" :label="$t('scene.result.actualValue')">
+                  <TypographyText copyable>{{ assertDetail.actualValue }}</TypographyText>
+                </DescriptionsItem>
+              </Descriptions>
+            </CollapsePanel>
+          </Collapse>
+        </CollapsePanel>
+      </Collapse>
     </template>
 
     <!-- 普通步骤：断言 / 关联提取 tab -->
-    <a-tabs v-if="showAssertTab || showExtractTab" class="result-tabs" type="line" size="small">
-      <a-tab-pane v-if="showAssertTab" key="assert">
-        <template #title>
-          <a-badge
+    <Tabs v-if="showAssertTab || showExtractTab" class="result-tabs" type="line" size="small">
+      <TabPane v-if="showAssertTab" key="assert">
+        <template #tab>
+          <Badge
               :count="assertResultList.length"
               :offset="[10, -2]"
-              :dot-style="{ background: '#E5E6EB', color: '#86909C' }"
           >
             {{ $t('scene.setting.tabAssert') }}
-          </a-badge>
+          </Badge>
         </template>
         <template v-if="assertResultList.length > 0">
-          <a-space class="assert-summary">
-            <a-tag color="green">{{ $t('scene.result.pass') }} {{ assertPassCount }}</a-tag>
-            <a-tag color="red">{{ $t('scene.result.fail') }} {{ assertFailCount }}</a-tag>
-          </a-space>
-          <a-collapse>
-            <a-collapse-item
+          <Space class="assert-summary">
+            <Tag color="green">{{ $t('scene.result.pass') }} {{ assertPassCount }}</Tag>
+            <Tag color="red">{{ $t('scene.result.fail') }} {{ assertFailCount }}</Tag>
+          </Space>
+          <Collapse>
+            <CollapsePanel
                 v-for="(assertDetail, idx) in assertResultList"
                 :key="`assert-${idx}`"
                 :header="$t('scene.result.assertHeader', { name: $t('scene.result.assert'), index: idx + 1, type: assertTypeMap[assertDetail.assertType] || assertDetail.assertType || '' })"
             >
               <template #extra>
-                <a-tag :color="assertDetail.success === true ? 'green' : 'red'">
+                <Tag :color="assertDetail.success === true ? 'green' : 'red'">
                   {{ assertDetail.success === true ? $t('scene.result.pass') : $t('scene.result.fail') }}
-                </a-tag>
+                </Tag>
               </template>
-              <a-descriptions :column="1" size="small">
-                <a-descriptions-item :label="$t('scene.result.assertType')">
+              <Descriptions :column="1" size="small">
+                <DescriptionsItem :label="$t('scene.result.assertType')">
                   {{ assertTypeMap[assertDetail.assertType] || assertDetail.assertType || '-' }}
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.assertRelationship" :label="$t('scene.result.assertRelation')">
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.assertRelationship" :label="$t('scene.result.assertRelation')">
                   {{ assertRelationshipMap[assertDetail.assertRelationship] || assertDetail.assertRelationship }}
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.assertTip" :label="$t('scene.result.tip')">
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.assertTip" :label="$t('scene.result.tip')">
                   {{ assertDetail.assertTip }}
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.actualValue != null" :label="$t('scene.result.actualValue')">
-                  <a-typography-text copyable>{{ assertDetail.actualValue }}</a-typography-text>
-                </a-descriptions-item>
-                <a-descriptions-item v-if="assertDetail.source" :label="$t('scene.result.source')">
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.actualValue != null" :label="$t('scene.result.actualValue')">
+                  <TypographyText copyable>{{ assertDetail.actualValue }}</TypographyText>
+                </DescriptionsItem>
+                <DescriptionsItem v-if="assertDetail.source" :label="$t('scene.result.source')">
                   {{ sourceMap[assertDetail.source] || assertDetail.source }}
-                </a-descriptions-item>
-              </a-descriptions>
-            </a-collapse-item>
-          </a-collapse>
+                </DescriptionsItem>
+              </Descriptions>
+            </CollapsePanel>
+          </Collapse>
         </template>
-        <a-empty v-else :description="$t('scene.result.noAssert')"/>
-      </a-tab-pane>
-      <a-tab-pane v-if="showExtractTab" key="extract">
-        <template #title>
-          <a-badge
+        <Empty v-else :description="$t('scene.result.noAssert')"/>
+      </TabPane>
+      <TabPane v-if="showExtractTab" key="extract">
+        <template #tab>
+          <Badge
               :count="extractResultList.length"
               :offset="[10, -2]"
-              :dot-style="{ background: '#E5E6EB', color: '#86909C' }"
           >
             {{ $t('scene.setting.tabExtract') }}
-          </a-badge>
+          </Badge>
         </template>
         <template v-if="extractResultList.length > 0">
-          <a-collapse>
-            <a-collapse-item
+          <Collapse>
+            <CollapsePanel
                 v-for="(extractItem, idx) in extractResultList"
                 :key="`extract-${idx}`"
                 :header="$t('scene.result.varHeader', { key: extractItem.key })"
             >
-              <a-typography-text copyable>{{ extractItem.value }}</a-typography-text>
-            </a-collapse-item>
-          </a-collapse>
+              <TypographyText copyable>{{ extractItem.value }}</TypographyText>
+            </CollapsePanel>
+          </Collapse>
         </template>
-        <a-empty v-else :description="$t('scene.result.noExtract')"/>
-      </a-tab-pane>
-    </a-tabs>
+        <Empty v-else :description="$t('scene.result.noExtract')"/>
+      </TabPane>
+    </Tabs>
   </div>
 </template>
 
@@ -228,6 +226,7 @@ import {computed} from "vue";
 import {useI18n} from 'vue-i18n';
 import {StepExecutionType} from "@/types/enum/StepExecutionType";
 import ScreenshotImage from "./ScreenshotImage.vue";
+import {Badge, Collapse, CollapsePanel, Descriptions, DescriptionsItem, Empty, Space, TabPane, Tabs, Tag, TypographyParagraph, TypographyText} from 'antdv-next';
 
 interface Props {
   value: any;
@@ -258,10 +257,10 @@ const TRIAGE_TEXTS = computed<Record<string, string>>(() => ({
   DATA: t('scene.triage.catData'), ENV: t('scene.triage.catEnv'), PRODUCT_BUG: t('scene.triage.catProductBug'), LOCATOR: t('scene.triage.catLocator'),
 }));
 const TRIAGE_COLORS: Record<string, string> = {
-  DATA: 'arcoblue', ENV: 'orange', PRODUCT_BUG: 'red', LOCATOR: 'purple',
+  DATA: 'blue', ENV: 'orange', PRODUCT_BUG: 'red', LOCATOR: 'purple',
 };
 const triageText = computed(() => TRIAGE_TEXTS.value[props.value?.triageCategory] || props.value?.triageCategory);
-const triageColor = computed(() => TRIAGE_COLORS[props.value?.triageCategory] || 'gray');
+const triageColor = computed(() => TRIAGE_COLORS[props.value?.triageCategory] || 'default');
 /** PRODUCT_BUG 时 detail 是 BUG 草稿 JSON，渲染为可读文本 */
 const triageDetailText = computed(() => {
   const raw = props.value?.triageDetail;
@@ -377,7 +376,7 @@ const sourceMap = computed<Record<string, string>>(() => ({
 .script-log-view {
   margin: 0;
   padding: 10px;
-  background: var(--color-fill-1);
+  background: #f7f8fa;
   border-radius: 6px;
   font-size: 12px;
   max-height: 300px;

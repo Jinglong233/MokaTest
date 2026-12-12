@@ -1,51 +1,51 @@
 <template>
-  <a-modal
-      :visible="visible"
+  <Modal
+      :open="visible"
       :title="$t('scene.derive.title')"
       :width="860"
       :mask-closable="false"
-      :esc-to-close="false"
+      :keyboard="false"
       @cancel="handleCancel"
   >
     <!-- ==================== 表单阶段 ==================== -->
     <template v-if="phase === 'form'">
-      <a-form layout="vertical" class="derive-form">
+      <Form layout="vertical" class="derive-form">
         <!-- 源场景只读展示 -->
-        <a-form-item :label="$t('scene.derive.sourceScene')">
+        <FormItem :label="$t('scene.derive.sourceScene')">
           <div class="derive-source-scene">
             <span class="derive-source-name">{{ sourceScene?.name || '-' }}</span>
             <span v-if="sourceScene?.description" class="derive-source-desc">{{ sourceScene.description }}</span>
           </div>
-        </a-form-item>
+        </FormItem>
 
         <!-- 派生指令 -->
-        <a-form-item :label="$t('scene.derive.instruction')">
-          <a-textarea
-              v-model="instruction"
+        <FormItem :label="$t('scene.derive.instruction')">
+          <TextArea
+              v-model:value="instruction"
               :placeholder="$t('scene.derive.instructionPlaceholder')"
               :auto-size="{minRows: 3, maxRows: 5}"
               allow-clear
           />
-        </a-form-item>
+        </FormItem>
 
         <!-- 发给 AI 的元素范围：目录树多选 -->
-        <a-form-item :label="$t('scene.derive.elementScope')" required>
+        <FormItem :label="$t('scene.derive.elementScope')" required>
           <div class="derive-scope-tree">
-            <a-scrollbar style="height: 220px; overflow: auto;">
-              <a-tree
+            <div style="height: 220px; overflow: auto;">
+              <Tree
                   v-if="elementFolderTree.length > 0"
-                  :data="elementFolderTree"
+                  :tree-data="elementFolderTree"
                   checkable
                   v-model:checked-keys="folderCheckedKeys"
                   v-model:expanded-keys="folderExpandedKeys"
-                  :fieldNames="{key: 'id', title: 'elementName'}"
+                  :fieldNames="{key: 'id', title: 'elementName', children: 'children'}"
               >
-                <template #switcher-icon>
+                <template #switcherIcon>
                   <icon-folder style="font-size: 16px;"/>
                 </template>
-              </a-tree>
-              <a-empty v-else :description="$t('scene.derive.noElementFolder')"/>
-            </a-scrollbar>
+              </Tree>
+              <Empty v-else :description="$t('scene.derive.noElementFolder')"/>
+            </div>
           </div>
           <div class="derive-scope-count" :class="{ 'is-over': overLimit }">
             {{ $t('scene.derive.elementCount', { count: selectedElementCount }) }}
@@ -53,102 +53,102 @@
           <div v-if="overLimit" class="derive-scope-over-tip">
             {{ $t('scene.derive.elementOverLimit', { limit: elementLimit }) }}
           </div>
-        </a-form-item>
+        </FormItem>
 
         <!-- 覆盖方向 -->
-        <a-form-item :label="$t('scene.derive.coverage')">
-          <a-checkbox-group v-model="coverageDirs">
-            <a-checkbox :value="coverageValues.NEGATIVE">{{ $t('scene.derive.coverageNegative') }}</a-checkbox>
-            <a-checkbox :value="coverageValues.BOUNDARY">{{ $t('scene.derive.coverageBoundary') }}</a-checkbox>
-            <a-checkbox :value="coverageValues.EXCEPTION">{{ $t('scene.derive.coverageException') }}</a-checkbox>
-            <a-checkbox :value="coverageValues.PERMISSION">{{ $t('scene.derive.coveragePermission') }}</a-checkbox>
-          </a-checkbox-group>
-        </a-form-item>
+        <FormItem :label="$t('scene.derive.coverage')">
+          <CheckboxGroup v-model:value="coverageDirs">
+            <Checkbox :value="coverageValues.NEGATIVE">{{ $t('scene.derive.coverageNegative') }}</Checkbox>
+            <Checkbox :value="coverageValues.BOUNDARY">{{ $t('scene.derive.coverageBoundary') }}</Checkbox>
+            <Checkbox :value="coverageValues.EXCEPTION">{{ $t('scene.derive.coverageException') }}</Checkbox>
+            <Checkbox :value="coverageValues.PERMISSION">{{ $t('scene.derive.coveragePermission') }}</Checkbox>
+          </CheckboxGroup>
+        </FormItem>
 
         <!-- 业务规则 / 提示文案 -->
-        <a-form-item :label="$t('scene.derive.bizRules')">
-          <a-textarea
-              v-model="bizRules"
+        <FormItem :label="$t('scene.derive.bizRules')">
+          <TextArea
+              v-model:value="bizRules"
               :placeholder="$t('scene.derive.bizRulesPlaceholder')"
-              :max-length="bizRulesMaxLength"
+              :maxlength="bizRulesMaxLength"
               show-word-limit
               :auto-size="{minRows: 3, maxRows: 6}"
           />
-        </a-form-item>
+        </FormItem>
 
         <!-- 使用说明折叠区 -->
-        <a-collapse :bordered="false" class="derive-help">
-          <a-collapse-item :header="$t('scene.derive.help')" key="help">
+        <Collapse :bordered="false" class="derive-help">
+          <CollapsePanel :header="$t('scene.derive.help')" key="help">
             <div class="derive-help-content">{{ $t('scene.derive.helpContent') }}</div>
-          </a-collapse-item>
-        </a-collapse>
-      </a-form>
+          </CollapsePanel>
+        </Collapse>
+      </Form>
     </template>
 
     <!-- ==================== 生成中 ==================== -->
     <template v-else-if="phase === 'generating'">
       <div class="derive-generating">
-        <a-space>
+        <Space>
           <icon-loading/>
           <span>{{ $t('scene.derive.generating') }}</span>
-        </a-space>
+        </Space>
         <div ref="deltaScrollRef" class="derive-delta-log">
           <pre>{{ deltaText }}</pre>
         </div>
-        <a-alert v-if="warnings.length > 0" type="warning" style="margin-top: 8px;">
+        <Alert v-if="warnings.length > 0" type="warning" style="margin-top: 8px;">
           <div v-for="(w, i) in warnings" :key="i">{{ w }}</div>
-        </a-alert>
+        </Alert>
       </div>
     </template>
 
     <!-- ==================== 结果预览 ==================== -->
     <template v-else>
-      <a-form layout="vertical" class="derive-form">
-        <a-alert v-if="warnings.length > 0" type="warning" style="margin-bottom: 12px;">
+      <Form layout="vertical" class="derive-form">
+        <Alert v-if="warnings.length > 0" type="warning" style="margin-bottom: 12px;">
           <div v-for="(w, i) in warnings" :key="i">{{ w }}</div>
-        </a-alert>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item :label="$t('scene.derive.sceneName')" required>
-              <a-input v-model="draft.name" :max-length="50" show-word-limit/>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item :label="$t('scene.derive.sceneDesc')">
-              <a-input v-model="draft.description" :max-length="200"/>
-            </a-form-item>
-          </a-col>
-        </a-row>
+        </Alert>
+        <Row :gutter="16">
+          <Col :span="12">
+            <FormItem :label="$t('scene.derive.sceneName')" required>
+              <Input v-model:value="draft.name" :maxlength="50" show-count/>
+            </FormItem>
+          </Col>
+          <Col :span="12">
+            <FormItem :label="$t('scene.derive.sceneDesc')">
+              <Input v-model:value="draft.description" :maxlength="200"/>
+            </FormItem>
+          </Col>
+        </Row>
         <RecordStepList v-model:steps="draft.steps"/>
-      </a-form>
+      </Form>
     </template>
 
     <!-- ==================== 底部按钮 ==================== -->
     <template #footer>
       <template v-if="phase === 'form'">
-        <a-button @click="handleCancel">{{ $t('qa.common.cancel') }}</a-button>
-        <a-button type="primary" :disabled="!canGenerate" @click="startGenerate">
+        <Button @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>
+        <Button type="primary" :disabled="!canGenerate" @click="startGenerate">
           {{ $t('scene.derive.generate') }}
-        </a-button>
+        </Button>
       </template>
       <template v-else-if="phase === 'generating'">
-        <a-button status="danger" @click="stopGenerate">{{ $t('scene.derive.stop') }}</a-button>
+        <Button danger @click="stopGenerate">{{ $t('scene.derive.stop') }}</Button>
       </template>
       <template v-else>
-        <a-button @click="phase = 'form'">{{ $t('scene.derive.back') }}</a-button>
-        <a-button type="primary" :loading="saving" :disabled="!draft.name?.trim() || draft.steps.length === 0"
-                  @click="handleSave">
+        <Button @click="phase = 'form'">{{ $t('scene.derive.back') }}</Button>
+        <Button type="primary" :loading="saving" :disabled="!draft.name?.trim() || draft.steps.length === 0"
+                @click="handleSave">
           {{ $t('scene.derive.save') }}
-        </a-button>
+        </Button>
       </template>
     </template>
-  </a-modal>
+  </Modal>
 </template>
 
 <script lang="ts" setup>
 import {computed, h, nextTick, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Message, Modal} from '@arco-design/web-vue';
+import {Alert, App, Button, Checkbox, CheckboxGroup, Col, Collapse, CollapsePanel, Empty, Form, FormItem, Input, Modal, Row, Space, TextArea, Tree} from 'antdv-next';
 import {IconFolder, IconLoading} from '@arco-design/web-vue/es/icon';
 import RecordStepList from '@/views/scene/component/RecordStepList.vue';
 import {getFolderList as getElementFolderList, getAllElementByProjectId} from '@/api/MyApi/element';
@@ -177,6 +177,7 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
+const { message, modal } = App.useApp();
 const projectStore = useProjectStore();
 
 const elementLimit = DERIVE_ELEMENT_LIMIT;
@@ -317,7 +318,7 @@ const toDraftStep = (s: any): RecordStepDraft => ({
 const startGenerate = () => {
   if (!canGenerate.value) {
     if (folderCheckedKeys.value.length === 0) {
-      Message.warning(t('scene.derive.selectFolderFirst'));
+      message.warning(t('scene.derive.selectFolderFirst'));
     }
     return;
   }
@@ -341,7 +342,7 @@ const startGenerate = () => {
     onResult: (data) => {
       const steps = (data.steps || []).map(toDraftStep);
       if (steps.length === 0) {
-        Message.error(t('scene.derive.resultEmpty'));
+        message.error(t('scene.derive.resultEmpty'));
         phase.value = 'form';
         return;
       }
@@ -353,7 +354,7 @@ const startGenerate = () => {
       phase.value = 'result';
     },
     onError: (msg) => {
-      Message.error(msg || t('scene.derive.generateFailed'));
+      message.error(msg || t('scene.derive.generateFailed'));
       phase.value = 'form';
     },
   }, abortController.signal);
@@ -392,11 +393,11 @@ const handleSave = async () => {
     });
     const data = result.data;
     if (data && data.sceneId != null) {
-      Message.success({content: t('scene.derive.saveSuccess'), duration: 1500});
+      message.success({content: t('scene.derive.saveSuccess'), duration: 1.5});
       // 部分步骤被跳过或后端有告警时，给用户明确提示
       const saveWarnings: string[] = data.warnings || [];
       if ((data.skippedSteps ?? 0) > 0 || saveWarnings.length > 0) {
-        Modal.warning({
+        modal.warning({
           title: t('scene.derive.saveSkippedTitle'),
           content: () => [
             (data.skippedSteps ?? 0) > 0
@@ -409,7 +410,7 @@ const handleSave = async () => {
       emit('update:visible', false);
       emit('saved');
     } else {
-      Message.error({content: t('scene.derive.saveFailed'), duration: 2000});
+      message.error({content: t('scene.derive.saveFailed'), duration: 2});
     }
   } catch {
     // 拦截器已弹出错误提示，这里不再重复
@@ -420,7 +421,7 @@ const handleSave = async () => {
 </script>
 
 <style scoped>
-.derive-form :deep(.arco-form-item) {
+.derive-form :deep(.ant-form-item) {
   margin-bottom: 14px;
 }
 
@@ -429,23 +430,23 @@ const handleSave = async () => {
   flex-direction: column;
   gap: 2px;
   padding: 8px 12px;
-  background: var(--color-fill-1);
+  background: #f7f8fa;
   border-radius: 4px;
   width: 100%;
 }
 
 .derive-source-name {
   font-weight: 600;
-  color: var(--color-text-1);
+  color: #1d2129;
 }
 
 .derive-source-desc {
   font-size: 12px;
-  color: var(--color-text-3);
+  color: #86909c;
 }
 
 .derive-scope-tree {
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 4px;
   padding: 8px;
   width: 100%;
@@ -454,17 +455,17 @@ const handleSave = async () => {
 .derive-scope-count {
   margin-top: 6px;
   font-size: 13px;
-  color: rgb(var(--arcoblue-6));
+  color: #1677ff;
   font-weight: 600;
 }
 
 .derive-scope-count.is-over {
-  color: rgb(var(--red-6));
+  color: #f53f3f;
 }
 
 .derive-scope-over-tip {
   font-size: 12px;
-  color: rgb(var(--red-6));
+  color: #f53f3f;
 }
 
 .derive-help {
@@ -473,7 +474,7 @@ const handleSave = async () => {
 
 .derive-help-content {
   font-size: 13px;
-  color: var(--color-text-2);
+  color: #4e5969;
   line-height: 1.8;
   white-space: pre-wrap;
 }
@@ -487,10 +488,10 @@ const handleSave = async () => {
 .derive-delta-log {
   height: 320px;
   overflow-y: auto;
-  border: 1px solid var(--color-neutral-3);
+  border: 1px solid #e5e6eb;
   border-radius: 4px;
   padding: 12px;
-  background: var(--color-fill-1);
+  background: #f7f8fa;
 }
 
 .derive-delta-log pre {
@@ -498,6 +499,6 @@ const handleSave = async () => {
   white-space: pre-wrap;
   word-break: break-all;
   font-size: 13px;
-  color: var(--color-text-2);
+  color: #4e5969;
 }
 </style>
