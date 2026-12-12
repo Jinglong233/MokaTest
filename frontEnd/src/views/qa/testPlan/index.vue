@@ -69,7 +69,6 @@
           :columns="columns"
           :loading="loading"
           :pagination="paginationConfig"
-          bordered
           row-key="id"
           :scroll="{ x: 'max-content', y: tableScrollY }"
       >

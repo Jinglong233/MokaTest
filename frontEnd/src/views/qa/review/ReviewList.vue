@@ -36,34 +36,35 @@
         <div class="col content-col">
           <Card class="pane-card">
             <div class="review-main">
-              <Row class="list-toolbar" justify="space-between" align="center" :style="{ marginBottom: '12px' }">
-                <div class="search-items">
-                  <div class="search-item">
-                    <span class="search-label">{{ $t('qa.review.keyword') }}</span>
+              <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" :style="{ margin: '8px 0 16px' }">
+                <Col flex="280px">
+                  <div class="filter-field">
+                    <label class="filter-label">{{ $t('qa.review.keyword') }}</label>
                     <Input
                       v-model:value="searchKeyword"
                       :placeholder="$t('qa.review.searchPlaceholder')"
                       allow-clear
-                      class="search-control"
                       @press-enter="handleSearch"
                     />
                   </div>
-                  <div class="search-item">
-                    <span class="search-label">{{ $t('qa.testCase.status') }}</span>
+                </Col>
+                <Col flex="280px">
+                  <div class="filter-field">
+                    <label class="filter-label">{{ $t('qa.testCase.status') }}</label>
                     <Select
                       v-model:value="searchStatus"
                       :placeholder="$t('qa.testCase.status')"
                       :options="statusOptions"
                       allow-clear
-                      class="search-control"
                     />
                   </div>
-                  <Button type="primary" @click="handleSearch">
-                    <template #icon><IconSearch /></template>
-                    {{ $t('qa.common.search') }}
-                  </Button>
-                  <Button @click="handleReset">{{ $t('qa.common.reset') }}</Button>
-                </div>
+                </Col>
+                <Col flex="auto">
+                  <div class="filter-actions">
+                    <Button type="primary" @click="handleSearch">{{ $t('qa.common.search') }}</Button>
+                    <Button @click="handleReset">{{ $t('qa.common.reset') }}</Button>
+                  </div>
+                </Col>
               </Row>
 
               <div class="table-wrapper">
@@ -86,7 +87,6 @@
                   :loading="loading"
                   :pagination="paginationConfig"
                   :row-selection="rowSelection"
-                  bordered
                   row-key="id"
                   :scroll="{ x: 'max-content' }"
                 >
@@ -195,6 +195,7 @@ import {
   App,
   Button,
   Card,
+  Col,
   Dropdown,
   Input,
   Modal,
@@ -207,7 +208,7 @@ import {
   Tooltip,
   TreeSelect,
 } from 'antdv-next';
-import { IconSearch, IconMore, IconToRight, IconDelete, IconRight } from '@/ui/icons';
+import { IconMore, IconToRight, IconDelete, IconRight } from '@/ui/icons';
 import { useProjectStore } from '@/store';
 import useReviewTodoStore from '@/store/modules/review-todo';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';
@@ -749,41 +750,36 @@ watch(
   min-height: 0;
 }
 
-.list-toolbar {
-  flex-wrap: wrap;
-}
-
-.search-items {
+.filter-field {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.search-item {
-  display: grid;
-  grid-template-columns: 88px 180px;
   align-items: center;
   gap: 8px;
-  width: 276px;
-  flex-shrink: 0;
+
+  :deep(.ant-input-affix-wrapper),
+  :deep(.ant-input),
+  :deep(.ant-select) {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
-.search-label {
-  width: 88px;
+.filter-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 13px;
   color: var(--color-text-2);
-  font-size: 14px;
-  white-space: nowrap;
   text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.search-control {
-  width: 180px;
-  min-width: 180px;
-  max-width: 180px;
-  flex-shrink: 0;
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  :deep(.ant-btn) {
+    min-width: 72px;
+  }
 }
 
 .table-wrapper {

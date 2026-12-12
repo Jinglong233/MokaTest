@@ -117,7 +117,7 @@
                   :pagination="paginationConfig"
                   row-key="id"
                   :row-selection="rowSelection"
-                  :scroll="{ x: '125%', y: tableScrollY }"
+                  :scroll="{ x: 'max-content', y: tableScrollY }"
                 >
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'caseCode'">

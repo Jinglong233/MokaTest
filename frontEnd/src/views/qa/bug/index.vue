@@ -55,9 +55,8 @@
         :columns="columns"
         :loading="loading"
         :pagination="paginationConfig"
-        :scroll="{ x: '125%' }"
+        :scroll="{ x: 'max-content' }"
         row-key="id"
-        :sticky="bugList.length > 50"
         :row-selection="rowSelection"
         @change="handleTableChange"
       >

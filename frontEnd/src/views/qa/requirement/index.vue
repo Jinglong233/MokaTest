@@ -111,10 +111,8 @@
             :loading="loading"
             :pagination="paginationConfig"
             row-key="id"
-            :sticky="true"
-            :scroll="{ x: 1250, y: tableScrollY }"
+            :scroll="{ x: 'max-content', y: tableScrollY }"
             :row-selection="rowSelection"
-            size="middle"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'reqCode'">
