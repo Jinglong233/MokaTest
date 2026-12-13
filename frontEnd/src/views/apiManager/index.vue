@@ -37,7 +37,7 @@
         <span v-else class="resizer-line" />
       </div>
       <div class="api-manager-col api-manager-content-col">
-        <Spin class="api-manager-spin" :spinning="loading" :tip="$t('api.detail.debugging')">
+        <Spin class="api-manager-spin" :spinning="loading" :description="$t('api.detail.debugging')">
           <Card class="api-manager-card">
             <ApiTabs
                 v-if="tabList.length > 0"

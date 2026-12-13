@@ -217,6 +217,20 @@
   .message-body {
     display: flex;
     height: 360px;
+    overflow: hidden;
+
+    // Spin 是 flex 项，默认 min-width:auto 会被列表长文本撑破弹窗
+    :deep(.ant-spin) {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    :deep(.ant-spin-container) {
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
   }
 
   .message-sidebar {
@@ -255,8 +269,11 @@
 
   .message-list-container {
     flex: 1;
+    width: 100%;
     height: 360px;
+    min-width: 0;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .message-actions {

@@ -7,7 +7,7 @@
       <div class="main-row">
         <!-- 左侧模块树 -->
         <div class="col side-col" :style="sideColStyle">
-          <Card class="tree-card" size="small" :bordered="false">
+          <Card class="tree-card" size="small" variant="borderless">
             <div class="tree-scroll-wrapper">
               <ModuleTreeManager
                   ref="moduleTreeRef"
@@ -38,7 +38,7 @@
         </div>
         <!-- 右侧列表 -->
         <div class="col content-col">
-          <Card class="list-card" :bordered="false">
+          <Card class="list-card" variant="borderless">
           <div class="plan-main">
 
       <!-- 筛选区 -->
@@ -137,7 +137,7 @@
 
         <!-- Tab: 测试计划报告 -->
         <TabPane key="report" :tab="$t('qa.testPlan.tab.report')">
-          <Card class="list-card" :bordered="false">
+          <Card class="list-card" variant="borderless">
           <Row class="list-toolbar" justify="space-between" align="center" :style="{ marginBottom: '12px' }">
             <div class="search-items">
               <div class="search-item">
@@ -334,8 +334,8 @@ const paginationConfig = computed(() => ({
 }));
 
 // ===== 左侧目录树：可拖拽伸缩 + 拖拽隐藏（与用例列表一致） =====
-const SIDEBAR_DEFAULT_WIDTH = 280;
-const SIDEBAR_MIN_WIDTH = 220;
+const SIDEBAR_DEFAULT_WIDTH = 240;
+const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 480;
 const SIDEBAR_COLLAPSE_THRESHOLD = 20;
 
@@ -819,6 +819,10 @@ watch(
 .plan-main-tabs :deep(.ant-tabs-nav) {
   flex-shrink: 0;
   margin-bottom: 0;
+  padding: 0 16px;
+  background: var(--ant-color-bg-container);
+  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
 }
 
 .plan-main-tabs :deep(.ant-tabs-body-holder) {
@@ -841,7 +845,7 @@ watch(
 .plan-main-tabs :deep(.ant-tabs-content) {
   height: 100%;
   min-height: 0;
-  padding-top: 8px;
+  padding-top: 0;
   overflow: hidden;
 }
 

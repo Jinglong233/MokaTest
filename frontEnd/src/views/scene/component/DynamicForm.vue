@@ -114,17 +114,9 @@
             @change="handleFieldUpdate"
         />
 
-        <!-- 元素选择-->
-        <ElementSelect
-            v-else-if="field.type === 'elementSelect' && !compactElementSelect"
-            v-model="formData[field.key]"
-            :disabled="disabled"
-            @change="handleFieldUpdate"
-        />
-
-        <!-- 元素选择（紧凑：摘要 + 弹层，用于工作流节点内联） -->
+        <!-- 元素选择（摘要 + 弹层，统一用于抽屉与工作流内联） -->
         <InlineElementSelect
-            v-else-if="field.type === 'elementSelect' && compactElementSelect"
+            v-else-if="field.type === 'elementSelect'"
             v-model="formData[field.key]"
             :disabled="disabled"
             @change="handleFieldUpdate"
@@ -172,7 +164,6 @@
 
 <script setup>
 import {ref, computed, watch, toRaw, reactive} from 'vue';
-import ElementSelect from "@/views/scene/component/ElementSelect.vue";
 import InlineElementSelect from "@/views/scene/component/InlineElementSelect.vue";
 import AssertList from "@/views/scene/component/AssertList.vue";
 import ExprSuggestInput from "@/views/apiManager/component/ExprSuggestInput.vue";
@@ -193,7 +184,7 @@ const props = defineProps({
   },
   labelAlign: {
     type: String,
-    default: () => 'right',
+    default: () => 'end',
   },
   // 表单配置
   fields: {
@@ -214,11 +205,6 @@ const props = defineProps({
   },
   // 是否禁用
   disabled: {
-    type: Boolean,
-    default: false
-  },
-  // 元素选择是否使用紧凑模式（摘要 + 弹层），用于工作流节点内联编辑
-  compactElementSelect: {
     type: Boolean,
     default: false
   }

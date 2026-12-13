@@ -57,7 +57,7 @@
         <div class="main-row">
           <!-- 左侧用例模块树 -->
           <div class="col side-col" :style="sideColStyle">
-            <Card class="pane-card" size="small" :bordered="true">
+            <Card class="pane-card" size="small" >
               <div class="side-tree">
                 <InputSearch v-model:value="moduleKeyword" :placeholder="$t('qa.review.searchModule')" size="small" style="margin-bottom: 8px" />
                 <div class="side-tree-scroll">
@@ -89,7 +89,7 @@
           </div>
           <!-- 右侧：工具栏 + 用例表格/脑图 -->
           <div class="col content-col">
-            <Card class="pane-card" :bordered="true">
+            <Card class="pane-card" >
               <div class="detail-main">
             <div class="main-toolbar">
               <InputSearch
@@ -255,8 +255,8 @@
     <Drawer
       :open="caseFormDrawerVisible"
       :title="$t('qa.testCase.add')"
-      :width="1000"
-      :mask-closable="true"
+      :size="1000"
+
       @close="handleCaseDrawerClose"
     >
       <div class="case-form-wrap">

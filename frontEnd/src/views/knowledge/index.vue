@@ -2,7 +2,7 @@
   <div class="knowledge-page" v-if="projectStore.getProjectId">
     <Breadcrumb :items="['menu.ai', 'menu.knowledge']"/>
 
-    <Card class="general-card">
+    <Card class="knowledge-card general-card">
       <!-- 顶部操作区 -->
       <div class="toolbar">
         <div class="filter-field">
@@ -47,12 +47,12 @@
       </div>
 
       <!-- 文档表格 -->
+      <div class="table-wrap">
       <Table
           :columns="columns"
           :data-source="list"
           :loading="loading"
           :pagination="false"
-          style="margin-top: 16px"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'title'">
@@ -107,11 +107,12 @@
           </template>
         </template>
       </Table>
+      </div>
       <Empty v-if="!loading && !list.length" description="暂无文档，新建或上传后 AI 生成用例时将自动检索参考"/>
     </Card>
 
     <!-- 分块预览抽屉 -->
-    <Drawer v-model:open="chunksVisible" :width="640" :title="`分块预览 - ${chunksDoc?.title || ''}`">
+    <Drawer v-model:open="chunksVisible" :size="640" :title="`分块预览 - ${chunksDoc?.title || ''}`">
       <Spin :spinning="chunksLoading" style="width: 100%">
         <div v-for="chunk in chunks" :key="chunk.id" class="chunk-card">
           <div class="chunk-meta">
@@ -305,7 +306,30 @@ onBeforeUnmount(() => {
   overflow-y: auto;
 }
 
+.knowledge-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.knowledge-card :deep(.ant-card-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin-top: 16px;
+}
+
 .toolbar {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;

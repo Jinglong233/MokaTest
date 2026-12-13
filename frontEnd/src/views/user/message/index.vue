@@ -3,7 +3,7 @@
     <Breadcrumb :items="['menu.user', 'menu.user.message']"/>
 
     <div class="message-layout">
-      <Card class="sidebar-card" :bordered="false">
+      <Card class="sidebar-card" variant="borderless">
         <div
           v-for="g in sidebarGroups"
           :key="g.key"

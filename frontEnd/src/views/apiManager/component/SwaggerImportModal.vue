@@ -18,7 +18,7 @@
         <Button type="primary" :loading="loading" @click="handleSubmit">{{ t('api.swagger.startImport') }}</Button>
       </template>
     </template>
-    <Spin :spinning="loading" :tip="$t('api.swagger.importing')">
+    <Spin :spinning="loading" :description="$t('api.swagger.importing')">
       <template v-if="!result">
         <Tabs v-model:active-key="activeTab">
           <TabPane key="file" :tab="$t('api.swagger.tabFile')">

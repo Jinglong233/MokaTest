@@ -821,7 +821,7 @@
              @ok="handleSceneConfigOk">
       <Form
           style="width: 670px;"
-          label-align="left"
+          label-align="start"
           ref="updateSceneConfigFormRef" :model="updateSceneConfigForm" :rules="updateSceneConfigFormRules">
         <Tabs :default-active-key="1">
           <!-- ========== API场景 ========== -->

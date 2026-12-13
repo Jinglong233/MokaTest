@@ -168,7 +168,7 @@
     >
       <Form
           layout="horizontal"
-          label-align="left"
+          label-align="start"
           ref="updatePlanRunningConfigFormRef" :model="updatePlanRunningConfigForm"
           :rules="updatePlanRunningConfigFormRules"
           :label-col="{ style: { width: '120px' } }"
@@ -221,9 +221,9 @@
 
     <!-- 执行面板 -->
     <Drawer
-        :width="600"
+        :size="600"
         v-model:open="executionPanelVisible"
-        :mask-closable="false"
+        :mask="{ enabled: true, closable: false }"
         :title="executionReport.status === 1 ? (executionSummary.failure > 0 ? `执行完成（${executionSummary.failure} 个步骤失败）` : '执行完成') : '执行中'"
     >
       <div v-if="executionReport.status === 0" class="execution-running">
@@ -1100,7 +1100,7 @@ const updatePlanRunningConfigFormRules = {
 }
 
 .scene-item:hover {
-  border-color: #18a058;
+  border-color: var(--ant-color-primary);
 }
 
 .step-item {

@@ -1,5 +1,5 @@
 <template>
-  <Drawer v-if="visible" :width="drawerWidth" :open="visible" @close="handleCancel" destroy-on-close>
+  <Drawer v-if="visible" :size="drawerWidth" :open="visible" @close="handleCancel" destroy-on-hidden>
     <template #title>
       <Space align="center">
         <Badge :count="stepResult.step.orderIndex" color="#E5E6EB"/>

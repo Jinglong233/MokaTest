@@ -5,7 +5,7 @@
     <div class="main-row">
       <!-- 左栏：模块树（复用 ModuleTreeManager，支持新增/编辑/删除/拖拽排序） -->
       <div class="col side-col" :style="sideColStyle">
-        <Card class="tree-card" size="small" :bordered="false">
+        <Card class="tree-card" size="small" variant="borderless">
           <div class="req-tree-panel">
             <ModuleTreeManager
               ref="moduleTreeRef"
@@ -38,7 +38,7 @@
       </div>
       <!-- 右侧：需求列表 -->
       <div class="col content-col">
-    <Card class="requirement-card general-card" :bordered="false">
+    <Card class="requirement-card general-card" variant="borderless">
       <!-- 主操作行 -->
       <div class="filter-toolbar">
         <div class="filter-left">
@@ -246,9 +246,9 @@
     <!-- 预览抽屉（多 tab：基本信息 / 关联用例 / 关联BUG / 子需求） -->
     <Drawer
         :open="previewVisible"
-        :width="860"
+        :size="860"
         :closable="false"
-        :mask-closable="true"
+
         :keyboard="true"
         class="preview-drawer"
         :styles="{ body: { padding: 0, overflow: 'hidden' } }"
@@ -275,12 +275,12 @@
           <!-- ========== 基本信息 ========== -->
           <TabPane key="info" :tab="$t('qa.requirement.tab.info')">
             <!-- 基础属性 -->
-            <Card class="preview-section" :bordered="false" size="small">
+            <Card class="preview-section" variant="borderless" size="small">
               <Descriptions :bordered="true" :items="previewDescriptions" layout="horizontal" :column="2" :styles="{ label: { fontWeight: 'bold', width: '90px' }, content: { textAlign: 'right' } }" />
             </Card>
 
             <!-- 需求描述 -->
-            <Card class="preview-section" :title="$t('qa.requirement.description')" :bordered="false" size="small">
+            <Card class="preview-section" :title="$t('qa.requirement.description')" variant="borderless" size="small">
               <div class="preview-description rich-text-preview" v-html="renderHtml(previewData.description, $t('qa.requirement.noDescription'))"></div>
             </Card>
           </TabPane>
@@ -433,7 +433,7 @@
         </Tabs>
 
         <!-- 评论与操作日志：后端接口未落地（二期），暂时隐藏，避免"发表成功但不落库"的假反馈 -->
-        <Card v-if="false" class="preview-section preview-tabs-section" :bordered="false" size="small">
+        <Card v-if="false" class="preview-section preview-tabs-section" variant="borderless" size="small">
           <Tabs type="line">
             <TabPane key="comments" :tab="$t('qa.requirement.tab.comments')">
               <Empty :description="$t('qa.requirement.noComments')" />
@@ -459,8 +459,8 @@
     <Drawer
         :open="caseModalVisible"
         :title="caseModalTitle"
-        :width="1200"
-        :mask-closable="true"
+        :size="1200"
+
         @close="caseModalVisible = false"
     >
       <div class="form-drawer-body">
@@ -478,8 +478,8 @@
     <Drawer
         :open="bugModalVisible"
         :title="bugModalTitle"
-        :width="1000"
-        :mask-closable="true"
+        :size="1000"
+
         @close="bugModalVisible = false"
     >
       <div class="form-drawer-body">

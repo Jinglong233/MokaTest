@@ -51,7 +51,7 @@
     <Tabs :active-key="activeTab" type="line" size="small" class="plan-main-tabs" @change="handleTabChange">
         <!-- Tab: 测试规划（脑图） -->
         <TabPane key="mindmap" :tab="$t('qa.testPlan.tab.mindmap')">
-          <Card class="list-card" :bordered="false">
+          <Card class="list-card" variant="borderless">
           <MindMapExec
               v-if="activeTab === 'mindmap'"
               ref="mindMapRef"
@@ -80,7 +80,7 @@
           <div class="main-row">
             <!-- 左栏：树筛选（列表/脑图两种视图共用） -->
             <div class="col side-col" :style="sideColStyle">
-              <Card class="tree-card" size="small" :bordered="false">
+              <Card class="tree-card" size="small" variant="borderless">
                 <div class="case-tree-panel">
               <RadioGroup v-model:value="treeMode" @change="onTreeModeChange" class="tree-mode-switch">
                 <RadioButton value="testpoint">{{ $t('qa.testPlan.tree.testpoint') }}</RadioButton>
@@ -129,7 +129,7 @@
             </div>
             <!-- 右侧：用例列表 / 脑图 -->
             <div class="col content-col">
-              <Card class="list-card" :bordered="false" v-show="caseViewMode === 'list'">
+              <Card class="list-card" variant="borderless" v-show="caseViewMode === 'list'">
                 <div class="case-list-panel">
       <!-- 用例筛选工具栏 -->
       <div class="case-filter-toolbar">
@@ -270,7 +270,7 @@
             {{ $t('qa.testPlan.tab.bugs') }}
             <span class="tab-count-badge">{{ planBugList.length }}</span>
           </template>
-          <Card class="list-card" :bordered="false">
+          <Card class="list-card" variant="borderless">
           <Table :data-source="planBugList" :columns="bugListColumns" row-key="id" :scroll="{ x: 'max-content', y: tableScrollY }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'bugTitle'">
@@ -292,7 +292,7 @@
 
         <!-- Tab: 执行历史 -->
         <TabPane key="history" :tab="$t('qa.testPlan.tab.history')">
-          <Card class="list-card" :bordered="false">
+          <Card class="list-card" variant="borderless">
           <Table :data-source="planHistoryList" :columns="historyColumns" row-key="id" :scroll="{ x: 'max-content', y: tableScrollY }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'historyResult'">
@@ -359,7 +359,7 @@
     <Drawer
         :open="previewVisible"
         :title="previewData.caseName"
-        :width="600"
+        :size="600"
         @close="previewVisible = false"
     >
       <Descriptions :column="2" layout="vertical" :label-style="{ fontWeight: 'bold' }">
@@ -395,7 +395,7 @@
     <Drawer
         :open="bugPreviewVisible"
         :title="$t('qa.testPlan.bugDetail')"
-        :width="560"
+        :size="560"
         @close="bugPreviewVisible = false"
     >
       <div class="bug-preview-body">
@@ -484,7 +484,7 @@
     <Drawer
         :open="bugListDrawerVisible"
         :title="bugListDrawerTitle"
-        :width="480"
+        :size="480"
         @close="bugListDrawerVisible = false"
     >
       <div v-if="bugListDrawerCaseId">

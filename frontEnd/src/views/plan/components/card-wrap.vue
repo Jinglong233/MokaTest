@@ -1,9 +1,9 @@
 <template>
   <div class="card-wrap">
-    <Card v-if="loading" :bordered="false" hoverable>
+    <Card v-if="loading" variant="borderless" hoverable>
       <slot name="skeleton"></slot>
     </Card>
-    <Card v-else :bordered="false" hoverable class="plan-item-card">
+    <Card v-else variant="borderless" hoverable class="plan-item-card">
       <div class="plan-card-header">
         <Avatar v-if="icon" :size="32" class="plan-icon">
           <FunnelOutline/>

@@ -1,8 +1,8 @@
 <template>
   <Drawer
     :open="visible"
-    width="820px"
-    :mask-closable="true"
+    size="820px"
+
     class="bug-detail-drawer"
     @close="close"
   >
@@ -248,8 +248,8 @@
     <!-- 关联用例抽屉（二级） -->
     <Drawer
       :open="caseSelectVisible"
-      :width="1000"
-      :mask-closable="true"
+      :size="1000"
+
       @close="caseSelectVisible = false"
     >
       <template #title>{{ $t('qa.bug.linkCase') }}</template>

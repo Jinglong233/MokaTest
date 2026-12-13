@@ -67,7 +67,7 @@
         />
       </div>
       <div class="result-pane-fixed">
-        <Spin :spinning="debugLoading" tip="正在调试..." class="step-debug-spin">
+        <Spin :spinning="debugLoading" description="正在调试..." class="step-debug-spin">
           <div class="step-debug-result-wrapper">
             <!-- SQL 结果用 SQL 执行结果面板渲染，与 HTTP 面板区分；无调试结果时也展示各 tab（内部为空状态） -->
             <ApiDebugResult :debug-result="debugResult" api-type="SQL"/>

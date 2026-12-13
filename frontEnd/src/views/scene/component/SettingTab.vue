@@ -5,7 +5,7 @@
     <TabPane key="1" :tab="$t('scene.setting.tabSetting')">
       <DynamicForm
           :layout="'horizontal'"
-          :label-align="'left'"
+          :label-align="'start'"
           ref="settingFormRef"
           :fields="StepSetting"
           :schemas="extractSchema"
@@ -21,7 +21,7 @@
           {{ $t('scene.setting.tabAssert') }}
         </Badge>
       </template>
-      <Collapse>
+      <Collapse v-if="localAssertList.length">
         <CollapsePanel
             v-for="(asse, index) in localAssertList"
             :key="`assert-${index}`"
@@ -60,7 +60,7 @@
           {{ $t('scene.setting.tabExtract') }}
         </Badge>
       </template>
-      <Collapse>
+      <Collapse v-if="localExtractList.length">
         <CollapsePanel
             v-for="(extr, index) in localExtractList"
             :key="`extract-${index}`"

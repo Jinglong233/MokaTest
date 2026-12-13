@@ -1,9 +1,9 @@
 <template>
   <Drawer
-      :width="drawerWidth"
+      :size="drawerWidth"
       :open="visible"
       @close="handleCancel"
-      :mask-closable="maskClosable"
+      :mask="{ closable: maskClosable }"
   >
     <template #title>
       <Badge v-if="formData.orderIndex" :count="formData.orderIndex"/>

@@ -2,7 +2,7 @@
   <div class="knowledge-edit-page">
     <Breadcrumb :items="['menu.ai', 'menu.knowledge', docId ? '编辑文档' : '新建文档']"/>
 
-    <Card class="general-card" :bordered="false" :loading="loading">
+    <Card class="general-card" variant="borderless" :loading="loading">
       <!-- 标题 + 操作 -->
       <div class="header-row" style="margin-top: 15px">
         <Input

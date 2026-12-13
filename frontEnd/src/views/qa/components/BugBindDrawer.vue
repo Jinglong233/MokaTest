@@ -3,7 +3,7 @@
   <Drawer
     :open="props.visible"
     title="关联已有BUG"
-    :width="680"
+    :size="680"
     :styles="{ body: { minHeight: '450px' } }"
     @close="handleCancel"
   >

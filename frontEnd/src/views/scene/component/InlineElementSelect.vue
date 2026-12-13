@@ -1,10 +1,9 @@
 <!--
-  节点内联场景下的「元素选择」紧凑展示：
-  - 平时只显示一个摘要标签（目标元素：xxx）
+  步骤抽屉 / 工作流节点内的「元素选择」紧凑展示：
+  - 平时只显示一个摘要标签（元素名 · 定位方式-定位值）
   - 点击弹出与抽屉完全一致的 ElementSelect 选择器进行编辑
-  使用 a-modal 作为容器（宽度与抽屉一致），保证「选择元素 / 自定义元素」两个 tab
-  的目录树、元素列表都能正常渲染，避免在窄弹层里错位。
-  仅用于工作流节点，抽屉中仍使用完整内联的 ElementSelect。
+  使用 a-modal 作为容器，保证「库选元素 / 自定义元素」两个 tab
+  的目录树、元素列表都能正常渲染，同时避免 340px 选择面板撑长抽屉。
 -->
 <template>
   <div class="inline-element-trigger" :class="{ disabled }" @click.stop="open" @mousedown.stop>
@@ -65,8 +64,7 @@ const handleChange = () => {
   emits('change', props.modelValue);
 };
 
-// 摘要文案：「定位方式-定位值」，如 css-#loginBtn
-// 库选元素取 locator，自定义元素取 customLocator
+// 摘要文案：库选元素优先「元素名 · 定位方式-定位值」，自定义元素为「定位方式-定位值」
 const summary = computed(() => {
   const v = props.modelValue;
   if (!v || typeof v !== 'object') return t('scene.element.notSelected');
@@ -78,7 +76,14 @@ const summary = computed(() => {
     return `${type}${String(value).trim()}`;
   };
 
-  return pick(v.locator) || pick(v.customLocator) || t('scene.element.notSelected');
+  if (v.locatorSource === 'CUSTOM') {
+    return pick(v.customLocator) || t('scene.element.notSelected');
+  }
+
+  const detail = pick(v.locator);
+  const name = String(v.locator?.elementName || '').trim();
+  if (name && detail) return `${name} · ${detail}`;
+  return name || detail || t('scene.element.notSelected');
 });
 </script>
 
@@ -88,22 +93,23 @@ const summary = computed(() => {
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 30px;
-  padding: 2px 8px;
-  border: 1px solid var(--color-neutral-3);
-  border-radius: 4px;
-  background: #fff;
+  min-height: 32px;
+  padding: 4px 11px;
+  box-sizing: border-box;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-bg-container);
   cursor: pointer;
   transition: border-color 0.2s ease;
 }
 
 .inline-element-trigger:hover {
-  border-color: rgb(var(--arcoblue-6));
+  border-color: var(--ant-color-primary);
 }
 
 .inline-element-trigger.disabled {
   cursor: not-allowed;
-  background: var(--color-fill-2);
+  background: var(--ant-color-fill-quaternary);
 }
 
 .inline-element-text {
@@ -112,13 +118,17 @@ const summary = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  color: var(--color-text-1);
+  font-size: 14px;
+  color: var(--ant-color-text);
+}
+
+.inline-element-trigger.disabled .inline-element-text {
+  color: var(--ant-color-text-disabled);
 }
 
 .inline-element-edit {
   flex-shrink: 0;
-  color: var(--color-text-3);
+  color: var(--ant-color-text-tertiary);
   font-size: 14px;
 }
 </style>

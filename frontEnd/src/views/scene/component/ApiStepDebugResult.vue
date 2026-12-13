@@ -2,9 +2,9 @@
   <div>
     <Drawer
         :open="visible"
-        :width="900"
+        :size="900"
         @close="handleCancel"
-        destroy-on-close
+        destroy-on-hidden
     >
       <template #title>
         <Space align="center">

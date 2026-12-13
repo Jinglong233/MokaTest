@@ -95,26 +95,6 @@
         </Popover>
       </li>
       <li>
-        <Tooltip
-            :title="
-            isFullscreen
-              ? $t('settings.navbar.screen.toExit')
-              : $t('settings.navbar.screen.toFull')
-          "
-        >
-          <Button
-              class="nav-btn"
-              shape="circle"
-              @click="toggleFullScreen"
-          >
-            <template #icon>
-              <icon-fullscreen-exit v-if="isFullscreen"/>
-              <icon-fullscreen v-else/>
-            </template>
-          </Button>
-        </Tooltip>
-      </li>
-      <li>
         <Tooltip :title="$t('components.navbar.recorderPlugin')">
           <Button
               class="nav-btn"
@@ -151,7 +131,7 @@
 import {computed, h, inject, onMounted, onUnmounted, ref, watch} from 'vue';
 import {App, Avatar, Badge, Button, Dropdown, Popover, Space, Tooltip, TypographyTitle} from 'antdv-next';
 import {IconCheck, IconExport, IconUser} from '@/ui/icons';
-import {useDark, useFullscreen, useToggle} from '@vueuse/core';
+import {useDark, useToggle} from '@vueuse/core';
 import {useAppStore, usePermissionStore, useProjectStore, useUserStore, useWorkspaceStore} from '@/store';
 import {LOCALE_OPTIONS} from '@/locale';
 import useLocale from '@/hooks/locale';
@@ -176,7 +156,6 @@ const userStore = useUserStore();
 const workspaceStore = useWorkspaceStore();
 const {logout} = useUser();
 const {changeLocale, currentLocale} = useLocale();
-const {isFullscreen, toggle: toggleFullScreen} = useFullscreen();
 const locales = [...LOCALE_OPTIONS];
 
 const workspaceEnabled = computed(() => workspaceStore.hasTabs && !route.path.startsWith('/team'));

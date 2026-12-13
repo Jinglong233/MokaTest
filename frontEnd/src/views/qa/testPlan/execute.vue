@@ -265,7 +265,7 @@
     <Drawer
       v-model:open="newBugVisible"
       :title="$t('qa.bug.add')"
-      :width="920"
+      :size="920"
       :styles="{ body: { padding: '0', height: '100%', overflow: 'hidden' } }"
       @close="newBugVisible = false"
     >
@@ -697,7 +697,7 @@ onMounted(() => {
 }
 
 .exec-left {
-  width: 280px;
+  width: 240px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;

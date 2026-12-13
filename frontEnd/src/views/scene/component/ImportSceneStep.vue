@@ -4,7 +4,7 @@
     v-if="visible"
     :open="visible"
     :title="$t('scene.action.importExistStep')"
-    :width="520"
+    :size="520"
     @close="handleCancel"
   >
     <template #footer>

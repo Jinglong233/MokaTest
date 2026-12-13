@@ -125,7 +125,7 @@
     <Drawer
       :open="newBugVisible"
       :title="$t('qa.bug.add')"
-      :width="920"
+      :size="920"
       :styles="{ body: { padding: '0', height: '100%', overflow: 'hidden' } }"
       @close="newBugVisible = false"
     >
@@ -182,7 +182,7 @@
     <Drawer
       :open="detailDrawer.visible"
       :title="detailDrawer.caseName"
-      :width="620"
+      :size="620"
       @close="detailDrawer.visible = false"
     >
       <Tabs v-model:activeKey="detailDrawer.tab">

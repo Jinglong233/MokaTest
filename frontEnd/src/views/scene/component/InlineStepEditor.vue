@@ -17,7 +17,6 @@
         :fields="formFields"
         v-model="localDetail"
         :disabled="!editable"
-        compact-element-select
         @change="handleChange"
     />
   </div>

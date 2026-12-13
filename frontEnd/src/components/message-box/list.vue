@@ -80,7 +80,13 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      min-width: 0;
       margin-bottom: 4px;
+    }
+
+    // 团队/项目名较长时换行，避免撑破弹窗
+    :deep(.ant-space) {
+      flex-wrap: wrap;
     }
 
     .item-title {

@@ -1,7 +1,7 @@
 <template>
   <div class="bug-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.bug']" />
-    <Card class="bug-card general-card" :bordered="false">
+    <Card class="bug-card general-card" variant="borderless">
       <!-- 筛选区 -->
       <Row :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 0 0 16px;">
         <Col flex="280px">
@@ -191,8 +191,8 @@
     <Drawer
       v-model:open="requirementPreviewVisible"
       :title="requirementPreviewData.title"
-      width="520px"
-      :mask-closable="true"
+      size="520px"
+
     >
       <Descriptions
         :items="[
@@ -230,8 +230,8 @@
     <Drawer
       v-model:open="casePreviewVisible"
       :title="casePreviewData.caseName"
-      width="600px"
-      :mask-closable="true"
+      size="600px"
+
     >
       <Descriptions
         :items="[

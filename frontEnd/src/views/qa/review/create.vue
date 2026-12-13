@@ -1,7 +1,7 @@
 <template>
   <div class="review-create-page">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testCase', isEdit ? 'menu.qa.reviewEdit' : 'menu.qa.reviewCreate']" />
-    <Card class="create-card" :bordered="false" :title="isEdit ? $t('menu.qa.reviewEdit') : $t('menu.qa.reviewCreate')">
+    <Card class="create-card" variant="borderless" :title="isEdit ? $t('menu.qa.reviewEdit') : $t('menu.qa.reviewCreate')">
       <template #extra>
         <Space>
           <Button @click="handleBack">{{ $t('qa.common.cancel') }}</Button>

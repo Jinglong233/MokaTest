@@ -4,7 +4,7 @@
       <Row :gutter="20" class="form-row">
         <!-- 左侧主栏：用例内容 -->
         <Col :xs="24" :lg="slim ? 24 : 16" class="main-col">
-          <Card class="main-card" :bordered="false">
+          <Card class="main-card" variant="borderless">
             <FormItem v-if="!slim" :label="$t('qa.testCase.name')" required class="title-form-item">
               <Input
                 v-model:value="formData.caseName"

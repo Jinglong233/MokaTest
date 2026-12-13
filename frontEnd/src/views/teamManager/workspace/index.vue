@@ -1121,7 +1121,7 @@
   }
 
   .team-sider {
-    width: 260px;
+    width: 240px;
     flex-shrink: 0;
     height: 100%;
     overflow: hidden;

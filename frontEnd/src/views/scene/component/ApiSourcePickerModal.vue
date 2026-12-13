@@ -3,7 +3,7 @@
       :open="visible"
       :title="apiType === 'SQL' ? $t('scene.action.importSql') : $t('scene.action.importApiCase')"
       :width="480"
-      destroy-on-close
+      destroy-on-hidden
       @cancel="handleCancel"
   >
     <Spin :spinning="treeLoading" style="width: 100%">

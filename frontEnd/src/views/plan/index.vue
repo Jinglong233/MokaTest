@@ -1,7 +1,7 @@
 <template>
   <div class="plan-page">
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.planList']"/>
-    <Card class="plan-card" :bordered="false">
+    <Card class="plan-card" variant="borderless">
       <template #title>
         <div class="plan-card-header">
           <span class="plan-card-title">{{ $t('menu.plan.planList') }}</span>
@@ -25,25 +25,25 @@
       <!-- 统计卡片 -->
       <Row :gutter="[16, 16]" class="stat-row">
         <Col :xs="12" :md="6">
-          <Card class="stat-card" :bordered="false">
+          <Card class="stat-card" variant="borderless">
             <div class="stat-value">{{ planList.length }}</div>
             <div class="stat-label">总任务</div>
           </Card>
         </Col>
         <Col :xs="12" :md="6">
-          <Card class="stat-card stat-normal" :bordered="false">
+          <Card class="stat-card stat-normal" variant="borderless">
             <div class="stat-value">{{ normalCount }}</div>
             <div class="stat-label">普通任务</div>
           </Card>
         </Col>
         <Col :xs="12" :md="6">
-          <Card class="stat-card stat-timing" :bordered="false">
+          <Card class="stat-card stat-timing" variant="borderless">
             <div class="stat-value">{{ timingCount }}</div>
             <div class="stat-label">定时任务</div>
           </Card>
         </Col>
         <Col :xs="12" :md="6">
-          <Card class="stat-card stat-active" :bordered="false">
+          <Card class="stat-card stat-active" variant="borderless">
             <div class="stat-value">{{ activeCount }}</div>
             <div class="stat-label">启用中</div>
           </Card>

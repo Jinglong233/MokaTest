@@ -235,8 +235,8 @@ const reviewList = ref<any[]>([]);
 
 // ===== 左侧栏伸缩（与用例列表页同款 resizer） =====
 const windowWidth = ref(window.innerWidth);
-const SIDEBAR_DEFAULT_WIDTH = 280;
-const SIDEBAR_MIN_WIDTH = 220;
+const SIDEBAR_DEFAULT_WIDTH = 240;
+const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 480;
 const SIDEBAR_COLLAPSE_THRESHOLD = 20;
 

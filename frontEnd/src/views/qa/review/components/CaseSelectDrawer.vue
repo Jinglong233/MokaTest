@@ -1,9 +1,9 @@
 <template>
   <Drawer
     :open="visible"
-    :width="fullScreen ? '100%' : 1100"
+    :size="fullScreen ? '100%' : 1100"
     :styles="{ body: { overflow: 'hidden' } }"
-    :mask-closable="true"
+ 
     @close="handleClose"
   >
     <template #title>

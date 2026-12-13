@@ -28,7 +28,7 @@
     <template v-else>
       <Empty v-if="!currentTeam" description="请先在顶部选择一个团队" style="margin-top: 120px" />
 
-      <Card v-else class="info-card" :bordered="!embeddedInWorkspace">
+      <Card v-else class="info-card" :variant="embeddedInWorkspace ? 'borderless' : 'outlined'">
         <Descriptions :column="1" size="large" title="团队信息">
           <DescriptionsItem label="团队名称">
             {{ currentTeam.teamName || '-' }}
@@ -109,7 +109,7 @@
       v-model:open="formVisible"
       title="编辑团队"
       :mask-closable="false"
-      :destroy-on-close="true"
+      destroy-on-hidden
       @ok="handleSave"
     >
       <Form ref="formRef" :model="form" layout="vertical">

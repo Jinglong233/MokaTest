@@ -21,7 +21,7 @@
       </Space>
     </Card>
 
-    <Card v-if="traceData.requirement" class="trace-card" :bordered="false">
+    <Card v-if="traceData.requirement" class="trace-card" variant="borderless">
       <Descriptions :column="4">
         <DescriptionsItem :label="$t('qa.requirement.code')" :content="traceData.requirement.reqCode" />
         <DescriptionsItem :label="$t('qa.requirement.name')" :content="traceData.requirement.title" />

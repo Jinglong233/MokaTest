@@ -1,7 +1,7 @@
 // Arco 命名 token 桥接：Arco 依赖已移除，本文件是这些变量的唯一供值方。
 // 全库 1400+ 处 var(--xxx) / rgb(var(--xxx)) 引用依赖这里定义的 Arco 命名变量，
 // 因此保留原变量名（--primary-* / --arcoblue-*）以免改动存量样式。
-// 色值沿用 naive 亮暗两套基线，1..10 色阶按 hover/pressed 锚点向白/黑插值生成。
+// 品牌色已对齐 antdv-next 主色（亮 #2f6bff / 暗 #517bdc），1..10 色阶按锚点向白/黑插值生成。
 // 品牌色保持 rgb 三元组格式，与 rgb(var(--primary-6)) 用法兼容。
 html:root {
   --primary-1: var(--arcoblue-1);
@@ -11,16 +11,17 @@ html:root {
   --primary-5: var(--arcoblue-5);
   --primary-6: var(--arcoblue-6);
   --primary-7: var(--arcoblue-7);
-  --arcoblue-1: 232, 246, 238;
-  --arcoblue-2: 209, 236, 222;
-  --arcoblue-3: 186, 227, 205;
-  --arcoblue-4: 140, 208, 172;
-  --arcoblue-5: 54, 173, 106;
-  --arcoblue-6: 24, 160, 88;
-  --arcoblue-7: 12, 122, 67;
-  --arcoblue-8: 20, 136, 75;
-  --arcoblue-9: 17, 112, 62;
-  --arcoblue-10: 13, 88, 48;
+  --arcoblue-1: 240, 247, 255;
+  --arcoblue-2: 214, 228, 255;
+  --arcoblue-3: 168, 202, 255;
+  --arcoblue-4: 128, 172, 255;
+  --arcoblue-5: 87, 140, 255;
+  --arcoblue-6: 47, 107, 255;
+  --arcoblue-7: 28, 75, 217;
+  --arcoblue-8: 23, 62, 182;
+  --arcoblue-9: 18, 49, 145;
+  --arcoblue-10: 14, 38, 112;
+  --blue-6: var(--arcoblue-6);
   --red-1: 250, 234, 238;
   --red-2: 246, 214, 220;
   --red-3: 241, 193, 203;
@@ -101,16 +102,16 @@ html body[arco-theme='dark'] {
   --primary-5: var(--arcoblue-5);
   --primary-6: var(--arcoblue-6);
   --primary-7: var(--arcoblue-7);
-  --arcoblue-1: 10, 23, 18;
-  --arcoblue-2: 20, 45, 37;
-  --arcoblue-3: 30, 68, 55;
-  --arcoblue-4: 50, 113, 92;
-  --arcoblue-5: 127, 231, 196;
-  --arcoblue-6: 99, 226, 183;
-  --arcoblue-7: 90, 206, 167;
-  --arcoblue-8: 120, 230, 195;
-  --arcoblue-9: 141, 235, 206;
-  --arcoblue-10: 162, 239, 217;
+  --arcoblue-1: 20, 27, 45;
+  --arcoblue-2: 32, 43, 70;
+  --arcoblue-3: 46, 61, 95;
+  --arcoblue-4: 74, 94, 140;
+  --arcoblue-5: 122, 158, 232;
+  --arcoblue-6: 81, 123, 220;
+  --arcoblue-7: 67, 99, 173;
+  --arcoblue-8: 140, 171, 238;
+  --arcoblue-9: 165, 190, 245;
+  --arcoblue-10: 190, 208, 250;
   --red-1: 23, 13, 13;
   --red-2: 46, 26, 26;
   --red-3: 70, 38, 38;

@@ -1,6 +1,6 @@
 <template>
   <Modal width="900px" v-model:open="visible" :footer="null" @cancel="emit('closeDialog')">
-    <Tabs tab-position="left" :default-active-key="1">
+    <Tabs tab-placement="left" :default-active-key="1">
       <TabPane :key="1" :tab="$t('scene.func.tabCommon')">
         <Alert style="margin-bottom: 5px">{{ $t('scene.func.copyTip') }}</Alert>
         <Table :columns="columns" :scroll="{x:0,y:800}" :data-source="data" :pagination="false">

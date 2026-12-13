@@ -7,8 +7,8 @@
     </Button>
   </div>
   <Drawer
-    :width="300"
-    destroy-on-close
+    :size="300"
+    destroy-on-hidden
     :open="visible"
     @close="cancel"
   >

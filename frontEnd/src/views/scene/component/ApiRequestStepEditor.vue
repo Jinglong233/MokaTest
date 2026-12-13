@@ -65,7 +65,7 @@
           <span v-else-if="resultCollapsed" class="result-hint">（已生成，点击展开）</span>
         </div>
         <div v-show="!resultCollapsed" class="result-body">
-          <Spin :spinning="debugLoading" tip="正在调试..." class="step-debug-spin">
+          <Spin :spinning="debugLoading" description="正在调试..." class="step-debug-spin">
             <div class="step-debug-result-wrapper">
               <ApiDebugResult v-if="debugResult" :debug-result="debugResult"/>
               <Empty v-else description="点击发送后查看调试结果"/>

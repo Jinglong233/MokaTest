@@ -1,7 +1,7 @@
 <template>
   <div class="test-case-edit-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa', 'menu.qa.testCase', isEdit ? 'qa.testCase.edit' : 'qa.testCase.add']"/>
-    <Card class="edit-card" :bordered="false" :title="isEdit ? $t('qa.testCase.edit') : $t('qa.testCase.add')">
+    <Card class="edit-card" variant="borderless" :title="isEdit ? $t('qa.testCase.edit') : $t('qa.testCase.add')">
       <template #extra>
         <Space>
           <Button @click="handleCancel">{{ $t('qa.common.cancel') }}</Button>

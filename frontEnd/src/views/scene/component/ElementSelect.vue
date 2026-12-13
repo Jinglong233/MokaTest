@@ -2,7 +2,7 @@
 <template>
   <div class="element-select">
     <!--  定位来源单选：选哪个以哪个为准，两边数据都保留  -->
-    <div class="locator-source-switch" :class="`source-${(localElement.locatorSource || 'LIBRARY').toLowerCase()}`">
+    <div class="locator-source-switch">
       <RadioGroup v-model:value="localElement.locatorSource" option-type="button" :disabled="disabled"
                   @change="updateParent">
         <Radio value="LIBRARY">库选元素</Radio>
@@ -72,7 +72,7 @@
 
     <!--  自定义元素面板  -->
     <div v-show="localElement.locatorSource === 'CUSTOM'">
-        <Form :model="localElement.customLocator">
+        <Form :model="localElement.customLocator" layout="vertical" :colon="false">
           <FormItem name="customLocator.locatorType" label="定位方式">
             <Select v-model:value="localElement.customLocator.locatorType" :options="locatorTypeSelectOptions"
                     @change="updateParent" :disabled="disabled" style="width: 100%"/>
@@ -528,15 +528,9 @@ const debounceSearch = () => {
   width: 100%;
 }
 
-/* 定位来源单选：库选蓝色选中态（默认），自定义绿色选中态，与底部生效条颜色呼应 */
+/* 定位来源单选：两种来源统一使用主色选中态 */
 .locator-source-switch {
   margin-bottom: 12px;
-}
-
-.locator-source-switch.source-custom :deep(.ant-radio-button-wrapper-checked) {
-  color: #00b42a;
-  border-color: #00b42a;
-  background-color: #e8ffea;
 }
 
 /* 左目录树 + 右元素列表两栏布局 */
@@ -602,16 +596,14 @@ const debounceSearch = () => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border: 1px solid #e5e6eb;
-  border-radius: 4px;
-  padding: 4px;
+  padding: 2px;
   box-sizing: border-box;
 }
 
 .element-empty {
   padding: 32px 0;
   text-align: center;
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
   font-size: 13px;
 }
 
@@ -621,18 +613,18 @@ const debounceSearch = () => {
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--ant-border-radius);
   cursor: pointer;
   border: 1px solid transparent;
 }
 
 .element-item:hover {
-  background-color: #f2f3f5;
+  background-color: var(--ant-color-fill-tertiary);
 }
 
 .element-item.is-selected {
-  border-color: #1677ff;
-  background-color: #e8f3ff;
+  border-color: var(--ant-color-primary);
+  background-color: var(--ant-color-primary-bg);
 }
 
 .element-item.is-disabled {
@@ -646,7 +638,7 @@ const debounceSearch = () => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: #1d2129;
+  color: var(--ant-color-text);
 }
 
 /* 表单校验错误态不应传导给组件内部输入控件（搜索框、自定义定位输入等），
@@ -654,17 +646,17 @@ const debounceSearch = () => {
 .element-select :deep(.ant-input-status-error),
 .element-select :deep(.ant-input-affix-wrapper-status-error),
 .element-select :deep(.ant-select-status-error .ant-select-selector) {
-  border-color: #e5e6eb;
-  background-color: #fff;
+  border-color: var(--ant-color-border);
+  background-color: var(--ant-color-bg-container);
   box-shadow: none;
 }
 
 /* 当前生效定位链（只读） */
 .effective-locator-chain {
   padding: 6px 8px;
-  border: 1px dashed #e5e6eb;
-  border-radius: 4px;
-  background-color: #f7f8fa;
+  border: 1px dashed var(--ant-color-border);
+  border-radius: var(--ant-border-radius);
+  background-color: var(--ant-color-fill-quaternary);
   min-width: 0;
 }
 
@@ -679,7 +671,7 @@ const debounceSearch = () => {
   flex: 1;
   min-width: 0;
   font-size: 12px;
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
 }
 
 .effective-chain-item {
@@ -694,13 +686,13 @@ const debounceSearch = () => {
   width: 16px;
   text-align: center;
   font-size: 12px;
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
 }
 
 .effective-label {
   flex-shrink: 0;
   font-size: 12px;
-  color: #4e5969;
+  color: var(--ant-color-text-secondary);
 }
 
 .effective-value {
@@ -710,7 +702,7 @@ const debounceSearch = () => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: #1d2129;
+  color: var(--ant-color-text);
 }
 
 .effective-copy {

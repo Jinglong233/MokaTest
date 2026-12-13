@@ -1,8 +1,8 @@
 <template>
   <Drawer
     :open="visible"
-    :width="fullScreen ? '100%' : 860"
-    :mask-closable="true"
+    :size="fullScreen ? '100%' : 860"
+ 
     class="case-detail-drawer"
     @close="close"
   >
@@ -844,8 +844,8 @@
   <!-- 新增缺陷抽屉（复用 BUG 表单，创建后自动关联当前用例） -->
   <Drawer
     :open="newBugVisible"
-    :width="newBugFullScreen ? '100%' : 920"
-    :mask-closable="true"
+    :size="newBugFullScreen ? '100%' : 920"
+ 
     :styles="{ body: { padding: '0', height: '100%', overflow: 'hidden' } }"
     @close="newBugVisible = false"
   >

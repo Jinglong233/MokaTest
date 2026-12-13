@@ -674,7 +674,7 @@ onMounted(() => {
 }
 
 .wb-left {
-  width: 280px;
+  width: 240px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;

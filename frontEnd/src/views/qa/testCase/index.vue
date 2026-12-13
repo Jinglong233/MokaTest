@@ -17,7 +17,7 @@
         <div class="main-row">
           <!-- 左侧模块树 -->
           <div class="col side-col" :style="sideColStyle">
-            <Card class="tree-card" size="small" :bordered="false">
+            <Card class="tree-card" size="small" variant="borderless">
               <div class="tree-scroll-wrapper">
                 <ModuleTreeManager
                   ref="moduleTreeRef"
@@ -54,7 +54,7 @@
           </div>
           <!-- 右侧列表 -->
           <div class="col content-col">
-            <Card v-show="caseViewMode === 'list'" class="list-card" :bordered="false">
+            <Card v-show="caseViewMode === 'list'" class="list-card" variant="borderless">
               <!-- 工具栏 -->
               <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 0 0 16px;">
                 <Col flex="280px">
@@ -1292,6 +1292,10 @@
   .case-main-tabs :deep(.ant-tabs-nav) {
     flex-shrink: 0;
     margin-bottom: 0;
+    padding: 0 16px;
+    background: var(--ant-color-bg-container);
+    border-radius: 8px 8px 0 0;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
   }
 
   .case-main-tabs :deep(.ant-tabs-body-holder) {
@@ -1314,7 +1318,7 @@
   .case-main-tabs :deep(.ant-tabs-content) {
     height: 100%;
     min-height: 0;
-    padding-top: 8px;
+    padding-top: 0;
     overflow: hidden;
   }
 

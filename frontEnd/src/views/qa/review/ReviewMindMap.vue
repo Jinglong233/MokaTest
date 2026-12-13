@@ -54,7 +54,7 @@
     </div>
 
     <!-- 用例详情抽屉：基本信息 + 评审历史 -->
-    <Drawer :open="detailDrawer.visible" :width="620" @close="detailDrawer.visible = false">
+    <Drawer :open="detailDrawer.visible" :size="620" @close="detailDrawer.visible = false">
       <template #title>
         <span>{{ detailDrawer.detail?.caseName || $t('qa.review.caseDetailTitle') }}</span>
         <Tag v-if="detailDrawer.record" :color="finalResultColor(detailDrawer.record.finalResult)" size="small" style="margin-left: 8px">
