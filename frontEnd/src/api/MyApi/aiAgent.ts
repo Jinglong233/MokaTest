@@ -35,7 +35,7 @@ export function saveCardMessage(sessionId: number, cardType: string, data: any, 
 
 /** Agent 对话（SSE） */
 export function streamAgentChat(
-    body: { sessionId: number; message: string; partialContent?: string; skillScene?: string; retry?: boolean },
+    body: { sessionId: number; message: string; partialContent?: string; skillScene?: string; retry?: boolean; anchorReqId?: number | string; anchorReqCode?: string },
     callbacks: {
         onDelta?: (t: string) => void;
         onToolStart?: (data: any) => void;
@@ -45,6 +45,8 @@ export function streamAgentChat(
         onStopped?: () => void;
         onError?: (m: string) => void;
         onSkillInvalid?: (data: { skill: string; msg: string }) => void;
+        onArtifact?: (data: any) => void;
+        onCard?: (data: any) => void;
     },
     signal?: AbortSignal,
 ) {
@@ -69,6 +71,10 @@ export function streamAgentChat(
         onEvent: (name: string, data: any) => {
             if (name === 'skill_invalid') {
                 callbacks.onSkillInvalid?.(data);
+            } else if (name === 'artifact') {
+                callbacks.onArtifact?.(data);
+            } else if (name === 'card') {
+                callbacks.onCard?.(data);
             }
         },
     }, signal);
@@ -87,6 +93,8 @@ export function resumeStreamChat(
         onDelta?: (t: string) => void;
         onDone?: (data: any) => void;
         onError?: (m: string) => void;
+        onArtifact?: (data: any) => void;
+        onCard?: (data: any) => void;
     },
     signal?: AbortSignal,
 ) {
@@ -95,5 +103,9 @@ export function resumeStreamChat(
         onDelta: callbacks.onDelta,
         onDone: callbacks.onDone,
         onError: callbacks.onError,
+        onEvent: (name: string, data: any) => {
+            if (name === 'artifact') callbacks.onArtifact?.(data);
+            else if (name === 'card') callbacks.onCard?.(data);
+        },
     }, signal);
 }

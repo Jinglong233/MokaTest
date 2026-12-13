@@ -1,5 +1,5 @@
 <template>
-  <Card size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.history')">
+  <Card size="small" variant="borderless" class="rv-card" :title="$t('qa.ai.review.history')">
     <Timeline>
       <!-- 进行中虚拟条目 -->
       <TimelineItem v-if="streaming" color="blue">

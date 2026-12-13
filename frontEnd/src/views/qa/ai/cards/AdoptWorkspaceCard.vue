@@ -246,39 +246,39 @@ function submitFeedback() {
 
 <style scoped>
 .adopt-workspace-card {
-  background: var(--color-bg-1);
-  border: 1px solid var(--color-border-2);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
   padding: 12px 16px;
   max-width: 100%;
 }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.card-tag { font-size: 12px; color: rgb(var(--primary-6)); font-weight: 600; }
-.card-summary { font-size: 12px; color: var(--color-text-3); }
-.toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--color-fill-2); flex-wrap: wrap; }
+.card-tag { font-size: 12px; color: var(--ant-color-primary); font-weight: 600; }
+.card-summary { font-size: 12px; color: var(--ant-color-text-tertiary); }
+.toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--ant-color-fill-secondary); flex-wrap: wrap; }
 .draft-list { max-height: 400px; overflow-y: auto; }
-.draft-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--color-fill-2); font-size: 13px; }
-.row-adopted { background: rgb(var(--success-1)); border-left: 3px solid rgb(var(--success-6)); padding-left: 8px; }
-.row-failed { background: rgb(var(--danger-1)); border-left: 3px solid rgb(var(--danger-6)); padding-left: 8px; }
+.draft-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--ant-color-fill-secondary); font-size: 13px; }
+.row-adopted { background: var(--ant-color-success-bg); border-left: 3px solid var(--ant-color-success); padding-left: 8px; }
+.row-failed { background: var(--ant-color-error-bg); border-left: 3px solid var(--ant-color-error); padding-left: 8px; }
 .row-submitting { opacity: 0.6; }
 .draft-pri { font-size: 11px; font-weight: 600; flex-shrink: 0; }
-.pri-p0 { color: rgb(var(--danger-6)); }
-.pri-p1 { color: rgb(var(--warning-6)); }
-.pri-p2 { color: var(--color-text-3); }
+.pri-p0 { color: var(--ant-color-error); }
+.pri-p1 { color: var(--ant-color-warning); }
+.pri-p2 { color: var(--ant-color-text-tertiary); }
 .draft-name { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.case-code { font-size: 11px; color: rgb(var(--primary-6)); }
-.error-msg { font-size: 11px; color: rgb(var(--danger-6)); }
-.row-icon-success { color: rgb(var(--success-6)); flex-shrink: 0; }
-.row-icon-error { color: rgb(var(--danger-6)); flex-shrink: 0; }
+.case-code { font-size: 11px; color: var(--ant-color-primary); }
+.error-msg { font-size: 11px; color: var(--ant-color-error); }
+.row-icon-success { color: var(--ant-color-success); flex-shrink: 0; }
+.row-icon-error { color: var(--ant-color-error); flex-shrink: 0; }
 .draft-detail { margin-top: 4px; padding-left: 28px; }
 .detail-step { display: flex; gap: 8px; padding: 2px 0; font-size: 12px; }
-.step-num { width: 18px; height: 18px; border-radius: 3px; background: var(--color-fill-3); font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.step-expected { color: var(--color-text-3); }
-.edit-mode { margin-top: 4px; padding: 8px; background: var(--color-fill-1); border-radius: 4px; }
+.step-num { width: 18px; height: 18px; border-radius: 3px; background: var(--ant-color-fill-secondary); font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.step-expected { color: var(--ant-color-text-tertiary); }
+.edit-mode { margin-top: 4px; padding: 8px; background: var(--ant-color-fill-tertiary); border-radius: 4px; }
 .edit-step { display: flex; gap: 6px; margin-top: 4px; }
 .edit-actions { display: flex; gap: 6px; margin-top: 8px; }
-.bottom-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--color-fill-2); }
-.selected-count { font-size: 12px; color: var(--color-text-3); }
+.bottom-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--ant-color-fill-secondary); }
+.selected-count { font-size: 12px; color: var(--ant-color-text-tertiary); }
 .feedback-box { display: flex; gap: 8px; margin-top: 8px; }
 .batch-progress { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
 </style>

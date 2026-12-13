@@ -51,15 +51,15 @@ const label = isError
   padding: 4px 10px;
   border-radius: 4px;
   font-size: 12px;
-  color: var(--color-text-2);
-  background: var(--color-fill-1);
-  border: 1px solid var(--color-border-2);
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-tertiary);
+  border: 1px solid var(--ant-color-border-secondary);
 }
 .tool-status-node.is-error {
   border-color: rgb(var(--danger-3));
-  color: rgb(var(--danger-6));
+  color: var(--ant-color-error);
 }
 .tool-icon { font-weight: bold; flex-shrink: 0; }
 .tool-label { font-weight: 500; }
-.tool-duration { color: var(--color-text-3); flex-shrink: 0; }
+.tool-duration { color: var(--ant-color-text-tertiary); flex-shrink: 0; }
 </style>

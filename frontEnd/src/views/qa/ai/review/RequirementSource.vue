@@ -1,5 +1,5 @@
 <template>
-  <Card size="small" :bordered="false" class="rv-card source-card">
+  <Card size="small" variant="borderless" class="rv-card source-card">
     <template #title>{{ $t('qa.ai.review.source.title') }}</template>
     <template #extra>
       <Space :size="4">

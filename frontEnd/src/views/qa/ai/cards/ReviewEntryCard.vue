@@ -46,11 +46,11 @@ function navigate() {
 </script>
 
 <style scoped>
-.entry-card { padding: 12px 16px; border: 1px solid var(--color-border-2); border-radius: 8px; background: var(--color-bg-1); }
+.entry-card { padding: 12px 16px; border: 1px solid var(--ant-color-border-secondary); border-radius: 8px; background: var(--ant-color-bg-container); }
 .ec-header { display: flex; align-items: center; gap: 8px; }
-.ec-icon { color: rgb(var(--primary-6)); font-size: 18px; flex-shrink: 0; }
+.ec-icon { color: var(--ant-color-primary); font-size: 18px; flex-shrink: 0; }
 .ec-info { flex: 1; min-width: 0; }
 .ec-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ec-subtitle { font-size: 12px; color: var(--color-text-3); }
+.ec-subtitle { font-size: 12px; color: var(--ant-color-text-tertiary); }
 .ec-actions { margin-top: 10px; }
 </style>

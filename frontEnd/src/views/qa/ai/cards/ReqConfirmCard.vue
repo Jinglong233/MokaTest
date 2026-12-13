@@ -72,25 +72,25 @@ function confirmChangeReq() {
 
 <style scoped>
 .req-confirm-card {
-  background: var(--color-bg-1);
-  border: 1px solid var(--color-border-2);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
   padding: 12px 16px;
   max-width: 100%;
   transition: border-color 0.2s;
 }
-.card-loading { border-color: rgb(var(--primary-5)); }
+.card-loading { border-color: var(--ant-color-primary-hover); }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.card-tag { font-size: 12px; color: rgb(var(--primary-6)); font-weight: 600; }
+.card-tag { font-size: 12px; color: var(--ant-color-primary); font-weight: 600; }
 .card-score { font-size: 12px; font-weight: 600; }
-.score-good { color: rgb(var(--success-6)); }
-.score-warn { color: rgb(var(--warning-6)); }
-.score-bad { color: rgb(var(--danger-6)); }
+.score-good { color: var(--ant-color-success); }
+.score-warn { color: var(--ant-color-warning); }
+.score-bad { color: var(--ant-color-error); }
 .loading-body { padding: 24px 0; text-align: center; }
-.loading-tip { margin-top: 8px; font-size: 13px; color: var(--color-text-3); }
+.loading-tip { margin-top: 8px; font-size: 13px; color: var(--ant-color-text-tertiary); }
 .change-req-box { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
 .req-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
-.req-meta { font-size: 12px; color: var(--color-text-3); display: flex; gap: 4px; flex-wrap: wrap; }
-.meta-sep { color: var(--color-fill-4); }
+.req-meta { font-size: 12px; color: var(--ant-color-text-tertiary); display: flex; gap: 4px; flex-wrap: wrap; }
+.meta-sep { color: var(--ant-color-text-quaternary); }
 .card-actions { margin-top: 10px; display: flex; gap: 8px; }
 </style>

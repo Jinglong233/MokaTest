@@ -108,35 +108,35 @@ const caseMarkdown = computed(() => {
 
 <style scoped>
 .gen-progress-card {
-  background: var(--color-bg-1);
-  border: 1px solid var(--color-border-2);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
   padding: 12px 16px;
   max-width: 100%;
 }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.card-tag { font-size: 12px; color: rgb(var(--primary-6)); font-weight: 600; }
-.card-progress { font-size: 12px; color: var(--color-text-3); }
-.card-stopped { font-size: 12px; color: rgb(var(--warning-6)); }
-.card-count { font-size: 12px; color: var(--color-text-3); }
+.card-tag { font-size: 12px; color: var(--ant-color-primary); font-weight: 600; }
+.card-progress { font-size: 12px; color: var(--ant-color-text-tertiary); }
+.card-stopped { font-size: 12px; color: var(--ant-color-warning); }
+.card-count { font-size: 12px; color: var(--ant-color-text-tertiary); }
 .progress-bar { margin-bottom: 8px; }
 .card-body { min-height: 40px; }
 .card-actions { margin-top: 10px; display: flex; gap: 8px; }
 
 /* loading 跳动点 */
 .thinking-dots { display: inline-flex; gap: 4px; padding: 8px 0; }
-.thinking-dots .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-3); animation: thinking-bounce 1.4s infinite ease-in-out; }
+.thinking-dots .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ant-color-text-tertiary); animation: thinking-bounce 1.4s infinite ease-in-out; }
 .thinking-dots .dot:nth-child(2) { animation-delay: 0.2s; }
 .thinking-dots .dot:nth-child(3) { animation-delay: 0.4s; }
 @keyframes thinking-bounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
 
 /* 停止后摘要 */
 .draft-summary-list { display: flex; flex-direction: column; gap: 4px; }
-.draft-summary-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-2); }
+.draft-summary-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ant-color-text-secondary); }
 .draft-pri { font-size: 10px; font-weight: 600; flex-shrink: 0; }
-.pri-p0 { color: rgb(var(--danger-6)); }
-.pri-p1 { color: rgb(var(--warning-6)); }
-.pri-p2 { color: var(--color-text-3); }
+.pri-p0 { color: var(--ant-color-error); }
+.pri-p1 { color: var(--ant-color-warning); }
+.pri-p2 { color: var(--ant-color-text-tertiary); }
 .draft-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.summary-more { font-size: 11px; color: rgb(var(--primary-6)); }
+.summary-more { font-size: 11px; color: var(--ant-color-primary); }
 </style>

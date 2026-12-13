@@ -22,7 +22,7 @@
 
     <!-- 4 专家并行评审进度 -->
     <div v-for="expert in EXPERTS" :key="expert.key" class="dim-card-wrap">
-      <Card  :bordered="false" class="rv-card">
+      <Card variant="borderless" class="rv-card">
         <template #title>
           <span>{{ expert.label }}</span>
           <Tag v-if="statusOf(expert.key) === 'DONE'" color="green">{{ $t('qa.ai.review.expertDone') }}</Tag>

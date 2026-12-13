@@ -7,62 +7,73 @@
         :items="bubbleItems"
         auto-scroll
       >
-        <template #avatar="{ item }">
-          <Avatar v-if="item.role === 'user'" :size="28" class="user-avatar" shape="circle"><IconUser /></Avatar>
-          <Avatar v-else :size="28" class="ai-avatar" shape="circle"><IconRobot /></Avatar>
-        </template>
-        <!-- 等待AI响应的loading气泡（用户发送后、第一个token到达前） -->
-        <template #loading>
-          <span class="thinking-dots">
-            <span class="dot"></span>
-            <span class="dot"></span>
-            <span class="dot"></span>
-          </span>
-        </template>
         <template #content="{ item }">
           <!-- 卡片消息：fallback 渲染工作台内置卡片，调用方可用 #card 插槽完全接管 -->
           <template v-if="item.role === 'card'">
-            <slot name="card" :msg="item.extraInfo?.msg" :on-card-event="onCardEvent">
-              <CasegenEntryCard
-                v-if="msgOf(item).cardType === 'casegen-workflow' || msgOf(item).cardType === 'req-confirm' || msgOf(item).cardType === 'test-points' || msgOf(item).cardType === 'gen-progress' || msgOf(item).cardType === 'adopt-workspace' || msgOf(item).cardType === 'adopt-result'"
-                :data="msgOf(item).data" :disabled="msgOf(item).done || props.generating" />
-              <ReviewEntryCard
-                v-else-if="msgOf(item).cardType === 'review-entry'"
-                :data="msgOf(item).data" :disabled="msgOf(item).done || props.generating" />
-              <CaseTypeCard
-                v-else-if="msgOf(item).cardType === 'case-type-select'"
-                :data="msgOf(item).data" :disabled="msgOf(item).done || props.generating"
-                @select="(type) => onCardEvent({ cardType: 'case-type-select', type })" />
-              <ApiCandidateCard
-                v-else-if="msgOf(item).cardType === 'api-candidates'"
-                :data="msgOf(item).data" :disabled="msgOf(item).done || props.generating"
-                @select="(api) => onCardEvent({ cardType: 'api-candidates', api })" />
-              <CaseDraftConfirmCard
-                v-else-if="msgOf(item).cardType === 'case-draft'"
-                :data="msgOf(item).data" :disabled="msgOf(item).done || props.generating"
-                @saved="(data) => onCardEvent({ cardType: 'case-draft', action: 'saved', data, msg: msgOf(item) })" />
+            <slot name="card" :msg="msgOf(item)" :on-card-event="onCardEvent">
+              <ChatCardRenderer
+                :msg="msgOf(item)"
+                :disabled="msgOf(item)?.done || props.generating"
+                @event="(e) => onCardEvent({ ...e, msg: msgOf(item) })"
+              />
             </slot>
           </template>
-          <!-- AI 消息：markstream-vue 专为流式 Markdown 设计，增量 AST 解析 + 内置打字光标 -->
+          <!-- AI 消息：XMarkdown 流式渲染，Think / ThoughtChain / Sources / Actions 均为官方组件 -->
           <template v-else-if="item.role === 'assistant' && msgOf(item)">
+            <Think
+              v-if="msgOf(item).thinking"
+              class="msg-think"
+              :title="msgOf(item)._done ? $t('qa.ai.chat.thinkingTitle') : $t('qa.ai.chat.thinking')"
+              :default-expanded="false"
+              :loading="!msgOf(item)._done"
+            >
+              <div class="think-text">{{ msgOf(item).thinking }}</div>
+            </Think>
+            <ThoughtChain
+              v-if="toolItems(msgOf(item)).length"
+              class="msg-tools"
+              line="dashed"
+              :items="toolItems(msgOf(item))"
+            />
             <div class="md-body">
-              <MarkdownRender :content="msgOf(item).content || ''" :final="msgOf(item)._done" mode="chat"
-                custom-id="ai-chat"
-                :custom-html-tags="['tool-status']"
-                :typewriter="!msgOf(item)._done"
-                :code-block-props="{ showHeader: true, showTooltips: true }"
-                @copy-code="handleCopyCode" />
+              <XMarkdown
+                :content="msgOf(item).content || ''"
+                paragraph-tag="div"
+                :streaming="{ hasNextChunk: !msgOf(item)._done, enableAnimation: true }"
+              />
             </div>
             <div v-if="msgOf(item).skillScene && props.skills?.length" class="skill-chip" :class="{ 'skill-chip-disabled': skillDisabled(msgOf(item).skillScene) }">
               <Tooltip :title="skillDisabled(msgOf(item).skillScene) ? $t('qa.ai.chat.skillDisabled') : $t('qa.ai.chat.skillDriven', { name: skillName(msgOf(item).skillScene) })">
                 <span>⚡ {{ skillName(msgOf(item).skillScene) }}</span>
               </Tooltip>
             </div>
-            <div v-if="msgOf(item).citations?.length" class="msg-citations">
-              <IconBook /> {{ $t('qa.ai.chat.basis') }} <template v-for="(t, i) in msgOf(item).citations" :key="i">《{{ t }}》{{ i < msgOf(item).citations.length - 1 ? ' ' : '' }}</template>
+            <Sources
+              v-if="sourceItems(msgOf(item)).length"
+              class="msg-sources"
+              :title="$t('qa.ai.chat.basis')"
+              :items="sourceItems(msgOf(item))"
+            />
+            <!-- 卡片并入本轮回复，随内容一起出现，避免独立气泡割裂 -->
+            <div v-if="msgOf(item)._cards?.length" class="msg-cards">
+              <ChatCardRenderer
+                v-for="c in msgOf(item)._cards"
+                :key="c._uid"
+                :msg="c"
+                :disabled="c.done || props.generating"
+                @event="(e) => onCardEvent({ ...e, msg: c })"
+              />
             </div>
             <div v-if="msgOf(item)._error" class="msg-error">
               <IconExclamationCircle /> {{ msgOf(item)._errorMsg }}
+            </div>
+            <div v-if="msgOf(item)._done && msgOf(item).content" class="msg-extra">
+              <Actions :items="actionItems(msgOf(item))" />
+              <Prompts
+                v-if="suggestionItems(msgOf(item)).length"
+                class="msg-followups"
+                :items="suggestionItems(msgOf(item))"
+                @item-click="onFollowupClick"
+              />
             </div>
           </template>
           <!-- 用户消息 -->
@@ -81,9 +92,10 @@
             <template #icon><IconRobot /></template>
           </Welcome>
           <Prompts
+            class="empty-prompts"
             :title="$t('qa.ai.chat.suggestHint')"
             :items="promptItems"
-            wrap
+            vertical
             @item-click="onPromptClick"
           />
         </slot>
@@ -97,23 +109,15 @@ export default { name: 'AiChatPanel' };
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, h } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { App, Avatar, Tooltip } from 'antdv-next';
-import { Bubble, Prompts, Welcome } from 'ant-design-x-vue';
-import { IconBook, IconExclamationCircle, IconRobot, IconUser } from '@/ui/icons';
-import MarkdownRender, { setCustomComponents } from 'markstream-vue';
-import 'markstream-vue/index.css';
-import CasegenEntryCard from './cards/CasegenEntryCard.vue';
-import ReviewEntryCard from './cards/ReviewEntryCard.vue';
-import CaseTypeCard from './CaseTypeCard.vue';
-import ApiCandidateCard from './ApiCandidateCard.vue';
-import CaseDraftConfirmCard from './CaseDraftConfirmCard.vue';
-import ToolStatusNode from './ToolStatusNode.vue';
-
-setCustomComponents('ai-chat', {
-  'tool-status': ToolStatusNode,
-});
+import { Tooltip } from 'antdv-next';
+import { Actions, Bubble, Prompts, Sources, Think, ThoughtChain, Welcome } from 'ant-design-x-vue';
+import { XMarkdown } from '@ant-design-x-vue/x-markdown';
+import '@ant-design-x-vue/x-markdown/themes/light.css';
+import '@ant-design-x-vue/x-markdown/themes/dark.css';
+import { IconExclamationCircle, IconRobot } from '@/ui/icons';
+import ChatCardRenderer from './cards/ChatCardRenderer.vue';
 
 const props = withDefaults(defineProps<{
   messages: any[];
@@ -167,18 +171,53 @@ const bubbleItems = computed(() => {
       list.push({ ...base, role: 'user', placement: 'end', class: 'msg-user' });
     } else if (msg.role === 'card') {
       list.push({ ...base, role: 'card', variant: 'borderless', class: 'msg-card' });
+    } else if (msg.role === 'system') {
+      list.push({ ...base, role: 'system', content: msg.content || '' });
+    } else if (msg.role === 'divider') {
+      list.push({ ...base, role: 'divider', content: msg.content || '' });
     } else {
-      list.push({ ...base, role: 'assistant', content: msg.content || '', class: 'msg-ai' });
+      list.push({ ...base, role: 'assistant', variant: 'borderless', content: msg.content || '', class: 'msg-ai' });
     }
   });
   if (props.generating && !hasActiveAiMessage.value) {
-    list.push({ key: 'thinking', role: 'assistant', class: 'msg-ai', loading: true });
+    list.push({ key: 'thinking', role: 'assistant', variant: 'borderless', class: 'msg-ai', loading: true });
   }
   return list;
 });
 
 function msgOf(item: any): any {
   return item?.extraInfo?.msg;
+}
+
+/** 工具调用链（ThoughtChain） */
+function toolItems(msg: any): any[] {
+  return (msg?.toolSteps || []).map((s: any, i: number) => ({
+    key: `${s.tool || 'tool'}-${i}`,
+    title: toolLabel(s.tool),
+    description: s.duration ? `${s.duration}ms` : undefined,
+    status: s.error ? 'error' : s.status === 'loading' ? 'loading' : 'success',
+    content: s.result,
+  }));
+}
+
+function toolLabel(tool?: string): string {
+  const key = props.toolLabels?.[tool || ''] || tool || '';
+  return key.includes('.') ? t(key) : key;
+}
+
+/** 引用来源（Sources） */
+function sourceItems(msg: any): any[] {
+  return (msg?.citations || []).map((c: any, i: number) =>
+    typeof c === 'string' ? { key: i, title: c } : { key: c.key ?? i, ...c }
+  );
+}
+
+function suggestionItems(msg: any): any[] {
+  return (msg?.suggestions || []).map((s: any, i: number) => {
+    const value = typeof s === 'string' ? s : s.value;
+    const label = typeof s === 'string' ? s : s.label;
+    return { key: `followup-${i}`, label, value };
+  });
 }
 
 const promptItems = computed(() =>
@@ -200,13 +239,24 @@ function onCardEvent(data: any) {
 }
 
 const { t } = useI18n();
-const { message } = App.useApp();
 
-/** markstream-vue copy-code 事件：用户点击代码块复制按钮时触发 */
-function handleCopyCode(text: string) {
-  navigator.clipboard.writeText(text).then(() => {
-    message.success(t('qa.ai.common.copied'));
-  });
+/** 操作区使用官方 Actions.Copy / Actions.Feedback，反馈值就地存在消息上 */
+function actionItems(msg: any) {
+  return [
+    { key: 'copy', actionRender: () => h(Actions.Copy, { text: msg?.content || '' }) },
+    {
+      key: 'feedback',
+      actionRender: () => h(Actions.Feedback, {
+        value: msg?._feedback || 'default',
+        onChange: (value: string) => { msg._feedback = value; },
+      }),
+    },
+  ];
+}
+
+/** 追问建议使用官方 Prompts，点击后回填到输入框 */
+function onFollowupClick({ data }: { data: any }) {
+  emit('suggestion', String(data?.value ?? data?.label ?? ''));
 }
 </script>
 
@@ -217,28 +267,27 @@ function handleCopyCode(text: string) {
 .chat-panel :deep(.ant-bubble-list-scroll-box) { padding: 16px; }
 .chat-panel :deep(.ant-bubble-list-scroll-content) { max-width: 860px; margin: 0 auto; width: 100%; }
 
-.user-avatar { background: rgb(var(--primary-6)); color: #fff; }
-.ai-avatar { background: var(--color-fill-3); color: var(--color-text-2); }
-
-.chat-panel :deep(.msg-user .ant-bubble-content) { background: rgb(var(--primary-6)); color: #fff; }
+.chat-panel :deep(.msg-user .ant-bubble-content) { background: var(--ant-color-primary); color: var(--ant-color-text-light-solid); }
 .user-text { white-space: pre-wrap; word-break: break-word; }
 .chat-panel :deep(.msg-card) { padding-inline-end: 0; }
 .chat-panel :deep(.msg-card .ant-bubble-content) { background: transparent; padding: 0; }
 
-.msg-citations { margin-top: 4px; font-size: 12px; color: var(--color-text-3); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.msg-think, .msg-tools { margin-bottom: 8px; }
+.think-text { white-space: pre-wrap; font-size: 12px; color: var(--ant-color-text-secondary); }
+.msg-sources { margin-top: 8px; }
+.msg-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 640px; }
+.msg-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
+.msg-followups { flex-basis: 100%; }
+.msg-followups :deep(.ant-prompts-list) { padding: 0; }
+.msg-followups :deep(.ant-prompts-item) { padding: 4px 10px; font-size: 12px; }
 .skill-chip { margin-top: 4px; }
 .skill-chip span {
   display: inline-flex; align-items: center; gap: 3px;
   font-size: 12px; padding: 1px 10px; border-radius: 10px;
-  background: rgb(var(--primary-1)); color: rgb(var(--primary-6)); cursor: default;
+  background: var(--ant-color-primary-bg); color: var(--ant-color-primary); cursor: default;
 }
-.skill-chip-disabled span { background: var(--color-fill-2); color: var(--color-text-3); }
-.msg-error { margin-top: 4px; font-size: 12px; color: rgb(var(--danger-6)); display: flex; align-items: center; gap: 4px; }
-.thinking-dots { display: inline-flex; gap: 4px; padding: 4px 0; }
-.thinking-dots .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-3); animation: thinking-bounce 1.4s infinite ease-in-out; }
-.thinking-dots .dot:nth-child(2) { animation-delay: 0.2s; }
-.thinking-dots .dot:nth-child(3) { animation-delay: 0.4s; }
-@keyframes thinking-bounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
+.skill-chip-disabled span { background: var(--ant-color-fill-secondary); color: var(--ant-color-text-tertiary); }
+.msg-error { margin-top: 4px; font-size: 12px; color: var(--ant-color-error); display: flex; align-items: center; gap: 4px; }
 
 .md-body { font-size: 13px; line-height: 1.6; text-align: left; word-break: break-word; }
 .md-body :deep(h1), .md-body :deep(h2), .md-body :deep(h3),
@@ -250,17 +299,19 @@ function handleCopyCode(text: string) {
 .md-body :deep(p) { margin: 6px 0; }
 .md-body :deep(ul), .md-body :deep(ol) { margin: 6px 0; padding-left: 20px; }
 .md-body :deep(li) { margin: 2px 0; }
-.md-body :deep(blockquote) { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--color-border-3); color: var(--color-text-3); }
-.md-body :deep(a) { color: rgb(var(--primary-6)); text-decoration: none; }
+.md-body :deep(blockquote) { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--ant-color-border); color: var(--ant-color-text-tertiary); }
+.md-body :deep(a) { color: var(--ant-color-primary); text-decoration: none; }
 .md-body :deep(a:hover) { text-decoration: underline; }
 .md-body :deep(table) { border-collapse: collapse; margin: 8px 0; font-size: 12px; width: 100%; }
-.md-body :deep(th), .md-body :deep(td) { border: 1px solid var(--color-border-2); padding: 4px 8px; text-align: left; }
-.md-body :deep(th) { background: var(--color-fill-3); font-weight: 600; }
-.md-body :deep(hr) { border: none; border-top: 1px solid var(--color-border-2); margin: 10px 0; }
-.md-body :deep(pre) { background: var(--color-fill-3); padding: 10px; border-radius: 4px; overflow-x: auto; margin: 6px 0; font-size: 12px; line-height: 1.5; position: relative; }
+.md-body :deep(th), .md-body :deep(td) { border: 1px solid var(--ant-color-border-secondary); padding: 4px 8px; text-align: left; }
+.md-body :deep(th) { background: var(--ant-color-fill-secondary); font-weight: 600; }
+.md-body :deep(hr) { border: none; border-top: 1px solid var(--ant-color-border-secondary); margin: 10px 0; }
+.md-body :deep(pre) { background: var(--ant-color-fill-secondary); padding: 10px; border-radius: 4px; overflow-x: auto; margin: 6px 0; font-size: 12px; line-height: 1.5; position: relative; }
 .md-body :deep(pre code) { background: none; padding: 0; font-size: 12px; }
-.md-body :deep(code) { background: var(--color-fill-3); padding: 2px 4px; border-radius: 2px; font-size: 12px; }
+.md-body :deep(code) { background: var(--ant-color-fill-secondary); padding: 2px 4px; border-radius: 2px; font-size: 12px; }
 .md-body :deep(img) { max-width: 100%; border-radius: 4px; }
 
-.empty-suggestions { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; padding: 24px; }
+.empty-suggestions { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; padding: 16px; }
+.empty-prompts { width: 100%; max-width: 420px; }
+.empty-prompts :deep(.ant-prompts-list) { padding: 0; }
 </style>

@@ -50,6 +50,7 @@
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "^5.1.12",
     "@wangeditor/plugin-mention": "^1.0.0",
+    "@ant-design-x-vue/x-markdown": "2.10.0",
     "ant-design-vue": "4.2.6",
     "ant-design-x-vue": "2.10.0",
     "antdv-next": "1.8.5",

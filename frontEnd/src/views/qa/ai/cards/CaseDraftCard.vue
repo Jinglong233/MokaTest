@@ -117,34 +117,34 @@ function saveEdit() {
 </script>
 
 <style scoped>
-.cdc { border: 1px solid var(--color-fill-3); border-radius: 8px; padding: 12px 16px; margin-bottom: 8px; background: var(--color-bg-1); }
-.cdc-streaming { border-color: rgb(var(--primary-5)); animation: cdc-breathe 1.5s ease-in-out infinite; }
-.cdc-dup { border-color: rgb(var(--warning-4)); background: rgb(var(--warning-1)); }
+.cdc { border: 1px solid var(--ant-color-fill-secondary); border-radius: 8px; padding: 12px 16px; margin-bottom: 8px; background: var(--ant-color-bg-container); }
+.cdc-streaming { border-color: var(--ant-color-primary-hover); animation: cdc-breathe 1.5s ease-in-out infinite; }
+.cdc-dup { border-color: var(--ant-color-warning-border); background: var(--ant-color-warning-bg); }
 @keyframes cdc-breathe { 0%,100% { box-shadow: 0 0 0 0 rgba(var(--primary-6),0.15); } 50% { box-shadow: 0 0 0 4px rgba(var(--primary-6),0.08); } }
 .cdc-header { display: flex; align-items: center; gap: 8px; }
 .cdc-name { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cdc-ops { display: flex; gap: 4px; flex-shrink: 0; }
-.cdc-icon-ok { color: rgb(var(--success-6)); flex-shrink: 0; } .cdc-icon-err { color: rgb(var(--danger-6)); flex-shrink: 0; }
+.cdc-icon-ok { color: var(--ant-color-success); flex-shrink: 0; } .cdc-icon-err { color: var(--ant-color-error); flex-shrink: 0; }
 .cdc-err-msg { font-size: 12px; color: var(--danger-6); }
-.cdc-live-hint { font-size: 12px; color: rgb(var(--primary-6)); }
-.cdc-toggle { font-size: 12px; color: var(--color-text-3); cursor: pointer; flex-shrink: 0; }
+.cdc-live-hint { font-size: 12px; color: var(--ant-color-primary); }
+.cdc-toggle { font-size: 12px; color: var(--ant-color-text-tertiary); cursor: pointer; flex-shrink: 0; }
 
-.cdc-pre { font-size: 13px; color: var(--color-text-3); margin-top: 10px; display: flex; gap: 6px; }
-.cdc-pre-label { color: var(--color-text-4); flex-shrink: 0; font-weight: 500; }
+.cdc-pre { font-size: 13px; color: var(--ant-color-text-tertiary); margin-top: 10px; display: flex; gap: 6px; }
+.cdc-pre-label { color: var(--ant-color-text-quaternary); flex-shrink: 0; font-weight: 500; }
 
 .cdc-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .cdc-step { display: flex; gap: 10px; }
-.cdc-step-num { flex-shrink: 0; width: 24px; height: 24px; border-radius: 4px; background: var(--color-fill-3); font-size: 13px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--color-text-2); }
+.cdc-step-num { flex-shrink: 0; width: 24px; height: 24px; border-radius: 4px; background: var(--ant-color-fill-secondary); font-size: 13px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ant-color-text-secondary); }
 .cdc-step-body { flex: 1; min-width: 0; }
-.cdc-step-act { font-size: 13px; line-height: 1.6; color: var(--color-text-1); }
-.cdc-step-exp { font-size: 13px; line-height: 1.6; color: var(--color-text-3); border-left: 3px solid rgb(var(--success-5)); padding-left: 8px; margin-top: 4px; display: flex; gap: 4px; }
-.cdc-step-exp-tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: rgb(var(--success-1)); color: rgb(var(--success-6)); flex-shrink: 0; font-weight: 500; }
+.cdc-step-act { font-size: 13px; line-height: 1.6; color: var(--ant-color-text); }
+.cdc-step-exp { font-size: 13px; line-height: 1.6; color: var(--ant-color-text-tertiary); border-left: 3px solid var(--ant-color-success-border); padding-left: 8px; margin-top: 4px; display: flex; gap: 4px; }
+.cdc-step-exp-tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--ant-color-success-bg); color: var(--ant-color-success); flex-shrink: 0; font-weight: 500; }
 
 .cdc-covers { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 10px; }
 
 .cdc-edit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .cdc-edit-row { display: flex; align-items: flex-start; gap: 8px; }
-.cdc-edit-label { font-size: 13px; color: var(--color-text-3); width: 64px; flex-shrink: 0; padding-top: 6px; }
+.cdc-edit-label { font-size: 13px; color: var(--ant-color-text-tertiary); width: 64px; flex-shrink: 0; padding-top: 6px; }
 .cdc-edit-step { display: flex; gap: 6px; align-items: center; }
 .cdc-edit-actions { display: flex; gap: 8px; justify-content: flex-end; }
 </style>

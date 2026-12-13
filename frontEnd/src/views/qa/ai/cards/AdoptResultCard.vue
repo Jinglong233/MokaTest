@@ -41,25 +41,25 @@ defineEmits<{ retryFailed: []; viewCases: [] }>();
 
 <style scoped>
 .adopt-result-card {
-  background: var(--color-bg-1);
-  border: 1px solid var(--color-border-2);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
   padding: 12px 16px;
   max-width: 90%;
 }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.card-tag { font-size: 12px; color: rgb(var(--primary-6)); font-weight: 600; }
+.card-tag { font-size: 12px; color: var(--ant-color-primary); font-weight: 600; }
 .result-summary { display: flex; gap: 8px; font-size: 12px; }
-.r-success { color: rgb(var(--success-6)); font-weight: 600; }
-.r-failed { color: rgb(var(--danger-6)); font-weight: 600; }
-.r-skipped { color: var(--color-text-3); }
+.r-success { color: var(--ant-color-success); font-weight: 600; }
+.r-failed { color: var(--ant-color-error); font-weight: 600; }
+.r-skipped { color: var(--ant-color-text-tertiary); }
 .detail-item { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13px; }
 .detail-status { width: 18px; text-align: center; flex-shrink: 0; font-weight: 700; }
-.st-success { color: rgb(var(--success-6)); }
-.st-failed { color: rgb(var(--danger-6)); }
-.st-skipped { color: var(--color-text-3); }
+.st-success { color: var(--ant-color-success); }
+.st-failed { color: var(--ant-color-error); }
+.st-skipped { color: var(--ant-color-text-tertiary); }
 .detail-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.detail-code { font-size: 11px; color: rgb(var(--primary-6)); flex-shrink: 0; }
-.detail-reason { font-size: 11px; color: var(--color-text-3); flex-shrink: 0; }
+.detail-code { font-size: 11px; color: var(--ant-color-primary); flex-shrink: 0; }
+.detail-reason { font-size: 11px; color: var(--ant-color-text-tertiary); flex-shrink: 0; }
 .card-actions { margin-top: 10px; display: flex; gap: 8px; }
 </style>

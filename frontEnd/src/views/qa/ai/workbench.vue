@@ -2,24 +2,59 @@
   <XProvider :theme="xTheme" :locale="xLocale">
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiWorkbench']" />
-    <div class="wb-layout">
-      <!-- 左栏：会话列表 -->
-      <div class="wb-sessions">
-        <Spin :spinning="sessionsLoading" style="width: 100%; min-height: 100%">
+    <div class="copilot-shell" :class="{ 'preview-open': !!previewReq }">
+      <!-- 需求预览区：默认收起，点击对话卡片「预览」后伸缩展开 -->
+      <div class="preview-panel">
+        <div class="preview-panel-inner">
+          <RequirementPreviewPanel
+            v-if="previewReq"
+            :requirement="previewReq"
+            @close="closePreview"
+            @generate="onPreviewGenerate"
+            @review="onPreviewReview"
+          />
+        </div>
+      </div>
+
+      <!-- 对话面板 -->
+      <div class="copilot-panel">
+        <div class="copilot-panel-inner">
+          <div class="copilot-header">
+            <span class="copilot-heading">✨ {{ $t('qa.ai.workbench.copilotName') }}</span>
+            <div class="copilot-head-actions">
+              <Popover
+                trigger="click"
+                placement="bottomRight"
+                :open="historyOpen"
+                :overlay-style="{ width: '300px', padding: 0 }"
+                @open-change="onHistoryOpenChange"
+              >
+                <template #content>
+                  <div class="copilot-history">
+                    <Spin :spinning="sessionsLoading">
           <Conversations
-            class="wb-conversations"
+                        class="copilot-history-list"
             :items="conversationItems"
             :active-key="activeConversationKey"
             :creation="conversationCreation"
             :menu="conversationMenu"
             :styles="{ root: { padding: 0 } }"
-            @active-change="onConversationChange"
+                        @active-change="onHistoryConversationChange"
           />
         </Spin>
       </div>
+                </template>
+                <Button type="text" size="small" :title="$t('qa.ai.workbench.history')">
+                  <template #icon><CommentOutlined /></template>
+                </Button>
+              </Popover>
+              <Button type="text" size="small" :title="$t('qa.ai.workbench.newSession')" @click="newSession()">
+                <template #icon><PlusOutlined /></template>
+              </Button>
+            </div>
+          </div>
 
-      <!-- 右栏：对话区 -->
-      <div class="wb-chat">
+          <div class="copilot-body">
         <AiChatPanel
           :messages="messages"
           :generating="generating"
@@ -28,42 +63,64 @@
           @suggestion="useSuggestion"
           @cardEvent="onCardEvent"
         />
-        <!-- P1-2 绑定会话常驻横幅 -->
-        <div v-if="skillBound" class="skill-banner">
-          <span class="skill-banner-text">{{ $t('qa.ai.workbench.boundSkill', { name: boundSkillName }) }}</span>
         </div>
-        <!-- 输入区 -->
-        <div class="chat-sender">
+
+          <div class="copilot-sender">
+            <div v-if="anchor" class="anchor-context">
+              <span class="anchor-context-chip" :title="`${anchor.code} ${anchor.title}`">
+                <ThunderboltOutlined />
+                <span class="anchor-context-text">{{ $t('qa.ai.workbench.anchorChip', { code: anchor.code }) }}</span>
+                <button
+                  type="button"
+                  class="anchor-context-clear"
+                  :title="$t('qa.ai.workbench.anchorClear')"
+                  @click="setAnchor(null)"
+                >×</button>
+              </span>
+            </div>
           <Sender
+              ref="senderRef"
             v-model:value="inputText"
             :loading="generating"
-            :placeholder="skillBound ? $t('qa.ai.workbench.inputPlaceholderBound', { name: boundSkillName }) : selectedSkillScene ? $t('qa.ai.workbench.inputPlaceholderSkill') : $t('qa.ai.workbench.inputPlaceholder')"
+              :placeholder="$t('qa.ai.workbench.inputPlaceholder')"
             @submit="sendMessage"
             @cancel="stopGenerating"
           >
             <template #header>
-              <div class="sender-toolbar">
-                <Tooltip :title="$t('qa.ai.workbench.manageSkills')">
-                  <Button size="small" @click="goToSkills">
-                    <template #icon><IconSettings /></template>
-                  </Button>
-                </Tooltip>
-                <Select
-                  v-model:value="selectedSkillScene"
-                  :placeholder="$t('qa.ai.workbench.skillPlaceholder')"
-                  size="small"
-                  style="width: 140px"
-                  allow-clear
-                  :disabled="skillBound || !customSkills.length"
-                  :options="customSkillOptions"
-                  :title="customSkills.length ? '' : $t('qa.ai.workbench.noSkillsTip')"
+                <SenderHeader
+                  :open="attachmentsOpen"
+                  :title="$t('qa.ai.workbench.attachmentTitle')"
+                  :styles="{ content: { padding: 0 } }"
+                  @open-change="onAttachmentsOpenChange"
+                >
+                  <Attachments
+                    :items="attachments"
+                    :placeholder="attachmentPlaceholder"
+                    :before-upload="beforeUploadAttachment"
+                    @change="onAttachmentChange"
                 />
-                <Tag v-if="skillBound" color="blue">{{ boundSkillName }}</Tag>
+                </SenderHeader>
+              </template>
+              <template #prefix>
+                <Button type="text" @click="toggleAttachments">
+                  <template #icon><PaperClipOutlined /></template>
+                </Button>
+              </template>
+              <template #footer>
+                <div class="sender-footer">
+                  <SenderSwitch
+                    :value="deepThink"
+                    @change="onDeepThinkChange"
+                  >
+                    <template #checkedChildren>{{ $t('qa.ai.workbench.deepThink') }}</template>
+                    <template #unCheckedChildren>{{ $t('qa.ai.workbench.quickMode') }}</template>
+                  </SenderSwitch>
               </div>
             </template>
           </Sender>
         </div>
       </div>
+    </div>
     </div>
 
     <!-- AI 工作台全部操作在卡片内闭环，不再使用抽屉 -->
@@ -80,28 +137,33 @@
 </script>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, h } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, h } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { App, Button, Select, Spin, Tag, Tooltip } from 'antdv-next';
+import { useRouter } from 'vue-router';
+import { App, Button, Popover, Spin } from 'antdv-next';
 import { theme as antdTheme } from 'ant-design-vue';
-import { Conversations, Sender, XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
-import { IconPlus, IconDelete, IconSettings } from '@/ui/icons';
+import {
+  CloudUploadOutlined,
+  CommentOutlined,
+  PaperClipOutlined,
+  PlusOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons-vue';
+import { Attachments, Conversations, Sender, SenderHeader, SenderSwitch, XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
+import { IconPlus, IconDelete } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';
+import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
 import { useAppStore, useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
 import { listSkillDefinitions } from '@/api/MyApi/ai';
+import { BRAND_PRIMARY } from '@/ui/antdv';
 
-const router = useRouter();
 const { t, locale } = useI18n();
+const router = useRouter();
 const { message, modal } = App.useApp();
-
-function goToSkills() {
-  router.push({ name: 'AiSkills' });
-}
 
 const appStore = useAppStore();
 const projectStore = useProjectStore();
@@ -109,7 +171,10 @@ const projectStore = useProjectStore();
 // X 组件主题：沿用全局亮暗模式，品牌色与 antdv-next 对齐
 const xTheme = computed(() => ({
   algorithm: appStore.theme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-  token: { colorPrimary: '#18a058', borderRadius: 6 },
+  token: {
+    colorPrimary: appStore.theme === 'dark' ? BRAND_PRIMARY.dark : BRAND_PRIMARY.light,
+    borderRadius: 6,
+  },
 }));
 const xLocale = computed(() => (locale.value === 'en-US' ? xEnUS : xZhCN));
 
@@ -119,6 +184,104 @@ const currentSessionId = ref<number | null>(null);
 const messages = ref<any[]>([]);
 const inputText = ref('');
 const generating = ref(false);
+// 官方 Sender.Header 模式：回形针按钮控制附件面板开合；附件仅做前端演示
+const deepThink = ref(false);
+const attachments = ref<any[]>([]);
+const attachmentsOpen = ref(false);
+const historyOpen = ref(false);
+// 需求预览：默认收起，由对话卡片「预览」按钮触发伸缩展开
+const previewReq = ref<any>(null);
+const senderRef = ref<any>();
+// 需求锚定：写操作（生成/评审）默认作用于锚定需求，未锚定时由意图识别或确认卡决定
+type Anchor = { id: number; code: string; title: string };
+const anchor = ref<Anchor | null>(null);
+
+function setAnchor(r: any | null) {
+  anchor.value = r
+    ? { id: Number(r.id ?? r.requirementId), code: r.reqCode || '', title: r.title || '' }
+    : null;
+}
+
+function anchorFromData(data: any) {
+  const id = Number(data?.requirementId);
+  if (!id) return;
+  anchor.value = { id, code: data.reqCode || '', title: data.title || '' };
+}
+
+/** 会话恢复：从最近的确认卡回选结果恢复锚定 */
+function restoreAnchorFromMessages() {
+  if (anchor.value) return;
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    const m = messages.value[i];
+    const picked = m?.data?._picked;
+    if (m?.role === 'card' && m.cardType === 'requirement-pick' && picked) {
+      const candidate = (m.data.candidates || []).find((c: any) => c.requirementId === picked);
+      if (candidate) anchorFromData(candidate);
+      return;
+    }
+  }
+}
+
+// 主工作区仅保留按需预览：不再自动注册制品，也不再有画布标签
+
+
+function openPreview(item: any) {
+  if (!item) return;
+  previewReq.value = { ...item };
+}
+
+function closePreview() {
+  previewReq.value = null;
+}
+
+function onPreviewGenerate(item: any) {
+  goCaseGen(Number(item?.requirementId ?? item?.id));
+}
+
+function onPreviewReview(item: any) {
+  const reqId = Number(item?.requirementId ?? item?.id);
+  if (!reqId) return;
+  router.push({ name: 'AiReview', query: { reqId: String(reqId), from: 'AiWorkbench' } });
+}
+
+function onHistoryOpenChange(open: boolean) {
+  historyOpen.value = open;
+}
+
+function onHistoryConversationChange(key: string) {
+  historyOpen.value = false;
+  onConversationChange(key);
+}
+
+const attachmentPlaceholder = (type: string) =>
+  type === 'drop'
+    ? { title: t('qa.ai.workbench.dropFileHere') }
+    : {
+        icon: h(CloudUploadOutlined),
+        title: t('qa.ai.workbench.attachmentsPlaceholder'),
+        description: t('qa.ai.workbench.attachmentsPlaceholderDesc'),
+      };
+
+function toggleAttachments() {
+  attachmentsOpen.value = !attachmentsOpen.value;
+}
+
+function onAttachmentsOpenChange(open: boolean) {
+  attachmentsOpen.value = open;
+}
+
+function onDeepThinkChange(value: boolean) {
+  deepThink.value = value;
+}
+
+/** 附件仅做前端演示，返回 false 阻止真实上传 */
+function beforeUploadAttachment() {
+  return false;
+}
+
+function onAttachmentChange(info: any) {
+  attachments.value = info?.fileList || [];
+}
 let abortCtrl: AbortController | null = null;
 // RAG 引用缓冲：onRetrieved 在首个 delta 之前触发，此时 assistant 消息还没建，先暂存再挂载
 let pendingCitations: string[] | null = null;
@@ -171,21 +334,22 @@ function appendDelta(t: string, withCitations = false) {
   });
 }
 
-// 自定义 Skill 选择
-const customSkills = ref<any[]>([]);     // 启用中的指令（选择器用）
+/** 确保存在进行中的 assistant 消息（工具调用先于文本到达时用于承载 ThoughtChain） */
+function currentAssistant(): any {
+  const last = messages.value[messages.value.length - 1];
+  if (last && last.role === 'assistant' && !last._done) return last;
+  const msg = { role: 'assistant', content: '', _done: false, skillScene: boundSkillScene.value || undefined };
+  pushMsg(msg);
+  return msg;
+}
+
+// 快捷指令：选择器 UI 暂时移除，保留全量列表用于消息上的指令归因展示
 const allSkills = ref<any[]>([]);           // 全量（含禁用，名称 fallback 用）
 const selectedSkillScene = ref<string>('');
-const customSkillOptions = computed(() => customSkills.value.map((s: any) => ({ label: s.name, value: s.scene })));
 
 // §7.2 会话级绑定：已绑定的 skillScene（从 session 恢复）
 const boundSkillScene = ref<string>('');
 const skillBound = computed(() => !!boundSkillScene.value);
-const boundSkillName = computed(() => {
-  // P1-2 fallback：启用列表 → 全量列表 → scene 原值
-  const s = customSkills.value.find((sk: any) => sk.scene === boundSkillScene.value)
-    || allSkills.value.find((sk: any) => sk.scene === boundSkillScene.value);
-  return s?.name || boundSkillScene.value;
-});
 
 const suggestions = computed(() => [
   t('qa.ai.workbench.suggestion1'),
@@ -249,7 +413,36 @@ function useSuggestion(text: string) {
 const aiCaseModalRef = ref<InstanceType<typeof AiGenerateChatModal>>();
 const aiCaseApiId = ref(0);
 
+function goCaseGen(reqId: number) {
+  if (!reqId) return;
+  router.push({ name: 'AiCaseGen', query: { reqId: String(reqId), from: 'AiWorkbench' } });
+}
+
 function onCardEvent(payload: any) {
+  // 需求检索卡：预览 → 展开主区预览面板；生成用例 → 跳专用生成页
+  if (payload?.cardType === 'requirement-results' && payload.requirement) {
+    if (payload.action === 'preview') {
+      openPreview(payload.requirement);
+      return;
+    }
+    if (payload.action === 'generate') {
+      goCaseGen(Number(payload.requirement.requirementId ?? payload.requirement.id));
+      return;
+    }
+  }
+  // 需求确认卡：写入锚定并跳转专用生成页（工作台不再内嵌生成画布）
+  if (payload?.cardType === 'requirement-pick' && payload.requirement) {
+    const req = payload.requirement;
+    setAnchor({ id: req.requirementId, reqCode: req.reqCode, title: req.title });
+    if (payload.msg?.data) {
+      payload.msg.data._picked = req.requirementId;
+      if (currentSessionId.value && payload.msg._messageId) {
+        saveCardMessage(currentSessionId.value, 'requirement-pick', payload.msg.data, payload.msg._messageId).catch(() => {});
+      }
+    }
+    goCaseGen(Number(req.requirementId));
+    return;
+  }
   // 类型选择卡片：替用户发送明确消息，走正常 LLM 路由
   if (payload?.cardType === 'case-type-select') {
     inputText.value = payload.type === 'apiCase'
@@ -303,6 +496,8 @@ async function selectSession(s: any) {
 
   currentSessionId.value = s.id;
   messages.value = [];
+  closePreview();
+  anchor.value = null;
   boundSkillScene.value = '';
   selectedSkillScene.value = '';
   // §3.7② 会话能力快照：优先从 session 恢复绑定状态
@@ -333,6 +528,10 @@ async function selectSession(s: any) {
         role: m.role,
         content: m.content || '',
         skillScene: m.skillScene,
+        thinking: m.thinking,
+        toolSteps: m.toolSteps,
+        citations: m.citations,
+        suggestions: m.suggestions,
         toolName: m.toolName,
         toolResult: m.toolResult,
         toolArgs: m.toolArgs,
@@ -341,6 +540,27 @@ async function selectSession(s: any) {
         _done: true, _pending: false, _collapsed: true, _uid: ++msgUid,
       };
     });
+    // 历史里卡片是独立行，展示时全部并入同回合 AI 消息，避免回放后与回复割裂
+    const merged: any[] = [];
+    for (const m of messages.value) {
+      if (m.role === 'card') {
+        let host: any = null;
+        for (let i = merged.length - 1; i >= 0; i--) {
+          if (merged[i].role === 'user') break;
+          if (merged[i].role === 'assistant') { host = merged[i]; break; }
+        }
+        if (!host) {
+          host = { role: 'assistant', content: '', _done: true, _uid: ++msgUid };
+          merged.push(host);
+        }
+        if (!host._cards) host._cards = [];
+        host._cards.push(m);
+        continue;
+      }
+      merged.push(m);
+    }
+    messages.value = merged;
+    restoreAnchorFromMessages();
     // 旧版卡片兼容：旧数据可能有 drafts/genStreaming 等字段，CasegenEntryCard 会自动忽略
     // 检查是否有进行中的流式回复（断线恢复）
     try {
@@ -363,6 +583,8 @@ async function deleteSession(s: any) {
     if (currentSessionId.value === s.id) {
       currentSessionId.value = null;
       messages.value = [];
+      closePreview();
+      anchor.value = null;
     }
   } catch {
     message.error(t('qa.ai.workbench.deleteFailed'));
@@ -401,54 +623,117 @@ async function sendMessage(value?: string) {
 }
 
 // ==================== Agent 模式（普通对话） ====================
-function startStream(message: string, skillScene?: string) {
+/** 入口型卡片：作为 AI 消息的一部分展示，而不是回复结束后的独立气泡 */
+
+/** 当前回合的 AI 消息（没有则补一条空消息承接卡片） */
+function entryHostAssistant(): any {
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    const m = messages.value[i];
+    if (m.role === 'user') break;
+    if (m.role === 'assistant') return m;
+  }
+  const msg = reactive({
+    role: 'assistant',
+    content: '',
+    _done: !generating.value,
+    _uid: ++msgUid,
+    skillScene: boundSkillScene.value || undefined,
+  });
+  pushMsg(msg);
+  return msg;
+}
+
+function attachCard(cardType: string, data: any) {
+  const card = reactive({
+    role: 'card',
+    cardType,
+    data: data || {},
+    _done: true,
+    _uid: ++msgUid,
+    _messageId: undefined as number | undefined,
+  });
+  const host = entryHostAssistant();
+  if (!host._cards) host._cards = [];
+  host._cards.push(card);
+  if (currentSessionId.value) {
+    saveCardMessage(currentSessionId.value, cardType, card.data)
+      .then((res: any) => { card._messageId = res?.data; })
+      .catch(() => {});
+  }
+  return card;
+}
+
+/** 卡片是否已存在（含并入 AI 消息的入口卡），避免同一意图重复下发 */
+function hasEntryCard(cardType: string, requirementId?: number) {
+  return messages.value.some((m: any) => {
+    const match = (c: any) => c?.cardType === cardType
+      && (requirementId == null || Number(c.data?.requirementId) === requirementId);
+    return match(m) || (m._cards || []).some(match);
+  });
+}
+
+/** 后端下发的交互卡片：并入本轮 AI 回复并持久化，选择后通过 messageId 原地更新 */
+function renderStreamCard(data: any) {
+  if (!data?.cardType) return;
+  attachCard(data.cardType, data.data);
+}
+
+/** 需求检索结果卡（真实后端返回结构化 items 时使用；mock 走 card 事件） */
+function pushRequirementResults(items: any[]) {
+  if (hasEntryCard('requirement-results')) return;
+  attachCard('requirement-results', { items });
+}
+
+function startStream(text: string, skillScene?: string) {
   if (!currentSessionId.value) return;
   const streamSessionId = currentSessionId.value; // 闭包捕获：回调时校验会话是否已切换
   generating.value = true;
   abortCtrl = new AbortController();
   streamAgentChat(
-    { sessionId: streamSessionId, message, skillScene },
+    { sessionId: streamSessionId, message: text, skillScene, anchorReqId: anchor.value?.id, anchorReqCode: anchor.value?.code },
     {
       onDelta: (t) => appendDelta(t, true),
       onToolEnd: (data) => {
-        // 工具状态嵌入 assistant content（markstream-vue 自定义标签渲染）
-        appendDelta(`<tool-status name="${data.tool}" status="done" duration="${data.duration || ''}" error="${!!data.error}"></tool-status>\n\n`, true);
-        // Agent 识别到生成意图 → 推入口卡片（状态橱窗+跳转入口，不包含生成逻辑）
+        // 工具结果进 ThoughtChain，不再拼接进 markdown
+        const toolMsg = currentAssistant();
+        if (!toolMsg.toolSteps) toolMsg.toolSteps = [];
+        toolMsg.toolSteps.push({
+          tool: data.tool,
+          result: data.result,
+          duration: data.duration,
+          error: !!data.error,
+        });
+        attachPendingCitations(toolMsg);
+        // Agent 识别到生成意图 → 入口卡片并入本轮回复（状态橱窗+跳转入口，不包含生成逻辑）
         if (data.tool === 'start_case_generation' && data.result) {
           try {
             const summary = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
             if (summary.mode === 'casegen' && summary.requirementId) {
-              if (messages.value.some((m: any) => m.cardType === 'casegen-workflow')) {
+              if (hasEntryCard('casegen-workflow')) {
                             return;
               }
-              const wfCard = reactive({
-                role: 'card',
-                cardType: 'casegen-workflow',
-                data: { requirementId: summary.requirementId, reqCode: summary.reqCode || '', title: summary.title || '', caseCount: summary.caseCount ?? null },
-                _done: true,
-              });
-              pushMsg(wfCard);
-              if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'casegen-workflow', wfCard.data).catch(() => {});
+              attachCard('casegen-workflow', { requirementId: summary.requirementId, reqCode: summary.reqCode || '', title: summary.title || '', caseCount: summary.caseCount ?? null });
                       }
           } catch { /* ignore */ }
         }
-        // Agent 识别到评审意图 → 推评审入口卡片
+        // Agent 识别到评审意图 → 评审入口卡片并入本轮回复
         if (data.tool === 'start_requirement_review' && data.result) {
           try {
             const summary = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
             if (summary.mode === 'review' && summary.requirementId) {
-              if (messages.value.some((m: any) => m.cardType === 'review-entry' && m.data?.requirementId === summary.requirementId)) {
+              if (hasEntryCard('review-entry', summary.requirementId)) {
                             return;
               }
-              const rvCard = reactive({
-                role: 'card',
-                cardType: 'review-entry',
-                data: { requirementId: summary.requirementId, reqCode: summary.reqCode || '', title: summary.title || '', lastScore: summary.lastScore ?? null, lastTime: summary.lastTime || null, lastStatus: summary.lastStatus || null },
-                _done: true,
-              });
-              pushMsg(rvCard);
-              if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'review-entry', rvCard.data).catch(() => {});
+              attachCard('review-entry', { requirementId: summary.requirementId, reqCode: summary.reqCode || '', title: summary.title || '', lastScore: summary.lastScore ?? null, lastTime: summary.lastTime || null, lastStatus: summary.lastStatus || null });
                       }
+          } catch { /* ignore */ }
+        }
+        // 需求检索结果 → 结构化需求项推结果卡（可预览）；纯文本结果仍只进工具链
+        if (data.tool === 'search_requirements' && data.result) {
+          try {
+            const parsed = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
+            const items = Array.isArray(parsed) ? parsed : parsed?.items;
+            if (Array.isArray(items) && items.length) pushRequirementResults(items);
           } catch { /* ignore */ }
         }
         // 生成用例意图但类型不明 → 推类型选择卡片
@@ -535,6 +820,14 @@ function startStream(message: string, skillScene?: string) {
         if (last && last.role === 'assistant') {
           last._done = true;
           attachPendingCitations(last);
+          // Mock 模式补充追问建议，演示 Suggestion 组件（真实后端可下发同名字段）
+          if (import.meta.env.VITE_USE_MOCK === 'true') {
+            last.suggestions = [
+              t('qa.ai.chat.followupDemo1'),
+              t('qa.ai.chat.followupDemo2'),
+              t('qa.ai.chat.followupDemo3'),
+            ];
+          }
         }
         pendingCitations = null;
             loadSessions();
@@ -567,6 +860,11 @@ function startStream(message: string, skillScene?: string) {
         selectedSkillScene.value = '';
         message.warning(data.msg || t('qa.ai.workbench.skillInvalid'));
       },
+      onCard: (data) => {
+        // 会话隔离：流式中途切了会话则丢弃卡片
+        if (streamSessionId !== currentSessionId.value) return;
+        renderStreamCard(data);
+      },
     },
     abortCtrl.signal,
   );
@@ -581,7 +879,6 @@ async function loadCustomSkills() {
     const res: any = await listSkillDefinitions();
     if (res.code === 200) {
       allSkills.value = res.data || [];
-      customSkills.value = allSkills.value.filter((s: any) => s.enabled === 1);
     } else {
       console.warn('[快捷指令] 加载失败:', res.code, res.msg);
     }
@@ -645,14 +942,31 @@ function resumeStream(sessionId: number) {
         last._errorMsg = msg || t('qa.ai.workbench.resumeFailed');
         message.error(last._errorMsg);
       },
+      onCard: (data) => {
+        if (sessionId !== currentSessionId.value) return;
+        renderStreamCard(data);
+      },
     },
     abortCtrl.signal,
   );
 }
 
+/** Esc 收起预览（弹窗/抽屉打开时让位给它们） */
+function onKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || !previewReq.value) return;
+  const overlay = document.querySelector('.ant-modal-wrap, .ant-drawer-open') as HTMLElement | null;
+  if (overlay && overlay.offsetParent !== null) return;
+  closePreview();
+}
+
 onMounted(() => {
   loadSessions();
   loadCustomSkills();
+  window.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
 });
 </script>
 
@@ -663,48 +977,112 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 }
-.wb-layout {
-  display: flex; gap: 12px; flex: 1; min-height: 0; margin-top: 8px;
-}
-.wb-sessions {
-  width: 260px; flex-shrink: 0;
-  background: var(--color-bg-1);
-  border: 1px solid var(--color-border-2);
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-  display: flex; flex-direction: column; overflow: hidden; padding: 12px;
-}
-.wb-sessions :deep(.ant-spin-nested-loading),
-.wb-sessions :deep(.ant-spin-container) {
+.copilot-shell {
   display: flex;
-  flex-direction: column;
-  height: 100%;
+  flex: 1;
   min-height: 0;
+  margin-top: 8px;
 }
-.wb-conversations { flex: 1; min-height: 0; }
-.conv-label { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
-.conv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.conv-meta { flex-shrink: 0; font-size: 11px; color: var(--color-text-3); }
-.wb-chat {
-  flex: 1; display: flex; flex-direction: column; min-width: 0;
-  background: var(--color-bg-1);
-  border: 1px solid var(--color-border-2);
+/* 预览区：默认收起，点击对话卡片「预览」后伸缩展开 */
+.preview-panel {
+  width: 0;
+  margin-right: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 0.25s ease, margin-right 0.25s ease;
+}
+.copilot-shell.preview-open .preview-panel {
+  width: 480px;
+  margin-right: 12px;
+}
+.preview-panel-inner {
+  width: 480px;
+  height: 100%;
+  border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  box-shadow: var(--ant-box-shadow-tertiary);
   overflow: hidden;
 }
-.chat-sender {
-  padding: 12px; flex-shrink: 0;
-  border-top: 1px solid var(--color-border-2);
-  background: var(--color-bg-1);
+.copilot-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
 }
-.sender-toolbar { display: flex; align-items: center; gap: 8px; }
-.skill-banner {
-  padding: 6px 12px;
-  background: var(--color-fill-1);
-  border-top: 1px solid var(--color-border-2);
-  font-size: 12px;
-  color: var(--color-text-2);
+.copilot-panel-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  box-shadow: var(--ant-box-shadow-tertiary);
+  overflow: hidden;
+}
+.copilot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
   flex-shrink: 0;
 }
+.copilot-heading { font-size: 14px; font-weight: 600; }
+.copilot-head-actions { display: flex; align-items: center; }
+.copilot-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.copilot-sender {
+  flex-shrink: 0;
+  padding: 4px 12px 12px;
+}
+.anchor-context { padding: 0 4px 6px; }
+.anchor-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 260px;
+  height: 22px;
+  padding: 0 4px 0 8px;
+  border-radius: 11px;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+  font-size: 12px;
+}
+.anchor-context-text { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anchor-context-clear {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ant-color-primary);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  padding: 0;
+}
+.anchor-context-clear:hover { background: var(--ant-color-primary-border); }
+.sender-footer { display: flex; justify-content: flex-end; padding: 2px 4px 0; }
+
+.copilot-history {
+  height: 360px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+.copilot-history :deep(.ant-spin-nested-loading),
+.copilot-history :deep(.ant-spin-container) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.copilot-history-list { flex: 1; min-height: 0; overflow: auto; }
+.conv-label { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.conv-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.conv-meta { flex-shrink: 0; font-size: 11px; color: var(--ant-color-text-tertiary); }
 </style>

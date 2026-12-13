@@ -10,7 +10,7 @@
     </Alert>
 
     <!-- 评分总览 -->
-    <Card size="small" :bordered="false" class="rv-card">
+    <Card size="small" variant="borderless" class="rv-card">
       <Row align="middle" :gutter="20">
         <Col flex="120px">
           <Statistic :title="$t('qa.ai.review.overallScore')" :value="review.overall ?? 0" suffix="/100"
@@ -32,7 +32,7 @@
     </Card>
 
     <!-- 检查表明细（证据面板，默认折叠，维度行带缺失计数） -->
-    <Card v-if="review.checklist?.length" size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.checklistTitle')">
+    <Card v-if="review.checklist?.length" size="small" variant="borderless" class="rv-card" :title="$t('qa.ai.review.checklistTitle')">
       <Collapse :bordered="false">
         <CollapsePanel v-for="d in dims" :key="d.key">
           <template #header>
@@ -57,7 +57,7 @@
     </Card>
 
     <!-- AI 总评（markstream-vue 渲染 Markdown） -->
-    <Card v-if="review.summary" size="small" :bordered="false" class="rv-card" :title="$t('qa.ai.review.summaryTitle')">
+    <Card v-if="review.summary" size="small" variant="borderless" class="rv-card" :title="$t('qa.ai.review.summaryTitle')">
       <MarkdownRender :content="review.summary || ''" :final="true" custom-id="ai-review" />
     </Card>
 

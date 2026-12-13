@@ -178,7 +178,10 @@ const filteredAdopted = computed(() => {
   return workbench.adoptedDrafts.filter((d: any) => (d.coverPoints || []).includes(activeTpId.value));
 });
 
-function goBack() { router.push({ name: 'Requirement' }); }
+function goBack() {
+  if (String(route.query.from) === 'AiWorkbench') router.push({ name: 'AiWorkbench' });
+  else router.push({ name: 'Requirement' });
+}
 
 function selectTestPoint(dim: any) {
   // BUG#4 修复：生成中切换测试点先停止生成

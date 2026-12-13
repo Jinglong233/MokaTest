@@ -2,7 +2,7 @@
   <div class="ai-skills-page">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiSkillsMgmt']" />
 
-    <Card :bordered="false">
+    <Card variant="borderless">
       <div class="toolbar">
         <h3 style="margin: 0">{{ $t('qa.ai.skills.title') }}</h3>
         <Button type="primary" @click="openEditor()">

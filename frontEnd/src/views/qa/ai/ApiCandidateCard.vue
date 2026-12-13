@@ -54,15 +54,15 @@ function onSelect(api: any) {
 </script>
 
 <style scoped>
-.entry-card { padding: 12px 16px; border: 1px solid var(--color-border-2); border-radius: 8px; background: var(--color-bg-1); max-width: 560px; }
+.entry-card { padding: 12px 16px; border: 1px solid var(--ant-color-border-secondary); border-radius: 8px; background: var(--ant-color-bg-container); max-width: 560px; }
 .ac-title { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
 .ac-list { display: flex; flex-direction: column; }
 .ac-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; transition: background 0.15s; }
-.ac-item:hover { background: rgb(var(--primary-1)); }
+.ac-item:hover { background: var(--ant-color-primary-bg); }
 .ac-item-muted { opacity: 0.5; cursor: not-allowed; }
 .ac-item-muted:hover { background: transparent; }
 .ac-method { font-size: 12px; font-weight: 700; width: 52px; flex-shrink: 0; }
 .ac-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; min-width: 0; }
-.ac-id { font-size: 12px; color: var(--color-text-3); flex-shrink: 0; }
-.ac-path { font-size: 12px; color: var(--color-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 2; min-width: 0; }
+.ac-id { font-size: 12px; color: var(--ant-color-text-tertiary); flex-shrink: 0; }
+.ac-path { font-size: 12px; color: var(--ant-color-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 2; min-width: 0; }
 </style>

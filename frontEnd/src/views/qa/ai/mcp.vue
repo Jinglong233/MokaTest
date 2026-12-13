@@ -4,7 +4,7 @@
     <Alert type="info" style="margin-bottom: 16px">
       {{ $t('qa.ai.mcp.tip') }}
     </Alert>
-    <Card :title="$t('qa.ai.mcp.title')" :bordered="false">
+    <Card :title="$t('qa.ai.mcp.title')" variant="borderless">
       <template #extra>
         <Button @click="loadTools"><icon-refresh /> {{ $t('qa.ai.mcp.refresh') }}</Button>
       </template>

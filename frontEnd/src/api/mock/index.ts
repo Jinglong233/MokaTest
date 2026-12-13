@@ -14,6 +14,7 @@ import { planMockRoutes, planDetailMockRoutes } from './plan';
 import { apiManagerMockRoutes } from './apiManager';
 import { dataTemplateMockRoutes } from './dataTemplate';
 import { mockGeneratorMockRoutes } from './mockGenerator';
+import { aiWorkbenchMockRoutes, setupAiWorkbenchStreamMock } from './aiWorkbench';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -39,6 +40,7 @@ const routes: MockRoute[] = [
   ...apiManagerMockRoutes,
   ...dataTemplateMockRoutes,
   ...mockGeneratorMockRoutes,
+  ...aiWorkbenchMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {
@@ -51,6 +53,8 @@ function normalizePath(config: AxiosRequestConfig): string {
   if (base && url.startsWith(base)) {
     url = url.slice(base.length);
   }
+  // baseURL 带尾斜杠时截断会丢掉路径前导斜杠，补齐后再匹配
+  if (url && !url.startsWith('/')) url = `/${url}`;
   return url.split('?')[0];
 }
 
@@ -104,5 +108,7 @@ export function setupMock(): void {
     };
     return Promise.resolve(response);
   };
+  // Agent 对话走 fetch，需单独接管 SSE 流
+  setupAiWorkbenchStreamMock();
   console.log(`[mock] 已启用，共 ${routes.length} 条路由`);
 }

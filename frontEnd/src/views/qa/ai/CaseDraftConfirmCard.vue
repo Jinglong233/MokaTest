@@ -168,17 +168,17 @@ async function handleSave() {
 </script>
 
 <style scoped>
-.entry-card { padding: 12px 16px; border: 1px solid var(--color-border-2); border-radius: 8px; background: var(--color-bg-1); max-width: 640px; }
+.entry-card { padding: 12px 16px; border: 1px solid var(--ant-color-border-secondary); border-radius: 8px; background: var(--ant-color-bg-container); max-width: 640px; }
 .cdc-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cdc-title { font-size: 14px; font-weight: 600; }
-.cdc-notice { font-size: 12px; color: var(--color-text-3); margin-bottom: 8px; }
+.cdc-notice { font-size: 12px; color: var(--ant-color-text-tertiary); margin-bottom: 8px; }
 .cdc-form :deep(.ant-form-item) { margin-bottom: 10px; }
 .cdc-row { display: flex; gap: 12px; }
 .cdc-col { flex: 1; }
-.cdc-req { font-size: 12px; color: var(--color-text-3); margin-bottom: 10px; }
+.cdc-req { font-size: 12px; color: var(--ant-color-text-tertiary); margin-bottom: 10px; }
 .cdc-steps { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .cdc-step-row { display: flex; gap: 6px; align-items: flex-start; }
-.cdc-step-index { font-size: 12px; color: var(--color-text-3); line-height: 28px; width: 16px; flex-shrink: 0; text-align: right; }
+.cdc-step-index { font-size: 12px; color: var(--ant-color-text-tertiary); line-height: 28px; width: 16px; flex-shrink: 0; text-align: right; }
 .cdc-actions { display: flex; justify-content: flex-end; }
 .cdc-saved-name { font-size: 13px; font-weight: 500; }
 .cdc-saved-meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; }

@@ -44,15 +44,15 @@ function onSelect(type: string) {
 </script>
 
 <style scoped>
-.entry-card { padding: 12px 16px; border: 1px solid var(--color-border-2); border-radius: 8px; background: var(--color-bg-1); max-width: 480px; }
+.entry-card { padding: 12px 16px; border: 1px solid var(--ant-color-border-secondary); border-radius: 8px; background: var(--ant-color-bg-container); max-width: 480px; }
 .ct-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
 .ct-options { display: flex; flex-direction: column; gap: 8px; }
-.ct-option { padding: 8px 12px; border: 1px solid var(--color-border-2); border-radius: 6px; cursor: pointer; transition: all 0.15s; }
-.ct-option:hover { border-color: rgb(var(--primary-5)); background: rgb(var(--primary-1)); }
+.ct-option { padding: 8px 12px; border: 1px solid var(--ant-color-border-secondary); border-radius: 6px; cursor: pointer; transition: all 0.15s; }
+.ct-option:hover { border-color: var(--ant-color-primary-hover); background: var(--ant-color-primary-bg); }
 .ct-option-muted { opacity: 0.5; cursor: not-allowed; }
-.ct-option-muted:hover { border-color: var(--color-border-2); background: transparent; }
+.ct-option-muted:hover { border-color: var(--ant-color-border-secondary); background: transparent; }
 .ct-option-disabled { opacity: 0.5; cursor: not-allowed; }
-.ct-option-disabled:hover { border-color: var(--color-border-2); background: transparent; }
+.ct-option-disabled:hover { border-color: var(--ant-color-border-secondary); background: transparent; }
 .ct-option-name { font-size: 13px; font-weight: 500; display: flex; align-items: center; }
-.ct-option-desc { font-size: 12px; color: var(--color-text-3); margin-top: 2px; }
+.ct-option-desc { font-size: 12px; color: var(--ant-color-text-tertiary); margin-top: 2px; }
 </style>
