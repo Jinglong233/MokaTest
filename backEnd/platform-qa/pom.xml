@@ -22,6 +22,12 @@
             <artifactId>platform-automation</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- AI 内核：模型管理、流式协议写入器、用量日志 -->
+        <dependency>
+            <groupId>com.mokaTest</groupId>
+            <artifactId>platform-ai</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- 公共基础模块 -->
         <dependency>
             <groupId>com.mokaTest</groupId>

@@ -3,24 +3,24 @@ import {useTeamStore} from '@/store/modules/team';
 import {useProjectStore} from '@/store/modules/project';
 
 /**
- * 通用 SSE 流式请求工具（fetch + ReadableStream，非 EventSource）
- * 所有 AI Skill / Agent 流式接口复用此函数。
+ * 通用 AI 流式请求工具（fetch + ReadableStream）。
  *
- * SSE 事件格式：
- *   event:delta        data:token文本     → 流式增量
- *   event:tool         data:工具名称      → Agent 工具调用开始
- *   event:tool_result  data:{tool,result} → Agent 工具执行结果
- *   event:done         data:{sessionId}   → 完成
- *   event:error        data:错误信息      → 错误
+ * 协议：Vercel AI SDK UI Message Stream v1（Data Stream Protocol）
+ *   - 响应头 x-vercel-ai-ui-message-stream: v1
+ *   - 每帧 data: <JSON>；终态 data: [DONE]；心跳 : ping
+ *   - 业务事件为 data-* 自定义部分，统一在 data 字段携带载荷
+ *
+ * 本文件是唯一协议解析层；域适配层（aiAgent/aiCase/aiApiCase/aiSceneDerive）
+ * 负责把 part 映射回各自既有回调，页面组件不感知协议。
  */
 
 export interface AiStreamCallbacks {
     /** 流式增量文本 */
     onDelta?: (chunk: string) => void;
-    /** Agent 工具调用开始 */
-    onTool?: (toolName: string) => void;
+    /** Agent 工具调用开始（data 为 JSON 字符串 {tool,id}） */
+    onTool?: (toolNameJson: string) => void;
     /** Agent 工具执行结果 */
-    onToolResult?: (data: { tool: string; result: string }) => void;
+    onToolResult?: (data: { tool: string; result: any }) => void;
     /** 完成 */
     onDone?: (data: any) => void;
     /** RAG 引用溯源（检索命中的知识库文档标题列表） */
@@ -37,12 +37,15 @@ export interface AiStreamCallbacks {
     onError?: (message: string) => void;
     /** 全量恢复：断线重连后后端一次性推送已累积的全量文本 */
     onRestore?: (content: string) => void;
-    /** 兜底自定义事件（如评审并行化的 expert_start/expert_retry/expert_done/aggregating） */
+    /** 兜底自定义部分（评审并行化、用例生成阶段事件等） */
     onEvent?: (eventName: string, data: any) => void;
 }
 
 function buildHeaders(): Record<string, string> {
-    const headers: Record<string, string> = {'Content-Type': 'application/json'};
+    const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+    };
     const token = getToken();
     if (token) headers.Authorization = token as string;
     const teamId = useTeamStore().teamId;
@@ -52,33 +55,25 @@ function buildHeaders(): Record<string, string> {
     return headers;
 }
 
-/**
- * SSE POST 流式请求
- * @param url    完整 API 地址（如 /api/ai/skill/generate-case）
- * @param body   请求体
- * @param callbacks 回调
- * @param signal AbortSignal（可选，用于取消）
- * @param extraTerminalEvents 额外的终态事件名（如 result）：收到后不再触发"未收到完成事件"兜底报错
- */
+/** 所有 AI 流式端点统一 POST（含 resume/attach 类接口） */
 export async function streamPost(
     url: string,
     body: any,
     callbacks: AiStreamCallbacks,
     signal?: AbortSignal,
-    extraTerminalEvents?: string[],
 ) {
     try {
         const resp = await fetch(url, {
             method: 'POST',
             headers: buildHeaders(),
-            body: JSON.stringify(body),
+            body: JSON.stringify(body ?? {}),
             signal,
         });
         if (!resp.ok || !resp.body) {
-            callbacks.onError?.(`请求失败（HTTP ${resp.status}）`);
+            callbacks.onError?.(await readHttpError(resp));
             return;
         }
-        await readEventStream(resp, callbacks, extraTerminalEvents);
+        await readEventStream(resp, callbacks);
     } catch (e: any) {
         if (e?.name !== 'AbortError') {
             callbacks.onError?.(e?.message || '网络异常');
@@ -86,127 +81,222 @@ export async function streamPost(
     }
 }
 
-/** SSE GET 流式请求（断线重连/回放用），事件协议与 streamPost 一致 */
-export async function streamGet(
-    url: string,
-    callbacks: AiStreamCallbacks,
-    signal?: AbortSignal,
-    extraTerminalEvents?: string[],
-) {
+/** HTTP 失败时尽量读取 SaResult 的 msg，而不是只报状态码 */
+async function readHttpError(resp: Response): Promise<string> {
     try {
-        const resp = await fetch(url, {headers: buildHeaders(), signal});
-        if (!resp.ok || !resp.body) {
-            callbacks.onError?.(`请求失败（HTTP ${resp.status}）`);
-            return;
-        }
-        await readEventStream(resp, callbacks, extraTerminalEvents);
-    } catch (e: any) {
-        if (e?.name !== 'AbortError') {
-            callbacks.onError?.(e?.message || '网络异常');
-        }
+        const text = await resp.text();
+        const payload = JSON.parse(text);
+        if (payload?.msg) return payload.msg;
+    } catch {
+        // 非 JSON 响应
     }
+    return `请求失败（HTTP ${resp.status}）`;
 }
 
-/** 读取 SSE 响应流并逐帧分发到回调 */
-async function readEventStream(resp: Response, callbacks: AiStreamCallbacks, extraTerminalEvents?: string[]) {
-        const reader = resp.body!.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let currentEvent = '';
-        // 是否收到过终止事件（done/error/reused）。服务端超时等场景会静默断流，
-        // 没有终态事件时必须在结束时兜底报错，否则调用方会永远停在"进行中"
-        let terminalReceived = false;
+/** 读取 v1 流并逐部分分发 */
+async function readEventStream(resp: Response, callbacks: AiStreamCallbacks) {
+    const reader = resp.body!.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let terminalReceived = false;
+    let errorReceived = false;
+    let resumeReplay = false;
+    const citations: string[] = [];
+    const toolNames = new Map<string, string>();
+
+    const dispatch = (part: any) => {
+        const type = part?.type;
+        if (!type) return;
+        switch (type) {
+            case 'start': {
+                if (part.messageMetadata?.resumed) resumeReplay = true;
+                return;
+            }
+            case 'text-delta': {
+                const delta = part.delta ?? '';
+                if (!delta) return;
+                // 恢复流的第一段增量是后端回放的全量文本，直接替换而非追加
+                if (resumeReplay) {
+                    resumeReplay = false;
+                    callbacks.onRestore?.(delta);
+                } else {
+                    callbacks.onDelta?.(delta);
+                }
+                return;
+            }
+            case 'reasoning-delta': {
+                if (part.delta) callbacks.onEvent?.('thinking', part.delta);
+                return;
+            }
+            case 'source-document': {
+                if (part.title && !citations.includes(part.title)) {
+                    citations.push(part.title);
+                    callbacks.onCitations?.([...citations]);
+                }
+                return;
+            }
+            case 'tool-input-start': {
+                if (part.toolCallId && part.toolName) toolNames.set(part.toolCallId, part.toolName);
+                return;
+            }
+            case 'tool-input-available': {
+                if (part.toolCallId && part.toolName) toolNames.set(part.toolCallId, part.toolName);
+                callbacks.onTool?.(JSON.stringify({tool: part.toolName, id: part.toolCallId}));
+                return;
+            }
+            case 'tool-output-available': {
+                const tool = toolNames.get(part.toolCallId) || 'unknown';
+                callbacks.onToolResult?.({tool, result: part.output});
+                return;
+            }
+            case 'finish': {
+                terminalReceived = true;
+                if (!errorReceived && part.finishReason !== 'error') {
+                    callbacks.onDone?.(part);
+                }
+                return;
+            }
+            case 'abort': {
+                terminalReceived = true;
+                callbacks.onStopped?.();
+                return;
+            }
+            case 'error': {
+                terminalReceived = true;
+                errorReceived = true;
+                callbacks.onError?.(part.errorText || '生成失败');
+                return;
+            }
+            default:
+                break;
+        }
+
+        // 平台业务部分：data-* → 既有域回调
+        if (!type.startsWith('data-')) return;
+        const payload = part.data;
+        switch (type) {
+            case 'data-status':
+                callbacks.onEvent?.('status', payload);
+                return;
+            case 'data-progress':
+                callbacks.onEvent?.('progress', payload);
+                return;
+            case 'data-snapshot':
+                callbacks.onEvent?.('snapshot', payload);
+                return;
+            case 'data-record': {
+                const recordNo = typeof payload === 'string' ? payload : payload?.recordNo;
+                if (recordNo) callbacks.onRecord?.(recordNo);
+                return;
+            }
+            case 'data-stage':
+                callbacks.onEvent?.('stage', payload);
+                return;
+            case 'data-case':
+                callbacks.onEvent?.('case', payload);
+                return;
+            case 'data-result':
+                terminalReceived = true;
+                callbacks.onEvent?.('result', payload);
+                return;
+            case 'data-dimensions':
+                callbacks.onEvent?.('dimensions', payload);
+                return;
+            case 'data-round-start':
+                callbacks.onEvent?.('round_start', payload);
+                return;
+            case 'data-round-done':
+                callbacks.onEvent?.('round_done', payload);
+                return;
+            case 'data-point-start':
+                callbacks.onEvent?.('point_start', payload);
+                return;
+            case 'data-point-done':
+                callbacks.onEvent?.('point_done', payload);
+                return;
+            case 'data-audit':
+                callbacks.onEvent?.('audit', payload);
+                return;
+            case 'data-review':
+                callbacks.onEvent?.('review', payload);
+                return;
+            case 'data-expert-start':
+                callbacks.onEvent?.('expert_start', payload);
+                return;
+            case 'data-expert-retry':
+                callbacks.onEvent?.('expert_retry', payload);
+                return;
+            case 'data-expert-done':
+                callbacks.onEvent?.('expert_done', payload);
+                return;
+            case 'data-aggregating':
+                callbacks.onEvent?.('aggregating', payload);
+                return;
+            case 'data-reused':
+                terminalReceived = true;
+                callbacks.onReused?.(payload);
+                return;
+            case 'data-warning': {
+                const msg = typeof payload === 'string' ? payload : (payload?.message || JSON.stringify(payload));
+                callbacks.onEvent?.('warning', msg);
+                return;
+            }
+            case 'data-skill-invalid':
+                callbacks.onEvent?.('skill_invalid', payload);
+                return;
+            case 'data-expired':
+                terminalReceived = true;
+                callbacks.onEvent?.('expired', payload);
+                return;
+            default:
+                // 前向兼容：未登记的 data-* 统一透传
+                callbacks.onEvent?.(type, payload);
+        }
+    };
+
+    try {
         for (;;) {
             const {done, value} = await reader.read();
             if (done) break;
-            buffer += decoder.decode(value, {stream: true});
-            // SSE 帧以空行分隔
+            buffer += decoder.decode(value, {stream: true}).replace(/\r\n/g, '\n');
+
             let idx;
             while ((idx = buffer.indexOf('\n\n')) >= 0) {
                 const frame = buffer.slice(0, idx);
                 buffer = buffer.slice(idx + 2);
-                // 解析帧：收集 event 和所有 data 行，按 SSE 规范拼接多行 data
-                let eventName = currentEvent;
+
                 const dataLines: string[] = [];
-                for (const line of frame.split('\n')) {
-                    if (line.startsWith('event:')) {
-                        eventName = line.slice(6).trim();
-                        currentEvent = eventName;
-                    } else if (line.startsWith('data:')) {
-                        // SSE 规范：多个 data: 行用 \n 拼接
-                        dataLines.push(line.slice(5));
-                    } else if (line.startsWith(':')) {
-                        // SSE 注释行（心跳），忽略
-                    } else if (line.length > 0 && dataLines.length > 0) {
-                        // 裸行回填：Spring SseEmitter 未按 SSE 规范将 token 中的 \n 分割为多行 data:，
-                        // 导致换行后的内容成为不带 data: 前缀的裸行，追加回上一个 data 行以恢复换行符
-                        dataLines[dataLines.length - 1] += '\n' + line;
-                    }
+                for (const rawLine of frame.split('\n')) {
+                    if (rawLine.startsWith(':')) continue; // 心跳注释
+                    if (!rawLine.startsWith('data:')) continue; // v1 不使用 event: 行
+                    let dataValue = rawLine.slice(5);
+                    if (dataValue.startsWith(' ')) dataValue = dataValue.slice(1);
+                    dataLines.push(dataValue);
                 }
                 if (dataLines.length === 0) continue;
-                // 多行 data 用 \n 拼接（SSE 规范）
                 const data = dataLines.join('\n');
-                if (eventName === 'delta') {
-                    // delta 事件 JSON 解码，还原 token 中的换行符（后端 JSON 编码防止 \n 破坏 SSE 帧）
-                    let token = data;
-                    try { token = JSON.parse(data); } catch { /* 非 JSON 原样透传（后端未编码的兼容） */ }
-                    callbacks.onDelta?.(token);
-                } else if (eventName === 'tool') {
-                    callbacks.onTool?.(data);
-                } else if (eventName === 'tool_result') {
-                    try {
-                        callbacks.onToolResult?.(JSON.parse(data));
-                    } catch {
-                        callbacks.onToolResult?.({tool: 'unknown', result: data});
-                    }
-                } else if (eventName === 'citations') {
-                    try {
-                        callbacks.onCitations?.(JSON.parse(data));
-                    } catch { /* 引用列表解析失败忽略 */ }
-                } else if (eventName === 'done') {
-                    terminalReceived = true;
-                    try {
-                        callbacks.onDone?.(JSON.parse(data));
-                    } catch {
-                        callbacks.onDone?.(data);
-                    }
-                } else if (eventName === 'reused') {
-                    terminalReceived = true;
-                    try {
-                        callbacks.onReused?.(JSON.parse(data));
-                    } catch {
-                        callbacks.onReused?.(data);
-                    }
-                } else if (eventName === 'restart') {
-                    callbacks.onRestart?.();
-                } else if (eventName === 'record') {
-                    try {
-                        callbacks.onRecord?.(JSON.parse(data).recordNo);
-                    } catch { callbacks.onRecord?.(data); }
-                } else if (eventName === 'stopped') {
-                    terminalReceived = true;
-                    callbacks.onStopped?.();
-                } else if (eventName === 'restore') {
-                    // 全量恢复：后端一次性推送已累积的 fullText，前端直接替换 content
-                    let content = data;
-                    try { content = JSON.parse(data); } catch { /* 非 JSON 原样透传 */ }
-                    callbacks.onRestore?.(content);
-                } else if (eventName === 'error') {
-                    terminalReceived = true;
-                    callbacks.onError?.(data || '生成失败');
-                } else {
-                    if (extraTerminalEvents?.includes(eventName)) terminalReceived = true;
-                    // 未识别的自定义事件统一走 onEvent 兜底分发
-                    if (callbacks.onEvent && eventName !== 'ping') {
-                        let parsed: any = data;
-                        try { parsed = JSON.parse(data); } catch { /* 非 JSON 原样透传 */ }
-                        callbacks.onEvent(eventName, parsed);
-                    }
+                if (data.trim() === '[DONE]') {
+                    if (!terminalReceived) callbacks.onDone?.({type: 'finish', finishReason: 'stop'});
+                    return;
+                }
+                try {
+                    dispatch(JSON.parse(data));
+                } catch {
+                    callbacks.onError?.('数据帧解析失败');
+                    await reader.cancel().catch(() => {});
+                    return;
                 }
             }
         }
-        // 流正常结束但没收到任何终态事件（典型：后端 emitter 超时静默断流）→ 兜底报错
+        // 流结束但没有终态部分（典型：后端超时静默断流）
         if (!terminalReceived) {
             callbacks.onError?.('连接已结束但未收到完成事件，可能已超时，请重试');
         }
+    } catch (e: any) {
+        if (e?.name !== 'AbortError') {
+            callbacks.onError?.(e?.message || '网络异常');
+        }
+    } finally {
+        reader.releaseLock();
+    }
 }

@@ -69,9 +69,6 @@ export interface AiSceneDeriveCallbacks {
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || '/') + 'api/automation/ai/scene';
 
-/** 后端发完 result 即结束（无 done 事件），需告知公共封装 result 就是终态 */
-const TERMINAL_EVENTS = ['result'];
-
 /** 私有回调形态 → 公共 SSE 回调：result/warning 走 onEvent 兜底分发 */
 function adaptCallbacks(callbacks: AiSceneDeriveCallbacks): AiStreamCallbacks {
     return {
@@ -94,7 +91,7 @@ function adaptCallbacks(callbacks: AiSceneDeriveCallbacks): AiStreamCallbacks {
 
 /** 发起 AI 派生场景生成（SSE 流式） */
 export function deriveSceneStream(body: AiSceneDeriveRequest, callbacks: AiSceneDeriveCallbacks, signal?: AbortSignal) {
-    return streamPost(`${BASE}/derive`, body, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+    return streamPost(`${BASE}/derive`, body, adaptCallbacks(callbacks), signal);
 }
 
 /** 落库结果（SaResult.data 载荷） */

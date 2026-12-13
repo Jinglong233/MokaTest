@@ -1,5 +1,5 @@
 import axios from "axios";
-import {streamPost as streamPostGeneric, streamGet as streamGetGeneric, AiStreamCallbacks as GenericCallbacks} from './aiStream';
+import {streamPost as streamPostGeneric, AiStreamCallbacks as GenericCallbacks} from './aiStream';
 
 /**
  * AI 生成 API 接口用例（场景四）
@@ -25,9 +25,6 @@ export interface AiStreamCallbacks {
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || '/') + 'api/ai/apiCase';
 
-/** 后端发完 result 即 complete（无 done 事件），需告知公共封装 result 就是终态 */
-const TERMINAL_EVENTS = ['result'];
-
 /** 私有回调形态 → 公共 SSE 回调：result/expired 走 onEvent 兜底，stopped 沿用 __STOPPED__ 约定 */
 function adaptCallbacks(callbacks: AiStreamCallbacks & { onExpired?: () => void }): GenericCallbacks {
     return {
@@ -52,14 +49,14 @@ export function generateApiCaseStream(body: {
     apiId: number;
     instruction?: string;
 }, callbacks: AiStreamCallbacks, signal?: AbortSignal) {
-    return streamPostGeneric(`${BASE}/generate`, body, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+    return streamPostGeneric(`${BASE}/generate`, body, adaptCallbacks(callbacks), signal);
 }
 
 export function appendApiCaseStream(body: {
     recordNo: string;
     instruction?: string;
 }, callbacks: AiStreamCallbacks, signal?: AbortSignal) {
-    return streamPostGeneric(`${BASE}/append`, body, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+    return streamPostGeneric(`${BASE}/append`, body, adaptCallbacks(callbacks), signal);
 }
 
 export function adoptAiApiCases(body: { recordNo: string; items: AiApiCaseDraft[] }) {
@@ -77,12 +74,12 @@ export function stopAiApiCaseStream(recordNo: string) {
 
 /** 重新生成（删最后一轮，同指令重跑，SSE） */
 export function regenerateAiApiCaseStream(recordNo: string, callbacks: AiStreamCallbacks, signal?: AbortSignal) {
-    return streamPostGeneric(`${BASE}/regenerate?recordNo=${encodeURIComponent(recordNo)}`, {}, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+    return streamPostGeneric(`${BASE}/regenerate?recordNo=${encodeURIComponent(recordNo)}`, {}, adaptCallbacks(callbacks), signal);
 }
 
-/** 重连生成流（SSE，GET）：关弹窗重开时回放并接续 */
+/** 重连生成流（SSE，POST）：关弹窗重开时回放并接续 */
 export function attachAiApiCaseStream(recordNo: string, callbacks: AiStreamCallbacks & { onExpired?: () => void }, signal?: AbortSignal) {
-    return streamGetGeneric(`${BASE}/stream?recordNo=${encodeURIComponent(recordNo)}`, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+    return streamPostGeneric(`${BASE}/stream`, {recordNo}, adaptCallbacks(callbacks), signal);
 }
 
 /** 删除会话记录 */
