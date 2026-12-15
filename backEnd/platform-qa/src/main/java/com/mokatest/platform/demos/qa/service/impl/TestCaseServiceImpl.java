@@ -79,9 +79,9 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
             wrapper.in("id", caseIds);
         }
         if (requirementId != null) {
-            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 FIND_IN_SET 匹配
+            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 requirement_ids 逗号串精确匹配
             wrapper.and(w -> w.eq("requirement_id", requirementId)
-                    .or().apply("FIND_IN_SET({0}, requirement_ids)", requirementId));
+                    .or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", requirementId));
         }
         if (keyword != null && !keyword.isEmpty()) {
             wrapper.and(w -> w.like("case_name", keyword).or().like("case_code", keyword));
@@ -270,9 +270,9 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
             wrapper.in("id", caseIds);
         }
         if (requirementId != null) {
-            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 FIND_IN_SET 匹配
+            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 requirement_ids 逗号串精确匹配
             wrapper.and(w -> w.eq("requirement_id", requirementId)
-                    .or().apply("FIND_IN_SET({0}, requirement_ids)", requirementId));
+                    .or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", requirementId));
         }
         if (keyword != null && !keyword.isEmpty()) {
             wrapper.and(w -> w.like("case_name", keyword).or().like("case_code", keyword));

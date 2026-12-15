@@ -84,7 +84,7 @@ public class BugServiceImpl extends CrudRepository<BugMapper, Bug> implements Bu
             QueryWrapper<TestCase> caseW = new QueryWrapper<>();
             caseW.eq("project_id", projectId)
                     .and(w -> w.eq("requirement_id", requirementScopeId)
-                            .or().apply("FIND_IN_SET({0}, requirement_ids)", requirementScopeId));
+                            .or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", requirementScopeId));
             List<Integer> caseIds = testCaseMapper.selectList(caseW).stream()
                     .map(TestCase::getId)
                     .collect(Collectors.toList());

@@ -127,7 +127,7 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
             QueryWrapper<TestCase> tcW = new QueryWrapper<>();
             tcW.in("requirement_id", reqIds);
             for (Integer rid : reqIds) {
-                tcW.or().apply("FIND_IN_SET({0}, requirement_ids)", rid);
+                tcW.or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", rid);
             }
             List<TestCase> scopedCases = testCaseMapper.selectList(tcW);
             // caseId → 归属需求集合
@@ -391,7 +391,7 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
         testCaseMapper.update(null, caseUpdateWrapper);
         // 1.1 同步清理 test_case.requirement_ids CSV（多需求逗号串，逐条移除该需求 id）
         List<TestCase> csvCases = testCaseMapper.selectList(
-                new QueryWrapper<TestCase>().apply("FIND_IN_SET({0}, requirement_ids)", id));
+                new QueryWrapper<TestCase>().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", id));
         for (TestCase tc : csvCases) {
             String csv = tc.getRequirementIds();
             if (csv != null && !csv.isEmpty()) {
@@ -480,7 +480,7 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
         QueryWrapper<TestCase> caseW = new QueryWrapper<>();
         caseW.eq("project_id", bug.getProjectId())
                 .and(w -> w.eq("requirement_id", requirementId)
-                        .or().apply("FIND_IN_SET({0}, requirement_ids)", requirementId));
+                        .or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", requirementId));
         List<Integer> caseIds = testCaseMapper.selectList(caseW).stream()
                 .map(TestCase::getId)
                 .collect(Collectors.toList());
@@ -516,7 +516,7 @@ public class RequirementServiceImpl extends CrudRepository<RequirementMapper, Re
         // 1.1 同步清理 test_case.requirement_ids CSV（多需求逗号串，逐个需求 id 移除）
         for (Integer reqId : ids) {
             List<TestCase> csvCases = testCaseMapper.selectList(
-                    new QueryWrapper<TestCase>().apply("FIND_IN_SET({0}, requirement_ids)", reqId));
+                    new QueryWrapper<TestCase>().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", reqId));
             for (TestCase tc : csvCases) {
                 String csv = tc.getRequirementIds();
                 if (csv != null && !csv.isEmpty()) {
