@@ -3,7 +3,6 @@ package com.mokatest.platform.demos.ai.config;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mokatest.platform.demos.ai.domain.AiConfig;
 import com.mokatest.platform.demos.ai.mapper.AiConfigMapper;
-import com.mokatest.platform.demos.ai.util.AesCryptoUtil;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
 import com.openai.client.OpenAIClient;
@@ -124,7 +123,7 @@ public class ModelManager {
     private OpenAIClient buildClient(AiConfig config) {
         return OpenAIOkHttpClient.builder()
                 .baseUrl(normalizeBaseUrl(config.getBaseUrl()))
-                .apiKey(AesCryptoUtil.decrypt(config.getApiKey()))
+                .apiKey(config.getApiKey())
                 .build();
     }
 

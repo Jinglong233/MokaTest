@@ -1,0 +1,402 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MokaTest · AI 模型配置",
+    "description": "AI 模型配置管理（平台级 + 项目级两级回落，CHAT / EMBEDDING 分型）。\n\n通用约定：\n- 响应 HTTP 状态恒为 200，业务结果看 code：200 成功 / 403 无权限 / 11011 未登录 / 500 业务校验或模型调用失败（msg 为中文提示）。\n- 鉴权：请求头 Authorization 传登录接口返回的 token（不加 Bearer 前缀）。\n- 项目上下文：X-Project-Id 请求头；列表范围与权限解析用。\n- 权限编码 project:aiconfig:update（全部端点在控制器级校验）。\n- 路由前缀 /api 已含在 servers.url 中。",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:7529/api",
+      "description": "本地后端（context-path = /api）"
+    }
+  ],
+  "tags": [
+    {
+      "name": "AI 模型配置",
+      "description": "配置列表 / 新增编辑 / 删除 / 设默认 / 连通性测试"
+    }
+  ],
+  "paths": {
+    "/ai/config/list": {
+      "get": {
+        "tags": ["AI 模型配置"],
+        "operationId": "listAiConfigs",
+        "summary": "配置列表",
+        "description": "返回当前可见范围内的配置，apiKey 为脱敏值（前 4 位 + ****，长度 ≤ 4 时为 ****）。\n- 带 X-Project-Id：本项目配置 + 平台级配置\n- 不带：仅平台级配置\n排序：configType 升序 → isDefault 降序 → id 升序。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Authorization" },
+          { "$ref": "#/components/parameters/ProjectId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "code=200 成功；code=403/11011/500 见通用约定",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AiConfigListResult" },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": [
+                        {
+                          "id": 1,
+                          "projectId": null,
+                          "configName": "平台-DeepSeek",
+                          "configType": "CHAT",
+                          "baseUrl": "https://api.deepseek.com/v1",
+                          "apiKey": "sk-a****",
+                          "modelName": "deepseek-chat",
+                          "thinkingMode": "DISABLED",
+                          "isDefault": 1,
+                          "remark": "平台兜底",
+                          "createUserId": 1,
+                          "updateUserId": null,
+                          "createTime": "2026-12-14 10:00:00",
+                          "updateTime": "2026-12-14 10:00:00"
+                        },
+                        {
+                          "id": 3,
+                          "projectId": null,
+                          "configName": "平台-向量",
+                          "configType": "EMBEDDING",
+                          "baseUrl": "https://api.siliconflow.cn/v1",
+                          "apiKey": "sk-e****",
+                          "modelName": "BAAI/bge-m3",
+                          "thinkingMode": null,
+                          "isDefault": 1,
+                          "remark": null,
+                          "createUserId": 1,
+                          "updateUserId": null,
+                          "createTime": "2026-12-14 10:00:00",
+                          "updateTime": "2026-12-14 10:00:00"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/config/save": {
+      "post": {
+        "tags": ["AI 模型配置"],
+        "operationId": "saveAiConfig",
+        "summary": "新增 / 编辑配置",
+        "description": "请求体为 AiConfig。\n- 不传 id：新增，apiKey 必填（明文）；该范围（同 projectId + configType）尚无默认配置时自动成为默认。\n- 传 id：编辑，仅更新 configName / baseUrl / modelName / thinkingMode / remark / apiKey（apiKey 留空表示不改）；projectId、configType、isDefault 被忽略（但 configType 仍需传合法值）。\n- 适用范围由请求体 projectId 决定，不会被 X-Project-Id 自动填充（null=平台级）。\n- 新增时显式传 isDefault=1 不会清除同范围已有默认；切换默认请用 setDefault。\n成功后同步清空模型缓存。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Authorization" },
+          { "$ref": "#/components/parameters/ProjectId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AiConfigSaveRequest" },
+              "examples": {
+                "createProjectChat": {
+                  "summary": "新增项目级 CHAT 配置",
+                  "value": {
+                    "projectId": 1,
+                    "configName": "项目-DeepSeek",
+                    "configType": "CHAT",
+                    "baseUrl": "https://api.deepseek.com/v1",
+                    "apiKey": "sk-xxxxxxxx",
+                    "modelName": "deepseek-chat",
+                    "thinkingMode": "DISABLED",
+                    "remark": "项目覆盖平台默认"
+                  }
+                },
+                "editKeepKey": {
+                  "summary": "编辑（apiKey 留空不改密钥）",
+                  "value": {
+                    "id": 12,
+                    "configType": "CHAT",
+                    "configName": "项目-DeepSeek-改名",
+                    "baseUrl": "https://api.deepseek.com/v1",
+                    "modelName": "deepseek-chat",
+                    "thinkingMode": "AUTO",
+                    "remark": "只改非密钥字段"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功时 data 为配置 id；校验失败 code=500（配置不能为空 / 模型端点不能为空 / 模型名不能为空 / 配置类型只支持 CHAT / EMBEDDING / 新增配置必须填写 API Key / 配置不存在）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AiConfigIdResult" },
+                "examples": {
+                  "success": {
+                    "summary": "成功（新增返回新 id，编辑原样返回 id）",
+                    "value": { "code": 200, "msg": "ok", "data": 12 }
+                  },
+                  "fail": {
+                    "summary": "校验失败示例",
+                    "value": { "code": 500, "msg": "新增配置必须填写 API Key", "data": null }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/config/delete": {
+      "post": {
+        "tags": ["AI 模型配置"],
+        "operationId": "deleteAiConfig",
+        "summary": "删除配置",
+        "description": "物理删除。删除默认配置后该范围暂时没有默认配置（不自动补位）。id 走 query 参数。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Authorization" },
+          { "$ref": "#/components/parameters/ProjectId" },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "配置 id（取列表返回行里的 id）",
+            "schema": { "type": "integer", "format": "int64", "example": 12 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功 msg=删除成功；失败 code=500 msg=配置不存在",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OkResult" },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": { "code": 200, "msg": "删除成功", "data": null }
+                  },
+                  "fail": {
+                    "summary": "配置不存在",
+                    "value": { "code": 500, "msg": "配置不存在", "data": null }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/config/setDefault": {
+      "post": {
+        "tags": ["AI 模型配置"],
+        "operationId": "setDefaultAiConfig",
+        "summary": "设为默认配置",
+        "description": "同 projectId + configType 范围内互斥：清除其他默认后把目标置为默认。不同范围互不影响。id 走 query 参数。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Authorization" },
+          { "$ref": "#/components/parameters/ProjectId" },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "配置 id",
+            "schema": { "type": "integer", "format": "int64", "example": 12 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功 msg=设置成功；失败 code=500 msg=配置不存在",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OkResult" },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": { "code": 200, "msg": "设置成功", "data": null }
+                  },
+                  "fail": {
+                    "summary": "配置不存在",
+                    "value": { "code": 500, "msg": "配置不存在", "data": null }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/config/test": {
+      "post": {
+        "tags": ["AI 模型配置"],
+        "operationId": "testAiConfig",
+        "summary": "连通性测试",
+        "description": "不走 id、不读库、不落库、不走缓存：用请求体里的表单当前值临时构造模型发起一次真实调用。新增 / 编辑弹窗都用表单当前值直接调用，无需先保存；编辑改了未保存的端点 / 模型名时测的就是表单新值。\n- CHAT：发送提示词「请回复：连通」，成功 data 为模型回复文本。\n- EMBEDDING：成功 data 为字符串「向量维度：N」。\n- apiKey 必填明文；编辑时若密钥输入框留空（保存表示不改密钥），表单里没有可测的密钥，需重新填写后再测试。\n- 校验失败 code=500：配置不能为空 / 模型端点不能为空 / 模型名不能为空 / 配置类型只支持 CHAT / EMBEDDING / API Key 不能为空。\n- 建议前端按钮加 loading 并调长超时。",
+        "parameters": [
+          { "$ref": "#/components/parameters/Authorization" },
+          { "$ref": "#/components/parameters/ProjectId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AiConfigTestRequest" },
+              "examples": {
+                "chat": {
+                  "summary": "CHAT 连通性测试",
+                  "value": {
+                    "configType": "CHAT",
+                    "baseUrl": "https://api.deepseek.com/v1",
+                    "apiKey": "sk-xxxxxxxx",
+                    "modelName": "deepseek-chat",
+                    "thinkingMode": "DISABLED"
+                  }
+                },
+                "embedding": {
+                  "summary": "EMBEDDING 连通性测试",
+                  "value": {
+                    "configType": "EMBEDDING",
+                    "baseUrl": "https://api.siliconflow.cn/v1",
+                    "apiKey": "sk-xxxxxxxx",
+                    "modelName": "BAAI/bge-m3"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功 data 为回复文本或向量维度；校验失败或调用失败 code=500（调用失败 msg=模型调用失败：{底层异常信息}）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StringResult" },
+                "examples": {
+                  "chatSuccess": {
+                    "summary": "CHAT 成功",
+                    "value": { "code": 200, "msg": "ok", "data": "连通" }
+                  },
+                  "embeddingSuccess": {
+                    "summary": "EMBEDDING 成功",
+                    "value": { "code": 200, "msg": "ok", "data": "向量维度：1024" }
+                  },
+                  "callFail": {
+                    "summary": "模型调用失败（错误密钥 401）",
+                    "value": { "code": 500, "msg": "模型调用失败：401: Authentication Fails, Your api key: ****lder is invalid", "data": null }
+                  },
+                  "validateFail": {
+                    "summary": "校验失败（缺少 API Key）",
+                    "value": { "code": 500, "msg": "API Key 不能为空", "data": null }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Authorization": {
+        "name": "Authorization",
+        "in": "header",
+        "required": true,
+        "description": "登录 token（POST /user/login 返回的 data），不带 Bearer 前缀",
+        "schema": { "type": "string", "example": "ca8574a0-9371-4904-9aa1-0a373c254427" }
+      },
+      "ProjectId": {
+        "name": "X-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "项目上下文：列表范围与权限解析用；带=项目级+平台级，不带=仅平台级",
+        "schema": { "type": "string", "example": "1" }
+      }
+    },
+    "schemas": {
+      "AiConfig": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "description": "主键", "example": 12 },
+          "projectId": { "type": "integer", "nullable": true, "description": "所属项目；null=平台级配置", "example": null },
+          "configName": { "type": "string", "description": "展示名", "example": "项目-DeepSeek" },
+          "configType": { "type": "string", "enum": ["CHAT", "EMBEDDING"], "description": "CHAT=对话模型 / EMBEDDING=向量模型", "example": "CHAT" },
+          "baseUrl": { "type": "string", "description": "OpenAI 兼容端点", "example": "https://api.deepseek.com/v1" },
+          "apiKey": { "type": "string", "description": "列表返回脱敏值（前 4 位 + ****；长度 ≤ 4 为 ****）", "example": "sk-a****" },
+          "modelName": { "type": "string", "description": "模型名", "example": "deepseek-chat" },
+          "thinkingMode": { "type": "string", "nullable": true, "enum": ["AUTO", "DISABLED", "ENABLED"], "description": "思考模式，仅 CHAT 类有效：DISABLED 尝试按厂商注入关闭参数（GLM: thinking.type=disabled；Qwen3: enable_thinking=false；reasoner/o 系列关不掉）；AUTO/ENABLED/留空不注入", "example": "DISABLED" },
+          "isDefault": { "type": "integer", "enum": [0, 1], "description": "1 默认 / 0 非默认", "example": 1 },
+          "remark": { "type": "string", "nullable": true, "description": "备注", "example": "项目覆盖平台默认" },
+          "createUserId": { "type": "integer", "nullable": true, "description": "创建人", "example": 1 },
+          "updateUserId": { "type": "integer", "nullable": true, "description": "更新人", "example": null },
+          "createTime": { "type": "string", "description": "创建时间 yyyy-MM-dd HH:mm:ss", "example": "2026-12-14 10:00:00" },
+          "updateTime": { "type": "string", "description": "更新时间 yyyy-MM-dd HH:mm:ss", "example": "2026-12-14 10:00:00" }
+        }
+      },
+      "AiConfigSaveRequest": {
+        "type": "object",
+        "required": ["configType", "baseUrl", "modelName"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64", "nullable": true, "description": "不传=新增；传=编辑", "example": null },
+          "projectId": { "type": "integer", "nullable": true, "description": "适用范围：null=平台级；非空=项目级。仅新增生效", "example": 1 },
+          "configName": { "type": "string", "description": "展示名", "example": "项目-DeepSeek" },
+          "configType": { "type": "string", "enum": ["CHAT", "EMBEDDING"], "description": "配置类型（必填；编辑时仅用于校验，不会被修改）", "example": "CHAT" },
+          "baseUrl": { "type": "string", "description": "OpenAI 兼容端点（必填）", "example": "https://api.deepseek.com/v1" },
+          "apiKey": { "type": "string", "description": "明文 API Key；新增必填，编辑留空表示不改", "example": "sk-xxxxxxxx" },
+          "modelName": { "type": "string", "description": "模型名（必填）", "example": "deepseek-chat" },
+          "thinkingMode": { "type": "string", "nullable": true, "enum": ["AUTO", "DISABLED", "ENABLED"], "description": "思考模式（仅 CHAT 类有效）", "example": "DISABLED" },
+          "isDefault": { "type": "integer", "enum": [0, 1], "description": "仅新增且显式传 1 时生效；编辑忽略", "example": null },
+          "remark": { "type": "string", "nullable": true, "description": "备注", "example": "项目覆盖平台默认" }
+        }
+      },
+      "AiConfigTestRequest": {
+        "type": "object",
+        "required": ["configType", "baseUrl", "apiKey", "modelName"],
+        "properties": {
+          "configType": { "type": "string", "enum": ["CHAT", "EMBEDDING"], "description": "配置类型（必填）", "example": "CHAT" },
+          "baseUrl": { "type": "string", "description": "OpenAI 兼容端点（必填）", "example": "https://api.deepseek.com/v1" },
+          "apiKey": { "type": "string", "description": "明文 API Key（必填；编辑时若表单留空需重新填写后再测）", "example": "sk-xxxxxxxx" },
+          "modelName": { "type": "string", "description": "模型名（必填）", "example": "deepseek-chat" },
+          "thinkingMode": { "type": "string", "nullable": true, "enum": ["AUTO", "DISABLED", "ENABLED"], "description": "思考模式（仅 CHAT 类有效，可不传）", "example": "DISABLED" }
+        }
+      },
+      "OkResult": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "msg": { "type": "string", "example": "ok" },
+          "data": { "type": "object", "nullable": true, "example": null }
+        }
+      },
+      "StringResult": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "msg": { "type": "string", "example": "ok" },
+          "data": { "type": "string", "nullable": true, "example": "连通" }
+        }
+      },
+      "AiConfigIdResult": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "msg": { "type": "string", "example": "ok" },
+          "data": { "type": "integer", "format": "int64", "nullable": true, "description": "配置 id", "example": 12 }
+        }
+      },
+      "AiConfigListResult": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "integer", "example": 200 },
+          "msg": { "type": "string", "example": "ok" },
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AiConfig" }
+          }
+        }
+      }
+    }
+  }
+}

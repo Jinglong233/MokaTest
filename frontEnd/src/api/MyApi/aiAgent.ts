@@ -14,28 +14,28 @@ export function listAgentSessions() {
 }
 
 /** 删除会话 */
-export function deleteAgentSession(id: number) {
+export function deleteAgentSession(id: string) {
     return axios.delete(`${BASE}/session/${id}`);
 }
 
 /** 会话历史消息 */
-export function getAgentMessages(sessionId: number) {
+export function getAgentMessages(sessionId: string) {
     return axios.get(`${BASE}/session/${sessionId}/messages`);
 }
 
 /** 停止生成（通知后端协作式取消；前端 abort 只断连接，后端 LLM 仍在跑） */
-export function stopAgentChat(sessionId: number) {
+export function stopAgentChat(sessionId: string) {
     return axios.post(`${BASE}/chat/stop`, { sessionId });
 }
 
 /** 持久化卡片消息（带 messageId 时原地更新原卡片，用于卡片状态回写，如草稿入库后置为已保存） */
-export function saveCardMessage(sessionId: number, cardType: string, data: any, messageId?: number) {
+export function saveCardMessage(sessionId: string, cardType: string, data: any, messageId?: string) {
     return axios.post(`${BASE}/session/${sessionId}/card`, { cardType, data, messageId });
 }
 
 /** Agent 对话（SSE） */
 export function streamAgentChat(
-    body: { sessionId: number; message: string; partialContent?: string; skillScene?: string; retry?: boolean },
+    body: { sessionId: string; message: string; partialContent?: string; skillScene?: string; retry?: boolean },
     callbacks: {
         onDelta?: (t: string) => void;
         onToolStart?: (data: any) => void;
@@ -75,13 +75,13 @@ export function streamAgentChat(
 }
 
 /** 查询会话是否有进行中的流式回复（断线恢复检测） */
-export function getStreamStatus(sessionId: number) {
+export function getStreamStatus(sessionId: string) {
     return axios.get(`${BASE}/session/${sessionId}/stream-status`);
 }
 
 /** 恢复流式对话（SSE）：后端一次性回放全量 fullText，后续 delta 正常推送 */
 export function resumeStreamChat(
-    body: { sessionId: number },
+    body: { sessionId: string },
     callbacks: {
         onRestore?: (content: string) => void;
         onDelta?: (t: string) => void;

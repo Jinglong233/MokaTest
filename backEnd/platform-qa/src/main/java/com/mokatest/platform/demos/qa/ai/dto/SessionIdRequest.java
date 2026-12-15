@@ -4,5 +4,5 @@ import lombok.Data;
 
 @Data
 public class SessionIdRequest {
-    private Long sessionId;
+    private String sessionId;
 }

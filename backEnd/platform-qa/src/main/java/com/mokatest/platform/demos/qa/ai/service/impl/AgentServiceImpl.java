@@ -2,55 +2,66 @@ package com.mokatest.platform.demos.qa.ai.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.mokatest.platform.demos.ai.config.ModelManager;
+import com.mokatest.platform.demos.ai.service.AiChatClientProvider;
 import com.mokatest.platform.demos.ai.service.AiUsageRecorder;
 import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.config.saTokenConfig.TeamContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
+import com.mokatest.platform.demos.qa.ai.dto.AgentMessageView;
+import com.mokatest.platform.demos.qa.ai.dto.AgentSessionView;
 import com.mokatest.platform.demos.qa.ai.dto.ChatRequest;
 import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import com.mokatest.platform.demos.qa.ai.service.AgentService;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamRegistry;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamState;
-import com.mokatest.platform.demos.qa.domain.AgentMessage;
-import com.mokatest.platform.demos.qa.domain.AgentSession;
-import com.mokatest.platform.demos.qa.mapper.AgentMessageMapper;
-import com.mokatest.platform.demos.qa.mapper.AgentSessionMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.session.EventFilter;
+import org.springframework.ai.session.EventType;
+import org.springframework.ai.session.Session;
+import org.springframework.ai.session.SessionAttributes;
+import org.springframework.ai.session.SessionEvent;
+import org.springframework.ai.session.SessionRepository;
+import org.springframework.ai.session.SessionService;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import reactor.core.Disposable;
+import reactor.core.publisher.Flux;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Date;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * AI Agent 纯对话实现（Phase 1）。
  *
- * 多轮上下文直接读取 ai_chat_message 最近 20 条；
+ * 会话与消息持久化走 Spring AI 官方 Session（AI_SESSION / AI_SESSION_EVENT），
+ * 多轮上下文取投影后最近 20 条消息；
  * 流式响应遵循 Vercel UI Message Stream v1，停止与断线恢复通过 {@link AgentStreamRegistry} 协作。
  */
 @Slf4j
@@ -63,9 +74,22 @@ public class AgentServiceImpl implements AgentService {
     private static final String SYSTEM_PROMPT =
             "你是 MokaTest 测试平台的 AI 助手。回答要准确、简洁，优先给出可执行的建议；涉及测试场景时从测试设计角度分析。";
 
-    private final AgentSessionMapper sessionMapper;
-    private final AgentMessageMapper messageMapper;
-    private final ModelManager modelManager;
+    private static final String META_PROJECT_ID = "projectId";
+    private static final String META_USER_ID = "userId";
+    private static final String META_TITLE = "title";
+    private static final String META_SKILL_SCENE = "skillScene";
+    private static final String META_TOOLS_ENABLED = "toolsEnabled";
+    private static final String META_UPDATED_AT = "updatedAt";
+    private static final String META_DELETED = "deleted";
+    private static final String META_RETRY = "retry";
+    private static final String META_FINISH_REASON = "finishReason";
+    private static final String META_ERROR_MSG = "errorMsg";
+
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final SessionService sessionService;
+    private final SessionRepository sessionRepository;
+    private final AiChatClientProvider chatClientProvider;
     private final AiUsageRecorder usageRecorder;
     private final AgentStreamRegistry registry;
     private final ExecutorService aiExecutor;
@@ -74,62 +98,70 @@ public class AgentServiceImpl implements AgentService {
     @Override
     public SaResult createSession(SessionCreateRequest request) {
         Integer projectId = requireProjectId();
-        AgentSession session = new AgentSession();
-        session.setProjectId(projectId);
-        session.setUserId(StpUtil.getLoginIdAsInt());
-        session.setTitle(request == null ? null : trimToNull(request.getTitle()));
-        session.setIsDeleted(0);
-        session.setCreateTime(new Date());
-        session.setUpdateTime(new Date());
-        sessionMapper.insert(session);
-        return SaResult.ok().setData(session);
+        int userId = StpUtil.getLoginIdAsInt();
+        String title = request == null ? null : trimToNull(request.getTitle());
+
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put(META_PROJECT_ID, projectId);
+        metadata.put(META_USER_ID, userId);
+        metadata.put(SessionAttributes.PRINCIPAL_NAME, String.valueOf(userId));
+        metadata.put(META_UPDATED_AT, Instant.now().toString());
+        if (title != null) {
+            metadata.put(META_TITLE, title);
+        }
+        Session session = sessionService.create(
+                org.springframework.ai.session.CreateSessionRequest.builder().metadata(metadata).build());
+        return SaResult.ok().setData(toSessionView(session));
     }
 
     @Override
     public SaResult listSessions() {
         Integer projectId = requireProjectId();
-        LambdaQueryWrapper<AgentSession> qw = new LambdaQueryWrapper<>();
-        qw.eq(AgentSession::getProjectId, projectId)
-                .eq(AgentSession::getIsDeleted, 0)
-                .orderByDesc(AgentSession::getUpdateTime)
-                .orderByDesc(AgentSession::getId);
-        return SaResult.ok().setData(sessionMapper.selectList(qw));
+        List<Session> sessions = sessionService.findByMetadata(META_PROJECT_ID, String.valueOf(projectId));
+        List<AgentSessionView> views = sessions.stream()
+                .filter(session -> !isDeleted(session))
+                .filter(session -> Objects.equals(metaInt(session.metadata(), META_PROJECT_ID), projectId))
+                .sorted(Comparator.comparing(AgentServiceImpl::sessionUpdatedAt)
+                        .thenComparing(Session::id)
+                        .reversed())
+                .map(this::toSessionView)
+                .toList();
+        return SaResult.ok().setData(views);
     }
 
     @Override
-    public SaResult deleteSession(Long sessionId) {
+    public SaResult deleteSession(String sessionId) {
         Integer projectId = requireProjectId();
-        AgentSession session = requireSession(sessionId, projectId);
-        AgentStreamState state = registry.get(session.getId());
+        Session session = requireSession(sessionId, projectId);
+        AgentStreamState state = registry.get(session.id());
         if (state != null) {
             finalizeStopped(state);
         }
-        AgentSession patch = new AgentSession();
-        patch.setId(session.getId());
-        patch.setIsDeleted(1);
-        patch.setDeletedAt(new Date());
-        sessionMapper.updateById(patch);
+        updateSessionMetadata(session.id(), metadata -> {
+            metadata.put(META_DELETED, true);
+            metadata.put(META_UPDATED_AT, Instant.now().toString());
+        });
         return SaResult.ok();
     }
 
     @Override
-    public SaResult listMessages(Long sessionId) {
+    public SaResult listMessages(String sessionId) {
         Integer projectId = requireProjectId();
-        AgentSession session = requireSession(sessionId, projectId);
-        LambdaQueryWrapper<AgentMessage> qw = new LambdaQueryWrapper<>();
-        qw.eq(AgentMessage::getSessionId, session.getId())
-                .orderByAsc(AgentMessage::getId);
-        return SaResult.ok().setData(messageMapper.selectList(qw));
+        Session session = requireSession(sessionId, projectId);
+        List<AgentMessageView> views = projectedEvents(session.id()).stream()
+                .map(event -> toMessageView(event))
+                .toList();
+        return SaResult.ok().setData(views);
     }
 
     @Override
-    public SseEmitter chat(ChatRequest request, HttpServletResponse response) {
+    public Flux<ServerSentEvent<String>> chat(ChatRequest request, HttpServletResponse response) {
         Integer projectId = requireProjectId();
-        if (request == null || request.getSessionId() == null) {
+        if (request == null || !StringUtils.hasText(request.getSessionId())) {
             throw new BusinessException("sessionId 不能为空");
         }
-        AgentSession session = requireSession(request.getSessionId(), projectId);
-        if (registry.isActive(session.getId())) {
+        Session session = requireSession(request.getSessionId(), projectId);
+        if (registry.isActive(session.id())) {
             throw new BusinessException("该会话正在生成中，请先停止");
         }
 
@@ -138,13 +170,11 @@ public class AgentServiceImpl implements AgentService {
         boolean retry = Boolean.TRUE.equals(request.getRetry());
 
         String prompt;
-        AgentMessage lastUser = null;
         if (retry) {
-            lastUser = findLastUserMessage(session.getId());
-            if (lastUser == null || !StringUtils.hasText(lastUser.getContent())) {
+            prompt = findLastUserPrompt(session.id());
+            if (!StringUtils.hasText(prompt)) {
                 throw new BusinessException("没有可重新生成的用户消息");
             }
-            prompt = lastUser.getContent();
         } else {
             prompt = resolvePrompt(request);
             if (!StringUtils.hasText(prompt)) {
@@ -153,81 +183,60 @@ public class AgentServiceImpl implements AgentService {
         }
 
         // 流开始前完成模型配置校验，未配置时按普通 HTTP 错误返回
-        OpenAiChatModel chatModel = modelManager.getChatModel(projectId);
+        ChatClient chatClient = chatClientProvider.getChatClient(projectId);
 
-        SseEmitter emitter = new SseEmitter(CHAT_TIMEOUT_MS);
-        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter(emitter);
+        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
         String messageId = StringUtils.hasText(request.getMessageId())
                 ? request.getMessageId()
                 : "msg_" + UUID.randomUUID().toString().replace("-", "");
         String textId = "txt_" + UUID.randomUUID().toString().replace("-", "");
         String promptSummary = prompt.length() > 200 ? prompt.substring(0, 200) : prompt;
 
-        AgentStreamState state = new AgentStreamState(session.getId(), messageId, textId,
+        AgentStreamState state = new AgentStreamState(session.id(), messageId, textId,
                 projectId, teamId, userId, promptSummary, writer);
-        // 先占位再落库，避免并发双击两条请求都通过 isActive 校验后重复插入用户消息
+        // 先占位再落库，避免并发双击两条请求都通过 isActive 校验后重复写入用户事件
         if (registry.register(state) == null) {
             throw new BusinessException("该会话正在生成中，请先停止");
         }
 
         List<Message> history;
         try {
-            if (retry) {
-                LambdaQueryWrapper<AgentMessage> del = new LambdaQueryWrapper<>();
-                del.eq(AgentMessage::getSessionId, session.getId())
-                        .gt(AgentMessage::getId, lastUser.getId());
-                messageMapper.delete(del);
-                touchSession(session.getId(), null);
-            } else {
-                AgentMessage userMessage = new AgentMessage();
-                userMessage.setSessionId(session.getId());
-                userMessage.setRole("user");
-                userMessage.setContent(prompt);
-                userMessage.setSkillScene(request.getSkillScene());
-                userMessage.setCreateTime(new Date());
-                messageMapper.insert(userMessage);
-                if (!StringUtils.hasText(session.getTitle())) {
-                    touchSession(session.getId(), summarizeTitle(prompt));
-                } else {
-                    touchSession(session.getId(), null);
-                }
-            }
-            history = buildHistory(session.getId());
+            appendUserEvent(session.id(), messageId, prompt, request.getSkillScene(), retry);
+            boolean needTitle = !retry && !StringUtils.hasText(metaString(session.metadata(), META_TITLE));
+            touchSession(session.id(), needTitle ? summarizeTitle(prompt) : null);
+            history = buildHistory(session.id());
         } catch (RuntimeException e) {
-            registry.remove(session.getId(), state);
+            registry.remove(session.id(), state);
             throw e;
         }
 
         setSseHeaders(response);
-        emitter.onTimeout(() -> finalizeTimeout(state));
-        emitter.onError(e -> writer.markDisconnected());
-        emitter.onCompletion(() -> writer.markDisconnected());
-
-        writer.start(messageId, Map.of("sessionId", session.getId()));
+        writer.start(messageId, Map.of("sessionId", session.id()));
         writer.startStep();
         writer.textStart(textId);
         scheduleHeartbeat(state, writer);
+        scheduleTimeout(state);
 
-        aiExecutor.execute(() -> runGeneration(state, chatModel, history));
-        return emitter;
+        aiExecutor.execute(() -> runGeneration(state, chatClient, history));
+        return writer.stream().doOnCancel(writer::markDisconnected);
     }
 
     @Override
-    public SaResult stop(Long sessionId) {
+    public SaResult stop(String sessionId) {
         Integer projectId = requireProjectId();
-        AgentSession session = requireSession(sessionId, projectId);
-        AgentStreamState state = registry.get(session.getId());
+        Session session = requireSession(sessionId, projectId);
+        AgentStreamState state = registry.get(session.id());
         if (state != null) {
-            finalizeStopped(state);
+            state.requestStop();
         }
         return SaResult.ok();
     }
 
     @Override
-    public SaResult streamStatus(Long sessionId) {
+    public SaResult streamStatus(String sessionId) {
         Integer projectId = requireProjectId();
-        AgentSession session = requireSession(sessionId, projectId);
-        AgentStreamState state = registry.get(session.getId());
+        Session session = requireSession(sessionId, projectId);
+        AgentStreamState state = registry.get(session.id());
         boolean active = state != null && !state.isFinalized();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("active", active);
@@ -238,26 +247,22 @@ public class AgentServiceImpl implements AgentService {
     }
 
     @Override
-    public SseEmitter resume(Long sessionId, HttpServletResponse response) {
+    public Flux<ServerSentEvent<String>> resume(String sessionId, HttpServletResponse response) {
         Integer projectId = requireProjectId();
-        if (sessionId == null) {
+        if (!StringUtils.hasText(sessionId)) {
             throw new BusinessException("sessionId 不能为空");
         }
-        AgentSession session = requireSession(sessionId, projectId);
-        AgentStreamState state = registry.get(session.getId());
+        Session session = requireSession(sessionId, projectId);
+        AgentStreamState state = registry.get(session.id());
         if (state == null || state.isFinalized()) {
             throw new BusinessException("当前会话没有进行中的生成");
         }
 
-        SseEmitter emitter = new SseEmitter(CHAT_TIMEOUT_MS);
-        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter(emitter);
+        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
         setSseHeaders(response);
-        emitter.onTimeout(() -> finalizeTimeout(state));
-        emitter.onError(e -> writer.markDisconnected());
-        emitter.onCompletion(() -> writer.markDisconnected());
 
         state.switchWriterAndReplay(writer, fullText -> {
-            writer.start(state.getMessageId(), Map.of("sessionId", session.getId(), "resumed", true));
+            writer.start(state.getMessageId(), Map.of("sessionId", session.id(), "resumed", true));
             writer.startStep();
             writer.textStart(state.getTextId());
             if (!fullText.isEmpty()) {
@@ -265,36 +270,41 @@ public class AgentServiceImpl implements AgentService {
             }
         });
         scheduleHeartbeat(state, writer);
-        return emitter;
+        return writer.stream().doOnCancel(writer::markDisconnected);
     }
 
     // ==================== 生成生命周期 ====================
 
-    private void runGeneration(AgentStreamState state, OpenAiChatModel chatModel, List<Message> history) {
+    private void runGeneration(AgentStreamState state, ChatClient chatClient, List<Message> history) {
         if (state.isFinalized()) {
             return;
         }
         long startedAt = System.currentTimeMillis();
-        Disposable disposable;
         try {
-            disposable = chatModel.stream(new Prompt(history)).subscribe(
-                    response -> onChunk(state, response),
-                    error -> {
-                        log.error("AI 对话生成失败 sessionId={}", state.getSessionId(), error);
-                        finalizeError(state, "生成失败，请稍后重试", error.getMessage(),
-                                System.currentTimeMillis() - startedAt);
-                    },
-                    () -> finalizeSuccess(state, System.currentTimeMillis() - startedAt)
-            );
+            chatClient.prompt()
+                    .messages(history)
+                    .stream()
+                    .chatResponse()
+                    .takeUntilOther(state.stopSignal())
+                    .subscribe(
+                            response -> onChunk(state, response),
+                            error -> {
+                                log.error("AI 对话生成失败 sessionId={}", state.getSessionId(), error);
+                                finalizeError(state, "生成失败，请稍后重试", error.getMessage(),
+                                        System.currentTimeMillis() - startedAt);
+                            },
+                            () -> {
+                                if (state.isStopRequested()) {
+                                    finalizeStopped(state);
+                                } else {
+                                    finalizeSuccess(state, System.currentTimeMillis() - startedAt);
+                                }
+                            }
+                    );
         } catch (Exception e) {
             log.error("AI 对话流启动失败 sessionId={}", state.getSessionId(), e);
             finalizeError(state, "生成失败，请稍后重试", e.getMessage(),
                     System.currentTimeMillis() - startedAt);
-            return;
-        }
-        state.setDisposable(disposable);
-        if (state.isStopRequested() && !state.isFinalized()) {
-            finalizeStopped(state);
         }
     }
 
@@ -331,7 +341,7 @@ public class AgentServiceImpl implements AgentService {
         if (!state.markFinalized()) {
             return;
         }
-        state.cancelHeartbeat();
+        state.cancelTimers();
         registry.remove(state.getSessionId(), state);
         String content = state.snapshot();
         String finishReason = mapFinishReason(state.getFinishReason());
@@ -340,7 +350,7 @@ public class AgentServiceImpl implements AgentService {
             writer.textEnd(state.getTextId());
             writer.finishStep();
             writer.finish(finishReason, null);
-            persistAssistantMessage(state.getSessionId(), content, null);
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, finishReason);
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -355,7 +365,7 @@ public class AgentServiceImpl implements AgentService {
         if (!state.markFinalized()) {
             return;
         }
-        state.cancelHeartbeat();
+        state.cancelTimers();
         registry.remove(state.getSessionId(), state);
         String content = state.snapshot();
         AiUiMessageStreamWriter writer = state.getWriter();
@@ -364,7 +374,7 @@ public class AgentServiceImpl implements AgentService {
             writer.finishStep();
             writer.error(userMessage);
             writer.finish("error", null);
-            persistAssistantMessage(state.getSessionId(), content, userMessage);
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, userMessage, "error");
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -379,7 +389,7 @@ public class AgentServiceImpl implements AgentService {
         if (!state.markFinalized()) {
             return;
         }
-        state.cancelHeartbeat();
+        state.cancelTimers();
         registry.remove(state.getSessionId(), state);
         state.requestStop();
         String content = state.snapshot();
@@ -387,7 +397,7 @@ public class AgentServiceImpl implements AgentService {
         try {
             writer.textEnd(state.getTextId());
             writer.abort("user cancelled");
-            persistAssistantMessage(state.getSessionId(), content, null);
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, "abort");
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -402,7 +412,7 @@ public class AgentServiceImpl implements AgentService {
         if (!state.markFinalized()) {
             return;
         }
-        state.cancelHeartbeat();
+        state.cancelTimers();
         registry.remove(state.getSessionId(), state);
         state.requestStop();
         String content = state.snapshot();
@@ -412,7 +422,7 @@ public class AgentServiceImpl implements AgentService {
             writer.finishStep();
             writer.error("生成超时");
             writer.finish("error", null);
-            persistAssistantMessage(state.getSessionId(), content, "生成超时");
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, "生成超时", "error");
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -425,64 +435,107 @@ public class AgentServiceImpl implements AgentService {
 
     // ==================== 会话与上下文 ====================
 
-    private List<Message> buildHistory(Long sessionId) {
-        LambdaQueryWrapper<AgentMessage> qw = new LambdaQueryWrapper<>();
-        qw.eq(AgentMessage::getSessionId, sessionId)
-                .in(AgentMessage::getRole, List.of("user", "assistant"))
-                .orderByDesc(AgentMessage::getId)
-                .last("LIMIT " + HISTORY_LIMIT);
-        List<AgentMessage> rows = messageMapper.selectList(qw);
-        Collections.reverse(rows);
+    private void appendUserEvent(String sessionId, String messageId, String prompt,
+                                 String skillScene, boolean retry) {
+        SessionEvent.Builder builder = SessionEvent.builder()
+                .id("usr_" + messageId)
+                .sessionId(sessionId)
+                .type(EventType.MESSAGE)
+                .message(new UserMessage(prompt))
+                .metadata(META_RETRY, retry);
+        if (StringUtils.hasText(skillScene)) {
+            builder.metadata(META_SKILL_SCENE, skillScene);
+        }
+        sessionService.appendEvent(builder.build());
+    }
 
+    /**
+     * 读取投影后的对话事件：重试时追加的用户事件（retry=true）会隐藏它前一条助手回复。
+     */
+    private List<SessionEvent> projectedEvents(String sessionId) {
+        EventFilter filter = EventFilter.builder()
+                .eventTypes(Set.of(EventType.MESSAGE))
+                .messageTypes(Set.of(MessageType.USER, MessageType.ASSISTANT))
+                .build();
+        List<SessionEvent> events = sessionService.getEvents(sessionId, filter);
+        List<SessionEvent> projected = new ArrayList<>(events.size());
+        for (SessionEvent event : events) {
+            if (event.getMessageType() == MessageType.USER && isRetryEvent(event)) {
+                if (!projected.isEmpty()
+                        && projected.get(projected.size() - 1).getMessageType() == MessageType.ASSISTANT) {
+                    projected.remove(projected.size() - 1);
+                }
+            }
+            projected.add(event);
+        }
+        return projected;
+    }
+
+    private static boolean isRetryEvent(SessionEvent event) {
+        return Boolean.parseBoolean(String.valueOf(event.getMetadata().get(META_RETRY)));
+    }
+
+    private List<Message> buildHistory(String sessionId) {
+        List<SessionEvent> events = projectedEvents(sessionId);
+        int from = Math.max(0, events.size() - HISTORY_LIMIT);
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(SYSTEM_PROMPT));
-        for (AgentMessage row : rows) {
-            if (!StringUtils.hasText(row.getContent())) {
+        for (SessionEvent event : events.subList(from, events.size())) {
+            String text = event.getMessage().getText();
+            if (!StringUtils.hasText(text)) {
                 continue;
             }
-            if ("user".equals(row.getRole())) {
-                messages.add(new UserMessage(row.getContent()));
-            } else if ("assistant".equals(row.getRole())) {
-                messages.add(new AssistantMessage(row.getContent()));
+            if (event.getMessageType() == MessageType.USER) {
+                messages.add(new UserMessage(text));
+            } else if (event.getMessageType() == MessageType.ASSISTANT) {
+                messages.add(new AssistantMessage(text));
             }
         }
         return messages;
     }
 
-    private AgentMessage findLastUserMessage(Long sessionId) {
-        LambdaQueryWrapper<AgentMessage> qw = new LambdaQueryWrapper<>();
-        qw.eq(AgentMessage::getSessionId, sessionId)
-                .eq(AgentMessage::getRole, "user")
-                .orderByDesc(AgentMessage::getId)
-                .last("LIMIT 1");
-        return messageMapper.selectOne(qw);
+    private String findLastUserPrompt(String sessionId) {
+        List<SessionEvent> events = projectedEvents(sessionId);
+        for (int i = events.size() - 1; i >= 0; i--) {
+            SessionEvent event = events.get(i);
+            if (event.getMessageType() == MessageType.USER) {
+                return event.getMessage().getText();
+            }
+        }
+        return null;
     }
 
-    private void persistAssistantMessage(Long sessionId, String content, String errorMsg) {
-        if (!StringUtils.hasText(content) && errorMsg == null) {
-            return;
-        }
+    private void persistAssistantMessage(String sessionId, String messageId, String content,
+                                         String errorMsg, String finishReason) {
+        String text = content == null ? "" : content;
         try {
-            AgentMessage assistant = new AgentMessage();
-            assistant.setSessionId(sessionId);
-            assistant.setRole("assistant");
-            assistant.setContent(content);
-            assistant.setErrorMsg(errorMsg);
-            assistant.setCreateTime(new Date());
-            messageMapper.insert(assistant);
+            if (StringUtils.hasText(text) || errorMsg != null) {
+                SessionEvent.Builder builder = SessionEvent.builder()
+                        .id(messageId)
+                        .sessionId(sessionId)
+                        .type(EventType.MESSAGE)
+                        .message(new AssistantMessage(text));
+                if (StringUtils.hasText(finishReason)) {
+                    builder.metadata(META_FINISH_REASON, finishReason);
+                }
+                if (errorMsg != null) {
+                    builder.metadata(META_ERROR_MSG, errorMsg);
+                }
+                sessionService.appendEvent(builder.build());
+            }
             touchSession(sessionId, null);
         } catch (Exception e) {
             log.warn("AI 助手消息落库失败 sessionId={}: {}", sessionId, e.getMessage());
         }
     }
 
-    private AgentSession requireSession(Long sessionId, Integer projectId) {
-        if (sessionId == null) {
+    private Session requireSession(String sessionId, Integer projectId) {
+        if (!StringUtils.hasText(sessionId)) {
             throw new BusinessException("sessionId 不能为空");
         }
-        AgentSession session = sessionMapper.selectById(sessionId);
-        if (session == null || Integer.valueOf(1).equals(session.getIsDeleted())
-                || !Objects.equals(session.getProjectId(), projectId)) {
+        Session session = sessionService.findById(sessionId);
+        if (session == null || isDeleted(session)
+                || !Objects.equals(metaInt(session.metadata(), META_PROJECT_ID), projectId)) {
             throw new BusinessException("会话不存在");
         }
         return session;
@@ -496,12 +549,105 @@ public class AgentServiceImpl implements AgentService {
         return projectId;
     }
 
-    private void touchSession(Long sessionId, String title) {
-        AgentSession patch = new AgentSession();
-        patch.setId(sessionId);
-        patch.setTitle(title);
-        patch.setUpdateTime(new Date());
-        sessionMapper.updateById(patch);
+    private void touchSession(String sessionId, String title) {
+        updateSessionMetadata(sessionId, metadata -> {
+            metadata.put(META_UPDATED_AT, Instant.now().toString());
+            if (title != null) {
+                metadata.put(META_TITLE, title);
+            }
+        });
+    }
+
+    private void updateSessionMetadata(String sessionId, Consumer<Map<String, Object>> mutator) {
+        Session session = sessionRepository.findById(sessionId);
+        if (session == null) {
+            return;
+        }
+        Map<String, Object> metadata = new HashMap<>(session.metadata());
+        mutator.accept(metadata);
+        sessionRepository.save(Session.builder()
+                .id(session.id())
+                .createdAt(session.createdAt())
+                .expiresAt(session.expiresAt())
+                .metadata(metadata)
+                .build());
+    }
+
+    private AgentSessionView toSessionView(Session session) {
+        Map<String, Object> metadata = session.metadata();
+        Instant updatedAt = parseInstant(metaString(metadata, META_UPDATED_AT));
+        return new AgentSessionView(
+                session.id(),
+                metaInt(metadata, META_PROJECT_ID),
+                metaInt(metadata, META_USER_ID),
+                metaString(metadata, META_TITLE),
+                metaString(metadata, META_SKILL_SCENE),
+                metaInt(metadata, META_TOOLS_ENABLED),
+                formatInstant(session.createdAt()),
+                formatInstant(updatedAt != null ? updatedAt : session.createdAt()),
+                0,
+                null);
+    }
+
+    private AgentMessageView toMessageView(SessionEvent event) {
+        String role = event.getMessageType() == MessageType.USER ? "user" : "assistant";
+        return new AgentMessageView(
+                event.getId(),
+                event.getSessionId(),
+                role,
+                event.getMessage().getText(),
+                null,
+                null,
+                metaString(event.getMetadata(), META_SKILL_SCENE),
+                metaString(event.getMetadata(), META_ERROR_MSG),
+                formatInstant(event.getTimestamp()));
+    }
+
+    private static boolean isDeleted(Session session) {
+        return Boolean.parseBoolean(String.valueOf(session.metadata().get(META_DELETED)));
+    }
+
+    private static Instant sessionUpdatedAt(Session session) {
+        Instant updatedAt = parseInstant(metaString(session.metadata(), META_UPDATED_AT));
+        return updatedAt != null ? updatedAt : session.createdAt();
+    }
+
+    private static Instant parseInstant(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String formatInstant(Instant instant) {
+        if (instant == null) {
+            return null;
+        }
+        return TIME_FORMATTER.format(LocalDateTime.ofInstant(instant, ZoneId.systemDefault()));
+    }
+
+    private static String metaString(Map<String, Object> metadata, String key) {
+        Object value = metadata.get(key);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static Integer metaInt(Map<String, Object> metadata, String key) {
+        Object value = metadata.get(key);
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return Integer.valueOf(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static String resolvePrompt(ChatRequest request) {
@@ -559,6 +705,11 @@ public class AgentServiceImpl implements AgentService {
 
     private void scheduleHeartbeat(AgentStreamState state, AiUiMessageStreamWriter writer) {
         state.setHeartbeat(aiScheduler.scheduleAtFixedRate(writer::ping, 15, 15, TimeUnit.SECONDS));
+    }
+
+    private void scheduleTimeout(AgentStreamState state) {
+        state.setTimeout(aiScheduler.schedule(() -> finalizeTimeout(state),
+                CHAT_TIMEOUT_MS, TimeUnit.MILLISECONDS));
     }
 
     private static void setSseHeaders(HttpServletResponse response) {

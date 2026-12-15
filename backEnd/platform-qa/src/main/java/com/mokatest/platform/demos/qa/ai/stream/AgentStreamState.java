@@ -1,17 +1,18 @@
 package com.mokatest.platform.demos.qa.ai.stream;
 
 import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
-import reactor.core.Disposable;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 单次对话生成的运行时状态：累积文本供断线恢复、持有当前 SSE 写入器与模型订阅。
+ * 单次对话生成的运行时状态：累积文本供断线恢复、持有当前 SSE 写入器与停止信号。
  */
 public class AgentStreamState {
 
-    private final Long sessionId;
+    private final String sessionId;
     private final String messageId;
     private final String textId;
     private final Integer projectId;
@@ -21,17 +22,18 @@ public class AgentStreamState {
 
     private final StringBuilder buffer = new StringBuilder();
     private final AtomicBoolean finalized = new AtomicBoolean(false);
+    private final Sinks.Empty<Void> stopSignal = Sinks.empty();
 
     private volatile AiUiMessageStreamWriter writer;
-    private volatile Disposable disposable;
     private volatile ScheduledFuture<?> heartbeat;
+    private volatile ScheduledFuture<?> timeout;
     private volatile boolean stopRequested = false;
     private volatile Integer inputTokens;
     private volatile Integer outputTokens;
     private volatile String modelName;
     private volatile String finishReason;
 
-    public AgentStreamState(Long sessionId, String messageId, String textId,
+    public AgentStreamState(String sessionId, String messageId, String textId,
                             Integer projectId, Integer teamId, Integer userId,
                             String promptSummary, AiUiMessageStreamWriter writer) {
         this.sessionId = sessionId;
@@ -69,19 +71,30 @@ public class AgentStreamState {
         replay.accept(full);
     }
 
-    public void setDisposable(Disposable disposable) {
-        this.disposable = disposable;
-        if (stopRequested && disposable != null) {
-            disposable.dispose();
-        }
-    }
-
     /** 注册心跳；恢复连接时替换旧心跳 */
     public void setHeartbeat(ScheduledFuture<?> heartbeat) {
         ScheduledFuture<?> old = this.heartbeat;
         this.heartbeat = heartbeat;
         if (old != null) {
             old.cancel(false);
+        }
+    }
+
+    /** 注册生成超时任务；重复设置取消旧任务 */
+    public void setTimeout(ScheduledFuture<?> timeout) {
+        ScheduledFuture<?> old = this.timeout;
+        this.timeout = timeout;
+        if (old != null) {
+            old.cancel(false);
+        }
+    }
+
+    public void cancelTimers() {
+        cancelHeartbeat();
+        ScheduledFuture<?> timeoutFuture = this.timeout;
+        this.timeout = null;
+        if (timeoutFuture != null) {
+            timeoutFuture.cancel(false);
         }
     }
 
@@ -93,12 +106,15 @@ public class AgentStreamState {
         }
     }
 
+    /** 停止信号：订阅时用 takeUntilOther 挂上，发出后模型流被取消并以下游 onComplete 结束 */
+    public Mono<Void> stopSignal() {
+        return stopSignal.asMono();
+    }
+
+    /** 请求停止：置停止标志并发出停止信号；重复调用无副作用 */
     public void requestStop() {
         stopRequested = true;
-        Disposable d = disposable;
-        if (d != null) {
-            d.dispose();
-        }
+        stopSignal.tryEmitEmpty();
     }
 
     /** 首个终态处理者返回 true，其余返回 false（保证只落一条终态） */
@@ -120,7 +136,7 @@ public class AgentStreamState {
         this.modelName = modelName;
     }
 
-    public Long getSessionId() {
+    public String getSessionId() {
         return sessionId;
     }
 

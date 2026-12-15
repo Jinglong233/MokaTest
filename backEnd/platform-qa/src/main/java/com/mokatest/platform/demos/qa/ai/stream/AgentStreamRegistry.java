@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class AgentStreamRegistry {
 
-    private final Map<Long, AgentStreamState> active = new ConcurrentHashMap<>();
+    private final Map<String, AgentStreamState> active = new ConcurrentHashMap<>();
 
     /** 注册；已有进行中的任务返回 null */
     public AgentStreamState register(AgentStreamState state) {
@@ -20,15 +20,15 @@ public class AgentStreamRegistry {
         return prev == null ? state : null;
     }
 
-    public AgentStreamState get(Long sessionId) {
+    public AgentStreamState get(String sessionId) {
         return active.get(sessionId);
     }
 
-    public boolean isActive(Long sessionId) {
+    public boolean isActive(String sessionId) {
         return active.containsKey(sessionId);
     }
 
-    public void remove(Long sessionId, AgentStreamState state) {
+    public void remove(String sessionId, AgentStreamState state) {
         active.remove(sessionId, state);
     }
 }

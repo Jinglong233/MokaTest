@@ -16,8 +16,8 @@ public interface AiConfigService extends IRepository<AiConfig> {
     SaResult listConfigs();
 
     /**
-     * 新增或编辑配置。入参 apiKey 为明文（编辑留空表示不修改），
-     * 存储前 AES 加密；某范围内尚无默认配置时，新增自动设为默认。
+     * 新增或编辑配置。入参 apiKey 为明文（编辑留空表示不修改），明文存储；
+     * 某范围内尚无默认配置时，新增自动设为默认。
      */
     SaResult saveConfig(AiConfig config);
 

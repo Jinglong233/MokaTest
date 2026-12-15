@@ -33,7 +33,7 @@ public class AiConfig {
     /** OpenAI 兼容端点 */
     private String baseUrl;
 
-    /** API Key（AES-GCM 加密存储，接口返回时脱敏） */
+    /** API Key（明文存储，接口返回时脱敏） */
     private String apiKey;
 
     /** 对话模型名或向量模型名 */

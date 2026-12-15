@@ -4,7 +4,8 @@ import cn.dev33.satoken.util.SaResult;
 import com.mokatest.platform.demos.qa.ai.dto.ChatRequest;
 import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.http.codec.ServerSentEvent;
+import reactor.core.publisher.Flux;
 
 /**
  * AI Agent 对话（Phase 1：纯对话，无工具/卡片/RAG）
@@ -15,15 +16,15 @@ public interface AgentService {
 
     SaResult listSessions();
 
-    SaResult deleteSession(Long sessionId);
+    SaResult deleteSession(String sessionId);
 
-    SaResult listMessages(Long sessionId);
+    SaResult listMessages(String sessionId);
 
-    SseEmitter chat(ChatRequest request, HttpServletResponse response);
+    Flux<ServerSentEvent<String>> chat(ChatRequest request, HttpServletResponse response);
 
-    SaResult stop(Long sessionId);
+    SaResult stop(String sessionId);
 
-    SaResult streamStatus(Long sessionId);
+    SaResult streamStatus(String sessionId);
 
-    SseEmitter resume(Long sessionId, HttpServletResponse response);
+    Flux<ServerSentEvent<String>> resume(String sessionId, HttpServletResponse response);
 }

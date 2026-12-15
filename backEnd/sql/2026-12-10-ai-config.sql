@@ -11,7 +11,7 @@ create table if not exists ai_config
     config_name   varchar(50)   null,       -- 展示名（如：生产-DeepSeek / 测试-Qwen）
     config_type   varchar(20)   not null check (config_type in ('CHAT', 'EMBEDDING')), -- 配置类型
     base_url      varchar(500)  not null,   -- OpenAI 兼容端点
-    api_key       varchar(1000) not null,   -- API Key（AES-GCM 加密存储）
+    api_key       varchar(1000) not null,   -- API Key（明文存储）
     model_name    varchar(100)  not null,   -- 对话模型名或向量模型名
     thinking_mode varchar(20) default 'AUTO' null check (thinking_mode in ('AUTO', 'DISABLED', 'ENABLED')), -- 思考模式（仅 CHAT 类使用）
     is_default    smallint default 0 not null, -- 默认标记：同 project_id+config_type 至多一条，服务层保证

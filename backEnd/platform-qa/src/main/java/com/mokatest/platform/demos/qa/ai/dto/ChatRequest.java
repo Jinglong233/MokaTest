@@ -14,7 +14,7 @@ import java.util.List;
 @Data
 public class ChatRequest {
 
-    private Long sessionId;
+    private String sessionId;
 
     /** 平台旧形态的输入文本 */
     private String message;

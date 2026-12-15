@@ -37,7 +37,7 @@ public class SaTokenConfigure implements WebMvcConfigurer {
                 .excludePathPatterns("/file/**");
 
         // 2. SaToken 登录校验拦截器，同时处理 @SaCheckPermission 权限注解
-        //    注意：SSE（SseEmitter）完成时容器会以 ASYNC 类型二次分发请求，
+        //    注意：SSE 流式响应完成时容器会以 ASYNC 类型二次分发请求，
         //    此时 SaToken ThreadLocal 上下文已不存在，必须直接放行（初次分发已校验过）
         registry.addInterceptor(new SaInterceptor(handle -> {
                     SaRouter.notMatch(SaHttpMethod.OPTIONS)

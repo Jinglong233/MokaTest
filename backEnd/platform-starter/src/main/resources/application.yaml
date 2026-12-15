@@ -1,6 +1,13 @@
 spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
+  ai:
+    session:
+      time-to-live: 36500d
+      repository:
+        jdbc:
+          initialize-schema: never
+          indexed-attributes: projectId,userId
   profiles:
     #    active: prod
     active: test

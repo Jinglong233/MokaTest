@@ -9,7 +9,6 @@ import com.mokatest.platform.demos.ai.config.ModelManager;
 import com.mokatest.platform.demos.ai.domain.AiConfig;
 import com.mokatest.platform.demos.ai.mapper.AiConfigMapper;
 import com.mokatest.platform.demos.ai.service.AiConfigService;
-import com.mokatest.platform.demos.ai.util.AesCryptoUtil;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +40,7 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
                 .orderByAsc(AiConfig::getId);
         java.util.List<AiConfig> rows = list(qw);
         for (AiConfig c : rows) {
-            c.setApiKey(AesCryptoUtil.mask(c.getApiKey()));
+            c.setApiKey(maskApiKey(c.getApiKey()));
         }
         return SaResult.ok().setData(rows);
     }
@@ -51,7 +50,6 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
         validate(config);
         int loginId = StpUtil.getLoginIdAsInt();
         if (config.getId() == null) {
-            config.setApiKey(AesCryptoUtil.encrypt(config.getApiKey()));
             config.setCreateUserId(loginId);
             config.setCreateTime(new Date());
             if (config.getIsDefault() == null) {
@@ -73,7 +71,7 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
             exist.setThinkingMode(config.getThinkingMode());
             exist.setRemark(config.getRemark());
             if (config.getApiKey() != null && !config.getApiKey().isBlank()) {
-                exist.setApiKey(AesCryptoUtil.encrypt(config.getApiKey()));
+                exist.setApiKey(config.getApiKey());
             }
             exist.setUpdateUserId(loginId);
             exist.setUpdateTime(new Date());
@@ -132,6 +130,17 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
         if (config.getId() == null && (config.getApiKey() == null || config.getApiKey().isBlank())) {
             throw new BusinessException("新增配置必须填写 API Key");
         }
+    }
+
+    /** 打码展示：仅保留前 4 位，其余以 * 代替 */
+    private static String maskApiKey(String apiKey) {
+        if (apiKey == null || apiKey.isEmpty()) {
+            return "";
+        }
+        if (apiKey.length() <= 4) {
+            return "****";
+        }
+        return apiKey.substring(0, 4) + "****";
     }
 
     private boolean noDefaultInScope(Integer projectId, String configType) {

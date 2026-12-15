@@ -2,13 +2,10 @@ package com.mokatest.platform.demos.qa.ai.stream;
 
 import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.springframework.http.codec.ServerSentEvent;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,8 +13,7 @@ class AiUiMessageStreamWriterTest {
 
     @Test
     void writesV1FramesInOrderAndDoneOnce() {
-        CapturingEmitter emitter = new CapturingEmitter();
-        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter(emitter);
+        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
 
         writer.start("msg_1", null);
         writer.startStep();
@@ -28,8 +24,9 @@ class AiUiMessageStreamWriterTest {
         writer.finish("stop", null);
         writer.done();
         writer.done();
+        writer.complete();
 
-        String raw = emitter.raw();
+        String raw = collectRaw(writer);
         String start = "data:{\"type\":\"start\",\"messageId\":\"msg_1\"}\n\n";
         String delta = "data:{\"type\":\"text-delta\",\"id\":\"txt_1\",\"delta\":\"你好\"}\n\n";
         String finish = "data:{\"type\":\"finish\",\"finishReason\":\"stop\"}\n\n";
@@ -48,14 +45,14 @@ class AiUiMessageStreamWriterTest {
 
     @Test
     void stopsWritingAfterDone() {
-        CapturingEmitter emitter = new CapturingEmitter();
-        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter(emitter);
+        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
 
         writer.textStart("txt_1");
         writer.done();
         writer.textDelta("txt_1", "late");
+        writer.complete();
 
-        String raw = emitter.raw();
+        String raw = collectRaw(writer);
         assertThat(raw).contains("data:{\"type\":\"text-start\",\"id\":\"txt_1\"}\n\n");
         assertThat(raw).contains("data:[DONE]\n\n");
         assertThat(raw).doesNotContain("late");
@@ -63,34 +60,42 @@ class AiUiMessageStreamWriterTest {
 
     @Test
     void writesDataPartWithPayload() {
-        CapturingEmitter emitter = new CapturingEmitter();
-        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter(emitter);
+        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
 
         writer.data("data-record", Map.of("recordNo", "r1"));
+        writer.complete();
 
-        assertThat(emitter.raw())
+        assertThat(collectRaw(writer))
                 .contains("data:{\"type\":\"data-record\",\"data\":{\"recordNo\":\"r1\"}}\n\n");
     }
 
-    private static final class CapturingEmitter extends SseEmitter {
+    @Test
+    void writesPingAsCommentAndStopsWhenDisconnected() {
+        AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
 
-        private final List<Set<ResponseBodyEmitter.DataWithMediaType>> batches = new ArrayList<>();
+        writer.ping();
+        writer.markDisconnected();
+        writer.ping();
+        writer.textDelta("txt_1", "late");
 
-        @Override
-        public void send(SseEventBuilder builder) {
-            batches.add(builder.build());
+        String raw = collectRaw(writer);
+        assertThat(raw).isEqualTo(":ping\n\n");
+    }
+
+    private static String collectRaw(AiUiMessageStreamWriter writer) {
+        List<ServerSentEvent<String>> events = writer.stream().collectList().block();
+        StringBuilder sb = new StringBuilder();
+        if (events == null) {
+            return "";
         }
-
-        String raw() {
-            StringBuilder sb = new StringBuilder();
-            for (Set<ResponseBodyEmitter.DataWithMediaType> batch : batches) {
-                for (ResponseBodyEmitter.DataWithMediaType item : batch) {
-                    if (item.getData() != null) {
-                        sb.append(item.getData());
-                    }
-                }
+        for (ServerSentEvent<String> event : events) {
+            if (event.comment() != null) {
+                sb.append(":").append(event.comment()).append("\n\n");
             }
-            return sb.toString();
+            if (event.data() != null) {
+                sb.append("data:").append(event.data()).append("\n\n");
+            }
         }
+        return sb.toString();
     }
 }

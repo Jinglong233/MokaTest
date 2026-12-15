@@ -127,7 +127,7 @@ const chatPanelRef = ref<InstanceType<typeof AiChatPanel>>();
 
 const sessions = ref<any[]>([]);
 const sessionsLoading = ref(false);
-const currentSessionId = ref<number | null>(null);
+const currentSessionId = ref<string | null>(null);
 const messages = ref<any[]>([]);
 const inputText = ref('');
 const generating = ref(false);
@@ -592,7 +592,7 @@ function stopGenerating() {
 }
 
 /** 断线恢复：建立恢复 SSE 连接，后端一次性回放 fullText（restore），后续 delta 正常追加 */
-function resumeStream(sessionId: number) {
+function resumeStream(sessionId: string) {
   abortCtrl = new AbortController();
   resumeStreamChat(
     { sessionId },

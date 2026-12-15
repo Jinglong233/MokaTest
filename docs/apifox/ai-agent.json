@@ -1,0 +1,914 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MokaTest · AI 对话",
+    "description": "AI Agent 对话（当前为纯对话）。\n\n通用约定：\n- 响应 HTTP 状态恒为 200（SSE 接口成功时为 text/event-stream），业务结果看 code：200 成功 / 403 无权限 / 11011 未登录 / 500 业务校验失败。\n- 鉴权：请求头 Authorization 传登录接口返回的 token（不加 Bearer 前缀）。\n- 项目上下文：X-Project-Id 必填，缺失返回 code=500「缺少项目上下文」。\n- 权限编码 qa:ai:use（全部端点校验）。\n- 流式接口遵循 Vercel UI Message Stream v1：响应头 x-vercel-ai-ui-message-stream: v1；每帧 data: <JSON>；终态 data: [DONE]；心跳 : ping（约 15 秒一次）。\n- 路由前缀 /api 已含在 servers.url 中。",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:7529/api",
+      "description": "本地后端（context-path = /api）"
+    }
+  ],
+  "tags": [
+    {
+      "name": "AI 对话",
+      "description": "会话管理 + 流式对话（Vercel UI Message Stream v1）"
+    }
+  ],
+  "paths": {
+    "/qa/ai/agent/session": {
+      "post": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "createAgentSession",
+        "summary": "创建会话",
+        "description": "创建一条 AI 对话会话，返回会话对象（id 为 UUID 字符串）。请求体可省略。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreateRequest"
+              },
+              "examples": {
+                "withTitle": {
+                  "summary": "带标题",
+                  "value": {
+                    "title": "登录功能用例讨论"
+                  }
+                },
+                "empty": {
+                  "summary": "不带请求体（标题缺省）",
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功返回新建的会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResult"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": {
+                        "id": "sess-7f3c2a1b",
+                        "projectId": 1,
+                        "userId": 7,
+                        "title": "登录功能用例讨论",
+                        "skillScene": null,
+                        "toolsEnabled": null,
+                        "createTime": "2026-12-14 10:00:00",
+                        "updateTime": "2026-12-14 10:00:00",
+                        "isDeleted": 0,
+                        "deletedAt": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/sessions": {
+      "get": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "listAgentSessions",
+        "summary": "会话列表",
+        "description": "返回当前项目下未删除的会话，按更新时间倒序、id 倒序。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功返回会话数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionListResult"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": [
+                        {
+                          "id": "sess-7f3c2a1b",
+                          "projectId": 1,
+                          "userId": 7,
+                          "title": "登录功能用例讨论",
+                          "skillScene": null,
+                          "toolsEnabled": null,
+                          "createTime": "2026-12-14 10:00:00",
+                          "updateTime": "2026-12-14 10:01:20",
+                          "isDeleted": 0,
+                          "deletedAt": null
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/session/{id}/messages": {
+      "get": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "listAgentMessages",
+        "summary": "会话历史消息",
+        "description": "按时间升序返回会话内投影后的消息。role 取值：user / assistant。重试时追加的用户事件（retry=true）会隐藏它前一条助手回复，旧回复不出现在返回列表中。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "会话 id",
+            "schema": {
+              "type": "string",
+              "example": "sess-7f3c2a1b"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功返回消息数组；失败 code=500 msg=会话不存在 / sessionId 不能为空",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageListResult"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": [
+                        {
+                          "id": "usr_8f3c2a1b",
+                          "sessionId": "sess-7f3c2a1b",
+                          "role": "user",
+                          "content": "帮我写一个登录功能的测试用例",
+                          "toolName": null,
+                          "toolResult": null,
+                          "skillScene": null,
+                          "errorMsg": null,
+                          "createTime": "2026-12-14 10:00:05"
+                        },
+                        {
+                          "id": "msg_7c2d9e4f",
+                          "sessionId": "sess-7f3c2a1b",
+                          "role": "assistant",
+                          "content": "好的，以下是用例：……",
+                          "toolName": null,
+                          "toolResult": null,
+                          "skillScene": null,
+                          "errorMsg": null,
+                          "createTime": "2026-12-14 10:00:20"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/session/{id}": {
+      "delete": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "deleteAgentSession",
+        "summary": "删除会话",
+        "description": "逻辑删除（metadata.deleted=true）。删除后列表与按 id 访问均不可见。会话正在生成时会先停止生成再删除。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "会话 id",
+            "schema": {
+              "type": "string",
+              "example": "sess-7f3c2a1b"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功 msg=ok；失败 code=500 msg=会话不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": null
+                    }
+                  },
+                  "fail": {
+                    "summary": "会话不存在",
+                    "value": {
+                      "code": 500,
+                      "msg": "会话不存在",
+                      "data": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/chat": {
+      "post": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "chatAgent",
+        "summary": "流式对话（SSE）",
+        "description": "发起一轮对话，返回 text/event-stream。\n\n请求体两种形态（任选其一提供用户输入）：\n1. 平台形态：sessionId + message\n2. Vercel UIMessage 形态：sessionId + messages[*].parts[type=text]\n\n流开始前的校验失败（缺少项目上下文、sessionId 不能为空、会话不存在、该会话正在生成中，请先停止、消息内容不能为空、AI 对话模型未配置…）以普通 JSON 返回（code=500）。\n\nSSE 帧（每帧 data: <JSON>）：\n- {\"type\":\"start\",\"messageId\":\"msg_...\",\"messageMetadata\":{\"sessionId\":\"sess-7f3c2a1b\"}}\n- {\"type\":\"start-step\"}\n- {\"type\":\"text-start\",\"id\":\"txt_...\"}\n- {\"type\":\"text-delta\",\"id\":\"txt_...\",\"delta\":\"...\"}（多次）\n- {\"type\":\"text-end\",\"id\":\"txt_...\"}\n- {\"type\":\"finish-step\"}\n- {\"type\":\"finish\",\"finishReason\":\"stop\"}（finishReason: stop / length / content-filter / tool-calls / other / error）\n- data: [DONE]\n失败终态：{\"type\":\"error\",\"errorText\":\"生成失败，请稍后重试\"}；用户停止：{\"type\":\"abort\",\"reason\":\"user cancelled\"}。\n客户端断开不会终止生成，可凭 stream-status 探测后调 resume 继续接收。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              },
+              "examples": {
+                "messageForm": {
+                  "summary": "平台形态（message）",
+                  "value": {
+                    "sessionId": "sess-7f3c2a1b",
+                    "message": "帮我写一个登录功能的测试用例"
+                  }
+                },
+                "uiMessageForm": {
+                  "summary": "Vercel UIMessage 形态（messages）",
+                  "value": {
+                    "sessionId": "sess-7f3c2a1b",
+                    "messages": [
+                      {
+                        "id": "msg_8f3c",
+                        "role": "user",
+                        "parts": [
+                          {
+                            "type": "text",
+                            "text": "帮我写一个登录功能的测试用例"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "retryForm": {
+                  "summary": "重新生成（取最后一条 user 消息重跑）",
+                  "value": {
+                    "sessionId": "sess-7f3c2a1b",
+                    "retry": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功返回 SSE 流；流开始前校验失败返回普通 JSON（HTTP 200，body 中 code=500、msg 为错误提示）",
+            "headers": {
+              "x-vercel-ai-ui-message-stream": {
+                "description": "流协议版本标识",
+                "schema": {
+                  "type": "string",
+                  "example": "v1"
+                }
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "examples": {
+                  "successStream": {
+                    "summary": "正常生成",
+                    "value": "data: {\"type\":\"start\",\"messageId\":\"msg_8f3c2a1b\",\"messageMetadata\":{\"sessionId\":\"sess-7f3c2a1b\"}}\n\ndata: {\"type\":\"start-step\"}\n\ndata: {\"type\":\"text-start\",\"id\":\"txt_4d2e9c\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"txt_4d2e9c\",\"delta\":\"好的，\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"txt_4d2e9c\",\"delta\":\"以下是登录功能的测试用例：\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"txt_4d2e9c\"}\n\ndata: {\"type\":\"finish-step\"}\n\ndata: {\"type\":\"finish\",\"finishReason\":\"stop\"}\n\ndata: [DONE]\n\n"
+                  },
+                  "errorStream": {
+                    "summary": "生成中途失败（finishReason=error + error 帧）",
+                    "value": "data: {\"type\":\"start\",\"messageId\":\"msg_8f3c2a1b\",\"messageMetadata\":{\"sessionId\":\"sess-7f3c2a1b\"}}\n\ndata: {\"type\":\"start-step\"}\n\ndata: {\"type\":\"text-start\",\"id\":\"txt_4d2e9c\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"txt_4d2e9c\",\"delta\":\"好的\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"txt_4d2e9c\"}\n\ndata: {\"type\":\"finish-step\"}\n\ndata: {\"type\":\"error\",\"errorText\":\"生成失败，请稍后重试\"}\n\ndata: {\"type\":\"finish\",\"finishReason\":\"error\"}\n\ndata: [DONE]\n\n"
+                  },
+                  "jsonFail": {
+                    "summary": "流开始前校验失败（普通 JSON）",
+                    "value": "{\"code\":500,\"msg\":\"AI 对话模型未配置，请先在 AI 配置中添加 CHAT 类默认配置\",\"data\":null}"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/chat/stop": {
+      "post": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "stopAgentChat",
+        "summary": "停止生成",
+        "description": "请求停止该会话进行中的生成。停止为协作式：已生成的部分内容保留并落库，SSE 流以 abort 帧（{\"type\":\"abort\",\"reason\":\"user cancelled\"}）+ [DONE] 结束；用量日志按 finishReason=abort 记录。当前会话没有进行中的生成时直接返回成功。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIdRequest"
+              },
+              "examples": {
+                "stop": {
+                  "summary": "停止会话 sess-7f3c2a1b 的生成",
+                  "value": {
+                    "sessionId": "sess-7f3c2a1b"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功 msg=ok；失败 code=500 msg=会话不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResult"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/session/{id}/stream-status": {
+      "get": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "getAgentStreamStatus",
+        "summary": "查询生成状态",
+        "description": "前端刷新/重连后先探测该会话是否有进行中的生成：active=false 直接拉历史消息；active=true 可用返回的 messageId 调 resume 接回。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "会话 id",
+            "schema": {
+              "type": "string",
+              "example": "sess-7f3c2a1b"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功返回 {active, messageId?}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamStatusResult"
+                },
+                "examples": {
+                  "active": {
+                    "summary": "生成中",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": {
+                        "active": true,
+                        "messageId": "msg_8f3c2a1b"
+                      }
+                    }
+                  },
+                  "idle": {
+                    "summary": "空闲",
+                    "value": {
+                      "code": 200,
+                      "msg": "ok",
+                      "data": {
+                        "active": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/qa/ai/agent/chat/resume": {
+      "post": {
+        "tags": [
+          "AI 对话"
+        ],
+        "operationId": "resumeAgentChat",
+        "summary": "恢复进行中的生成（SSE）",
+        "description": "断线/刷新后接回进行中的生成，返回 text/event-stream。\n\n协议：以原 messageId 发 start（messageMetadata 含 resumed:true）→ start-step → text-start → 一条 text-delta 回放截至目前的全量文本 → 后续增量实时接续 → 正常终态帧 + [DONE]。\n仅支持单实例内存态：没有进行中的生成时返回普通 JSON {code:500, msg:\"当前会话没有进行中的生成\"}。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Authorization"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectIdRequired"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIdRequest"
+              },
+              "examples": {
+                "resume": {
+                  "summary": "接回会话 sess-7f3c2a1b 的生成",
+                  "value": {
+                    "sessionId": "sess-7f3c2a1b"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功返回 SSE 流；无进行中生成时返回普通 JSON（code=500）",
+            "headers": {
+              "x-vercel-ai-ui-message-stream": {
+                "description": "流协议版本标识",
+                "schema": {
+                  "type": "string",
+                  "example": "v1"
+                }
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "examples": {
+                  "resumeStream": {
+                    "summary": "回放全量后接续增量",
+                    "value": "data: {\"type\":\"start\",\"messageId\":\"msg_8f3c2a1b\",\"messageMetadata\":{\"sessionId\":\"sess-7f3c2a1b\",\"resumed\":true}}\n\ndata: {\"type\":\"start-step\"}\n\ndata: {\"type\":\"text-start\",\"id\":\"txt_4d2e9c\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"txt_4d2e9c\",\"delta\":\"好的，以下是登录功能的测试用例：\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"txt_4d2e9c\",\"delta\":\"1. 手机号格式错误提示\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"txt_4d2e9c\"}\n\ndata: {\"type\":\"finish-step\"}\n\ndata: {\"type\":\"finish\",\"finishReason\":\"stop\"}\n\ndata: [DONE]\n\n"
+                  },
+                  "jsonFail": {
+                    "summary": "没有进行中的生成（普通 JSON）",
+                    "value": "{\"code\":500,\"msg\":\"当前会话没有进行中的生成\",\"data\":null}"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Authorization": {
+        "name": "Authorization",
+        "in": "header",
+        "required": true,
+        "description": "登录 token（POST /user/login 返回的 data），不带 Bearer 前缀",
+        "schema": {
+          "type": "string",
+          "example": "ca8574a0-9371-4904-9aa1-0a373c254427"
+        }
+      },
+      "ProjectIdRequired": {
+        "name": "X-Project-Id",
+        "in": "header",
+        "required": true,
+        "description": "项目上下文（必填，缺失返回 code=500 缺少项目上下文）",
+        "schema": {
+          "type": "string",
+          "example": "1"
+        }
+      }
+    },
+    "schemas": {
+      "SessionCreateRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "会话标题，可缺省（首条消息后自动截取前 30 字）",
+            "example": "登录功能用例讨论"
+          }
+        }
+      },
+      "SessionIdRequest": {
+        "type": "object",
+        "required": [
+          "sessionId"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "会话 id（UUID 字符串）",
+            "example": "sess-7f3c2a1b"
+          }
+        }
+      },
+      "ChatRequest": {
+        "type": "object",
+        "required": [
+          "sessionId"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "会话 id（UUID 字符串，必填）",
+            "example": "sess-7f3c2a1b"
+          },
+          "message": {
+            "type": "string",
+            "description": "平台形态的输入文本",
+            "example": "帮我写一个登录功能的测试用例"
+          },
+          "messages": {
+            "type": "array",
+            "description": "Vercel UIMessage 形态，取最后一条 role=user 的 text part",
+            "items": {
+              "$ref": "#/components/schemas/ChatUiMessage"
+            }
+          },
+          "messageId": {
+            "type": "string",
+            "nullable": true,
+            "description": "客户端预分配的 assistant 消息 ID，可缺省（服务端自动生成 msg_ 前缀 id）",
+            "example": "msg_8f3c2a1b"
+          },
+          "partialContent": {
+            "type": "string",
+            "nullable": true,
+            "description": "旧协议兼容字段（停止后继续生成时的已有部分内容）",
+            "example": null
+          },
+          "retry": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "重新生成：取最后一条 user 消息重跑，追加一条 retry 标记的用户事件并隐藏上一条助手回复",
+            "example": false
+          },
+          "skillScene": {
+            "type": "string",
+            "nullable": true,
+            "description": "快捷指令场景标识",
+            "example": null
+          }
+        }
+      },
+      "ChatUiMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "msg_8f3c"
+          },
+          "role": {
+            "type": "string",
+            "example": "user"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatUiPart"
+            }
+          }
+        }
+      },
+      "ChatUiPart": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "取 text 时拼接 text 字段",
+            "example": "text"
+          },
+          "text": {
+            "type": "string",
+            "example": "帮我写一个登录功能的测试用例"
+          }
+        }
+      },
+      "AgentSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "会话 id（UUID 字符串）",
+            "example": "sess-7f3c2a1b"
+          },
+          "projectId": {
+            "type": "integer",
+            "example": 1
+          },
+          "userId": {
+            "type": "integer",
+            "example": 7
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "会话标题",
+            "example": "登录功能用例讨论"
+          },
+          "skillScene": {
+            "type": "string",
+            "nullable": true,
+            "description": "会话级能力快照：绑定的快捷指令场景标识",
+            "example": null
+          },
+          "toolsEnabled": {
+            "type": "integer",
+            "nullable": true,
+            "description": "会话级能力快照：1-允许工具 0-纯对话",
+            "example": null
+          },
+          "createTime": {
+            "type": "string",
+            "description": "yyyy-MM-dd HH:mm:ss",
+            "example": "2026-12-14 10:00:00"
+          },
+          "updateTime": {
+            "type": "string",
+            "description": "yyyy-MM-dd HH:mm:ss",
+            "example": "2026-12-14 10:00:00"
+          },
+          "isDeleted": {
+            "type": "integer",
+            "description": "0 正常 / 1 已删除",
+            "example": 0
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "删除时间",
+            "example": null
+          }
+        }
+      },
+      "AgentMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "事件 id（用户事件 usr_ 前缀，助手事件 msg_ 前缀）",
+            "example": "usr_8f3c2a1b"
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "会话 id（UUID 字符串）",
+            "example": "sess-7f3c2a1b"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "example": "user",
+            "description": "消息角色"
+          },
+          "content": {
+            "type": "string",
+            "nullable": true,
+            "description": "消息文本",
+            "example": "帮我写一个登录功能的测试用例"
+          },
+          "toolName": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "toolResult": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "skillScene": {
+            "type": "string",
+            "nullable": true,
+            "description": "快捷指令场景标识（仅 role=user）",
+            "example": null
+          },
+          "errorMsg": {
+            "type": "string",
+            "nullable": true,
+            "description": "失败原因（仅 role=assistant 且生成失败）",
+            "example": null
+          },
+          "createTime": {
+            "type": "string",
+            "description": "yyyy-MM-dd HH:mm:ss",
+            "example": "2026-12-14 10:00:05"
+          }
+        }
+      },
+      "StreamStatus": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "是否有进行中的生成",
+            "example": true
+          },
+          "messageId": {
+            "type": "string",
+            "nullable": true,
+            "description": "仅 active=true 时返回",
+            "example": "msg_8f3c2a1b"
+          }
+        }
+      },
+      "OkResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 200
+          },
+          "msg": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          }
+        }
+      },
+      "SessionResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 200
+          },
+          "msg": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AgentSession"
+          }
+        }
+      },
+      "SessionListResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 200
+          },
+          "msg": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentSession"
+            }
+          }
+        }
+      },
+      "MessageListResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 200
+          },
+          "msg": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentMessage"
+            }
+          }
+        }
+      },
+      "StreamStatusResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 200
+          },
+          "msg": {
+            "type": "string",
+            "example": "ok"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StreamStatus"
+          }
+        }
+      }
+    }
+  }
+}
