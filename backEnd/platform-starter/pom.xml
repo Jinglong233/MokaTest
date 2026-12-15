@@ -49,6 +49,12 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- MCP Server（把查询工具通过 /mcp 对外暴露） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+
         <!-- MinIO 对象存储 SDK（由自动化模块使用，但 optional 不传递，启动模块显式引入） -->
         <dependency>
             <groupId>io.minio</groupId>

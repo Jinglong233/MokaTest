@@ -19,8 +19,8 @@ export interface AiStreamCallbacks {
     onDelta?: (chunk: string) => void;
     /** Agent 工具调用开始（data 为 JSON 字符串 {tool,id}） */
     onTool?: (toolNameJson: string) => void;
-    /** Agent 工具执行结果 */
-    onToolResult?: (data: { tool: string; result: any }) => void;
+    /** Agent 工具执行结果（duration/error 由后端输出对象展开，search_apis 额外携带 result） */
+    onToolResult?: (data: { tool: string; result?: any; duration?: number; error?: any }) => void;
     /** 完成 */
     onDone?: (data: any) => void;
     /** RAG 引用溯源（检索命中的知识库文档标题列表） */
@@ -146,7 +146,10 @@ async function readEventStream(resp: Response, callbacks: AiStreamCallbacks) {
             }
             case 'tool-output-available': {
                 const tool = toolNames.get(part.toolCallId) || 'unknown';
-                callbacks.onToolResult?.({tool, result: part.output});
+                const output = part.output && typeof part.output === 'object' && !Array.isArray(part.output)
+                    ? part.output
+                    : {result: part.output};
+                callbacks.onToolResult?.({tool, ...output});
                 return;
             }
             case 'finish': {

@@ -4,6 +4,10 @@ import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -21,6 +25,7 @@ public class AgentStreamState {
     private final String promptSummary;
 
     private final StringBuilder buffer = new StringBuilder();
+    private final List<Map<String, Object>> toolSteps = new ArrayList<>();
     private final AtomicBoolean finalized = new AtomicBoolean(false);
     private final Sinks.Empty<Void> stopSignal = Sinks.empty();
 
@@ -54,6 +59,43 @@ public class AgentStreamState {
     public synchronized void appendAndSend(String text) {
         buffer.append(text);
         writer.textDelta(textId, text);
+    }
+
+    /** 发送工具调用开始帧 */
+    public synchronized void toolInputStart(String toolCallId, String toolName) {
+        writer.toolInputStart(toolCallId, toolName);
+    }
+
+    /** 发送工具入参帧 */
+    public synchronized void toolInputAvailable(String toolCallId, String toolName, Object input) {
+        writer.toolInputAvailable(toolCallId, toolName, input);
+    }
+
+    /**
+     * 记录已完成的工具步骤并发送结果帧：步骤与帧在同一把锁内，
+     * 保证落库顺序与实时输出一致。
+     */
+    public synchronized void completeTool(String toolCallId, String toolName, Object input,
+                                          String result, boolean error, long durationMs) {
+        Map<String, Object> output = new LinkedHashMap<>();
+        output.put("duration", durationMs);
+        if (error) {
+            output.put("error", true);
+        }
+        output.put("result", result);
+        writer.toolOutputAvailable(toolCallId, output);
+
+        Map<String, Object> step = new LinkedHashMap<>();
+        step.put("toolCallId", toolCallId);
+        step.put("toolName", toolName);
+        step.put("input", input);
+        step.put("result", result);
+        step.put("error", error);
+        toolSteps.add(step);
+    }
+
+    public synchronized List<Map<String, Object>> snapshotToolSteps() {
+        return List.copyOf(toolSteps);
     }
 
     /**
@@ -130,10 +172,16 @@ public class AgentStreamState {
         return stopRequested;
     }
 
-    public void setUsage(Integer inputTokens, Integer outputTokens, String modelName) {
-        this.inputTokens = inputTokens;
-        this.outputTokens = outputTokens;
-        this.modelName = modelName;
+    public synchronized void addUsage(Integer inputTokens, Integer outputTokens, String modelName) {
+        if (inputTokens != null) {
+            this.inputTokens = (this.inputTokens == null ? 0 : this.inputTokens) + inputTokens;
+        }
+        if (outputTokens != null) {
+            this.outputTokens = (this.outputTokens == null ? 0 : this.outputTokens) + outputTokens;
+        }
+        if (modelName != null) {
+            this.modelName = modelName;
+        }
     }
 
     public String getSessionId() {

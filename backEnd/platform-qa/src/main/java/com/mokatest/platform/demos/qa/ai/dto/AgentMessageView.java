@@ -1,5 +1,7 @@
 package com.mokatest.platform.demos.qa.ai.dto;
 
+import java.util.List;
+
 /**
  * 会话历史消息视图（由 Spring AI Session 事件映射，保持原接口字段不变）
  */
@@ -12,6 +14,7 @@ public record AgentMessageView(
         String toolResult,
         String skillScene,
         String errorMsg,
-        String createTime
+        String createTime,
+        List<AgentToolStepView> toolSteps
 ) {
 }

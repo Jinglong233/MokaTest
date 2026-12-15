@@ -2,6 +2,7 @@ package com.mokatest.platform.demos.qa.ai.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import com.alibaba.fastjson.JSON;
 import com.mokatest.platform.demos.ai.service.AiChatClientProvider;
 import com.mokatest.platform.demos.ai.service.AiUsageRecorder;
 import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
@@ -10,23 +11,29 @@ import com.mokatest.platform.demos.config.saTokenConfig.TeamContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.qa.ai.dto.AgentMessageView;
 import com.mokatest.platform.demos.qa.ai.dto.AgentSessionView;
+import com.mokatest.platform.demos.qa.ai.dto.AgentToolStepView;
 import com.mokatest.platform.demos.qa.ai.dto.ChatRequest;
 import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import com.mokatest.platform.demos.qa.ai.service.AgentService;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamRegistry;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamState;
+import com.mokatest.platform.demos.qa.ai.tool.AgentQueryTools;
+import com.mokatest.platform.demos.qa.ai.tool.AgentToolContext;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ChatClientAttributes;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.session.EventFilter;
 import org.springframework.ai.session.EventType;
 import org.springframework.ai.session.Session;
@@ -34,11 +41,16 @@ import org.springframework.ai.session.SessionAttributes;
 import org.springframework.ai.session.SessionEvent;
 import org.springframework.ai.session.SessionRepository;
 import org.springframework.ai.session.SessionService;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -71,8 +83,8 @@ public class AgentServiceImpl implements AgentService {
 
     private static final long CHAT_TIMEOUT_MS = 300_000L;
     private static final int HISTORY_LIMIT = 20;
-    private static final String SYSTEM_PROMPT =
-            "你是 MokaTest 测试平台的 AI 助手。回答要准确、简洁，优先给出可执行的建议；涉及测试场景时从测试设计角度分析。";
+    private static final int MAX_TOOL_ROUNDS = 8;
+    private static final String SYSTEM_PROMPT = loadSystemPrompt();
 
     private static final String META_PROJECT_ID = "projectId";
     private static final String META_USER_ID = "userId";
@@ -84,6 +96,7 @@ public class AgentServiceImpl implements AgentService {
     private static final String META_RETRY = "retry";
     private static final String META_FINISH_REASON = "finishReason";
     private static final String META_ERROR_MSG = "errorMsg";
+    private static final String META_TOOL_STEPS = "toolSteps";
 
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -94,6 +107,7 @@ public class AgentServiceImpl implements AgentService {
     private final AgentStreamRegistry registry;
     private final ExecutorService aiExecutor;
     private final ScheduledExecutorService aiScheduler;
+    private final AgentQueryTools queryTools;
 
     @Override
     public SaResult createSession(SessionCreateRequest request) {
@@ -184,6 +198,8 @@ public class AgentServiceImpl implements AgentService {
 
         // 流开始前完成模型配置校验，未配置时按普通 HTTP 错误返回
         ChatClient chatClient = chatClientProvider.getChatClient(projectId);
+        ToolCallback[] toolCallbacks = queryTools.getToolCallbacks();
+        AgentToolContext toolContext = new AgentToolContext(projectId, String.valueOf(userId));
 
         AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
         String messageId = StringUtils.hasText(request.getMessageId())
@@ -217,7 +233,7 @@ public class AgentServiceImpl implements AgentService {
         scheduleHeartbeat(state, writer);
         scheduleTimeout(state);
 
-        aiExecutor.execute(() -> runGeneration(state, chatClient, history));
+        aiExecutor.execute(() -> runGeneration(state, chatClient, history, toolCallbacks, toolContext));
         return writer.stream().doOnCancel(writer::markDisconnected);
     }
 
@@ -275,66 +291,214 @@ public class AgentServiceImpl implements AgentService {
 
     // ==================== 生成生命周期 ====================
 
-    private void runGeneration(AgentStreamState state, ChatClient chatClient, List<Message> history) {
+    private void runGeneration(AgentStreamState state, ChatClient chatClient, List<Message> history,
+                               ToolCallback[] toolCallbacks, AgentToolContext toolContext) {
         if (state.isFinalized()) {
             return;
         }
-        long startedAt = System.currentTimeMillis();
+        List<Message> messages = new ArrayList<>(history);
+        Map<String, ToolCallback> callbacksByName = indexToolCallbacks(toolCallbacks);
+        runToolLoop(state, chatClient, messages, toolCallbacks, callbacksByName, toolContext,
+                System.currentTimeMillis(), 0);
+    }
+
+    private void runToolLoop(AgentStreamState state, ChatClient chatClient, List<Message> messages,
+                             ToolCallback[] toolCallbacks, Map<String, ToolCallback> callbacksByName,
+                             AgentToolContext toolContext, long startedAt, int roundNumber) {
+        if (state.isFinalized()) {
+            return;
+        }
+        if (state.isStopRequested()) {
+            finalizeStopped(state);
+            return;
+        }
+        RoundState round = new RoundState();
         try {
-            chatClient.prompt()
-                    .messages(history)
-                    .stream()
+            ChatClient.ChatClientRequestSpec requestSpec = chatClient.prompt()
+                    .messages(messages)
+                    .advisors(advisors -> advisors.param(
+                            ChatClientAttributes.TOOL_CALLING_ADVISOR_AUTO_REGISTER.getKey(), false));
+            if (toolCallbacks.length > 0) {
+                requestSpec.toolCallbacks(toolCallbacks)
+                        .toolContext(Map.of(AgentToolContext.KEY, toolContext));
+            }
+            requestSpec.stream()
                     .chatResponse()
                     .takeUntilOther(state.stopSignal())
                     .subscribe(
-                            response -> onChunk(state, response),
+                            response -> onChunk(state, round, response),
                             error -> {
+                                state.addUsage(round.inputTokens, round.outputTokens, round.modelName);
                                 log.error("AI 对话生成失败 sessionId={}", state.getSessionId(), error);
                                 finalizeError(state, "生成失败，请稍后重试", error.getMessage(),
                                         System.currentTimeMillis() - startedAt);
                             },
-                            () -> {
-                                if (state.isStopRequested()) {
-                                    finalizeStopped(state);
-                                } else {
-                                    finalizeSuccess(state, System.currentTimeMillis() - startedAt);
-                                }
-                            }
+                            () -> onRoundComplete(state, chatClient, messages, toolCallbacks, callbacksByName,
+                                    toolContext, startedAt, roundNumber, round)
                     );
         } catch (Exception e) {
+            state.addUsage(round.inputTokens, round.outputTokens, round.modelName);
             log.error("AI 对话流启动失败 sessionId={}", state.getSessionId(), e);
             finalizeError(state, "生成失败，请稍后重试", e.getMessage(),
                     System.currentTimeMillis() - startedAt);
         }
     }
 
-    private void onChunk(AgentStreamState state, ChatResponse response) {
+    private void onRoundComplete(AgentStreamState state, ChatClient chatClient, List<Message> messages,
+                                 ToolCallback[] toolCallbacks, Map<String, ToolCallback> callbacksByName,
+                                 AgentToolContext toolContext, long startedAt, int roundNumber, RoundState round) {
+        if (state.isFinalized()) {
+            return;
+        }
+        state.addUsage(round.inputTokens, round.outputTokens, round.modelName);
+        if (state.isStopRequested()) {
+            finalizeStopped(state);
+            return;
+        }
+        List<AssistantMessage.ToolCall> toolCalls = new ArrayList<>(round.toolCalls.values());
+        if (toolCalls.isEmpty()) {
+            finalizeSuccess(state, System.currentTimeMillis() - startedAt);
+            return;
+        }
+        if (roundNumber >= MAX_TOOL_ROUNDS) {
+            finalizeError(state, "工具调用轮次过多，已停止生成", "工具调用轮次超过上限",
+                    System.currentTimeMillis() - startedAt);
+            return;
+        }
+        AssistantMessage.Builder<?> assistantBuilder = AssistantMessage.builder().toolCalls(toolCalls);
+        if (round.text.length() > 0) {
+            assistantBuilder.content(round.text.toString());
+        }
+        messages.add(assistantBuilder.build());
+
+        List<ToolResponseMessage.ToolResponse> responses = new ArrayList<>(toolCalls.size());
+        for (AssistantMessage.ToolCall toolCall : toolCalls) {
+            if (state.isFinalized()) {
+                return;
+            }
+            if (state.isStopRequested()) {
+                finalizeStopped(state);
+                return;
+            }
+            String result = executeTool(state, toolCall, callbacksByName, toolContext);
+            responses.add(new ToolResponseMessage.ToolResponse(toolCall.id(), toolCall.name(), result));
+        }
+        messages.add(ToolResponseMessage.builder().responses(responses).build());
+        runToolLoop(state, chatClient, messages, toolCallbacks, callbacksByName, toolContext,
+                startedAt, roundNumber + 1);
+    }
+
+    private void onChunk(AgentStreamState state, RoundState round, ChatResponse response) {
         if (response == null || state.isFinalized()) {
             return;
         }
         try {
-            String text = response.getResult() == null || response.getResult().getOutput() == null
-                    ? null
-                    : response.getResult().getOutput().getText();
-            if (text != null && !text.isEmpty()) {
-                state.appendAndSend(text);
+            if (response.getResult() != null && response.getResult().getOutput() != null) {
+                AssistantMessage output = response.getResult().getOutput();
+                String text = output.getText();
+                if (text != null && !text.isEmpty()) {
+                    round.text.append(text);
+                    state.appendAndSend(text);
+                }
+                List<AssistantMessage.ToolCall> toolCalls = output.getToolCalls();
+                if (toolCalls != null) {
+                    for (AssistantMessage.ToolCall toolCall : toolCalls) {
+                        if (toolCall != null && StringUtils.hasText(toolCall.id())) {
+                            round.toolCalls.putIfAbsent(toolCall.id(), toolCall);
+                        }
+                    }
+                }
+                if (response.getResult().getMetadata() != null
+                        && response.getResult().getMetadata().getFinishReason() != null) {
+                    state.setFinishReason(response.getResult().getMetadata().getFinishReason());
+                }
             }
             ChatResponseMetadata metadata = response.getMetadata();
             if (metadata != null) {
                 Usage usage = metadata.getUsage();
                 if (usage != null) {
-                    state.setUsage(usage.getPromptTokens(), usage.getCompletionTokens(), metadata.getModel());
-                } else if (metadata.getModel() != null) {
-                    state.setUsage(state.getInputTokens(), state.getOutputTokens(), metadata.getModel());
+                    round.inputTokens = usage.getPromptTokens();
+                    round.outputTokens = usage.getCompletionTokens();
                 }
-            }
-            if (response.getResult() != null && response.getResult().getMetadata() != null
-                    && response.getResult().getMetadata().getFinishReason() != null) {
-                state.setFinishReason(response.getResult().getMetadata().getFinishReason());
+                if (StringUtils.hasText(metadata.getModel())) {
+                    round.modelName = metadata.getModel();
+                }
             }
         } catch (Exception e) {
             log.warn("AI 对话分片处理失败 sessionId={}: {}", state.getSessionId(), e.getMessage());
         }
+    }
+
+    private String executeTool(AgentStreamState state, AssistantMessage.ToolCall toolCall,
+                               Map<String, ToolCallback> callbacksByName, AgentToolContext toolContext) {
+        long startedAt = System.currentTimeMillis();
+        Object input = parseToolInput(toolCall.arguments());
+        state.toolInputStart(toolCall.id(), toolCall.name());
+        state.toolInputAvailable(toolCall.id(), toolCall.name(), input);
+
+        String result;
+        ToolCallback callback = callbacksByName.get(toolCall.name());
+        if (callback == null) {
+            result = "工具不存在";
+        } else {
+            try {
+                result = callback.call(StringUtils.hasText(toolCall.arguments()) ? toolCall.arguments() : "{}",
+                        new ToolContext(Map.of(AgentToolContext.KEY, toolContext)));
+            } catch (Exception e) {
+                log.warn("AI 工具执行失败 tool={} sessionId={}: {}",
+                        toolCall.name(), state.getSessionId(), e.getMessage());
+                result = "工具 " + toolCall.name() + " 本次调用失败（临时不可用）。";
+            }
+        }
+        if (result == null) {
+            result = "";
+        }
+        boolean error = isToolError(result);
+        state.completeTool(toolCall.id(), toolCall.name(), input, result, error,
+                System.currentTimeMillis() - startedAt);
+        return result;
+    }
+
+    private static Map<String, ToolCallback> indexToolCallbacks(ToolCallback[] toolCallbacks) {
+        Map<String, ToolCallback> map = new LinkedHashMap<>();
+        for (ToolCallback callback : toolCallbacks) {
+            map.put(callback.getToolDefinition().name(), callback);
+        }
+        return map;
+    }
+
+    private static Object parseToolInput(String arguments) {
+        if (!StringUtils.hasText(arguments)) {
+            return Map.of();
+        }
+        try {
+            return JSON.parse(arguments);
+        } catch (Exception e) {
+            return arguments;
+        }
+    }
+
+    private static boolean isToolError(String result) {
+        return result != null && (result.startsWith("{\"error\"")
+                || "工具不存在".equals(result)
+                || (result.startsWith("工具 ") && result.contains("本次调用失败")));
+    }
+
+    private static String loadSystemPrompt() {
+        ClassPathResource resource = new ClassPathResource("prompts/agent-system.md");
+        try (InputStream inputStream = resource.getInputStream()) {
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (IOException e) {
+            throw new IllegalStateException("加载系统提示词失败：prompts/agent-system.md", e);
+        }
+    }
+
+    private static final class RoundState {
+        private final StringBuilder text = new StringBuilder();
+        private final Map<String, AssistantMessage.ToolCall> toolCalls = new LinkedHashMap<>();
+        private Integer inputTokens;
+        private Integer outputTokens;
+        private String modelName;
     }
 
     private void finalizeSuccess(AgentStreamState state, long elapsedMs) {
@@ -350,7 +514,8 @@ public class AgentServiceImpl implements AgentService {
             writer.textEnd(state.getTextId());
             writer.finishStep();
             writer.finish(finishReason, null);
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, finishReason);
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, finishReason,
+                    state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -374,7 +539,8 @@ public class AgentServiceImpl implements AgentService {
             writer.finishStep();
             writer.error(userMessage);
             writer.finish("error", null);
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, userMessage, "error");
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, userMessage, "error",
+                    state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -397,7 +563,8 @@ public class AgentServiceImpl implements AgentService {
         try {
             writer.textEnd(state.getTextId());
             writer.abort("user cancelled");
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, "abort");
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, "abort",
+                    state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -422,7 +589,8 @@ public class AgentServiceImpl implements AgentService {
             writer.finishStep();
             writer.error("生成超时");
             writer.finish("error", null);
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, "生成超时", "error");
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, "生成超时", "error",
+                    state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -506,10 +674,11 @@ public class AgentServiceImpl implements AgentService {
     }
 
     private void persistAssistantMessage(String sessionId, String messageId, String content,
-                                         String errorMsg, String finishReason) {
+                                         String errorMsg, String finishReason,
+                                         List<Map<String, Object>> toolSteps) {
         String text = content == null ? "" : content;
         try {
-            if (StringUtils.hasText(text) || errorMsg != null) {
+            if (StringUtils.hasText(text) || errorMsg != null || !toolSteps.isEmpty()) {
                 SessionEvent.Builder builder = SessionEvent.builder()
                         .id(messageId)
                         .sessionId(sessionId)
@@ -520,6 +689,9 @@ public class AgentServiceImpl implements AgentService {
                 }
                 if (errorMsg != null) {
                     builder.metadata(META_ERROR_MSG, errorMsg);
+                }
+                if (!toolSteps.isEmpty()) {
+                    builder.metadata(META_TOOL_STEPS, toolSteps);
                 }
                 sessionService.appendEvent(builder.build());
             }
@@ -600,7 +772,27 @@ public class AgentServiceImpl implements AgentService {
                 null,
                 metaString(event.getMetadata(), META_SKILL_SCENE),
                 metaString(event.getMetadata(), META_ERROR_MSG),
-                formatInstant(event.getTimestamp()));
+                formatInstant(event.getTimestamp()),
+                readToolSteps(event.getMetadata()));
+    }
+
+    private static List<AgentToolStepView> readToolSteps(Map<String, Object> metadata) {
+        Object raw = metadata.get(META_TOOL_STEPS);
+        if (!(raw instanceof List<?> items) || items.isEmpty()) {
+            return List.of();
+        }
+        List<AgentToolStepView> steps = new ArrayList<>(items.size());
+        for (Object item : items) {
+            if (item instanceof Map<?, ?> map) {
+                steps.add(new AgentToolStepView(
+                        map.get("toolCallId") == null ? null : String.valueOf(map.get("toolCallId")),
+                        map.get("toolName") == null ? null : String.valueOf(map.get("toolName")),
+                        map.get("input"),
+                        map.get("result") == null ? null : String.valueOf(map.get("result")),
+                        Boolean.TRUE.equals(map.get("error"))));
+            }
+        }
+        return steps;
     }
 
     private static boolean isDeleted(Session session) {

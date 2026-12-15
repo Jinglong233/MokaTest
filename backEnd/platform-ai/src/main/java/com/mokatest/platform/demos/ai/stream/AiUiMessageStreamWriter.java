@@ -56,6 +56,31 @@ public class AiUiMessageStreamWriter {
         writePart(map("type", "text-delta", "id", id, "delta", delta));
     }
 
+    public synchronized void toolInputStart(String toolCallId, String toolName) {
+        Map<String, Object> part = new LinkedHashMap<>();
+        part.put("type", "tool-input-start");
+        part.put("toolCallId", toolCallId);
+        part.put("toolName", toolName);
+        writePart(part);
+    }
+
+    public synchronized void toolInputAvailable(String toolCallId, String toolName, Object input) {
+        Map<String, Object> part = new LinkedHashMap<>();
+        part.put("type", "tool-input-available");
+        part.put("toolCallId", toolCallId);
+        part.put("toolName", toolName);
+        part.put("input", input);
+        writePart(part);
+    }
+
+    public synchronized void toolOutputAvailable(String toolCallId, Object output) {
+        Map<String, Object> part = new LinkedHashMap<>();
+        part.put("type", "tool-output-available");
+        part.put("toolCallId", toolCallId);
+        part.put("output", output);
+        writePart(part);
+    }
+
     public synchronized void textEnd(String id) {
         writePart(map("type", "text-end", "id", id));
     }
