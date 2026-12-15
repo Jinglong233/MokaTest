@@ -79,7 +79,7 @@ axios.interceptors.request.use(
         // 携带当前选中的项目ID，供后端按「团队 + 项目」精确解析项目级权限（不同项目权限清晰区分）
         const projectStore = useProjectStore();
         const projectId = projectStore.projectId;
-        if (projectId) {
+        if (projectId && !config.headers?.['X-Project-Id']) {
             if (!config.headers) {
                 config.headers = {};
             }

@@ -108,6 +108,7 @@ export default {
   'qa.ai.workbench.generateFailed': '生成失败',
   'qa.ai.workbench.skillInvalid': '快捷指令不存在或已被禁用',
   'qa.ai.workbench.stoppedContent': '（已停止）',
+  'qa.ai.workbench.regenerate': '重新生成',
   'qa.ai.workbench.resumeFailed': '恢复失败',
   'qa.ai.workbench.continueFailed': '继续失败',
   'qa.ai.workbench.genFunctionCases': '我要生成功能测试用例',

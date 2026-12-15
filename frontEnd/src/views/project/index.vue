@@ -530,7 +530,7 @@ import {
   ListOutline,
   StopOutline,
 } from '@vicons/ionicons5';
-import { Project } from "@/types/domain/Project";
+import { Project, normalizeTagClassify } from "@/types/domain/Project";
 import { getProjectById } from "@/api/MyApi/project";
 import { getProjectOverview, getAutoOverview } from "@/api/MyApi/qa";
 import { cancelTask } from "@/api/MyApi/task";
@@ -651,15 +651,7 @@ onMounted(() => {
 });
 
 // ========== 项目标签解析 ==========
-const projectTags = computed(() => {
-  const tags = currentProject.value.tagClassify;
-  if (!tags) return [];
-  if (Array.isArray(tags)) return tags;
-  try {
-    const parsed = JSON.parse(tags as string);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch { return []; }
-});
+const projectTags = computed(() => normalizeTagClassify(currentProject.value.tagClassify));
 
 // ========== 状态映射（naive tag type） ==========
 const statusMap: Record<string, { text: string; type: string }> = {

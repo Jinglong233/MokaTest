@@ -2,41 +2,6 @@ import dayjs from 'dayjs';
 import type { AxiosRequestConfig } from 'axios';
 import type { MockRoute } from './index';
 
-// ===== AI 配置 =====
-interface MockAiConfig {
-  id: number;
-  configName: string;
-  baseUrl: string;
-  chatModel: string;
-  embeddingModel: string;
-  thinkingMode: string;
-  remark: string;
-  enabled: number;
-}
-
-let aiConfigs: MockAiConfig[] = [
-  {
-    id: 1,
-    configName: '项目专用-DeepSeek',
-    baseUrl: 'https://api.deepseek.com/v1',
-    chatModel: 'deepseek-chat',
-    embeddingModel: 'text-embedding-3-small',
-    thinkingMode: 'AUTO',
-    remark: '用例生成主力模型',
-    enabled: 1,
-  },
-  {
-    id: 2,
-    configName: '备用-通义',
-    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    chatModel: 'qwen-plus',
-    embeddingModel: 'text-embedding-v3',
-    thinkingMode: 'DISABLED',
-    remark: '',
-    enabled: 0,
-  },
-];
-
 // ===== 知识库 =====
 interface MockKnowledgeDoc {
   id: number;
@@ -91,61 +56,6 @@ let customFunctions: MockCustomFunction[] = [
 ];
 
 export const aiKnowledgeMockRoutes: MockRoute[] = [
-  {
-    method: 'get',
-    url: '/api/ai/config/list',
-    response: () => aiConfigs,
-  },
-  {
-    method: 'post',
-    url: '/api/ai/config/save',
-    response: (config: AxiosRequestConfig) => {
-      const data = JSON.parse(config.data || '{}');
-      if (data.id) {
-        const target = aiConfigs.find((c) => c.id === Number(data.id));
-        if (target) Object.assign(target, data);
-        return true;
-      }
-      const created = { ...data, id: Date.now(), enabled: data.enabled ? 1 : 0 };
-      aiConfigs = [...aiConfigs, created];
-      return created;
-    },
-  },
-  {
-    method: 'post',
-    url: /^\/api\/ai\/config\/activate\/\d+$/,
-    response: (_config: AxiosRequestConfig, path: string) => {
-      const id = Number(path.split('/').pop());
-      aiConfigs.forEach((c) => {
-        c.enabled = c.id === id ? 1 : 0;
-      });
-      return true;
-    },
-  },
-  {
-    method: 'post',
-    url: /^\/api\/ai\/config\/deactivate\/\d+$/,
-    response: (_config: AxiosRequestConfig, path: string) => {
-      const id = Number(path.split('/').pop());
-      const target = aiConfigs.find((c) => c.id === id);
-      if (target) target.enabled = 0;
-      return true;
-    },
-  },
-  {
-    method: 'post',
-    url: /^\/api\/ai\/config\/delete\/\d+$/,
-    response: (_config: AxiosRequestConfig, path: string) => {
-      const id = Number(path.split('/').pop());
-      aiConfigs = aiConfigs.filter((c) => c.id !== id);
-      return true;
-    },
-  },
-  {
-    method: 'post',
-    url: '/api/ai/config/test',
-    response: () => ({ msg: '连接成功（mock）' }),
-  },
   {
     method: 'get',
     url: '/api/knowledge/list',

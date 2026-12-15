@@ -371,7 +371,8 @@ const handleInviteSubmit = async () => {
     return true;
   } catch (e) {
     console.error(e);
-    message.error('邀请失败');
+    // 任一失败不会回滚已成功项，需要重新拉取列表核对
+    await loadMembers();
     return false;
   }
 };

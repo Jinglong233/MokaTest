@@ -1223,7 +1223,9 @@
     projectRoleList.value = [];
     if (!projectId) return;
     try {
-      const res: any = await getProjectRoleOptions(projectId);
+      const res: any = await getProjectRoleOptions(projectId, {
+        headers: { 'X-Project-Id': String(projectId) },
+      });
       const all: Role[] = res.code === 200 && res.data ? res.data : [];
       // 项目级可分配角色 = 自定义模板(TEMPLATE)；项目管理员走 owner_id，用特殊选项表示
       projectRoleList.value = all.filter((r) => r.scopeType === 'TEMPLATE');

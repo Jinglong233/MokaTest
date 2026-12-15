@@ -108,6 +108,7 @@ export default {
   'qa.ai.workbench.generateFailed': 'Generation failed',
   'qa.ai.workbench.skillInvalid': 'The quick skill does not exist or has been disabled',
   'qa.ai.workbench.stoppedContent': '(Stopped)',
+  'qa.ai.workbench.regenerate': 'Regenerate',
   'qa.ai.workbench.resumeFailed': 'Resume failed',
   'qa.ai.workbench.continueFailed': 'Continue failed',
   'qa.ai.workbench.genFunctionCases': 'I want to generate functional test cases',

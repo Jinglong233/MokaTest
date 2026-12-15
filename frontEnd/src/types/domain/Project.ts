@@ -107,3 +107,23 @@ export class Project {
     deletedAt?: Date;
 
 }
+
+/**
+ * 解析项目标签：兼容数组、JSON 字符串及数据库 JSON 列包装对象
+ */
+export function normalizeTagClassify(raw: unknown): string[] {
+    if (Array.isArray(raw)) return raw as string[];
+    const value =
+        typeof raw === 'string'
+            ? raw
+            : raw && typeof raw === 'object' && typeof (raw as { value?: unknown }).value === 'string'
+                ? (raw as { value: string }).value
+                : '';
+    if (!value) return [];
+    try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}

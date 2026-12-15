@@ -62,6 +62,7 @@
           :skills="allSkills"
           @suggestion="useSuggestion"
           @cardEvent="onCardEvent"
+          @retry="retryLastMessage"
         />
         </div>
 
@@ -137,7 +138,7 @@
 </script>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, h } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { App, Button, Popover, Spin } from 'antdv-next';
@@ -157,8 +158,8 @@ import AiChatPanel from './AiChatPanel.vue';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
 import { useAppStore, useProjectStore } from '@/store';
-import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
-import { listSkillDefinitions } from '@/api/MyApi/ai';
+import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
+import type { AgentChatBody } from '@/api/MyApi/aiAgent';
 import { BRAND_PRIMARY } from '@/ui/antdv';
 
 const { t, locale } = useI18n();
@@ -180,7 +181,7 @@ const xLocale = computed(() => (locale.value === 'en-US' ? xEnUS : xZhCN));
 
 const sessions = ref<any[]>([]);
 const sessionsLoading = ref(false);
-const currentSessionId = ref<number | null>(null);
+const currentSessionId = ref<string | null>(null);
 const messages = ref<any[]>([]);
 const inputText = ref('');
 const generating = ref(false);
@@ -202,28 +203,7 @@ function setAnchor(r: any | null) {
     : null;
 }
 
-function anchorFromData(data: any) {
-  const id = Number(data?.requirementId);
-  if (!id) return;
-  anchor.value = { id, code: data.reqCode || '', title: data.title || '' };
-}
-
-/** 会话恢复：从最近的确认卡回选结果恢复锚定 */
-function restoreAnchorFromMessages() {
-  if (anchor.value) return;
-  for (let i = messages.value.length - 1; i >= 0; i--) {
-    const m = messages.value[i];
-    const picked = m?.data?._picked;
-    if (m?.role === 'card' && m.cardType === 'requirement-pick' && picked) {
-      const candidate = (m.data.candidates || []).find((c: any) => c.requirementId === picked);
-      if (candidate) anchorFromData(candidate);
-      return;
-    }
-  }
-}
-
 // 主工作区仅保留按需预览：不再自动注册制品，也不再有画布标签
-
 
 function openPreview(item: any) {
   if (!item) return;
@@ -283,22 +263,12 @@ function onAttachmentChange(info: any) {
   attachments.value = info?.fileList || [];
 }
 let abortCtrl: AbortController | null = null;
-// RAG 引用缓冲：onRetrieved 在首个 delta 之前触发，此时 assistant 消息还没建，先暂存再挂载
-let pendingCitations: string[] | null = null;
 
-// 消息稳定 key：index key 在中间插入工具卡片时会导致 Vue 复用错 DOM（v-html 渲染错乱）
+// 消息稳定 key：index key 在中间插入消息时会导致 Vue 复用错 DOM
 let msgUid = 0;
 function pushMsg(msg: any) {
   msg._uid = ++msgUid;
   messages.value.push(msg);
-}
-
-/** 把缓冲的引用挂到消息上（无缓冲则不动） */
-function attachPendingCitations(msg: any) {
-  if (msg && pendingCitations?.length) {
-    msg.citations = pendingCitations;
-    pendingCitations = null;
-  }
 }
 
 // rAF 节流的 delta 追加：每帧最多追加一次，避免高频 delta 导致 markdown 重复解析卡顿
@@ -316,7 +286,7 @@ function flushPendingDelta() {
   pendingDelta = '';
 }
 
-function appendDelta(t: string, withCitations = false) {
+function appendDelta(t: string) {
   pendingDelta += t;
   if (deltaRaf !== null) return;
   deltaRaf = requestAnimationFrame(() => {
@@ -324,21 +294,19 @@ function appendDelta(t: string, withCitations = false) {
     const last = messages.value[messages.value.length - 1];
     if (last && last.role === 'assistant' && !last._done) {
       last.content += pendingDelta;
-      if (withCitations) attachPendingCitations(last);
     } else {
-      const msg = { role: 'assistant', content: pendingDelta, _done: false, skillScene: boundSkillScene.value || undefined };
-      pushMsg(msg);
-      if (withCitations) attachPendingCitations(msg);
+      pushMsg({ role: 'assistant', content: pendingDelta, _done: false });
     }
     pendingDelta = '';
   });
 }
 
-/** 确保存在进行中的 assistant 消息（工具调用先于文本到达时用于承载 ThoughtChain） */
-function currentAssistant(): any {
+/** 确保存在进行中的 assistant 消息，返回该消息 */
+function ensureAssistant(sessionId?: string): any | null {
+  if (sessionId != null && sessionId !== currentSessionId.value) return null;
   const last = messages.value[messages.value.length - 1];
   if (last && last.role === 'assistant' && !last._done) return last;
-  const msg = { role: 'assistant', content: '', _done: false, skillScene: boundSkillScene.value || undefined };
+  const msg = { role: 'assistant', content: '', _done: false };
   pushMsg(msg);
   return msg;
 }
@@ -434,12 +402,7 @@ function onCardEvent(payload: any) {
   if (payload?.cardType === 'requirement-pick' && payload.requirement) {
     const req = payload.requirement;
     setAnchor({ id: req.requirementId, reqCode: req.reqCode, title: req.title });
-    if (payload.msg?.data) {
-      payload.msg.data._picked = req.requirementId;
-      if (currentSessionId.value && payload.msg._messageId) {
-        saveCardMessage(currentSessionId.value, 'requirement-pick', payload.msg.data, payload.msg._messageId).catch(() => {});
-      }
-    }
+    if (payload.msg?.data) payload.msg.data._picked = req.requirementId;
     goCaseGen(Number(req.requirementId));
     return;
   }
@@ -457,12 +420,9 @@ function onCardEvent(payload: any) {
     nextTick(() => aiCaseModalRef.value?.open());
     return;
   }
-  // 用例草稿卡入库成功：就地更新卡片数据并回写持久化（刷新后保持已保存态）
+  // 用例草稿卡入库成功：就地更新卡片数据（新后端无卡片持久化接口，仅本地回显）
   if (payload?.cardType === 'case-draft' && payload.action === 'saved') {
     if (payload.msg) payload.msg.data = payload.data;
-    if (currentSessionId.value) {
-      saveCardMessage(currentSessionId.value, 'case-draft', payload.data, payload.msg?._messageId).catch(() => {});
-    }
   }
 }
 
@@ -486,6 +446,25 @@ async function newSession() {
   }
 }
 
+/** 拉取会话历史消息（后端已做重试投影，直接按返回顺序渲染） */
+async function loadMessages(sessionId: string) {
+  const res: any = await getAgentMessages(sessionId);
+  const list = res.data || [];
+  if (sessionId !== currentSessionId.value) return;
+  messages.value = list.map((m: any) => ({
+    role: m.role,
+    content: m.content || '',
+    skillScene: m.skillScene,
+    toolName: m.toolName,
+    toolResult: m.toolResult,
+    _messageId: m.id,
+    _error: !!m.errorMsg,
+    _errorMsg: m.errorMsg,
+    _done: true,
+    _uid: ++msgUid,
+  }));
+}
+
 async function selectSession(s: any) {
   // 中断任何进行中的 SSE
   if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; }
@@ -500,80 +479,30 @@ async function selectSession(s: any) {
   anchor.value = null;
   boundSkillScene.value = '';
   selectedSkillScene.value = '';
-  // §3.7② 会话能力快照：优先从 session 恢复绑定状态
+  // 会话能力快照：优先从 session 恢复绑定状态
   if (s.skillScene) {
     boundSkillScene.value = s.skillScene;
     selectedSkillScene.value = s.skillScene;
   }
+  // 推荐顺序：先探测生成状态，再拉历史消息；active 时接回恢复流
+  let active = false;
+  let activeMessageId: string | undefined;
   try {
-    const res: any = await getAgentMessages(s.id);
-    const list = res.data || [];
-    // 兼容旧数据：session 无快照时从消息历史恢复
-    if (!boundSkillScene.value) {
-      const boundMsg = list.find((m: any) => m.role === 'user' && m.skillScene);
-      if (boundMsg) {
-        boundSkillScene.value = boundMsg.skillScene;
-        selectedSkillScene.value = boundMsg.skillScene;
-      }
-    }
-    messages.value = list.map((m: any) => {
-      // 卡片消息从 content JSON 恢复
-      if (m.role === 'card') {
-        try {
-          const parsed = JSON.parse(m.content);
-          return { role: 'card', cardType: parsed.cardType, data: parsed.data, _done: true, _uid: ++msgUid, _messageId: m.id };
-        } catch { return { role: 'card', cardType: 'unknown', data: {}, _done: true, _uid: ++msgUid, _messageId: m.id }; }
-      }
-      return {
-        role: m.role,
-        content: m.content || '',
-        skillScene: m.skillScene,
-        thinking: m.thinking,
-        toolSteps: m.toolSteps,
-        citations: m.citations,
-        suggestions: m.suggestions,
-        toolName: m.toolName,
-        toolResult: m.toolResult,
-        toolArgs: m.toolArgs,
-        error: m.toolResult?.startsWith('{"error"') || (m.toolResult?.startsWith('工具 ') && m.toolResult?.includes('本次调用失败')) || m.toolResult === '工具不存在' || m.toolResult === '无权调用',
-        _error: !!m.errorMsg, _errorMsg: m.errorMsg,
-        _done: true, _pending: false, _collapsed: true, _uid: ++msgUid,
-      };
-    });
-    // 历史里卡片是独立行，展示时全部并入同回合 AI 消息，避免回放后与回复割裂
-    const merged: any[] = [];
-    for (const m of messages.value) {
-      if (m.role === 'card') {
-        let host: any = null;
-        for (let i = merged.length - 1; i >= 0; i--) {
-          if (merged[i].role === 'user') break;
-          if (merged[i].role === 'assistant') { host = merged[i]; break; }
-        }
-        if (!host) {
-          host = { role: 'assistant', content: '', _done: true, _uid: ++msgUid };
-          merged.push(host);
-        }
-        if (!host._cards) host._cards = [];
-        host._cards.push(m);
-        continue;
-      }
-      merged.push(m);
-    }
-    messages.value = merged;
-    restoreAnchorFromMessages();
-    // 旧版卡片兼容：旧数据可能有 drafts/genStreaming 等字段，CasegenEntryCard 会自动忽略
-    // 检查是否有进行中的流式回复（断线恢复）
-    try {
-      const statusRes: any = await getStreamStatus(s.id);
-      if (statusRes.data?.active) {
-        // 有进行中的回复：创建 assistant 占位消息，建立恢复 SSE 连接
-        pushMsg({ role: 'assistant', content: '', _done: false, _uid: ++msgUid, skillScene: boundSkillScene.value || undefined });
-        generating.value = true;
-        resumeStream(s.id);
-        return;
-      }
-    } catch { /* ignore */ }
+    const statusRes: any = await getStreamStatus(s.id);
+    active = !!statusRes.data?.active;
+    activeMessageId = statusRes.data?.messageId;
   } catch { /* ignore */ }
+  if (s.id !== currentSessionId.value) return;
+  try {
+    await loadMessages(s.id);
+  } catch { /* ignore */ }
+  if (s.id !== currentSessionId.value) return;
+  if (active) {
+    // 有进行中的回复：创建 assistant 占位消息，建立恢复 SSE 连接
+    pushMsg({ role: 'assistant', content: '', _done: false, _messageId: activeMessageId });
+    generating.value = true;
+    resumeStream(s.id);
+  }
 }
 
 async function deleteSession(s: any) {
@@ -622,270 +551,137 @@ async function sendMessage(value?: string) {
   startStream(text, scene);
 }
 
-// ==================== Agent 模式（普通对话） ====================
-/** 入口型卡片：作为 AI 消息的一部分展示，而不是回复结束后的独立气泡 */
+// ==================== Agent 对话（Vercel UI Message Stream v1） ====================
 
-/** 当前回合的 AI 消息（没有则补一条空消息承接卡片） */
-function entryHostAssistant(): any {
-  for (let i = messages.value.length - 1; i >= 0; i--) {
-    const m = messages.value[i];
-    if (m.role === 'user') break;
-    if (m.role === 'assistant') return m;
-  }
-  const msg = reactive({
-    role: 'assistant',
-    content: '',
-    _done: !generating.value,
-    _uid: ++msgUid,
-    skillScene: boundSkillScene.value || undefined,
-  });
-  pushMsg(msg);
-  return msg;
+interface AgentStreamFlowOptions {
+  sessionId: string;
+  /** 发起前已推入的用户消息（流前校验失败时回滚） */
+  rollbackUserMsg?: any;
+  rollbackText?: string;
+  /** 重试前被替换的旧助手消息 _uid：新流开始时移除（后端历史投影会隐藏旧回复） */
+  retryOldMsgUid?: number;
+  isRetry?: boolean;
 }
 
-function attachCard(cardType: string, data: any) {
-  const card = reactive({
-    role: 'card',
-    cardType,
-    data: data || {},
-    _done: true,
-    _uid: ++msgUid,
-    _messageId: undefined as number | undefined,
-  });
-  const host = entryHostAssistant();
-  if (!host._cards) host._cards = [];
-  host._cards.push(card);
-  if (currentSessionId.value) {
-    saveCardMessage(currentSessionId.value, cardType, card.data)
-      .then((res: any) => { card._messageId = res?.data; })
-      .catch(() => {});
-  }
-  return card;
-}
-
-/** 卡片是否已存在（含并入 AI 消息的入口卡），避免同一意图重复下发 */
-function hasEntryCard(cardType: string, requirementId?: number) {
-  return messages.value.some((m: any) => {
-    const match = (c: any) => c?.cardType === cardType
-      && (requirementId == null || Number(c.data?.requirementId) === requirementId);
-    return match(m) || (m._cards || []).some(match);
-  });
-}
-
-/** 后端下发的交互卡片：并入本轮 AI 回复并持久化，选择后通过 messageId 原地更新 */
-function renderStreamCard(data: any) {
-  if (!data?.cardType) return;
-  attachCard(data.cardType, data.data);
-}
-
-/** 需求检索结果卡（真实后端返回结构化 items 时使用；mock 走 card 事件） */
-function pushRequirementResults(items: any[]) {
-  if (hasEntryCard('requirement-results')) return;
-  attachCard('requirement-results', { items });
-}
-
-function startStream(text: string, skillScene?: string) {
-  if (!currentSessionId.value) return;
-  const streamSessionId = currentSessionId.value; // 闭包捕获：回调时校验会话是否已切换
-  generating.value = true;
+function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
+  const streamSessionId = opts.sessionId;
   abortCtrl = new AbortController();
+  let replaced = false;
+
+  const dropOldReply = () => {
+    if (replaced) return;
+    replaced = true;
+    if (opts.retryOldMsgUid == null) return;
+    const oldIdx = messages.value.findIndex((m: any) => m._uid === opts.retryOldMsgUid);
+    if (oldIdx >= 0) messages.value.splice(oldIdx, 1);
+  };
+
   streamAgentChat(
-    { sessionId: streamSessionId, message: text, skillScene, anchorReqId: anchor.value?.id, anchorReqCode: anchor.value?.code },
+    body,
     {
-      onDelta: (t) => appendDelta(t, true),
-      onToolEnd: (data) => {
-        // 工具结果进 ThoughtChain，不再拼接进 markdown
-        const toolMsg = currentAssistant();
-        if (!toolMsg.toolSteps) toolMsg.toolSteps = [];
-        toolMsg.toolSteps.push({
-          tool: data.tool,
-          result: data.result,
-          duration: data.duration,
-          error: !!data.error,
-        });
-        attachPendingCitations(toolMsg);
-        // Agent 识别到生成意图 → 入口卡片并入本轮回复（状态橱窗+跳转入口，不包含生成逻辑）
-        if (data.tool === 'start_case_generation' && data.result) {
-          try {
-            const summary = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-            if (summary.mode === 'casegen' && summary.requirementId) {
-              if (hasEntryCard('casegen-workflow')) {
-                            return;
-              }
-              attachCard('casegen-workflow', { requirementId: summary.requirementId, reqCode: summary.reqCode || '', title: summary.title || '', caseCount: summary.caseCount ?? null });
-                      }
-          } catch { /* ignore */ }
-        }
-        // Agent 识别到评审意图 → 评审入口卡片并入本轮回复
-        if (data.tool === 'start_requirement_review' && data.result) {
-          try {
-            const summary = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-            if (summary.mode === 'review' && summary.requirementId) {
-              if (hasEntryCard('review-entry', summary.requirementId)) {
-                            return;
-              }
-              attachCard('review-entry', { requirementId: summary.requirementId, reqCode: summary.reqCode || '', title: summary.title || '', lastScore: summary.lastScore ?? null, lastTime: summary.lastTime || null, lastStatus: summary.lastStatus || null });
-                      }
-          } catch { /* ignore */ }
-        }
-        // 需求检索结果 → 结构化需求项推结果卡（可预览）；纯文本结果仍只进工具链
-        if (data.tool === 'search_requirements' && data.result) {
-          try {
-            const parsed = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-            const items = Array.isArray(parsed) ? parsed : parsed?.items;
-            if (Array.isArray(items) && items.length) pushRequirementResults(items);
-          } catch { /* ignore */ }
-        }
-        // 生成用例意图但类型不明 → 推类型选择卡片
-        if (data.tool === 'ask_case_gen_type') {
-          const ctCard = reactive({
-            role: 'card',
-            cardType: 'case-type-select',
-            data: {},
-            _done: true,
-          });
-          pushMsg(ctCard);
-          if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'case-type-select', ctCard.data).catch(() => {});
-              }
-        // 接口用例意图 → 推接口候选卡片；无候选时推文本提示
-        if (data.tool === 'search_apis' && data.result) {
-          try {
-            const apis = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-            if (Array.isArray(apis) && apis.length) {
-              const apiCard = reactive({
-                role: 'card',
-                cardType: 'api-candidates',
-                data: { apis },
-                _done: true,
-              });
-              pushMsg(apiCard);
-              if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'api-candidates', apiCard.data).catch(() => {});
-                      } else if (Array.isArray(apis)) {
-              pushMsg({ role: 'assistant', content: t('qa.ai.cards.noApisFound'), _done: true });
-                      }
-          } catch { /* ignore */ }
-        }
-        // 用户文字选定了接口 → 推单接口候选卡片（可持久化点击）并立即自动打开生成弹窗
-        if (data.tool === 'start_api_case_generation' && data.result) {
-          try {
-            const api = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-            if (api && api.apiId) {
-              const apiCard = reactive({
-                role: 'card',
-                cardType: 'api-candidates',
-                data: { apis: [{ id: api.apiId, name: api.name, method: api.method, path: api.path }] },
-                _done: true,
-              });
-              pushMsg(apiCard);
-              if (currentSessionId.value) saveCardMessage(currentSessionId.value, 'api-candidates', apiCard.data).catch(() => {});
-                        aiCaseApiId.value = api.apiId;
-              nextTick(() => aiCaseModalRef.value?.open());
-            }
-          } catch { /* ignore */ }
-        }
-        // create_test_case 草稿 → 推可编辑草稿卡片（用户确认后才调 save 入库）
-        if (data.tool === 'create_test_case' && data.result) {
-          try {
-            const draft = typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
-            if (draft && draft.caseName) {
-              const draftCard = reactive({
-                role: 'card',
-                cardType: 'case-draft',
-                data: draft,
-                _done: true,
-                _messageId: undefined as number | undefined,
-              });
-              pushMsg(draftCard);
-              if (currentSessionId.value) {
-                saveCardMessage(currentSessionId.value, 'case-draft', draftCard.data)
-                  .then((res: any) => { draftCard._messageId = res?.data; })
-                  .catch(() => {});
-              }
-                      }
-          } catch { /* ignore */ }
-        }
-          },
-      onCitations: (titles) => {
-        const last = messages.value[messages.value.length - 1];
-        if (last && last.role === 'assistant') {
-          last.citations = titles;
-        } else {
-          pendingCitations = titles; // assistant 消息还没建，先缓冲
-        }
+      onStart: (info) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        dropOldReply();
+        const target = ensureAssistant(streamSessionId);
+        if (target && info?.messageId) target._messageId = info.messageId;
+      },
+      onDelta: (delta) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        dropOldReply();
+        appendDelta(delta);
       },
       onDone: () => {
+        if (streamSessionId !== currentSessionId.value) return;
         flushPendingDelta();
         generating.value = false;
         const last = messages.value[messages.value.length - 1];
-        if (last && last.role === 'assistant') {
-          last._done = true;
-          attachPendingCitations(last);
-          // Mock 模式补充追问建议，演示 Suggestion 组件（真实后端可下发同名字段）
-          if (import.meta.env.VITE_USE_MOCK === 'true') {
-            last.suggestions = [
-              t('qa.ai.chat.followupDemo1'),
-              t('qa.ai.chat.followupDemo2'),
-              t('qa.ai.chat.followupDemo3'),
-            ];
-          }
-        }
-        pendingCitations = null;
-            loadSessions();
+        if (last && last.role === 'assistant') last._done = true;
+        loadSessions();
       },
       onStopped: () => {
-        // 后端确认停止（前端已乐观置停，这里兜底）
+        if (streamSessionId !== currentSessionId.value) return;
         flushPendingDelta();
         generating.value = false;
-        pendingCitations = null;
+        const last = messages.value[messages.value.length - 1];
+        if (last && last.role === 'assistant' && !last._done) {
+          last._done = true;
+          last._stopped = true;
+        }
       },
       onError: (msg) => {
+        if (streamSessionId !== currentSessionId.value) return;
         flushPendingDelta();
         generating.value = false;
-        pendingCitations = null;
-        // 会话隔离：流式中途切了会话则丢弃错误，不污染新会话视图
-        if (streamSessionId !== currentSessionId.value) return;
-        let last = messages.value[messages.value.length - 1];
-        if (!last || last.role !== 'assistant') {
-          last = { role: 'assistant', content: '', skillScene: boundSkillScene.value || undefined };
-          pushMsg(last);
+        const errMsg = msg || t('qa.ai.workbench.generateFailed');
+        if (opts.isRetry && !replaced) {
+          // 重试在流开始前失败：保留原回复，仅提示错误
+          message.error(errMsg);
+          return;
         }
-        last._done = true;
-        last._error = true;
-        last._errorMsg = msg || t('qa.ai.workbench.generateFailed');
-        message.error(last._errorMsg);
+        const last = messages.value[messages.value.length - 1];
+        if (last && last.role === 'assistant' && !last._done) {
+          last._done = true;
+          last._error = true;
+          last._errorMsg = errMsg;
+        } else if (last && last.role === 'assistant' && last._error) {
+          if (!last._errorMsg) last._errorMsg = errMsg;
+        } else {
+          pushMsg({ role: 'assistant', content: '', _done: true, _error: true, _errorMsg: errMsg });
+        }
+        message.error(errMsg);
       },
-      onSkillInvalid: (data) => {
-        // P2-1 模板不存在/禁用 → 移除绑定状态
-        boundSkillScene.value = '';
-        selectedSkillScene.value = '';
-        message.warning(data.msg || t('qa.ai.workbench.skillInvalid'));
-      },
-      onCard: (data) => {
-        // 会话隔离：流式中途切了会话则丢弃卡片
+      onRejected: (msg) => {
+        // 流前校验失败（非 SSE）：用户消息未落库，回滚本地用户气泡并恢复输入
         if (streamSessionId !== currentSessionId.value) return;
-        renderStreamCard(data);
+        generating.value = false;
+        if (opts.rollbackUserMsg) {
+          const idx = messages.value.findIndex((m: any) => m._uid === opts.rollbackUserMsg._uid);
+          if (idx >= 0) messages.value.splice(idx, 1);
+          if (opts.rollbackText && !inputText.value) inputText.value = opts.rollbackText;
+        }
+        message.error(msg || t('qa.ai.workbench.generateFailed'));
       },
     },
     abortCtrl.signal,
   );
 }
 
+function startStream(text: string, skillScene?: string) {
+  if (!currentSessionId.value) return;
+  const streamSessionId = currentSessionId.value;
+  generating.value = true;
+  const userMsg = messages.value[messages.value.length - 1];
+  runAgentStream(
+    { sessionId: streamSessionId, message: text, skillScene },
+    {
+      sessionId: streamSessionId,
+      rollbackUserMsg: userMsg?.role === 'user' ? userMsg : undefined,
+      rollbackText: text,
+    },
+  );
+}
+
+/** 重新生成：取会话最后一条用户消息重跑（不新增用户输入，历史投影隐藏上一条助手回复） */
+function retryLastMessage() {
+  if (!currentSessionId.value || generating.value) return;
+  const streamSessionId = currentSessionId.value;
+  let oldUid: number | undefined;
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    if (messages.value[i].role === 'assistant') {
+      oldUid = messages.value[i]._uid;
+      break;
+    }
+  }
+  generating.value = true;
+  runAgentStream(
+    { sessionId: streamSessionId, retry: true },
+    { sessionId: streamSessionId, isRetry: true, retryOldMsgUid: oldUid },
+  );
+}
+
 // ==================== 快捷指令（chip 模式，后端注入） ====================
 
 // selectedSkillScene 选中后持续生效，用户可 allow-clear 移除
-
-async function loadCustomSkills() {
-  try {
-    const res: any = await listSkillDefinitions();
-    if (res.code === 200) {
-      allSkills.value = res.data || [];
-    } else {
-      console.warn('[快捷指令] 加载失败:', res.code, res.msg);
-    }
-  } catch (e: any) {
-    console.warn('[快捷指令] 加载异常:', e?.message || e);
-  }
-}
 
 // ==================== 停止/继续/重新生成 ====================
 
@@ -904,47 +700,74 @@ function stopGenerating() {
   }
 }
 
-/** 断线恢复：建立恢复 SSE 连接，后端一次性回放 fullText（restore），后续 delta 正常追加 */
-function resumeStream(sessionId: number) {
+/** 断线恢复：首条 text-delta 为截至目前的全量文本（替换语义），后续增量追加 */
+function resumeStream(sessionId: string) {
   abortCtrl = new AbortController();
+  let firstDelta = true;
   resumeStreamChat(
     { sessionId },
     {
-      onRestore: (fullContent: string) => {
-        // 后端一次性推送全量已累积文本，直接替换 content（不追加，避免重复）
+      onStart: (info) => {
+        if (sessionId !== currentSessionId.value) return;
         const last = messages.value[messages.value.length - 1];
-        if (last && last.role === 'assistant' && !last._done) {
-          last.content = fullContent;
+        if (last && last.role === 'assistant' && !last._done && info?.messageId) {
+          last._messageId = info.messageId;
         }
-        // 清空 pendingDelta：恢复后的后续 delta 正常追加
-        pendingDelta = '';
-        if (deltaRaf !== null) { cancelAnimationFrame(deltaRaf); deltaRaf = null; }
-          },
-      onDelta: (t) => appendDelta(t, true),
+      },
+      onDelta: (delta) => {
+        if (sessionId !== currentSessionId.value) return;
+        if (firstDelta) {
+          firstDelta = false;
+          if (deltaRaf !== null) { cancelAnimationFrame(deltaRaf); deltaRaf = null; }
+          pendingDelta = '';
+          const target = ensureAssistant(sessionId);
+          if (target) target.content = delta;
+        } else {
+          appendDelta(delta);
+        }
+      },
       onDone: () => {
+        if (sessionId !== currentSessionId.value) return;
         flushPendingDelta();
         generating.value = false;
         const last = messages.value[messages.value.length - 1];
         if (last && last.role === 'assistant') last._done = true;
-            loadSessions();
+        loadSessions();
       },
-      onError: (msg) => {
+      onStopped: () => {
+        if (sessionId !== currentSessionId.value) return;
         flushPendingDelta();
         generating.value = false;
-        if (sessionId !== currentSessionId.value) return;
-        let last = messages.value[messages.value.length - 1];
-        if (!last || last.role !== 'assistant') {
-          last = { role: 'assistant', content: '', skillScene: boundSkillScene.value || undefined };
-          pushMsg(last);
+        const last = messages.value[messages.value.length - 1];
+        if (last && last.role === 'assistant' && !last._done) {
+          last._done = true;
+          last._stopped = true;
+          if (!last.content) last.content = t('qa.ai.workbench.stoppedContent');
         }
-        last._done = true;
-        last._error = true;
-        last._errorMsg = msg || t('qa.ai.workbench.resumeFailed');
-        message.error(last._errorMsg);
       },
-      onCard: (data) => {
+      onError: (msg) => {
         if (sessionId !== currentSessionId.value) return;
-        renderStreamCard(data);
+        flushPendingDelta();
+        generating.value = false;
+        const last = messages.value[messages.value.length - 1];
+        if (last && last.role === 'assistant' && !last._done) {
+          last._done = true;
+          last._error = true;
+          last._errorMsg = msg || t('qa.ai.workbench.resumeFailed');
+          message.error(last._errorMsg);
+        } else {
+          message.error(msg || t('qa.ai.workbench.resumeFailed'));
+        }
+      },
+      onRejected: (msg) => {
+        // 探测后生成恰好结束：回退到历史消息接口对齐展示
+        if (sessionId !== currentSessionId.value) return;
+        generating.value = false;
+        if ((msg || '').includes('没有进行中的生成')) {
+          loadMessages(sessionId).catch(() => {});
+          return;
+        }
+        message.error(msg || t('qa.ai.workbench.resumeFailed'));
       },
     },
     abortCtrl.signal,
@@ -961,7 +784,6 @@ function onKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   loadSessions();
-  loadCustomSkills();
   window.addEventListener('keydown', onKeydown);
 });
 

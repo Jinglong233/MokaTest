@@ -53,7 +53,7 @@ import { ref, watch, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Form, FormItem, Input, Modal, Select, TextArea } from 'antdv-next';
 import type { FormInstance, Rule } from 'antdv-next';
-import { Project } from '@/types/domain/Project';
+import { Project, normalizeTagClassify } from '@/types/domain/Project';
 import { addProject, updateProject } from '@/api/MyApi/project';
 import { getTeamMembers } from '@/api/MyApi/team';
 import useTeamStore from '@/store/modules/team';
@@ -139,15 +139,7 @@ const resetForm = () => {
   formRef.value?.clearValidate();
   if (props.project) {
     form.value = { ...props.project };
-    const tags = props.project.tagClassify;
-    if (tags) {
-      if (typeof tags === 'string') {
-        try { form.value.tagClassify = JSON.parse(tags); }
-        catch { form.value.tagClassify = []; }
-      } else {
-        form.value.tagClassify = tags;
-      }
-    }
+    form.value.tagClassify = normalizeTagClassify(props.project.tagClassify);
   } else {
     form.value = new Project();
   }

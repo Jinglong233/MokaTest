@@ -1,6 +1,5 @@
 import type { AxiosRequestConfig } from 'axios';
 import type { MockRoute } from './index';
-import { teamMemberUserIds } from './team';
 
 interface MockUser {
   id: number;
@@ -90,21 +89,11 @@ let users: MockUser[] = [
   },
 ];
 
-function randomPassword() {
-  return `Mk${Math.random().toString(36).slice(2, 10)}`;
-}
-
-// 供 /api/user/getInfo 读取，个人设置的修改在 mock 会话内可回显
-export function getMockCurrentUser(): MockUser | undefined {
-  return users.find((u) => u.id === 1);
+// 个人设置的修改在 mock 会话内可回显
+export function getMockCurrentUser(): MockUser | undefined {  return users.find((u) => u.id === 1);
 }
 
 export const userMockRoutes: MockRoute[] = [
-  {
-    method: 'post',
-    url: '/api/user/getUserList',
-    response: () => users,
-  },
   {
     method: 'post',
     url: '/api/user/getUserListByPage',
@@ -115,54 +104,6 @@ export const userMockRoutes: MockRoute[] = [
         ? users.filter((u) => u.username.toLowerCase().includes(kw) || u.nickname.toLowerCase().includes(kw))
         : users;
       return { records: list, total: list.length };
-    },
-  },
-  {
-    method: 'get',
-    url: '/api/user/getInviteUserList',
-    response: (config: AxiosRequestConfig) => {
-      const teamId = Number(config.params?.teamId);
-      const inTeam = new Set(teamMemberUserIds(teamId));
-      return users.filter((u) => !inTeam.has(u.id) && u.role !== 'super_admin');
-    },
-  },
-  {
-    method: 'post',
-    url: '/api/user/adminCreateUser',
-    response: (config: AxiosRequestConfig) => {
-      const data = JSON.parse(config.data || '{}');
-      const created = {
-        id: Date.now(),
-        username: data.username || `user_${Date.now()}`,
-        nickname: data.nickname || '',
-        role: 'user',
-        status: 1,
-        createTime: new Date().toISOString(),
-        email: data.email || '',
-        phone: data.phone || '',
-        teams: [],
-      };
-      users = [...users, created];
-      return { username: created.username, password: randomPassword() };
-    },
-  },
-  {
-    method: 'post',
-    url: '/api/user/adminResetPwd',
-    response: (config: AxiosRequestConfig) => {
-      const data = JSON.parse(config.data || '{}');
-      const target = users.find((u) => u.id === Number(data.userId));
-      return { username: target?.username || '-', password: randomPassword() };
-    },
-  },
-  {
-    method: 'post',
-    url: '/api/user/updateUserStatus',
-    response: (config: AxiosRequestConfig) => {
-      const params = config.params || {};
-      const target = users.find((u) => u.id === Number(params.userId));
-      if (target) target.status = Number(params.status);
-      return true;
     },
   },
   {

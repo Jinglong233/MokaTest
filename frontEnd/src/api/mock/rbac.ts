@@ -21,10 +21,6 @@ let roles: MockRole[] = [
   { id: 103, name: 'UI 测试模板', code: 'tpl_ui', description: 'UI 场景与元素库管理', isSystem: 0, scopeType: 'TEMPLATE' },
 ];
 
-export function findRole(id: number): MockRole | undefined {
-  return roles.find((r) => r.id === id);
-}
-
 // ===== 权限树（BUTTON 叶子按模块归组，与页面的 moduleMapping 对齐）=====
 const ACTION_LABELS: Record<string, string> = {
   view: '查看',
@@ -118,12 +114,6 @@ const PERMISSION_CODES = [
 ];
 
 export const rbacMockRoutes: MockRoute[] = [
-  {
-    method: 'get',
-    url: '/api/rbac/roles',
-    // 返回副本模拟 HTTP 序列化，避免页面拿到同一个数组引用后原地修改不触发刷新
-    response: () => roles.map((r) => ({ ...r })),
-  },
   {
     method: 'post',
     url: '/api/rbac/role/create',

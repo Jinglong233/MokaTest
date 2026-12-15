@@ -75,6 +75,12 @@
                 @item-click="onFollowupClick"
               />
             </div>
+            <div v-if="item.extraInfo?.isLast && !props.generating && msgOf(item)._done && (msgOf(item).content || msgOf(item)._error)" class="msg-retry">
+              <Button type="text" size="small" @click="emit('retry')">
+                <template #icon><IconRefresh /></template>
+                {{ $t('qa.ai.workbench.regenerate') }}
+              </Button>
+            </div>
           </template>
           <!-- 用户消息 -->
           <template v-else>
@@ -111,12 +117,12 @@ export default { name: 'AiChatPanel' };
 <script setup lang="ts">
 import { computed, h } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Tooltip } from 'antdv-next';
+import { Button, Tooltip } from 'antdv-next';
 import { Actions, Bubble, Prompts, Sources, Think, ThoughtChain, Welcome } from 'ant-design-x-vue';
 import { XMarkdown } from '@ant-design-x-vue/x-markdown';
 import '@ant-design-x-vue/x-markdown/themes/light.css';
 import '@ant-design-x-vue/x-markdown/themes/dark.css';
-import { IconExclamationCircle, IconRobot } from '@/ui/icons';
+import { IconExclamationCircle, IconRefresh, IconRobot } from '@/ui/icons';
 import ChatCardRenderer from './cards/ChatCardRenderer.vue';
 
 const props = withDefaults(defineProps<{
@@ -227,6 +233,7 @@ const promptItems = computed(() =>
 const emit = defineEmits<{
   cardEvent: [data: any];
   suggestion: [text: string];
+  retry: [];
 }>();
 
 function onPromptClick({ data }: { data: { label?: any } }) {
@@ -288,6 +295,7 @@ function onFollowupClick({ data }: { data: any }) {
 }
 .skill-chip-disabled span { background: var(--ant-color-fill-secondary); color: var(--ant-color-text-tertiary); }
 .msg-error { margin-top: 4px; font-size: 12px; color: var(--ant-color-error); display: flex; align-items: center; gap: 4px; }
+.msg-retry { margin-top: 2px; }
 
 .md-body { font-size: 13px; line-height: 1.6; text-align: left; word-break: break-word; }
 .md-body :deep(h1), .md-body :deep(h2), .md-body :deep(h3),

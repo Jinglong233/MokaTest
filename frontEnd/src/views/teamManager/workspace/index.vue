@@ -948,6 +948,9 @@
           const res: any = await deleteProject(project.id as number);
           if (res.code === 200) {
             message.success('项目已删除');
+            if (String(project.id) === String(projectStore.projectId)) {
+              projectStore.clearProject();
+            }
             await loadProjects();
             await loadAllProjects();
             await dataStore.fetchData();
@@ -991,6 +994,7 @@
     const map: Record<string, string> = {
       normal: 'success',
       ACTIVE: 'success',
+      COMPLETED: 'processing',
       disabled: 'error',
       SUSPENDED: 'warning',
     };
@@ -1001,6 +1005,7 @@
     const map: Record<string, string> = {
       normal: '正常',
       ACTIVE: '正常',
+      COMPLETED: '已完成',
       disabled: '禁用',
       SUSPENDED: '禁用',
     };

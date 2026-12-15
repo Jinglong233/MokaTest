@@ -14,7 +14,7 @@ import { planMockRoutes, planDetailMockRoutes } from './plan';
 import { apiManagerMockRoutes } from './apiManager';
 import { dataTemplateMockRoutes } from './dataTemplate';
 import { mockGeneratorMockRoutes } from './mockGenerator';
-import { aiWorkbenchMockRoutes, setupAiWorkbenchStreamMock } from './aiWorkbench';
+import { aiWorkbenchMockRoutes } from './aiWorkbench';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -60,6 +60,7 @@ function normalizePath(config: AxiosRequestConfig): string {
 
 export function setupMock(): void {
   if (!isMockEnabled()) return;
+  const realAdapter = axios.defaults.adapter as any;
   axios.defaults.adapter = (config: AxiosRequestConfig) => {
     const path = normalizePath(config);
     const method = (config.method || 'get').toLowerCase();
@@ -68,21 +69,8 @@ export function setupMock(): void {
       return typeof item.url === 'string' ? item.url === path : item.url.test(path);
     });
     if (!route) {
-      // Mock 模式下不转发真实请求，保证后端未启动时页面仍可用。
-      console.warn(`[mock] 未命中 ${method.toUpperCase()} ${path}，返回空数据`);
-      const emptyResponse: AxiosResponse = {
-        data: {
-          status: 200,
-          msg: 'ok (mock-unmatched)',
-          code: 200,
-          data: method === 'get' ? [] : {},
-        },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config,
-      };
-      return Promise.resolve(emptyResponse);
+      // 未配置 mock 的接口（后端已就绪）直接发真实请求
+      return realAdapter(config);
     }
     const payload = route.response(config, path);
     // handler 返回带数字 code 的普通对象视为完整业务信封（用于模拟失败分支），其余统一包 code 200
@@ -108,7 +96,5 @@ export function setupMock(): void {
     };
     return Promise.resolve(response);
   };
-  // Agent 对话走 fetch，需单独接管 SSE 流
-  setupAiWorkbenchStreamMock();
   console.log(`[mock] 已启用，共 ${routes.length} 条路由`);
 }

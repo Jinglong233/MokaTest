@@ -210,3 +210,126 @@ async function readEventStream(resp: Response, callbacks: AiStreamCallbacks, ext
             callbacks.onError?.('连接已结束但未收到完成事件，可能已超时，请重试');
         }
 }
+
+export interface UiMessageStreamCallbacks {
+    /** 流开始（start 帧）：messageId 为本轮助手消息 ID；resumed 为恢复流标记 */
+    onStart?: (info: { messageId?: string; sessionId?: string; resumed?: boolean }) => void;
+    /** 文本增量（text-delta 帧） */
+    onDelta?: (delta: string) => void;
+    /** 收到终态哨兵 [DONE] */
+    onDone?: () => void;
+    /** 用户停止终态（abort 帧） */
+    onStopped?: () => void;
+    /** 流内错误（error 帧）或网络异常 */
+    onError?: (message: string) => void;
+    /** 流开始前校验失败（非 SSE，普通 JSON 统一响应） */
+    onRejected?: (message: string, payload?: any) => void;
+}
+
+/**
+ * Vercel UI Message Stream v1 流式请求（POST + fetch）。
+ * 所有帧均为 `data: <JSON>`，终态 `data: [DONE]`，心跳注释行 `:ping` 忽略。
+ * 流前校验失败不走 SSE，需按响应 Content-Type 区分：application/json 时按统一外壳 { code, msg, data } 解析。
+ */
+export async function streamUiMessagePost(
+    url: string,
+    body: any,
+    callbacks: UiMessageStreamCallbacks,
+    signal?: AbortSignal,
+) {
+    try {
+        const resp = await fetch(url, {
+            method: 'POST',
+            headers: {...buildHeaders(), Accept: 'text/event-stream'},
+            body: JSON.stringify(body),
+            signal,
+        });
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        if (contentType.includes('application/json')) {
+            let payload: any = null;
+            try { payload = await resp.json(); } catch { /* 非 JSON 响应体 */ }
+            callbacks.onRejected?.(payload?.msg || `请求失败（HTTP ${resp.status}）`, payload);
+            return;
+        }
+        if (!resp.ok || !resp.body || !contentType.includes('text/event-stream')) {
+            callbacks.onError?.(`请求失败（HTTP ${resp.status}）`);
+            return;
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let terminalReceived = false;
+        let doneNotified = false;
+
+        const handleFrame = (frame: string) => {
+            const dataLines: string[] = [];
+            for (const rawLine of frame.split('\n')) {
+                const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+                if (line.startsWith(':')) continue; // 心跳/注释行
+                if (line.startsWith('data:')) {
+                    dataLines.push(line.slice(5).replace(/^ /, ''));
+                }
+            }
+            if (!dataLines.length) return;
+            const data = dataLines.join('\n');
+            if (data === '[DONE]') {
+                terminalReceived = true;
+                if (!doneNotified) {
+                    doneNotified = true;
+                    callbacks.onDone?.();
+                }
+                return;
+            }
+            let payload: any;
+            try { payload = JSON.parse(data); } catch { return; }
+            switch (payload?.type) {
+                case 'start':
+                    callbacks.onStart?.({
+                        messageId: payload.messageId,
+                        sessionId: payload.messageMetadata?.sessionId,
+                        resumed: !!payload.messageMetadata?.resumed,
+                    });
+                    break;
+                case 'text-delta':
+                    if (typeof payload.delta === 'string') callbacks.onDelta?.(payload.delta);
+                    break;
+                case 'error':
+                    terminalReceived = true;
+                    callbacks.onError?.(payload.errorText || '生成失败，请稍后重试');
+                    break;
+                case 'abort':
+                    terminalReceived = true;
+                    callbacks.onStopped?.();
+                    break;
+                case 'finish':
+                    if (payload.finishReason === 'error') terminalReceived = true;
+                    break;
+                default:
+                    // start-step / text-start / text-end / finish-step 等帧无需界面处理
+                    break;
+            }
+        };
+
+        for (;;) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, {stream: true});
+            buffer = buffer.replace(/\r\n/g, '\n');
+            let idx;
+            while ((idx = buffer.indexOf('\n\n')) >= 0) {
+                const frame = buffer.slice(0, idx);
+                buffer = buffer.slice(idx + 2);
+                handleFrame(frame);
+            }
+        }
+        if (buffer.trim()) handleFrame(buffer);
+        if (!terminalReceived) {
+            callbacks.onError?.('连接已结束但未收到完成事件，可能已超时，请重试');
+        }
+    } catch (e: any) {
+        if (e?.name !== 'AbortError') {
+            callbacks.onError?.(e?.message || '网络异常');
+        }
+    }
+}
