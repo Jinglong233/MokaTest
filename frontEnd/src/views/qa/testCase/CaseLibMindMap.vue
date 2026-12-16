@@ -31,6 +31,7 @@ import {
   updateTestCase, updateQaModule, saveQaModule, saveTestCase,
   deleteQaModule, deleteTestCase, batchMoveTestCase, sortTestCase,
 } from '@/api/MyApi/qa';
+import {parseJsonArray} from '@/utils/qa';
 
 const props = defineProps<{
   projectId: number;
@@ -275,15 +276,7 @@ function buildDetailNodes(detail: any): any[] {
 }
 
 function normalizeSteps(detail: any): any[] {
-  const steps = detail?.testSteps;
-  if (Array.isArray(steps)) return steps;
-  if (typeof steps === 'string' && steps) {
-    try {
-      const parsed = JSON.parse(steps);
-      if (Array.isArray(parsed)) return parsed;
-    } catch { /* 忽略脏数据 */ }
-  }
-  return [];
+  return parseJsonArray(detail?.testSteps);
 }
 
 // ===== 树工具 =====

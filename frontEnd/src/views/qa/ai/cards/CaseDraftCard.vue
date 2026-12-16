@@ -1,5 +1,5 @@
 <template>
-  <div class="cdc" :class="[mode, { 'cdc-streaming': mode === 'streaming', 'cdc-dup': draft.dupWithExisting }]">
+  <div class="cdc" :class="[mode, `p-${(draft.priority || 'P2').toLowerCase()}`, { 'cdc-streaming': mode === 'streaming', 'cdc-dup': draft.dupWithExisting }]">
     <!-- 头部 -->
     <div class="cdc-header" @click="onHeaderClick">
       <Checkbox v-if="mode === 'adopt' && isPending" v-model:checked="draft._selected" @click.stop />
@@ -9,8 +9,8 @@
       <Tag v-if="draft.dupWithExisting" color="orange">{{ $t('qa.ai.cards.duplicate') }}</Tag>
       <!-- 操作区 -->
       <div v-if="mode === 'adopt' && isPending && !editing" class="cdc-ops" @click.stop>
-        <Button size="small" type="text" @click="editing = true">{{ $t('qa.ai.common.edit') }}</Button>
-        <Button size="small" type="text" style="color: #00b42a" @click="$emit('adopt-single', draft)">{{ $t('qa.ai.cards.adopt') }}</Button>
+        <Button size="small" @click="editing = true">{{ $t('qa.ai.common.edit') }}</Button>
+        <Button size="small" type="primary" @click="$emit('adopt-single', draft)">{{ $t('qa.ai.cards.adopt') }}</Button>
         <Button size="small" type="text" danger @click="$emit('delete', draft)">{{ $t('qa.common.delete') }}</Button>
       </div>
       <template v-else-if="draft._adoptStatus === 'success'">
@@ -117,32 +117,37 @@ function saveEdit() {
 </script>
 
 <style scoped>
-.cdc { border: 1px solid var(--ant-color-fill-secondary); border-radius: 8px; padding: 12px 16px; margin-bottom: 8px; background: var(--ant-color-bg-container); }
-.cdc-streaming { border-color: var(--ant-color-primary-hover); animation: cdc-breathe 1.5s ease-in-out infinite; }
+.cdc { position: relative; border: 1px solid var(--ant-color-border-secondary); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; background: var(--ant-color-bg-container); box-shadow: var(--ant-box-shadow-tertiary); transition: border-color 0.15s ease, box-shadow 0.15s ease; overflow: hidden; }
+.cdc::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ant-color-primary); }
+.cdc.p-p1::before { background: var(--ant-color-warning); }
+.cdc.p-p0::before { background: var(--ant-color-error); }
+.cdc:hover { border-color: var(--ant-color-primary-border); box-shadow: var(--ant-box-shadow-secondary, var(--ant-box-shadow-tertiary)); }
+.cdc-streaming { border-color: var(--ant-color-primary-border); animation: cdc-breathe 1.5s ease-in-out infinite; }
 .cdc-dup { border-color: var(--ant-color-warning-border); background: var(--ant-color-warning-bg); }
-@keyframes cdc-breathe { 0%,100% { box-shadow: 0 0 0 0 rgba(var(--primary-6),0.15); } 50% { box-shadow: 0 0 0 4px rgba(var(--primary-6),0.08); } }
+@keyframes cdc-breathe { 0%,100% { box-shadow: 0 0 0 0 var(--ant-color-primary-border); } 50% { box-shadow: 0 0 0 4px var(--ant-color-primary-bg); } }
 .cdc-header { display: flex; align-items: center; gap: 8px; }
-.cdc-name { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cdc-ops { display: flex; gap: 4px; flex-shrink: 0; }
+.cdc-name { font-size: 14px; font-weight: 600; color: var(--ant-color-text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdc-ops { display: flex; gap: 6px; flex-shrink: 0; }
 .cdc-icon-ok { color: var(--ant-color-success); flex-shrink: 0; } .cdc-icon-err { color: var(--ant-color-error); flex-shrink: 0; }
-.cdc-err-msg { font-size: 12px; color: var(--danger-6); }
+.cdc-err-msg { font-size: 12px; color: var(--ant-color-error); }
 .cdc-live-hint { font-size: 12px; color: var(--ant-color-primary); }
-.cdc-toggle { font-size: 12px; color: var(--ant-color-text-tertiary); cursor: pointer; flex-shrink: 0; }
+.cdc-toggle { font-size: 12px; color: var(--ant-color-text-secondary); cursor: pointer; flex-shrink: 0; padding: 2px 8px; border-radius: 10px; background: var(--ant-color-fill-secondary); }
+.cdc-toggle:hover { color: var(--ant-color-primary); background: var(--ant-color-primary-bg); }
 
-.cdc-pre { font-size: 13px; color: var(--ant-color-text-tertiary); margin-top: 10px; display: flex; gap: 6px; }
-.cdc-pre-label { color: var(--ant-color-text-quaternary); flex-shrink: 0; font-weight: 500; }
+.cdc-pre { font-size: 13px; line-height: 1.6; color: var(--ant-color-text-secondary); margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--ant-color-border-secondary); display: flex; gap: 8px; }
+.cdc-pre-label { color: var(--ant-color-text-tertiary); flex-shrink: 0; font-weight: 500; }
 
-.cdc-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.cdc-steps { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--ant-color-border-secondary); }
 .cdc-step { display: flex; gap: 10px; }
-.cdc-step-num { flex-shrink: 0; width: 24px; height: 24px; border-radius: 4px; background: var(--ant-color-fill-secondary); font-size: 13px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ant-color-text-secondary); }
+.cdc-step-num { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--ant-color-primary-bg); font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ant-color-primary); }
 .cdc-step-body { flex: 1; min-width: 0; }
 .cdc-step-act { font-size: 13px; line-height: 1.6; color: var(--ant-color-text); }
-.cdc-step-exp { font-size: 13px; line-height: 1.6; color: var(--ant-color-text-tertiary); border-left: 3px solid var(--ant-color-success-border); padding-left: 8px; margin-top: 4px; display: flex; gap: 4px; }
+.cdc-step-exp { font-size: 13px; line-height: 1.6; color: var(--ant-color-text-secondary); border-left: 3px solid var(--ant-color-success-border); padding-left: 8px; margin-top: 6px; display: flex; gap: 4px; }
 .cdc-step-exp-tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--ant-color-success-bg); color: var(--ant-color-success); flex-shrink: 0; font-weight: 500; }
 
-.cdc-covers { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 10px; }
+.cdc-covers { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 12px; }
 
-.cdc-edit { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.cdc-edit { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--ant-color-border-secondary); }
 .cdc-edit-row { display: flex; align-items: flex-start; gap: 8px; }
 .cdc-edit-label { font-size: 13px; color: var(--ant-color-text-tertiary); width: 64px; flex-shrink: 0; padding-top: 6px; }
 .cdc-edit-step { display: flex; gap: 6px; align-items: center; }

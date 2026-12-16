@@ -36,6 +36,7 @@
           <TabPane key="unread" tab="未读"/>
           <TabPane key="read" tab="已读"/>
         </Tabs>
+        <div class="table-fill">
         <Table
             :columns="columns"
             :data-source="messageList"
@@ -43,6 +44,7 @@
             :pagination="paginationConfig"
             :row-selection="rowSelection"
             row-key="id"
+            table-layout="fixed"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'isRead'">
@@ -75,6 +77,7 @@
             </template>
           </template>
         </Table>
+        </div>
       </Card>
     </div>
   </div>
@@ -298,7 +301,19 @@ onMounted(() => {
 
 .general-card {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
   border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+
+  :deep(.ant-card-body) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 }
 
 :deep(.msg-content) {

@@ -56,14 +56,14 @@
           </Col>
         </Row>
       </div>
-      <div class="table-wrapper">
+      <div class="table-fill">
         <Table
             row-key="id"
             :loading="loading"
             :pagination="paginationConfig"
             :columns="columns"
             :data-source="renderData"
-            :scroll="{ y: 'calc(100vh - 300px)' }"
+            table-layout="fixed"
         >
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.key === 'index'">
@@ -312,12 +312,6 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.table-wrapper {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
 }
 
 </style>

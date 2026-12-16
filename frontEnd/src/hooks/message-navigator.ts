@@ -23,6 +23,18 @@ const BIZ_PERMISSION_MAP: Record<string, string> = {
   testCase: 'qa:testcase:view',
 };
 
+function parseExtraData(extraData: MessageRecord['extraData']): Record<string, any> {
+  if (!extraData) return {};
+  if (typeof extraData === 'string') {
+    try {
+      return JSON.parse(extraData) || {};
+    } catch {
+      return {};
+    }
+  }
+  return extraData;
+}
+
 /**
  * 消息跳转导航器
  *
@@ -47,21 +59,13 @@ export function useMessageNavigator() {
     const {bizType, bizId} = message;
     if (!bizType || !bizId) return {valid: false, reason: '消息缺少业务信息'};
 
-    // 解析评论ID
-    let commentId: number | undefined;
-    if (message.extraData) {
-      try {
-        const extra = JSON.parse(message.extraData);
-        commentId = extra.commentId;
-      } catch (e) { /* ignore */ }
-    }
-
+    const commentId = parseExtraData(message.extraData).commentId;
     try {
       const res: any = await validateMessageSource(bizType, bizId, commentId);
       if (res.code === 200) return {valid: true};
       return {valid: false, reason: res.msg || '该来源已被删除或不存在'};
-    } catch (e) {
-      return {valid: false, reason: '校验失败'};
+    } catch (e: any) {
+      return {valid: false, reason: e?.msg || e?.response?.data?.msg || '校验失败'};
     }
   }
 
@@ -94,17 +98,8 @@ export function useMessageNavigator() {
       messageApi.warning('暂不支持该类型消息的跳转');
       return;
     }
-    // 解析评论ID（后端在 extra_data JSON 中存 commentId）
-    let commentId: number | undefined;
-    if (message.extraData) {
-      try {
-        const extra = JSON.parse(message.extraData);
-        commentId = extra.commentId;
-      } catch (e) {
-        // ignore parse errors
-      }
-    }
-    
+    const commentId = parseExtraData(message.extraData).commentId;
+
     const targetRoute = {
       name: routeName,
       query: {
@@ -141,13 +136,12 @@ export function useMessageNavigator() {
       }
     } else {
       // 4.2 不同团队：切换团队并新建/激活 tab
-      teamStore.setTeam(String(teamId), message.snapshot?.teamName || '');
+      teamStore.setTeam(String(teamId), '');
       await dataStore.fetchData();
       workspaceStore.addTab({
         teamId,
-        teamName: message.snapshot?.teamName,
         projectId,
-        projectName: project?.projectName || message.snapshot?.projectName,
+        projectName: project?.projectName || '',
         route: targetRoute,
       });
     }

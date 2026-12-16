@@ -163,6 +163,7 @@ import {
 import MindMap from 'simple-mind-map/dist/simpleMindMap.esm.min.js';
 import 'simple-mind-map/dist/simpleMindMap.esm.min.css';
 import {getTestCaseDetail, getCaseReviewHistory, updateReviewCaseReviewers, resetReviewCase, submitTestCaseReview} from '@/api/MyApi/qa';
+import {parseJsonArray} from '@/utils/qa';
 
 const props = defineProps<{
   cases: any[];          // 当前评审单关联的用例（含 finalResult/priority/moduleId/caseName/items）
@@ -407,15 +408,7 @@ function buildDetailNodes(detail: any): any[] {
 }
 
 function normalizeSteps(detail: any): any[] {
-  const steps = detail?.testSteps;
-  if (Array.isArray(steps)) return steps;
-  if (typeof steps === 'string' && steps) {
-    try {
-      const parsed = JSON.parse(steps);
-      if (Array.isArray(parsed)) return parsed;
-    } catch { /* 忽略脏数据 */ }
-  }
-  return [];
+  return parseJsonArray(detail?.testSteps);
 }
 
 // 加载用例详情节点（带缓存）

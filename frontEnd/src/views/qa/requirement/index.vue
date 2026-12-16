@@ -104,14 +104,14 @@
         </Col>
       </Row>
 
-      <div class="table-wrapper">
+      <div class="table-fill">
         <Table
             :data-source="requirementList"
             :columns="columns"
             :loading="loading"
             :pagination="paginationConfig"
             row-key="id"
-            :scroll="{ x: 'max-content', y: tableScrollY }"
+            :scroll="{ x: 'max-content' }"
             :row-selection="rowSelection"
         >
           <template #bodyCell="{ column, record }">
@@ -588,12 +588,9 @@ const modalTitle = ref('');
 
 // 编辑弹窗宽度跟随浏览器窗口自适应：最宽 1200px，窄屏留 3vw 边距
 const windowWidth = ref(window.innerWidth);
-const windowHeight = ref(window.innerHeight);
 const handleWindowResize = () => {
   windowWidth.value = window.innerWidth;
-  windowHeight.value = window.innerHeight;
 };
-const tableScrollY = computed(() => Math.max(320, windowHeight.value - 420));
 const modalWidth = computed(() => Math.min(1400, Math.max(360, windowWidth.value * 0.96)));
 onMounted(() => window.addEventListener('resize', handleWindowResize));
 onBeforeUnmount(() => window.removeEventListener('resize', handleWindowResize));
@@ -1850,16 +1847,6 @@ watch(
   min-width: 180px;
   max-width: 180px;
   flex-shrink: 0;
-}
-
-.table-wrapper {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-.table-wrapper :deep(.ant-table-thead > tr > th) {
-  background: var(--color-fill-1);
 }
 
 .drawer-table-wrapper {

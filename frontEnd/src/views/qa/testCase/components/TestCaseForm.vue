@@ -165,6 +165,7 @@ import RichEditor from '@/components/rich-editor/index.vue';
 import {useProjectStore} from '@/store';
 import useProjectConfigStore from '@/store/modules/projectConfig';
 import {deleteRichTextImages} from '@/api/MyApi/fileUpload';
+import {parseJsonArray} from '@/utils/qa';
 import {
   getRequirementList,
   getRequirementDetail,
@@ -333,9 +334,10 @@ const createEmptyStep = () => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 });
 
-const normalizeSteps = (steps: any[]) => {
-  if (!steps || steps.length === 0) return [createEmptyStep()];
-  return steps.map((s: any) => ({
+const normalizeSteps = (steps: unknown) => {
+  const list = parseJsonArray<any>(steps);
+  if (list.length === 0) return [createEmptyStep()];
+  return list.map((s: any) => ({
     ...s,
     id: s.id || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
   }));

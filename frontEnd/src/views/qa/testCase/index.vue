@@ -93,7 +93,7 @@
                 </Col>
               </Row>
 
-              <div class="table-wrapper">
+              <div class="table-fill">
                 <!-- 批量操作工具栏：常驻显示，无选中时置灰 -->
                 <div class="batch-bar">
                   <span class="batch-count"
@@ -117,7 +117,7 @@
                   :pagination="paginationConfig"
                   row-key="id"
                   :row-selection="rowSelection"
-                  :scroll="{ x: 'max-content', y: tableScrollY }"
+                  :scroll="{ x: 'max-content' }"
                 >
                   <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'caseCode'">
@@ -437,18 +437,13 @@
 
   // 浏览器窗口宽度（弹窗宽度、侧栏最大宽度等都跟随它自适应）
   const windowWidth = ref(window.innerWidth);
-  const windowHeight = ref(window.innerHeight);
   const handleWindowResize = () => {
     windowWidth.value = window.innerWidth;
-    windowHeight.value = window.innerHeight;
   };
   onMounted(() => window.addEventListener('resize', handleWindowResize));
   onBeforeUnmount(() =>
     window.removeEventListener('resize', handleWindowResize)
   );
-
-  // 表格滚动区高度：视口减去页头/筛选区/批量栏/分页等固定高度，保证表头与分页固定
-  const tableScrollY = computed(() => Math.max(320, windowHeight.value - 430));
 
   // 脑图未保存拦截（路由离开 + 浏览器刷新/关闭）
   useDirtyGuard(() => caseViewMode.value === 'mindmap' && !!caseMindmapRef.value?.isDirty?.(), t('qa.testCase.mindmap.dirtyLeave'));
@@ -1488,29 +1483,6 @@
 
   .list-card .stats-row {
     margin-top: 0;
-  }
-
-  .table-wrapper {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* 表格撑满容器，表体滚动，分页固定底部 */
-  .table-wrapper :deep(.ant-table-wrapper) {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .table-wrapper :deep(.ant-table-body) {
-    flex: 1;
-    overflow-y: auto;
-  }
-  .table-wrapper :deep(.ant-pagination) {
-    flex-shrink: 0;
   }
 
   .batch-bar {

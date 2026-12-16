@@ -63,14 +63,14 @@
         </Col>
       </Row>
 
-      <div class="table-wrapper">
+      <div class="table-fill">
       <Table
           :data-source="planList"
           :columns="columns"
           :loading="loading"
           :pagination="paginationConfig"
           row-key="id"
-          :scroll="{ x: 'max-content', y: tableScrollY }"
+          :scroll="{ x: 'max-content' }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'planName'">
@@ -146,6 +146,7 @@
               </div>
             </div>
           </Row>
+          <div class="table-fill">
           <Table
               :data-source="reportList"
               :columns="reportColumns"
@@ -153,7 +154,7 @@
               :pagination="reportPaginationConfig"
               bordered
               row-key="id"
-              :scroll="{ x: 'max-content', y: tableScrollY }"
+              :scroll="{ x: 'max-content' }"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'reportName'">
@@ -190,6 +191,7 @@
               </template>
             </template>
           </Table>
+          </div>
           </Card>
         </TabPane>
       </Tabs>
@@ -340,13 +342,10 @@ const SIDEBAR_MAX_WIDTH = 480;
 const SIDEBAR_COLLAPSE_THRESHOLD = 20;
 
 const windowWidth = ref(window.innerWidth);
-const windowHeight = ref(window.innerHeight);
 const sidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH);
 // 窄屏（<992px）默认折叠侧栏，把空间让给列表
 const isSidebarCollapsed = ref(window.innerWidth < 992);
 const lastSidebarWidth = ref(SIDEBAR_DEFAULT_WIDTH);
-
-const tableScrollY = computed(() => Math.max(240, windowHeight.value - 340));
 
 // 侧栏最大宽度跟随浏览器窗口：不超过窗口的 40%，避免小屏下树把列表挤没
 const sidebarMaxWidth = computed(() =>
@@ -374,7 +373,6 @@ const expandSidebar = () => {
 
 const handleWindowResize = () => {
   windowWidth.value = window.innerWidth;
-  windowHeight.value = window.innerHeight;
 };
 onMounted(() => window.addEventListener('resize', handleWindowResize));
 onBeforeUnmount(() => window.removeEventListener('resize', handleWindowResize));
@@ -1044,14 +1042,6 @@ watch(
   :deep(.ant-btn) {
     min-width: 72px;
   }
-}
-
-.table-wrapper {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
 }
 
 .text-ellipsis {

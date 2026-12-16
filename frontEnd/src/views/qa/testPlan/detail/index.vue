@@ -258,7 +258,7 @@
                 </div>
               </Card>
               <!-- 脑图视图（跟随左栏树选中联动过滤，模块模式根节点显示选中模块名） -->
-              <CaseMindMap v-if="caseViewMode === 'mindmap'" :plan-id="planId" :filter-case-ids="mindmapFilterIds" :root-label="mindmapRootLabel" :flat-cases="mindmapFlat" :group-by-module="mindmapGroupByModule" :module-list="flatModuleList" class="case-mindmap-fill" @refresh="loadPlanDetail" />
+              <CaseMindMap v-if="caseViewMode === 'mindmap'" :plan-id="planId" :filter-case-ids="mindmapFilterIds" :root-label="mindmapRootLabel" :flat-cases="mindmapFlat" :group-by-module="mindmapGroupByModule" :module-list="flatModuleList" :case-module-map="planCaseModuleMap" class="case-mindmap-fill" @refresh="loadPlanDetail" />
             </div>
           </div>
           </div>
@@ -324,7 +324,7 @@
         <FormItem :label="$t('qa.testPlan.module')">
           <TreeSelect
               v-model:value="editForm.moduleId"
-              :tree-data="moduleTreeData"
+              :tree-data="planModuleTreeData"
               :field-names="{ label: 'moduleName', value: 'id', children: 'children' }"
               allow-clear
               :placeholder="$t('qa.testPlan.modulePlaceholder')"
@@ -373,8 +373,8 @@
       <div class="rich-text-preview" v-html="renderHtml(previewData.preCondition, $t('qa.testPlan.none'))"/>
       <Divider/>
       <h4 style="margin-bottom: 8px;">{{ $t('qa.testCase.steps') }}</h4>
-      <div v-if="previewData.testSteps && previewData.testSteps.length">
-        <div v-for="(step, index) in previewData.testSteps" :key="index" style="margin-bottom: 12px;">
+      <div v-if="previewSteps.length">
+        <div v-for="(step, index) in previewSteps" :key="index" style="margin-bottom: 12px;">
           <div style="font-weight: bold; color: #86909c; margin-bottom: 4px;">{{ $t('qa.testCase.step') }} {{ index + 1 }}</div>
           <div class="rich-text-preview" v-html="renderHtml(step.step, '-')"/>
           <div style="color: #86909c; margin-top: 4px;">{{ $t('qa.testCase.expected') }}：</div>
@@ -697,11 +697,12 @@ import {
   getTestPlanDetail, addCasesToPlan, removeCaseFromPlan, updateCaseTestPoint,
   executePlanCase, batchExecutePlanCases, generateBugFromPlanCase, generatePlanReport,
   updateTestPlan, saveTestPlan, deleteTestPlan,
-  getQaModuleList,
+  getQaModuleList, getQaModuleTree,
   getBugDetail, updateBug,
   getRequirementList, getRequirementDetail, getTestCaseDetail,
   getTestPoints
 } from '@/api/MyApi/qa';
+import {parseJsonArray} from '@/utils/qa';
 
 const route = useRoute();
 const router = useRouter();
@@ -1011,6 +1012,15 @@ const flatModuleList = computed(() => {
   return out;
 });
 
+// 计划用例 → 所属用例模块映射（测试点树接口不含 moduleId，脑图模块分组时回填）
+const planCaseModuleMap = computed(() => {
+  const map: Record<number, number> = {};
+  caseList.value.forEach((c: any) => {
+    if (c.id != null && c.moduleId != null) map[c.id] = c.moduleId;
+  });
+  return map;
+});
+
 const handleResetCaseFilter = () => {
   caseFilterKeyword.value = '';
   caseFilterResult.value = '';
@@ -1119,6 +1129,7 @@ const handleCaseSelectConfirm = async (cases: any[]) => {
 };
 
 const moduleOptions = ref<any[]>([]);
+const planModuleOptions = ref<any[]>([]);
 
 // 模块树：list 接口返回扁平数据，本地按 parentId 组装层级（否则二级及以下模块渲染不出来）
 const moduleTreeData = computed(() => {
@@ -1129,12 +1140,16 @@ const moduleTreeData = computed(() => {
   return build(0);
 });
 
+// 计划模块树：tree 接口直接返回嵌套结构，供编辑计划弹窗选择
+const planModuleTreeData = computed(() => planModuleOptions.value);
+
 // 数据到位后默认全展开（测试点树/模块树各自加载完成后）；注意必须在 moduleOptions 声明之后，否则 setup 期 TDZ
 watch([testPointTreeData, moduleOptions], () => nextTick(expandAllTreeNodes));
 
 // 预览
 const previewVisible = ref(false);
 const previewData = ref<any>({});
+const previewSteps = computed(() => parseJsonArray<any>(previewData.value.testSteps));
 
 // BUG预览
 const bugPreviewVisible = ref(false);
@@ -1246,6 +1261,16 @@ const loadModuleOptions = async () => {
   try {
     const res: any = await getQaModuleList(projectStore.getProjectId);
     moduleOptions.value = res.data || [];
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+const loadPlanModuleOptions = async () => {
+  if (!projectStore.getProjectId) return;
+  try {
+    const res: any = await getQaModuleTree(projectStore.getProjectId, 'PLAN');
+    planModuleOptions.value = res.data || [];
   } catch (e) {
     console.error(e);
   }
@@ -1546,8 +1571,9 @@ const handleGenerateBug = async (record: any) => {
         if (tc.preCondition) {
           steps.push(`【${t('qa.testCase.preCondition')}】\n${tc.preCondition}`);
         }
-        if (tc.testSteps && tc.testSteps.length) {
-          tc.testSteps.forEach((s: any, i: number) => {
+        const tcSteps = parseJsonArray<any>(tc.testSteps);
+        if (tcSteps.length) {
+          tcSteps.forEach((s: any, i: number) => {
             steps.push(`${t('qa.testCase.step')} ${i + 1}：${s.step}\n${t('qa.testCase.expected')}：${s.expected}`);
           });
         }
@@ -1777,6 +1803,7 @@ const statusText = (status: string) => {
 onMounted(() => {
   loadPlanDetail();
   loadModuleOptions(); // 左栏模块树
+  loadPlanModuleOptions(); // 编辑计划弹窗的计划模块树
 });
 </script>
 

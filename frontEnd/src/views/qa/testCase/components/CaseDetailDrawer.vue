@@ -913,6 +913,7 @@
   import { usePermissionStore } from '@/store';
   import useProjectConfigStore from '@/store/modules/projectConfig';
   import { sanitizeHtml } from '@/utils/sanitize';
+  import { parseJsonArray } from '@/utils/qa';
   import { getUserListByPage } from '@/api/MyApi/user';
   import TestCaseForm from './TestCaseForm.vue';
   import RichEditor from '@/components/rich-editor/index.vue';
@@ -968,22 +969,9 @@
   const detailLoading = ref(false);
   const tabKey = ref('info');
 
-  const detailSteps = computed(() => {
-    const steps = detail.value?.testSteps;
-    const list = Array.isArray(steps)
-      ? steps
-      : typeof steps === 'string'
-        ? (() => {
-            try {
-              const parsed = JSON.parse(steps);
-              return Array.isArray(parsed) ? parsed : [];
-            } catch {
-              return [];
-            }
-          })()
-        : [];
-    return list.map((s: any, i: number) => ({ ...s, index: i }));
-  });
+  const detailSteps = computed(() =>
+    parseJsonArray<any>(detail.value?.testSteps).map((s: any, i: number) => ({ ...s, index: i }))
+  );
 
   const priorityOptions = [
     { value: 'P0', label: 'P0' },

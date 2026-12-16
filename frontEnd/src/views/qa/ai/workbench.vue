@@ -107,17 +107,6 @@
                   <template #icon><PaperClipOutlined /></template>
                 </Button>
               </template>
-              <template #footer>
-                <div class="sender-footer">
-                  <SenderSwitch
-                    :value="deepThink"
-                    @change="onDeepThinkChange"
-                  >
-                    <template #checkedChildren>{{ $t('qa.ai.workbench.deepThink') }}</template>
-                    <template #unCheckedChildren>{{ $t('qa.ai.workbench.quickMode') }}</template>
-                  </SenderSwitch>
-              </div>
-            </template>
           </Sender>
         </div>
       </div>
@@ -150,7 +139,7 @@ import {
   PlusOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons-vue';
-import { Attachments, Conversations, Sender, SenderHeader, SenderSwitch, XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
+import { Attachments, Conversations, Sender, SenderHeader, XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
 import { IconPlus, IconDelete } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
@@ -160,7 +149,7 @@ import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vu
 import { useAppStore, useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
 import type { AgentChatBody } from '@/api/MyApi/aiAgent';
-import { BRAND_PRIMARY } from '@/ui/antdv';
+import { APP_FONT_FAMILY, BRAND_PRIMARY } from '@/ui/antdv';
 
 const { t, locale } = useI18n();
 const router = useRouter();
@@ -175,6 +164,7 @@ const xTheme = computed(() => ({
   token: {
     colorPrimary: appStore.theme === 'dark' ? BRAND_PRIMARY.dark : BRAND_PRIMARY.light,
     borderRadius: 6,
+    fontFamily: APP_FONT_FAMILY,
   },
 }));
 const xLocale = computed(() => (locale.value === 'en-US' ? xEnUS : xZhCN));
@@ -186,7 +176,6 @@ const messages = ref<any[]>([]);
 const inputText = ref('');
 const generating = ref(false);
 // 官方 Sender.Header 模式：回形针按钮控制附件面板开合；附件仅做前端演示
-const deepThink = ref(false);
 const attachments = ref<any[]>([]);
 const attachmentsOpen = ref(false);
 const historyOpen = ref(false);
@@ -250,10 +239,6 @@ function onAttachmentsOpenChange(open: boolean) {
   attachmentsOpen.value = open;
 }
 
-function onDeepThinkChange(value: boolean) {
-  deepThink.value = value;
-}
-
 /** 附件仅做前端演示，返回 false 阻止真实上传 */
 function beforeUploadAttachment() {
   return false;
@@ -309,6 +294,117 @@ function ensureAssistant(sessionId?: string): any | null {
   const msg = { role: 'assistant', content: '', _done: false };
   pushMsg(msg);
   return msg;
+}
+
+/** 按 toolCallId 找到或创建工具步骤（同一工具调用的三帧关联到同一步） */
+function toolStepOf(target: any, toolCallId: string, toolName?: string): any {
+  if (!target.toolSteps) target.toolSteps = [];
+  let step = target.toolSteps.find((s: any) => s.toolCallId === toolCallId);
+  if (!step) {
+    step = { toolCallId, tool: toolName || '', status: 'loading' };
+    target.toolSteps.push(step);
+  } else if (toolName && !step.tool) {
+    step.tool = toolName;
+  }
+  return step;
+}
+
+function applyToolStart(target: any, info: { toolCallId: string; toolName: string }) {
+  const step = toolStepOf(target, info.toolCallId, info.toolName);
+  if (info.toolName) step.tool = info.toolName;
+  step.status = 'loading';
+}
+
+function applyToolInput(target: any, info: { toolCallId: string; toolName?: string; input?: any }) {
+  const step = toolStepOf(target, info.toolCallId, info.toolName);
+  if (info.toolName) step.tool = info.toolName;
+  step.input = info.input;
+}
+
+/** search_apis 的工具结果附带候选接口 JSON 字符串，解析后并入本轮回复的接口候选卡片 */
+function attachApiCandidates(target: any, rawResult: unknown) {
+  let apis: unknown = rawResult;
+  if (typeof rawResult === 'string') {
+    try {
+      apis = JSON.parse(rawResult);
+    } catch {
+      return;
+    }
+  }
+  if (!Array.isArray(apis) || !apis.length) return;
+  if (!target._cards) target._cards = [];
+  target._cards.push({
+    _uid: ++msgUid,
+    role: 'card',
+    cardType: 'api-candidates',
+    data: { apis },
+    _done: true,
+  });
+}
+
+/** start_case_generation 的入口摘要解析后并入本轮回复的用例生成入口卡片 */
+function attachCasegenEntry(target: any, rawResult: unknown) {
+  let summary: any = rawResult;
+  if (typeof rawResult === 'string') {
+    try {
+      summary = JSON.parse(rawResult);
+    } catch {
+      return;
+    }
+  }
+  if (!summary || summary.mode !== 'casegen' || !summary.requirementId) return;
+  if (!target._cards) target._cards = [];
+  const exists = target._cards.some(
+    (c: any) =>
+      c.cardType === 'casegen-entry' &&
+      String(c.data?.requirementId) === String(summary.requirementId)
+  );
+  if (exists) return;
+  target._cards.push({
+    _uid: ++msgUid,
+    role: 'card',
+    cardType: 'casegen-entry',
+    data: {
+      requirementId: summary.requirementId,
+      reqCode: summary.reqCode || '',
+      title: summary.title || '',
+      caseCount: summary.caseCount ?? null,
+    },
+    _done: true,
+  });
+}
+
+function applyToolResult(target: any, info: {
+  toolCallId: string;
+  toolName?: string;
+  output?: { duration?: number; error?: boolean; result?: string } & Record<string, any>;
+}) {
+  const out = info.output || {};
+  const step = toolStepOf(target, info.toolCallId, info.toolName);
+  if (info.toolName) step.tool = info.toolName;
+  step.error = !!out.error;
+  step.status = out.error ? 'error' : 'success';
+  if (out.duration != null) step.duration = out.duration;
+  if (out.result !== undefined) step.result = out.result;
+  if (!out.error && out.result !== undefined) {
+    if (step.tool === 'search_apis') attachApiCandidates(target, out.result);
+    else if (step.tool === 'start_case_generation') attachCasegenEntry(target, out.result);
+  }
+}
+
+/** 历史消息的工具步骤还原为与实时流一致的步骤结构 */
+function restoreToolSteps(rawSteps: any[]): any[] {
+  return (rawSteps || []).map((s: any, i: number) => {
+    const step: any = {
+      toolCallId: s.toolCallId || `tool-${i}`,
+      tool: s.toolName || '',
+      status: s.error ? 'error' : 'success',
+      error: !!s.error,
+    };
+    if (s.input !== undefined) step.input = s.input;
+    if (s.result !== undefined) step.result = s.result;
+    return step;
+  });
 }
 
 // 快捷指令：选择器 UI 暂时移除，保留全量列表用于消息上的指令归因展示
@@ -451,18 +547,31 @@ async function loadMessages(sessionId: string) {
   const res: any = await getAgentMessages(sessionId);
   const list = res.data || [];
   if (sessionId !== currentSessionId.value) return;
-  messages.value = list.map((m: any) => ({
-    role: m.role,
-    content: m.content || '',
-    skillScene: m.skillScene,
-    toolName: m.toolName,
-    toolResult: m.toolResult,
-    _messageId: m.id,
-    _error: !!m.errorMsg,
-    _errorMsg: m.errorMsg,
-    _done: true,
-    _uid: ++msgUid,
-  }));
+  messages.value = list.map((m: any) => {
+    const msg: any = {
+      role: m.role,
+      content: m.content || '',
+      skillScene: m.skillScene,
+      toolName: m.toolName,
+      toolResult: m.toolResult,
+      _messageId: m.id,
+      _error: !!m.errorMsg,
+      _errorMsg: m.errorMsg,
+      _done: true,
+      _uid: ++msgUid,
+    };
+    const steps = restoreToolSteps(m.toolSteps);
+    if (steps.length) {
+      msg.toolSteps = steps;
+      for (const step of steps) {
+        if (!step.error && step.result !== undefined) {
+          if (step.tool === 'search_apis') attachApiCandidates(msg, step.result);
+          else if (step.tool === 'start_case_generation') attachCasegenEntry(msg, step.result);
+        }
+      }
+    }
+    return msg;
+  });
 }
 
 async function selectSession(s: any) {
@@ -524,6 +633,8 @@ async function deleteSession(s: any) {
 async function sendMessage(value?: string) {
   const text = (value ?? inputText.value).trim();
   if (!text || generating.value) return;
+  // 先置生成态：首个会话建会话期间即显示 loading，并阻止重复提交
+  generating.value = true;
   // 无会话时自动创建（输入即开始，无需先点「新会话」）
   if (!currentSessionId.value) {
     try {
@@ -533,6 +644,7 @@ async function sendMessage(value?: string) {
       messages.value = [];
       boundSkillScene.value = '';
     } catch {
+      generating.value = false;
       message.error(t('qa.ai.workbench.createSessionFailed'));
       return;
     }
@@ -589,6 +701,24 @@ function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
         if (streamSessionId !== currentSessionId.value) return;
         dropOldReply();
         appendDelta(delta);
+      },
+      onToolStart: (info) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        dropOldReply();
+        const target = ensureAssistant(streamSessionId);
+        if (target) applyToolStart(target, info);
+      },
+      onToolInput: (info) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        dropOldReply();
+        const target = ensureAssistant(streamSessionId);
+        if (target) applyToolInput(target, info);
+      },
+      onToolResult: (info) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        dropOldReply();
+        const target = ensureAssistant(streamSessionId);
+        if (target) applyToolResult(target, info);
       },
       onDone: () => {
         if (streamSessionId !== currentSessionId.value) return;
@@ -725,6 +855,21 @@ function resumeStream(sessionId: string) {
         } else {
           appendDelta(delta);
         }
+      },
+      onToolStart: (info) => {
+        if (sessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(sessionId);
+        if (target) applyToolStart(target, info);
+      },
+      onToolInput: (info) => {
+        if (sessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(sessionId);
+        if (target) applyToolInput(target, info);
+      },
+      onToolResult: (info) => {
+        if (sessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(sessionId);
+        if (target) applyToolResult(target, info);
       },
       onDone: () => {
         if (sessionId !== currentSessionId.value) return;

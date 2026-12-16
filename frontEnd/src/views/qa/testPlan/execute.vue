@@ -346,10 +346,11 @@ import { useProjectStore } from '@/store';
 import {
   getTestPlanDetail,
   getTestCaseDetail,
-  executePlanCaseWithSteps,
+  executePlanCase,
   getTestCaseExecutionHistory,
   bindBugPlanCase,
 } from '@/api/MyApi/qa';
+import {parseJsonArray} from '@/utils/qa';
 
 const route = useRoute();
 const router = useRouter();
@@ -430,32 +431,14 @@ watch([caseFilter, caseKeyword], () => {
   currentPage.value = 1;
 });
 
-const caseSteps = computed(() => {
-  const steps = caseDetail.value?.testSteps;
-  if (Array.isArray(steps)) return steps;
-  if (typeof steps === 'string' && steps) {
-    try {
-      const parsed = JSON.parse(steps);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-});
+const caseSteps = computed(() => parseJsonArray(caseDetail.value?.testSteps));
 
 // 步骤执行明细（实际结果/步骤执行结果），与 caseSteps 下标对齐；提交时才保存
 const stepEdits = ref<{ actualResult: string; stepResult: string }[]>([]);
 
 // 切换用例 / 用例详情加载后重建编辑数组，已提交过的从 planCase.stepResults 回填
-const resetStepEdits = (savedJson?: string) => {
-  let saved: any[] = [];
-  if (savedJson) {
-    try {
-      const parsed = JSON.parse(savedJson);
-      if (Array.isArray(parsed)) saved = parsed;
-    } catch { /* 忽略脏数据 */ }
-  }
+const resetStepEdits = (savedJson?: any) => {
+  const saved = parseJsonArray(savedJson);
   stepEdits.value = caseSteps.value.map((_, i) => ({
     actualResult: saved[i]?.actualResult || '',
     stepResult: saved[i]?.stepResult || '',
@@ -588,11 +571,10 @@ const handleSubmit = async (next: boolean) => {
   }
   submitting.value = true;
   try {
-    const res: any = await executePlanCaseWithSteps(
+    const res: any = await executePlanCase(
       currentCase.value.id,
       execForm.value.result,
       execForm.value.remark || undefined,
-      undefined,
       stepEdits.value
     );
     if (res.code === 200) {

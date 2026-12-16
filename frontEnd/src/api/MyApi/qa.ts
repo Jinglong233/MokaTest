@@ -148,6 +148,13 @@ export function getTestCaseList(projectId: number, moduleId?: number, setId?: nu
     });
 }
 
+// 查询符合条件的用例 ID（无分页，供选用例弹窗全选当前筛选结果）
+export function getTestCaseListIds(projectId: number, moduleId?: number, setId?: number, requirementId?: number, keyword?: string, lastResult?: string, excludePlanId?: number) {
+    return axios.get('/api/qa/testCase/listIds', {
+        params: { projectId, moduleId, setId, requirementId, keyword, lastResult, excludePlanId }
+    });
+}
+
 // ==================== Bug评论 ====================
 
 export function getBugCommentList(bugId: number) {
@@ -269,10 +276,6 @@ export function exportTestCase(projectId: number, moduleId?: number, setId?: num
         responseType: 'blob'
     });
 }
-
-// ==================== 用例文件夹 ====================
-
-// ==================== 用例文件夹（已废弃，保留接口兼容）====================
 
 // ==================== 测试集 ====================
 
@@ -410,8 +413,8 @@ export function updateCaseTestPoint(planId: number, planCaseId: number, testPoin
     });
 }
 
-export function executePlanCase(planCaseId: number, result: string, remark?: string) {
-    return axios.post('/api/qa/testPlan/execute', null, {
+export function executePlanCase(planCaseId: number, result: string, remark?: string, stepResults?: any[]) {
+    return axios.post('/api/qa/testPlan/execute', stepResults || null, {
         params: { planCaseId, result, remark }
     });
 }
@@ -465,52 +468,6 @@ export function getTestPoints(planId: number) {
 // 测试点：保存测试点树（增删改 + 用例关联）
 export function saveTestPoints(planId: number, testPoints: any[]) {
     return axios.post(`/api/qa/testPlan/${planId}/testPoints/save`, testPoints);
-}
-
-// 计划用例列表（含执行人 executorId/executorName、阻塞原因 blockReason）
-export function getTestPlanCaseList(planId: number) {
-    return axios.get('/api/qa/testPlan/caseList', {
-        params: { planId }
-    });
-}
-
-// 分配计划用例执行人
-export function assignPlanCaseExecutor(planCaseId: number, executorId: number) {
-    return axios.post('/api/qa/testPlan/assignExecutor', { planCaseId, executorId });
-}
-
-// 执行计划用例（携带步骤结果 stepResults / 阻塞原因 blockReason）
-export function executePlanCaseWithSteps(planCaseId: number, result: string, remark?: string, blockReason?: string, stepResults?: any[]) {
-    return axios.post('/api/qa/testPlan/execute', stepResults || [], {
-        params: { planCaseId, result, remark, blockReason }
-    });
-}
-
-// 计划维度执行记录（执行动态时间线）
-export function getTestPlanExecutionHistory(planId: number) {
-    return axios.get('/api/qa/testPlan/executionHistory', {
-        params: { planId }
-    });
-}
-
-// ==================== 计划关联自动化 ====================
-
-export function getTestPlanAutoRefList(planId: number) {
-    return axios.get('/api/qa/testPlan/autoRef/list', {
-        params: { planId }
-    });
-}
-
-export function saveTestPlanAutoRef(data: { planId: number; refType: string; refId: number }) {
-    return axios.post('/api/qa/testPlan/autoRef/save', data);
-}
-
-export function deleteTestPlanAutoRef(id: number) {
-    return axios.post(`/api/qa/testPlan/autoRef/delete/${id}`);
-}
-
-export function executeTestPlanAutoRef(id: number) {
-    return axios.post(`/api/qa/testPlan/autoRef/execute/${id}`);
 }
 
 // ==================== 用例评审 ====================
@@ -592,9 +549,11 @@ export function batchDeleteTestCaseReview(ids: number[]) {
 
 // 批量移动评审单到指定模块
 export function batchMoveTestCaseReview(ids: number[], moduleId: number) {
-    return axios.post('/api/qa/testCaseReview/batchMove', null, {
-        params: { ids: ids.join(','), moduleId }
-    });
+    const query = [
+        ...ids.map((id) => `ids=${encodeURIComponent(String(id))}`),
+        `moduleId=${encodeURIComponent(String(moduleId))}`,
+    ].join('&');
+    return axios.post(`/api/qa/testCaseReview/batchMove?${query}`);
 }
 
 // 查询指定用例的评审历史
@@ -615,54 +574,9 @@ export function generateRegressionCase(data: { bugId: number; folderId?: number 
     return axios.post('/api/qa/bug/generateRegressionCase', data);
 }
 
-// 用例文件夹树（根节点 id=0 为虚拟节点"全部用例"）
-export function getTestCaseFolderTree(projectId: number) {
-    return axios.get('/api/qa/testCaseFolder/tree', { params: { projectId } });
-}
-
-// ==================== 测试计划报告 ====================
-
-export function generateTestPlanReport(planId: number) {
-    return axios.post('/api/qa/testPlan/report/generate', { planId });
-}
-
-export function getTestPlanReportList(planId: number) {
-    return axios.get('/api/qa/testPlan/report/list', { params: { planId } });
-}
-
-export function getTestPlanReportDetail(id: number) {
-    return axios.get(`/api/qa/testPlan/report/${id}`);
-}
-
-export function saveTestPlanReportConclusion(data: { reportId: number; conclusion: string; conclusionNote?: string }) {
-    return axios.post('/api/qa/testPlan/report/conclusion', data);
-}
-
-export function archiveTestPlan(planId: number) {
-    return axios.post(`/api/qa/testPlan/report/archive/${planId}`);
-}
-
-// ==================== 质量大盘 ====================
-
-export function getQualityOverview(projectId: number) {
-    return axios.get('/api/qa/overview/quality', { params: { projectId } });
-}
-
-// ==================== 测试工作台 ====================
-
-// 项目级测试工作台待办聚合
-export function getQaWorkbenchTodo(projectId: number) {
-    return axios.get('/api/qa/workbench/todo', { params: { projectId } });
-}
-
-// ==================== 评审批量提交 / 计划用例关联BUG ====================
+// ==================== 评审批量提交 ====================
 
 // 批量提交评审结论 body: {reviewId, testCaseIds[], conclusion, comment}
 export function batchReviewSubmit(data: { reviewId: number; testCaseIds: number[]; conclusion: string; comment?: string }) {
     return axios.post('/api/qa/testCaseReview/batchSubmit', data);
-}
-
-// 计划用例关联已有BUG body: {planCaseId, bugId}
-export function associatePlanBug(data: { planCaseId: number; bugId: number }) {
-    return axios.post('/api/qa/testPlan/associateBug', data);
 }

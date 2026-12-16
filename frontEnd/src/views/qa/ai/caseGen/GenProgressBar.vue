@@ -42,9 +42,13 @@ defineEmits(['stop']);
 // 已完成维度数（失败也算处理完，进度不退回）
 const doneCount = computed(() => props.dimensions.filter((d: any) => ['COVERED', 'FAILED', 'ISSUE'].includes(d.status)).length);
 const total = computed(() => props.dimensions.length);
-const percent = computed(() => (total.value ? doneCount.value / total.value : 0.05));
+const percent = computed(() => {
+  if (props.stage === 'points') return 0.18;
+  return total.value ? doneCount.value / total.value : 0.05;
+});
 
 const stageText = computed(() => {
+  if (props.stage === 'points') return t('qa.ai.caseGen.progress.planningPoints');
   if (props.stage === 'context') return t('qa.ai.caseGen.progress.context');
   if (props.stage === 'audit') return t('qa.ai.caseGen.progress.audit');
   if (props.stage === 'qa') return t('qa.ai.caseGen.progress.qa');
@@ -69,8 +73,8 @@ const elapsedText = computed(() => {
 
 <style scoped>
 .gen-progress { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; max-width: 640px; }
-.gp-stage { font-size: 12px; font-weight: 600; color: rgb(var(--primary-6)); white-space: nowrap; }
+.gp-stage { font-size: 12px; font-weight: 600; color: var(--ant-color-primary); white-space: nowrap; }
 .gp-bar { flex: 1; min-width: 80px; }
-.gp-current { font-size: 12px; color: var(--color-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
-.gp-elapsed { font-size: 12px; color: var(--color-text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gp-current { font-size: 12px; color: var(--ant-color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.gp-elapsed { font-size: 12px; color: var(--ant-color-text-tertiary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 </style>

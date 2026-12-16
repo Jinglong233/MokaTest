@@ -7,7 +7,6 @@ import { teamMockRoutes } from './team';
 import { projectMockRoutes } from './project';
 import { rbacMockRoutes } from './rbac';
 import { operationLogMockRoutes } from './operationLog';
-import { messageMockRoutes } from './message';
 import { qaAutoMockRoutes } from './qaAuto';
 import { aiKnowledgeMockRoutes } from './aiKnowledge';
 import { planMockRoutes, planDetailMockRoutes } from './plan';
@@ -15,6 +14,7 @@ import { apiManagerMockRoutes } from './apiManager';
 import { dataTemplateMockRoutes } from './dataTemplate';
 import { mockGeneratorMockRoutes } from './mockGenerator';
 import { aiWorkbenchMockRoutes } from './aiWorkbench';
+import { aiCaseMockRoutes, aiCaseFetchMock } from './aiCase';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -32,7 +32,6 @@ const routes: MockRoute[] = [
   ...projectMockRoutes,
   ...rbacMockRoutes,
   ...operationLogMockRoutes,
-  ...messageMockRoutes,
   ...qaAutoMockRoutes,
   ...aiKnowledgeMockRoutes,
   ...planMockRoutes,
@@ -41,6 +40,7 @@ const routes: MockRoute[] = [
   ...dataTemplateMockRoutes,
   ...mockGeneratorMockRoutes,
   ...aiWorkbenchMockRoutes,
+  ...aiCaseMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {
@@ -96,5 +96,15 @@ export function setupMock(): void {
     };
     return Promise.resolve(response);
   };
+  // SSE 流式接口走原生 fetch，axios adapter 拦不到，这里补一层 fetch 拦截
+  const win = window as any;
+  if (!win.__mockFetchInstalled && typeof window.fetch === 'function') {
+    win.__mockFetchInstalled = true;
+    const realFetch = window.fetch.bind(window);
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const mocked = aiCaseFetchMock(input, init);
+      return mocked ? Promise.resolve(mocked) : realFetch(input, init);
+    }) as typeof window.fetch;
+  }
   console.log(`[mock] 已启用，共 ${routes.length} 条路由`);
 }

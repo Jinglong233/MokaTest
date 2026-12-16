@@ -216,6 +216,16 @@ export interface UiMessageStreamCallbacks {
     onStart?: (info: { messageId?: string; sessionId?: string; resumed?: boolean }) => void;
     /** 文本增量（text-delta 帧） */
     onDelta?: (delta: string) => void;
+    /** 工具调用开始（tool-input-start 帧） */
+    onToolStart?: (info: { toolCallId: string; toolName: string }) => void;
+    /** 工具入参就绪（tool-input-available 帧） */
+    onToolInput?: (info: { toolCallId: string; toolName?: string; input?: any }) => void;
+    /** 工具执行完成（tool-output-available 帧） */
+    onToolResult?: (info: {
+        toolCallId: string;
+        toolName?: string;
+        output?: { duration?: number; error?: boolean; result?: string } & Record<string, any>;
+    }) => void;
     /** 收到终态哨兵 [DONE] */
     onDone?: () => void;
     /** 用户停止终态（abort 帧） */
@@ -293,6 +303,26 @@ export async function streamUiMessagePost(
                     break;
                 case 'text-delta':
                     if (typeof payload.delta === 'string') callbacks.onDelta?.(payload.delta);
+                    break;
+                case 'tool-input-start':
+                    callbacks.onToolStart?.({
+                        toolCallId: String(payload.toolCallId ?? ''),
+                        toolName: String(payload.toolName ?? ''),
+                    });
+                    break;
+                case 'tool-input-available':
+                    callbacks.onToolInput?.({
+                        toolCallId: String(payload.toolCallId ?? ''),
+                        toolName: payload.toolName,
+                        input: payload.input,
+                    });
+                    break;
+                case 'tool-output-available':
+                    callbacks.onToolResult?.({
+                        toolCallId: String(payload.toolCallId ?? ''),
+                        toolName: payload.toolName,
+                        output: payload.output || {},
+                    });
                     break;
                 case 'error':
                     terminalReceived = true;

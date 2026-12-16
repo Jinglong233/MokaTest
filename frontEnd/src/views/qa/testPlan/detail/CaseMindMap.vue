@@ -30,11 +30,6 @@
           </Button>
         </Dropdown>
       </Tooltip>
-      <Tooltip :title="$t('qa.testPlan.mindmap.changeExecutor')">
-        <Button shape="circle" size="small" @click.stop="openExecutorModal">
-          <icon-user />
-        </Button>
-      </Tooltip>
       <Popconfirm :title="$t('qa.testPlan.mindmap.removeConfirm')" @confirm="handleRemoveCase">
         <Tooltip :title="$t('qa.testPlan.mindmap.unrelateCase')">
           <Button danger shape="circle" size="small" @click.stop>
@@ -153,31 +148,6 @@
       </template>
     </Drawer>
 
-    <!-- 修改执行人弹窗 -->
-    <Modal
-      v-model:open="executorModal.visible"
-      :title="$t('qa.testPlan.mindmap.changeExecutor')"
-      :width="420"
-      :mask-closable="false"
-      @cancel="executorModal.visible = false"
-    >
-      <Select
-        v-model:value="executorModal.executorId"
-        show-search
-        allow-clear
-        :filter-option="false"
-        :options="executorSelectOptions"
-        :placeholder="$t('qa.testPlan.userSearchPlaceholder')"
-        style="width: 100%"
-        @search="loadExecutorOptions"
-      />
-      <template #footer>
-        <Space>
-          <Button @click="executorModal.visible = false">{{ $t('qa.common.cancel') }}</Button>
-          <Button type="primary" :loading="executorModal.saving" @click="handleExecutorSave">{{ $t('qa.common.save') }}</Button>
-        </Space>
-      </template>
-    </Modal>
     <!-- 用例详情抽屉：基本信息 / 缺陷列表 / 执行历史 -->
     <Drawer
       :open="detailDrawer.visible"
@@ -233,7 +203,7 @@
           <Table :data-source="detailDrawer.history" :columns="historyColumns" row-key="id" size="small" :pagination="false">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'historyResult'">
-                <Tag :color="resultColor(record.executeResult)" size="small">{{ resultText(record.executeResult) }}</Tag>
+                <Tag :color="resultColor(record.result)" size="small">{{ resultText(record.result) }}</Tag>
               </template>
             </template>
           </Table>
@@ -253,9 +223,9 @@ import {
 } from 'antdv-next';
 import MindMap from 'simple-mind-map/dist/simpleMindMap.esm.min.js';
 import 'simple-mind-map/dist/simpleMindMap.esm.min.css';
-import {getTestPoints, getTestCaseDetail, executePlanCaseWithSteps, assignPlanCaseExecutor, removeCaseFromPlan, getTestCaseExecutionHistory, getBugListByPlanCase} from '@/api/MyApi/qa';
-import {getUserListByPage} from '@/api/MyApi/user';
+import {getTestPoints, getTestCaseDetail, executePlanCase, removeCaseFromPlan, getTestCaseExecutionHistory, getBugListByPlanCase} from '@/api/MyApi/qa';
 import {useProjectStore} from '@/store';
+import {parseJsonArray} from '@/utils/qa';
 import BugForm from '@/views/qa/bug/components/BugForm.vue';
 import BugBindDrawer from '@/views/qa/components/BugBindDrawer.vue';
 
@@ -275,9 +245,11 @@ const props = defineProps<{
   groupByModule?: boolean;
   // 全量模块列表（groupByModule 时用，空模块也要显示节点）
   moduleList?: { id: number; moduleName: string }[];
+  // 计划用例 ID → 所属用例模块 ID（测试点树接口不返回 moduleId，由计划详情补充）
+  caseModuleMap?: Record<number, number>;
 }>();
 
-// 数据变更（执行人/移出计划等）后通知父页面刷新左栏树计数
+// 数据变更（移出计划等）后通知父页面刷新左栏树计数
 const emit = defineEmits<{ refresh: [] }>();
 
 const mapRef = ref<HTMLElement>();
@@ -338,10 +310,8 @@ function buildCaseNode(c: any) {
   const uid = `case-${c.testCaseId}`;
   caseInfoMap.set(uid, c);
   if (c.stepResults) {
-    try {
-      const parsed = JSON.parse(c.stepResults);
-      if (Array.isArray(parsed)) caseStepResultsMap.set(uid, parsed);
-    } catch { /* 忽略脏数据 */ }
+    const parsed = parseJsonArray(c.stepResults);
+    if (parsed.length) caseStepResultsMap.set(uid, parsed);
   }
   // 用例节点：彩色圆形徽标（P0/P1/P2）、名称卡片、执行结果（未执行不显示）
   const PRIORITY_STYLE: Record<string, {color: string}> = {
@@ -405,9 +375,10 @@ function buildMindData(tpData: any) {
   // 模块模式 + 全部模块：按模块分组，模块无层级平铺；没有用例的模块节点也保留
   if (props.groupByModule) {
     const all = [...tps.flatMap((tp: any) => tp.cases || []), ...unassigned];
+    const moduleIdOf = (c: any) => c.moduleId ?? props.caseModuleMap?.[c.planCaseId] ?? 0;
     const byMod = new Map<number, any[]>();
     all.forEach((c: any) => {
-      const k = c.moduleId ?? 0;
+      const k = moduleIdOf(c);
       if (!byMod.has(k)) byMod.set(k, []);
       byMod.get(k)!.push(c);
     });
@@ -417,7 +388,7 @@ function buildMindData(tpData: any) {
       return buildTpNode(`mod-${m.id}`, m.moduleName, byMod.get(m.id) || []);
     });
     // 未归属任何模块/模块已被删的用例，归到「未选择模块」
-    const orphans = all.filter((c: any) => !knownIds.has(c.moduleId ?? 0));
+    const orphans = all.filter((c: any) => !knownIds.has(moduleIdOf(c)));
     if (orphans.length) root.children.push(buildTpNode('mod-0', t('qa.testPlan.mindmap.noModule'), orphans));
     return root;
   }
@@ -466,7 +437,7 @@ function buildDetailNodes(detail: any, savedSteps: any[]): any[] {
       children: [],
     });
   }
-  (detail.testSteps || []).forEach((s: any, i: number) => {
+  parseJsonArray(detail.testSteps).forEach((s: any, i: number) => {
     const stepText = stripHtml(s.step);
     const expected = stripHtml(s.expected);
     // 步骤执行状态 tag（在「步骤 N」tag 之后；未填写不显示）
@@ -745,15 +716,7 @@ async function openExecModal(node: any) {
     const detail = res.code === 200 ? res.data : null;
     execModal.value.detail = detail;
     // testSteps 后端可能返回 JSON 字符串，做兼容解析（同执行页）
-    let steps: any[] = [];
-    if (Array.isArray(detail?.testSteps)) {
-      steps = detail.testSteps;
-    } else if (typeof detail?.testSteps === 'string' && detail.testSteps) {
-      try {
-        const parsed = JSON.parse(detail.testSteps);
-        if (Array.isArray(parsed)) steps = parsed;
-      } catch { /* 忽略脏数据 */ }
-    }
+    const steps = parseJsonArray(detail?.testSteps);
     const saved = caseStepResultsMap.get(uid) || [];
     execModal.value.stepEdits = steps.map((s: any, i: number) => ({
       index: i,
@@ -791,11 +754,10 @@ async function handleExecSubmit() {
   }
   m.submitting = true;
   try {
-    const res: any = await executePlanCaseWithSteps(
+    const res: any = await executePlanCase(
       m.caseInfo.planCaseId,
       m.result,
       m.remark || undefined,
-      undefined,
       m.stepEdits.map(s => ({actualResult: s.actualResult, stepResult: s.stepResult}))
     );
     if (res.code === 200) {
@@ -867,18 +829,7 @@ const detailDrawer = ref<{ visible: boolean; tab: string; caseInfo: any; caseNam
 );
 
 // testSteps 后端可能返回 JSON 字符串，做兼容解析（同执行页）
-const detailSteps = computed(() => {
-  let steps = detailDrawer.value.detail?.testSteps;
-  if (typeof steps === 'string' && steps) {
-    try {
-      const parsed = JSON.parse(steps);
-      steps = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      steps = [];
-    }
-  }
-  return Array.isArray(steps) ? steps : [];
-});
+const detailSteps = computed(() => parseJsonArray(detailDrawer.value.detail?.testSteps));
 
 async function openDetailDrawer() {
   const info = resolveBugCaseInfo();
@@ -961,65 +912,11 @@ const bugColumns = computed(() => [
 ]);
 // 用例详情抽屉 - 执行历史表
 const historyColumns = computed(() => [
-  { title: t('qa.testPlan.execResult'), dataIndex: 'executeResult', key: 'historyResult', width: 90 },
+  { title: t('qa.testPlan.execResult'), dataIndex: 'result', key: 'historyResult', width: 90 },
   { title: t('qa.testPlan.executor'), dataIndex: 'executeUserName', key: 'executeUserName', width: 100, ellipsis: true },
   { title: t('qa.testPlan.execTime'), dataIndex: 'executeTime', key: 'executeTime', width: 180, ellipsis: true },
-  { title: t('qa.testPlan.remark'), dataIndex: 'executeRemark', key: 'executeRemark', ellipsis: true },
+  { title: t('qa.testPlan.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
 ]);
-
-// ===== 修改执行人 =====
-const executorModal = ref<{ visible: boolean; saving: boolean; caseInfo: any; executorId: number | undefined }>(
-  {visible: false, saving: false, caseInfo: null, executorId: undefined}
-);
-const executorOptions = ref<any[]>([]);
-const executorSelectOptions = computed(() => executorOptions.value.map((u: any) => ({ value: u.id, label: u.nickname || u.username })));
-
-async function loadExecutorOptions(keyword?: string) {
-  try {
-    const res: any = await getUserListByPage({
-      projectId: projectStore.getProjectId ?? undefined,
-      username: keyword || undefined,
-      pageNum: 1,
-      pageSize: 20,
-    });
-    executorOptions.value = res.data?.records || res.data || [];
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-function openExecutorModal() {
-  const info = resolveBugCaseInfo();
-  if (!info) return;
-  executorModal.value = {visible: true, saving: false, caseInfo: info, executorId: info.executorId ?? undefined};
-  loadExecutorOptions();
-}
-
-async function handleExecutorSave() {
-  const m = executorModal.value;
-  if (!m.caseInfo) return;
-  if (!m.executorId) {
-    message.warning(t('qa.testPlan.mindmap.selectExecutor'));
-    return;
-  }
-  m.saving = true;
-  try {
-    const res: any = await assignPlanCaseExecutor(m.caseInfo.planCaseId, m.executorId);
-    if (res.code === 200) {
-      message.success(t('qa.testPlan.mindmap.executorUpdated'));
-      m.visible = false;
-      await refreshMindData();
-      emit('refresh');
-    } else {
-      message.error(res.msg || t('qa.testPlan.saveFail'));
-    }
-  } catch (e: any) {
-    console.error(e);
-    message.error(e?.response?.data?.msg || t('qa.testPlan.saveFail'));
-  } finally {
-    m.saving = false;
-  }
-}
 
 // ===== 取消关联用例（移出计划） =====
 async function handleRemoveCase() {
@@ -1107,7 +1004,7 @@ async function refreshMindData() {
 }
 
 // 左栏筛选联动：用缓存数据原地重建，不重新拉接口
-watch([() => props.filterCaseIds, () => props.rootLabel, () => props.flatCases, () => props.groupByModule, () => props.moduleList], () => {
+watch([() => props.filterCaseIds, () => props.rootLabel, () => props.flatCases, () => props.groupByModule, () => props.moduleList, () => props.caseModuleMap], () => {
   rebuildMind({testPoints: testPoints.value, unassignedCases: unassignedCases.value});
 });
 

@@ -50,6 +50,7 @@
         </Col>
       </Row>
 
+      <div class="table-fill">
       <Table
         :data-source="bugList"
         :columns="columns"
@@ -137,6 +138,7 @@
           <Empty :description="$t('qa.bug.empty')" />
         </template>
       </Table>
+      </div>
     </Card>
 
     <!-- 状态流转弹窗 -->
@@ -376,6 +378,7 @@
     saveBug,
   } from '@/api/MyApi/qa';
   import { useDirtyGuard, confirmIfDirty } from '@/hooks/useDirtyGuard';
+  import {parseJsonArray} from '@/utils/qa';
 
   const { t } = useI18n();
   const { message, modal } = App.useApp();
@@ -759,7 +762,7 @@
     try {
       const res: any = await getTestCaseDetail(caseId);
       if (res.code === 200 && res.data) {
-        casePreviewData.value = res.data;
+        casePreviewData.value = { ...res.data, testSteps: parseJsonArray(res.data.testSteps) };
         casePreviewVisible.value = true;
       }
     } catch (e) {
@@ -1523,30 +1526,6 @@
     :deep(.ant-btn) {
       min-width: 72px;
     }
-  }
-
-  /* 表格区 */
-  .table-wrapper {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* 表格撑满容器，表体滚动，分页固定底部 */
-  .table-wrapper :deep(.ant-table) {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .table-wrapper :deep(.ant-table-body) {
-    flex: 1;
-    overflow-y: auto;
-  }
-  .table-wrapper :deep(.ant-table-pagination) {
-    flex-shrink: 0;
   }
 
   .bug-code-cell {

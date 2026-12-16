@@ -17,10 +17,6 @@
             <Tag v-else>已读</Tag>
           </div>
           <div class="item-desc">{{ item.content }}</div>
-          <Space :size="4" style="margin-top: 4px;">
-            <Tag v-if="item.snapshot?.teamName" color="blue">{{ item.snapshot.teamName }}</Tag>
-            <Tag v-if="item.snapshot?.projectName" color="green">{{ item.snapshot.projectName }}</Tag>
-          </Space>
           <div class="time-text">{{ item.createTime }}</div>
         </div>
       </div>
@@ -30,7 +26,7 @@
 
 <script lang="ts" setup>
   import { PropType } from 'vue';
-  import { Avatar, Space, Tag } from 'antdv-next';
+  import { Avatar, Tag } from 'antdv-next';
   import { MessageRecord, MessageListType } from '@/api/message';
 
   const props = defineProps({
@@ -82,11 +78,6 @@
       gap: 8px;
       min-width: 0;
       margin-bottom: 4px;
-    }
-
-    // 团队/项目名较长时换行，避免撑破弹窗
-    :deep(.ant-space) {
-      flex-wrap: wrap;
     }
 
     .item-title {

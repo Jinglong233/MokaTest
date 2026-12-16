@@ -316,6 +316,7 @@ import {
   getRequirementDetail,
   getCaseReviewHistory,
 } from '@/api/MyApi/qa';
+import {parseJsonArray} from '@/utils/qa';
 
 const route = useRoute();
 const router = useRouter();
@@ -443,19 +444,7 @@ const requirementColumns = computed(() => [
   { title: t('qa.testCase.status'), key: 'status', width: 100 },
 ]);
 
-const caseSteps = computed(() => {
-  const steps = caseDetail.value?.testSteps;
-  if (Array.isArray(steps)) return steps;
-  if (typeof steps === 'string' && steps) {
-    try {
-      const parsed = JSON.parse(steps);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-});
+const caseSteps = computed(() => parseJsonArray(caseDetail.value?.testSteps));
 
 const loadDetail = async (keepSelection = false) => {
   if (!reviewId) return;

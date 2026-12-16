@@ -67,7 +67,7 @@
                 </Col>
               </Row>
 
-              <div class="table-wrapper">
+              <div class="table-fill">
                 <!-- 批量操作工具栏 -->
                 <div class="batch-bar">
                   <Dropdown
@@ -780,12 +780,6 @@ watch(
   :deep(.ant-btn) {
     min-width: 72px;
   }
-}
-
-.table-wrapper {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
 }
 
 .batch-bar {

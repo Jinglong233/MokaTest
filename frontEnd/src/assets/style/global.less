@@ -9,9 +9,9 @@ body {
   margin: 0;
   padding: 0;
   font-size: 14px;
+  // 与 src/ui/antdv.ts 的 APP_FONT_FAMILY 保持一致
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   background-color: var(--color-bg-1);
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-font-smoothing: antialiased;
 }
 
 .echarts-tooltip-diy {
@@ -86,6 +86,73 @@ body {
 
 .split-line {
   border-color: rgb(var(--gray-2));
+}
+
+// 列表型表格撑满容器：表体内部滚动、表头吸顶，分页固定在右下角
+// 表格不要传 scroll.y：不渲染固定表头副本，滚动条由表体在内容超出时按需出现
+.table-fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  > .ant-table-wrapper {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+
+    > .ant-spin {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+
+      > .ant-spin-container {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
+    .ant-table {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+
+      .ant-table-container {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .ant-table-content {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto !important;
+
+        > table > thead > tr > th {
+          position: sticky;
+          top: 0;
+          z-index: 100;
+        }
+
+        > table > thead > tr > th.ant-table-cell-fix-start,
+        > table > thead > tr > th.ant-table-cell-fix-end {
+          z-index: 101;
+        }
+      }
+    }
+
+    .ant-table-pagination.ant-pagination {
+      flex-shrink: 0;
+      margin: 12px 0 0 !important;
+      justify-content: flex-end;
+    }
+  }
 }
 
 .arco-table-cell {

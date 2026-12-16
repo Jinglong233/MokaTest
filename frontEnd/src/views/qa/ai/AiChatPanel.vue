@@ -29,12 +29,34 @@
             >
               <div class="think-text">{{ msgOf(item).thinking }}</div>
             </Think>
-            <ThoughtChain
-              v-if="toolItems(msgOf(item)).length"
-              class="msg-tools"
-              line="dashed"
-              :items="toolItems(msgOf(item))"
-            />
+            <div v-if="hasTools(msgOf(item))" class="msg-tools">
+              <button
+                type="button"
+                class="tool-summary"
+                :class="{ 'tool-summary-error': toolSummary(msgOf(item)).state === 'error' }"
+                :aria-expanded="toolsExpanded(item)"
+                @click="toggleTools(item)"
+              >
+                <IconLoading
+                  v-if="toolSummary(msgOf(item)).state === 'running'"
+                  class="tool-summary-icon tool-spin"
+                />
+                <IconExclamationCircle
+                  v-else-if="toolSummary(msgOf(item)).state === 'error'"
+                  class="tool-summary-icon"
+                />
+                <IconCheckCircle v-else class="tool-summary-icon" />
+                <span class="tool-summary-text">{{ toolSummary(msgOf(item)).text }}</span>
+                <span class="tool-summary-toggle">
+                  {{ toolsExpanded(item) ? $t('qa.ai.common.collapse') : $t('qa.ai.common.expand') }}
+                </span>
+                <IconUp v-if="toolsExpanded(item)" class="tool-summary-arrow" />
+                <IconDown v-else class="tool-summary-arrow" />
+              </button>
+              <div v-if="toolsExpanded(item)" class="tool-detail">
+                <ThoughtChain line="dashed" :items="toolItems(msgOf(item))" />
+              </div>
+            </div>
             <div class="md-body">
               <XMarkdown
                 :content="msgOf(item).content || ''"
@@ -115,14 +137,14 @@ export default { name: 'AiChatPanel' };
 </script>
 
 <script setup lang="ts">
-import { computed, h } from 'vue';
+import { computed, h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button, Tooltip } from 'antdv-next';
 import { Actions, Bubble, Prompts, Sources, Think, ThoughtChain, Welcome } from 'ant-design-x-vue';
 import { XMarkdown } from '@ant-design-x-vue/x-markdown';
 import '@ant-design-x-vue/x-markdown/themes/light.css';
 import '@ant-design-x-vue/x-markdown/themes/dark.css';
-import { IconExclamationCircle, IconRefresh, IconRobot } from '@/ui/icons';
+import { IconCheckCircle, IconDown, IconExclamationCircle, IconLoading, IconRefresh, IconRobot, IconUp } from '@/ui/icons';
 import ChatCardRenderer from './cards/ChatCardRenderer.vue';
 
 const props = withDefaults(defineProps<{
@@ -164,6 +186,12 @@ const hasActiveAiMessage = computed(() => {
   return last && ['assistant', 'tool', 'card'].includes(last.role);
 });
 
+/** 已创建但尚未产出内容的助手消息（等首字/首包），气泡显示 loading */
+function isPendingAssistant(msg: any): boolean {
+  if (!props.generating || !msg || msg.role !== 'assistant') return false;
+  return !msg._done && !msg._error && !msg.content && !msg.thinking && !msg.toolSteps?.length;
+}
+
 /** Bubble.List 数据：消息映射为气泡项，等待响应时追加 loading 气泡 */
 const bubbleItems = computed(() => {
   const list: any[] = [];
@@ -182,7 +210,14 @@ const bubbleItems = computed(() => {
     } else if (msg.role === 'divider') {
       list.push({ ...base, role: 'divider', content: msg.content || '' });
     } else {
-      list.push({ ...base, role: 'assistant', variant: 'borderless', content: msg.content || '', class: 'msg-ai' });
+      list.push({
+        ...base,
+        role: 'assistant',
+        variant: 'borderless',
+        content: msg.content || '',
+        class: 'msg-ai',
+        loading: isPendingAssistant(msg),
+      });
     }
   });
   if (props.generating && !hasActiveAiMessage.value) {
@@ -195,15 +230,123 @@ function msgOf(item: any): any {
   return item?.extraInfo?.msg;
 }
 
-/** 工具调用链（ThoughtChain） */
+/** 工具调用链展开状态：默认收起，按气泡 key 记录 */
+const toolsExpandedMap = ref<Record<string, boolean>>({});
+
+function toolsExpanded(item: any): boolean {
+  return !!toolsExpandedMap.value[String(item?.key ?? '')];
+}
+
+function toggleTools(item: any) {
+  const key = String(item?.key ?? '');
+  toolsExpandedMap.value[key] = !toolsExpandedMap.value[key];
+}
+
+function hasTools(msg: any): boolean {
+  return !!msg?.toolSteps?.length;
+}
+
+/** 工具入参摘要：关键字、需求 ID，或前两个普通参数 */
+function toolArgText(step: any): string {
+  const tool = step?.tool || '';
+  const input = step?.input;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return '';
+  const entries = Object.entries(input).filter(
+    ([, v]) => v !== undefined && v !== null && String(v).trim() !== ''
+  );
+  if (!entries.length) {
+    return ['search_requirements', 'search_bugs', 'search_cases'].includes(tool)
+      ? t('qa.ai.chat.toolArgRecent')
+      : '';
+  }
+  const keyword = entries.find(([k]) => k === 'keyword');
+  if (keyword) return t('qa.ai.chat.toolArgKeyword', { value: String(keyword[1]).trim() });
+  const requirement = entries.find(([k]) => k === 'requirementId' || k === 'reqId');
+  if (requirement) return t('qa.ai.chat.toolArgRequirement', { id: requirement[1] });
+  const summary = entries
+    .slice(0, 2)
+    .map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+    .join(' · ');
+  return summary.length > 40 ? `${summary.slice(0, 40)}…` : summary;
+}
+
+function toolStepTitle(step: any): string {
+  const name = toolLabel(step?.tool);
+  const arg = toolArgText(step);
+  return arg ? `${name} · ${arg}` : name;
+}
+
+/** 工具调用摘要行：运行中显示当前动作，完成后按工具聚合次数 */
+function toolSummary(msg: any): { state: 'running' | 'done' | 'error'; text: string } {
+  const steps = msg?.toolSteps || [];
+  const total = steps.length;
+  const loadingStep = steps.find((s: any) => s.status === 'loading');
+  if (loadingStep) {
+    const done = steps.filter((s: any) => s.status !== 'loading').length;
+    return {
+      state: 'running',
+      text: t('qa.ai.chat.toolSummaryRunning', {
+        name: toolStepTitle(loadingStep),
+        done,
+        total,
+      }),
+    };
+  }
+  const counts = new Map<string, number>();
+  steps.forEach((s: any) => {
+    const name = toolLabel(s.tool);
+    counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  const detail = [...counts.entries()]
+    .map(([name, count]) => t('qa.ai.chat.toolCount', { name, count }))
+    .join(' · ');
+  if (!msg?._done) {
+    return {
+      state: 'running',
+      text: t('qa.ai.chat.toolSummaryGenerating', { count: total, detail }),
+    };
+  }
+  const failed = steps.filter((s: any) => s.error || s.status === 'error').length;
+  let text = detail
+    ? t('qa.ai.chat.toolSummaryDoneDetail', { count: total, detail })
+    : t('qa.ai.chat.toolSummaryDone', { count: total });
+  if (failed) text += t('qa.ai.chat.toolSummaryFailed', { count: failed });
+  return { state: failed ? 'error' : 'done', text };
+}
+
+/** 工具参数/结果原样输出 */
+function formatToolValue(value: any): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/** 单条工具调用展开后的详情：原样输出入参与结果 */
+function toolDetailContent(step: any) {
+  const lines: string[] = [];
+  const inputText = formatToolValue(step?.input);
+  if (inputText) lines.push(inputText);
+  const resultText = formatToolValue(step?.result);
+  if (resultText) lines.push(resultText);
+  return lines.length ? h('pre', { class: 'tool-step-log' }, lines.join('\n')) : undefined;
+}
+
+/** 工具调用链（ThoughtChain）：单条默认收起，点击标题查看参数与结果 */
 function toolItems(msg: any): any[] {
-  return (msg?.toolSteps || []).map((s: any, i: number) => ({
-    key: `${s.tool || 'tool'}-${i}`,
-    title: toolLabel(s.tool),
-    description: s.duration ? `${s.duration}ms` : undefined,
-    status: s.error ? 'error' : s.status === 'loading' ? 'loading' : 'success',
-    content: s.result,
-  }));
+  return (msg?.toolSteps || []).map((s: any, i: number) => {
+    const titleText = toolStepTitle(s);
+    return {
+      key: s.toolCallId || `${s.tool || 'tool'}-${i}`,
+      title: h('span', { class: 'tool-step-title', title: titleText }, titleText),
+      status: s.error ? 'error' : s.status === 'loading' ? 'loading' : 'success',
+      collapsible: true,
+      content: toolDetailContent(s),
+    };
+  });
 }
 
 function toolLabel(tool?: string): string {
@@ -280,7 +423,55 @@ function onFollowupClick({ data }: { data: any }) {
 .chat-panel :deep(.msg-card .ant-bubble-content) { background: transparent; padding: 0; }
 
 .msg-think, .msg-tools { margin-bottom: 8px; }
-.think-text { white-space: pre-wrap; font-size: 12px; color: var(--ant-color-text-secondary); }
+.tool-summary {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 4px 8px; margin: 0;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
+  background: var(--ant-color-fill-secondary);
+  color: var(--ant-color-text-secondary);
+  font-size: 12px; line-height: 20px; text-align: left; cursor: pointer;
+}
+.tool-summary:hover { color: var(--ant-color-text); }
+.tool-summary-icon { flex: none; display: inline-flex; }
+.tool-summary-error .tool-summary-icon { color: var(--ant-color-error); }
+.tool-summary-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-summary-toggle { flex: none; color: var(--ant-color-text-tertiary); }
+.tool-summary-arrow { flex: none; font-size: 10px; color: var(--ant-color-text-tertiary); }
+.tool-detail {
+  margin-top: 6px; padding: 2px 6px 0 8px;
+  max-height: 240px; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--ant-color-border) transparent;
+}
+.tool-detail::-webkit-scrollbar { width: 6px; }
+.tool-detail::-webkit-scrollbar-thumb { background: var(--ant-color-border); border-radius: 3px; }
+.tool-detail::-webkit-scrollbar-track { background: transparent; }
+.tool-detail :deep(.ant-thought-chain-node-box) { flex: 1; min-width: 0; }
+.tool-detail :deep(.ant-thought-chain-node-header) { min-width: 0; }
+.tool-detail :deep(.ant-thought-chain-node-collapsible) {
+  min-width: 0; padding-inline-end: 0; align-items: center;
+}
+.tool-detail :deep(.ant-thought-chain-node-collapse-icon) { display: none; }
+.tool-detail :deep(.tool-step-title) {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tool-detail :deep(.tool-step-log) {
+  margin: 0; padding: 6px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.5;
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-tertiary);
+  border-radius: 4px;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 160px; overflow: auto;
+}
+.tool-spin { animation: tool-spin 1s linear infinite; }
+@keyframes tool-spin { to { transform: rotate(360deg); } }
+.think-text {
+  white-space: pre-wrap; font-size: 12px; color: var(--ant-color-text-secondary);
+  max-height: 240px; overflow-y: auto; overscroll-behavior: contain;
+  padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--ant-color-border) transparent;
+}
 .msg-sources { margin-top: 8px; }
 .msg-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 640px; }
 .msg-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }

@@ -11,9 +11,7 @@ export interface MessageRecord {
   projectId: number;
   isRead: number;
   createTime: string;
-  extraData?: string;
-  snapshot?: Record<string, any>;
-  accessible?: boolean;
+  extraData?: string | Record<string, any> | null;
 }
 
 export type MessageListType = MessageRecord[];
