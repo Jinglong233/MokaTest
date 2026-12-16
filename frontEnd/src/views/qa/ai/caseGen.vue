@@ -1,5 +1,4 @@
 <template>
-  <XProvider :theme="xTheme" :locale="xLocale">
   <div class="case-gen-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiCaseGen']" />
     <div class="cg-header">
@@ -88,7 +87,6 @@
     </div>
   </div>
   <NoProjectPlaceholder v-else />
-  </XProvider>
 </template>
 
 <script lang="ts">
@@ -100,13 +98,10 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { App, Button, Space, Steps } from 'antdv-next';
-import { theme as antdTheme } from 'ant-design-vue';
-import { XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
 import { IconLeft } from '@/ui/icons';
-import { APP_FONT_FAMILY, BRAND_PRIMARY } from '@/ui/antdv';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
-import { useAppStore, useProjectStore } from '@/store';
+import { useProjectStore } from '@/store';
 import TestPointSidebar from './caseGen/TestPointSidebar.vue';
 import PointDrafts from './caseGen/PointDrafts.vue';
 import PointChat from './caseGen/PointChat.vue';
@@ -120,21 +115,9 @@ import {
 
 const route = useRoute();
 const router = useRouter();
-const appStore = useAppStore();
 const projectStore = useProjectStore();
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { message } = App.useApp();
-
-// X 组件主题：沿用全局亮暗模式，品牌色与 antdv-next 对齐
-const xTheme = computed(() => ({
-  algorithm: appStore.theme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-  token: {
-    colorPrimary: appStore.theme === 'dark' ? BRAND_PRIMARY.dark : BRAND_PRIMARY.light,
-    borderRadius: 6,
-    fontFamily: APP_FONT_FAMILY,
-  },
-}));
-const xLocale = computed(() => (locale.value === 'en-US' ? xEnUS : xZhCN));
 
 const reqId = computed(() => { const n = Number(route.query.reqId); return Number.isNaN(n) ? 0 : n; });
 // 工作台卡片跳转可能只带 recordNo（不带 reqId）

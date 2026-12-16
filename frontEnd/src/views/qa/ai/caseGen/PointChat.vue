@@ -14,14 +14,14 @@
       </div>
     </div>
     <div class="pc-body">
-      <Bubble.List
+      <BubbleList
         v-if="bubbleItems.length"
         ref="bubbleListRef"
         class="pc-bubbles"
         :items="bubbleItems"
         :auto-scroll="true"
       >
-        <template #content="{ item }">
+        <template #contentRender="{ item }">
           <template v-if="item.role === 'user'">
             <div class="user-text">{{ msgOf(item)?.content }}</div>
           </template>
@@ -38,28 +38,44 @@
             <div v-if="msgOf(item).content" class="md-body">
               <XMarkdown
                 :content="msgOf(item).content || ''"
+                :class-name="mdThemeClass"
                 paragraph-tag="div"
-                :streaming="{ hasNextChunk: !msgOf(item)._done, enableAnimation: true }"
+                :streaming="!msgOf(item)._done"
               />
             </div>
             <div v-if="msgOf(item)._done && msgOf(item).content" class="msg-extra">
-              <Actions :items="actionItems(msgOf(item))" />
+              <Actions :items="actionItems">
+                <template #actionRender="{ item: action }">
+                  <ActionsCopy
+                    v-if="action.key === 'copy'"
+                    :text="msgOf(item)?.content || ''"
+                  />
+                  <ActionsFeedback
+                    v-else-if="action.key === 'feedback'"
+                    :value="msgOf(item)?._feedback || 'default'"
+                    @change="(value) => setFeedback(msgOf(item), value)"
+                  />
+                </template>
+              </Actions>
             </div>
           </template>
         </template>
-      </Bubble.List>
+      </BubbleList>
     </div>
-    <div v-if="suggestions.length && !generating" class="pc-suggestions">
-      <button
-        v-for="s in suggestions"
-        :key="s"
-        type="button"
-        class="pc-suggestion"
-        @click="onSuggestion(s)"
-      >
-        {{ s }}
-      </button>
-    </div>
+    <Prompts
+      v-if="promptItems.length && !generating"
+      class="pc-suggestions"
+      :items="promptItems"
+      wrap
+      @item-click="onSuggestionClick"
+    >
+      <template #iconRender="{ item }">
+        <IconPlusCircle v-if="item.key === 'suggestion-0'" style="color: #52c41a" />
+        <IconSafe v-else-if="item.key === 'suggestion-1'" style="color: #1890ff" />
+        <IconThunderbolt v-else-if="item.key === 'suggestion-2'" style="color: #fa8c16" />
+        <IconUserGroup v-else style="color: #722ed1" />
+      </template>
+    </Prompts>
     <div class="pc-sender">
       <Sender
         v-model:value="inputModel"
@@ -77,12 +93,15 @@ export default { name: 'PointChat' };
 </script>
 
 <script setup lang="ts">
-import { ref, computed, h, nextTick } from 'vue';
-import { Actions, Bubble, Sender, Think } from 'ant-design-x-vue';
-import { XMarkdown } from '@ant-design-x-vue/x-markdown';
-import '@ant-design-x-vue/x-markdown/themes/light.css';
-import '@ant-design-x-vue/x-markdown/themes/dark.css';
-import { IconLoading, IconRobot } from '@/ui/icons';
+import { ref, computed, nextTick, h } from 'vue';
+import { Avatar } from 'antdv-next';
+import { Actions, ActionsCopy, ActionsFeedback, BubbleList, Prompts, Sender, Think } from '@antdv-next/x';
+import { XMarkdown } from '@antdv-next/x-markdown';
+import '@antdv-next/x-markdown/themes/index.css';
+import '@antdv-next/x-markdown/themes/light.css';
+import '@antdv-next/x-markdown/themes/dark.css';
+import { IconLoading, IconPlusCircle, IconRobot, IconSafe, IconThunderbolt, IconUser, IconUserGroup } from '@/ui/icons';
+import { useAppStore } from '@/store';
 
 const props = withDefaults(defineProps<{
   messages: any[];
@@ -103,6 +122,8 @@ const emit = defineEmits(['send', 'stop']);
 
 const inputModel = ref('');
 const bubbleListRef = ref<any>();
+const appStore = useAppStore();
+const mdThemeClass = computed(() => (appStore.theme === 'dark' ? 'x-markdown-dark' : 'x-markdown-light'));
 
 const hasActiveAiMsg = computed(() => {
   const last = props.messages[props.messages.length - 1];
@@ -120,20 +141,34 @@ const bubbleItems = computed(() => {
   props.messages.forEach((msg, idx) => {
     const base: any = { key: msg._uid ?? idx, extraInfo: { msg } };
     if (msg.role === 'user') {
-      list.push({ ...base, role: 'user', placement: 'end', class: 'msg-user' });
+      list.push({
+        ...base,
+        role: 'user',
+        placement: 'end',
+        class: 'msg-user',
+        avatar: h(Avatar, { size: 32, class: 'bubble-avatar bubble-avatar-user', icon: h(IconUser) }),
+      });
     } else {
       list.push({
         ...base,
-        role: 'assistant',
+        role: 'ai',
         variant: 'borderless',
         content: msg.content || '',
         class: 'msg-ai',
         loading: isPendingAssistant(msg),
+        avatar: h(Avatar, { size: 32, class: 'bubble-avatar bubble-avatar-ai', icon: h(IconRobot) }),
       });
     }
   });
   if (props.generating && !hasActiveAiMsg.value) {
-    list.push({ key: 'thinking', role: 'assistant', variant: 'borderless', class: 'msg-ai', loading: true });
+    list.push({
+      key: 'thinking',
+      role: 'ai',
+      variant: 'borderless',
+      class: 'msg-ai',
+      loading: true,
+      avatar: h(Avatar, { size: 32, class: 'bubble-avatar bubble-avatar-ai', icon: h(IconRobot) }),
+    });
   }
   return list;
 });
@@ -162,22 +197,19 @@ function onSend(value?: string) {
   inputModel.value = '';
 }
 
-function onSuggestion(text: string) {
+function onSuggestionClick({ data }: { data: { label?: any } }) {
   if (props.generating) return;
-  emit('send', text);
+  emit('send', String(data?.label ?? ''));
 }
 
-function actionItems(msg: any) {
-  return [
-    { key: 'copy', actionRender: () => h(Actions.Copy, { text: msg?.content || '' }) },
-    {
-      key: 'feedback',
-      actionRender: () => h(Actions.Feedback, {
-        value: msg?._feedback || 'default',
-        onChange: (value: string) => { msg._feedback = value; },
-      }),
-    },
-  ];
+const promptItems = computed(() =>
+  props.suggestions.map((s, i) => ({ key: `suggestion-${i}`, label: s }))
+);
+
+const actionItems = [{ key: 'copy' }, { key: 'feedback' }];
+
+function setFeedback(msg: any, value: string) {
+  if (msg) msg._feedback = value;
 }
 
 defineExpose({ scrollToBottom, forceScrollToBottom });
@@ -195,14 +227,17 @@ defineExpose({ scrollToBottom, forceScrollToBottom });
 .pc-live-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-hint { font-size: 12px; color: var(--ant-color-text-tertiary); margin-top: 2px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.pc-body :deep(.ant-bubble-list) { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; }
-.pc-body :deep(.ant-bubble-list-scroll-box) { flex: 1; min-height: 0; height: 100%; padding: 12px 14px; box-sizing: border-box; }
-.pc-body :deep(.ant-bubble-list-scroll-content) { width: 100%; }
-.pc-suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; flex-shrink: 0; }
-.pc-suggestion { border: 1px solid var(--ant-color-border-secondary); background: var(--ant-color-fill-secondary); color: var(--ant-color-text-secondary); border-radius: 12px; padding: 2px 10px; font-size: 13px; line-height: 22px; cursor: pointer; transition: all 0.15s ease; }
-.pc-suggestion:hover { border-color: var(--ant-color-primary-border); color: var(--ant-color-primary); background: var(--ant-color-primary-bg); }
-.pc-bubbles :deep(.msg-user .ant-bubble-content) { background: var(--ant-color-primary); color: var(--ant-color-text-light-solid); }
+.pc-body :deep(.antd-bubble-list) { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.pc-body :deep(.antd-bubble-list-scroll-box) { flex: 1; min-height: 0; height: 100%; padding: 12px 14px; box-sizing: border-box; }
+.pc-body :deep(.antd-bubble-list-scroll-content) { width: 100%; }
+.pc-suggestions { padding: 0 12px 8px; flex-shrink: 0; }
+.pc-suggestions :deep(.antd-prompts-list) { padding: 0; gap: 6px; }
+.pc-suggestions :deep(.antd-prompts-item) { padding: 2px 10px; font-size: 13px; line-height: 22px; border-radius: 12px; }
+.pc-bubbles :deep(.msg-user .antd-bubble-content) { background: var(--ant-color-primary); color: var(--ant-color-text-light-solid); }
 .user-text { white-space: pre-wrap; word-break: break-word; }
+.bubble-avatar { flex-shrink: 0; }
+.bubble-avatar-ai { background: var(--ant-color-primary-bg); color: var(--ant-color-primary); }
+.bubble-avatar-user { background: var(--ant-color-primary); color: var(--ant-color-text-light-solid); }
 .msg-think { margin-bottom: 8px; }
 .think-text {
   white-space: pre-wrap; font-size: 13px; color: var(--ant-color-text-secondary);
@@ -210,26 +245,6 @@ defineExpose({ scrollToBottom, forceScrollToBottom });
   padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--ant-color-border) transparent;
 }
 .msg-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
-.md-body { font-size: 13px; line-height: 1.6; text-align: left; word-break: break-word; }
-.md-body :deep(h1), .md-body :deep(h2), .md-body :deep(h3),
-.md-body :deep(h4), .md-body :deep(h5), .md-body :deep(h6) { margin: 12px 0 6px; font-weight: 600; line-height: 1.3; }
-.md-body :deep(h1) { font-size: 18px; }
-.md-body :deep(h2) { font-size: 16px; }
-.md-body :deep(h3) { font-size: 14px; }
-.md-body :deep(h4), .md-body :deep(h5), .md-body :deep(h6) { font-size: 13px; }
-.md-body :deep(p) { margin: 6px 0; }
-.md-body :deep(ul), .md-body :deep(ol) { margin: 6px 0; padding-left: 20px; }
-.md-body :deep(li) { margin: 2px 0; }
-.md-body :deep(blockquote) { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--ant-color-border); color: var(--ant-color-text-tertiary); }
-.md-body :deep(a) { color: var(--ant-color-primary); text-decoration: none; }
-.md-body :deep(a:hover) { text-decoration: underline; }
-.md-body :deep(table) { border-collapse: collapse; margin: 8px 0; font-size: 12px; width: 100%; }
-.md-body :deep(th), .md-body :deep(td) { border: 1px solid var(--ant-color-border-secondary); padding: 4px 8px; text-align: left; }
-.md-body :deep(th) { background: var(--ant-color-fill-secondary); font-weight: 600; }
-.md-body :deep(hr) { border: none; border-top: 1px solid var(--ant-color-border-secondary); margin: 10px 0; }
-.md-body :deep(pre) { background: var(--ant-color-fill-secondary); padding: 10px; border-radius: 4px; overflow-x: auto; margin: 6px 0; font-size: 12px; line-height: 1.5; position: relative; }
-.md-body :deep(pre code) { background: none; padding: 0; font-size: 12px; }
-.md-body :deep(code) { background: var(--ant-color-fill-secondary); padding: 2px 4px; border-radius: 2px; font-size: 12px; }
-.md-body :deep(img) { max-width: 100%; border-radius: 4px; }
+.md-body { text-align: left; word-break: break-word; }
 .pc-sender { flex-shrink: 0; padding: 4px 10px 12px; }
 </style>

@@ -8,50 +8,29 @@
       @cancel="handleClose"
   >
     <div class="chat-layout">
-      <!-- 左侧：会话历史（ChatGPT 侧栏风格） -->
+      <!-- 左侧：会话历史（官方 Conversations，按时间分组） -->
       <div class="session-panel">
-        <Button type="primary" block size="small" @click="startNewSession">
-          <template #icon><icon-plus/></template>
-          {{ $t('components.aiGenerate.newSession') }}
-        </Button>
-        <Spin :spinning="sessionsLoading" style="width: 100%">
-          <div class="session-list">
-            <template v-for="group in groupedSessions" :key="group.label">
-              <div v-if="group.items.length" class="session-group-label">{{ group.label }}</div>
-              <div
-                  v-for="s in group.items"
-                  :key="s.recordNo"
-                  class="session-item"
-                  :class="{ active: s.recordNo === recordNo }"
-                  @click="loadSession(s)"
-              >
-                <div class="session-title-row">
-                  <icon-loading v-if="sessionGenerating(s)" spin class="session-spin"/>
-                  <span class="session-title">{{ sessionTitle(s) }}</span>
-                  <Popconfirm :title="$t('components.aiGenerate.deleteSessionConfirm')" @confirm="handleDeleteSession(s)">
-                    <icon-delete class="session-delete" @click.stop/>
-                  </Popconfirm>
-                </div>
-                <div class="session-meta">
-                  <span>{{ formatTime(s.createTime) }}</span>
-                  <span v-if="adoptCount(s) > 0" class="adopted">{{ $t('components.aiGenerate.adoptedCount', { count: adoptCount(s) }) }}</span>
-                  <Tag v-if="isExpired(s)">{{ $t('components.aiGenerate.expired') }}</Tag>
-                </div>
-              </div>
-            </template>
-            <Empty v-if="!sessions.length" :description="$t('components.aiGenerate.emptySessions')" :styles="{ image: { height: '60px' } }"/>
-          </div>
+        <Spin :spinning="sessionsLoading">
+          <Conversations
+              class="session-list"
+              :items="conversationItems"
+              :active-key="recordNo || undefined"
+              :creation="conversationCreation"
+              :menu="conversationMenu"
+              :groupable="true"
+              :group-label-render="groupLabelRender"
+              :styles="{ root: { padding: 0, background: 'transparent' } }"
+              @active-change="onConversationChange"
+          />
+          <Empty v-if="!sessions.length && !sessionsLoading" :description="$t('components.aiGenerate.emptySessions')" :styles="{ image: { height: '60px' } }"/>
         </Spin>
       </div>
 
       <!-- 右侧：对话区（消息列表复用 AI 工作台聊天面板，卡片经 #card 插槽注入） -->
       <div class="chat-panel">
         <AiChatPanel
-            ref="chatPanelRef"
             :messages="chatMessages"
             :generating="generating"
-            :isAtBottom="isAtBottom"
-            @scroll="onScrollChange"
         >
           <template #empty>
             <Empty :description="$t('components.aiGenerate.emptyHint', { entity: sceneConfig.entityName })"/>
@@ -103,35 +82,20 @@
           </template>
         </AiChatPanel>
 
-        <!-- 输入区 -->
+        <!-- 输入区（官方 Sender） -->
         <div class="chat-input">
           <Alert v-if="currentExpired" type="info" show-icon style="margin-bottom: 8px"
                  :title="$t('components.aiGenerate.expiredAlert')"/>
-          <div class="input-row">
-            <TextArea
-                class="chat-input-area"
-                v-model:value="form.instruction"
-                :placeholder="recordNo && !currentExpired ? $t('components.aiGenerate.appendPlaceholder') : $t('components.aiGenerate.generatePlaceholder')"
-                :auto-size="{ minRows: 2, maxRows: 4 }"
-                :disabled="generating || currentExpired"
-                @keydown.enter.ctrl.exact="handleSend"
-            />
-            <div class="send-btns">
-              <Button v-if="generating" danger @click="handleStop">
-                <template #icon><icon-stop/></template>
-                {{ $t('components.aiGenerate.stop') }}
-              </Button>
-              <Button
-                  v-else
-                  type="primary"
-                  :disabled="currentExpired || !form.instruction.trim()"
-                  @click="handleSend"
-              >
-                <template #icon><icon-send/></template>
-                {{ recordNo ? $t('components.aiGenerate.append') : $t('components.aiGenerate.generate') }}
-              </Button>
-            </div>
-          </div>
+          <Sender
+              ref="senderRef"
+              v-model:value="form.instruction"
+              :loading="generating"
+              :disabled="currentExpired"
+              :placeholder="recordNo && !currentExpired ? $t('components.aiGenerate.appendPlaceholder') : $t('components.aiGenerate.generatePlaceholder')"
+              :auto-size="{ minRows: 2, maxRows: 4 }"
+              @submit="handleSend"
+              @cancel="handleStop"
+          />
         </div>
       </div>
     </div>
@@ -139,9 +103,11 @@
 </template>
 
 <script setup lang="ts">
-import {computed, nextTick, reactive, ref} from 'vue';
-import {App, Alert, Button, Empty, Modal, Popconfirm, Spin, Tag, TextArea, Tooltip} from 'antdv-next';
+import {computed, h, nextTick, reactive, ref} from 'vue';
+import {App, Alert, Button, Empty, Modal, Spin, Tag, Tooltip} from 'antdv-next';
+import {Conversations, Sender} from '@antdv-next/x';
 import {useI18n} from 'vue-i18n';
+import {IconDelete, IconLoading, IconPlus} from '@/ui/icons';
 import AiChatPanel from '@/views/qa/ai/AiChatPanel.vue';
 import ApiCaseDraftCard from '@/components/ai-generate/ApiCaseDraftCard.vue';
 import {
@@ -181,7 +147,7 @@ const emit = defineEmits<{
 }>();
 
 const {t} = useI18n();
-const {message} = App.useApp();
+const {message, modal} = App.useApp();
 
 /** 场景 API 选择器 */
 const api = computed(() => props.scene === 'case' ? {
@@ -216,8 +182,7 @@ const sessions = ref<any[]>([]);
 const recordNo = ref('');
 const rounds = ref<any[]>([]);
 const currentExpired = ref(false);
-const isAtBottom = ref(true);
-const chatPanelRef = ref<InstanceType<typeof AiChatPanel>>();
+const senderRef = ref<any>();
 let abortController: AbortController | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -306,7 +271,6 @@ function loadSession(session: any) {
     if (latest?.status === 'GENERATING' && !currentExpired.value) {
         attachStream(session.recordNo);
     }
-    scrollToBottom();
 }
 
 /** 把一条会话记录渲染为对话轮次 */
@@ -336,7 +300,6 @@ function attachStream(no: string) {
             if (latest) {
                 latest.rawText = (latest.rawText || '') + chunk;
             }
-            scrollToBottom();
         },
         onResult: async (_no: string) => {
             if (abortController !== ctrl) return;
@@ -369,7 +332,6 @@ async function refreshCurrentSession(no: string) {
         const current = sessions.value.find((s: any) => s.recordNo === no);
         if (current) {
             renderSession(current);
-            scrollToBottom();
         }
     } catch { /* 忽略 */ }
 }
@@ -417,24 +379,82 @@ function sessionGenerating(s: any) {
     return rs.length && rs[rs.length - 1]?.status === 'GENERATING' && !isExpired(s);
 }
 
-const groupedSessions = computed(() => {
+const SESSION_GROUPS = [
+    {key: 'today', labelKey: 'components.aiGenerate.groupToday'},
+    {key: 'yesterday', labelKey: 'components.aiGenerate.groupYesterday'},
+    {key: 'week', labelKey: 'components.aiGenerate.group7Days'},
+    {key: 'earlier', labelKey: 'components.aiGenerate.groupEarlier'},
+] as const;
+
+function sessionGroupKey(createTime: any): string {
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const groups = [
-        {label: t('components.aiGenerate.groupToday'), items: [] as any[]},
-        {label: t('components.aiGenerate.groupYesterday'), items: [] as any[]},
-        {label: t('components.aiGenerate.group7Days'), items: [] as any[]},
-        {label: t('components.aiGenerate.groupEarlier'), items: [] as any[]},
-    ];
-    for (const s of sessions.value) {
-        const createTs = s.createTime ? new Date(s.createTime).getTime() : 0;
-        if (createTs >= startOfDay) groups[0].items.push(s);
-        else if (createTs >= startOfDay - 86400000) groups[1].items.push(s);
-        else if (createTs >= startOfDay - 7 * 86400000) groups[2].items.push(s);
-        else groups[3].items.push(s);
-    }
-    return groups;
+    const createTs = createTime ? new Date(createTime).getTime() : 0;
+    if (createTs >= startOfDay) return 'today';
+    if (createTs >= startOfDay - 86400000) return 'yesterday';
+    if (createTs >= startOfDay - 7 * 86400000) return 'week';
+    return 'earlier';
+}
+
+const conversationItems = computed<any[]>(() => {
+    const buckets: Record<string, any[]> = {today: [], yesterday: [], week: [], earlier: []};
+    sessions.value.forEach((s) => buckets[sessionGroupKey(s.createTime)].push(s));
+    return SESSION_GROUPS.flatMap((g) => buckets[g.key].map((s) => ({
+        key: s.recordNo,
+        group: g.key,
+        label: h('div', {class: 'session-label'}, [
+            h('div', {class: 'session-title-row'}, [
+                sessionGenerating(s) ? h(IconLoading, {spin: true, class: 'session-spin'}) : null,
+                h('span', {class: 'session-title'}, sessionTitle(s)),
+            ]),
+            h('div', {class: 'session-meta'}, [
+                h('span', {}, formatTime(s.createTime)),
+                adoptCount(s) > 0
+                    ? h('span', {class: 'adopted'}, t('components.aiGenerate.adoptedCount', {count: adoptCount(s)}))
+                    : null,
+                isExpired(s)
+                    ? h(Tag, {class: 'session-expired'}, () => t('components.aiGenerate.expired'))
+                    : null,
+            ]),
+        ]),
+    })));
 });
+
+function groupLabelRender(group: string) {
+    const found = SESSION_GROUPS.find((g) => g.key === group);
+    return found ? t(found.labelKey) : group;
+}
+
+const conversationCreation = computed(() => ({
+    label: t('components.aiGenerate.newSession'),
+    icon: h(IconPlus),
+    onClick: startNewSession,
+}));
+
+const conversationMenu = (item: any) => ({
+    items: [
+        {key: 'delete', label: t('components.aiGenerate.deleteSession'), icon: h(IconDelete), danger: true},
+    ],
+    onClick: ({key, domEvent}: any) => {
+        domEvent?.stopPropagation?.();
+        if (key !== 'delete') return;
+        const s = sessions.value.find((x: any) => x.recordNo === item.key);
+        if (!s) return;
+        modal.confirm({
+            title: t('components.aiGenerate.deleteSessionConfirm'),
+            okText: t('qa.ai.common.ok'),
+            cancelText: t('qa.ai.common.cancel'),
+            okType: 'danger',
+            onOk: () => handleDeleteSession(s),
+        });
+    },
+});
+
+function onConversationChange(key: string) {
+    if (key === recordNo.value) return;
+    const s = sessions.value.find((x: any) => x.recordNo === key);
+    if (s) loadSession(s);
+}
 
 function isExpired(s: any) {
     if (s.status === 'EXPIRED') return true;
@@ -507,7 +527,6 @@ function makeCallbacks(instruction: string, targetRound?: any) {
                 if (targetRound) {
                     targetRound.rawText = (targetRound.rawText || '') + chunk;
                 }
-                scrollToBottom();
             },
             onResult: (no: string, drafts: any[]) => {
                 if (stale()) return;
@@ -542,16 +561,15 @@ function makeCallbacks(instruction: string, targetRound?: any) {
     };
 }
 
-function handleSend() {
-    if (generating.value || !form.instruction.trim()) return;
-    const instruction = form.instruction;
+function handleSend(value?: string) {
+    const instruction = (value ?? form.instruction).trim();
+    if (generating.value || !instruction) return;
     const body = {instruction};
     // 本地先推一轮（用户气泡 + AI 生成中气泡），流式内容实时渲染进这一轮，
     // 避免追加期间界面无反馈、看起来像触发了上一轮的「重新生成」
     const newRound = reactive({status: 'GENERATING', instruction, rawText: '', drafts: []});
     rounds.value.push(newRound);
     form.instruction = '';
-    scrollToBottom();
     const {callbacks, signal} = makeCallbacks(instruction, newRound);
     if (recordNo.value) {
         api.value.append({recordNo: recordNo.value, ...body}, callbacks, signal);
@@ -594,10 +612,7 @@ function handleRetry(round: any) {
 /** uncertainties 引导：回填「补充说明：」前缀并聚焦输入框，用户补完按追加发送 */
 function fillSupplement() {
     form.instruction = t('components.aiGenerate.supplementPrefix');
-    nextTick(() => {
-        const el = document.querySelector<HTMLElement>('.chat-input textarea');
-        el?.focus();
-    });
+    nextTick(() => senderRef.value?.focus?.());
 }
 
 // ==================== 入库 ====================
@@ -635,19 +650,6 @@ function handleClose() {
     stopPolling();
 }
 
-function onScrollChange(atBottom: boolean) {
-    isAtBottom.value = atBottom;
-}
-
-function scrollToBottom() {
-    nextTick(() => {
-        const el = chatPanelRef.value?.getChatBody?.();
-        if (el) {
-            el.scrollTop = el.scrollHeight;
-        }
-    });
-}
-
 defineExpose({open});
 </script>
 
@@ -666,14 +668,18 @@ defineExpose({open});
   gap: 8px;
 }
 
-.session-list {
-  flex: 1;
-  overflow-y: auto;
-  max-height: 500px;
+.session-panel :deep(.antd-spin-nested-loading),
+.session-panel :deep(.antd-spin-container) {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-right: 2px;
+  flex: 1;
+  min-height: 0;
+}
+
+.session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .session-list::-webkit-scrollbar {
@@ -688,27 +694,8 @@ defineExpose({open});
   border-radius: 3px;
 }
 
-.session-group-label {
-  font-size: 12px;
-  color: #86909c;
-  padding: 6px 4px 2px;
-}
-
-.session-item {
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 6px 8px;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.session-item:hover {
-  background: #f2f3f5;
-}
-
-.session-item.active {
-  background: #e8f3ff;
-  border-color: #4080ff;
+.session-label {
+  min-width: 0;
 }
 
 .session-title-row {
@@ -725,23 +712,10 @@ defineExpose({open});
 .session-title {
   font-size: 13px;
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.session-delete {
-  color: #86909c;
-  visibility: hidden;
-  flex-shrink: 0;
-}
-
-.session-item:hover .session-delete {
-  visibility: visible;
-}
-
-.session-delete:hover {
-  color: #f53f3f;
 }
 
 .session-meta {
@@ -755,6 +729,12 @@ defineExpose({open});
 
 .session-meta .adopted {
   color: #00b42a;
+}
+
+.session-meta .session-expired {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
 }
 
 .chat-panel {
@@ -816,21 +796,6 @@ defineExpose({open});
 .chat-input {
   border-top: 1px solid #e5e6eb;
   padding-top: 8px;
-}
-
-.input-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-}
-
-.input-row .chat-input-area {
-  flex: 1;
-}
-
-.send-btns {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-shrink: 0;
 }
 </style>

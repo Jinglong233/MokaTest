@@ -205,6 +205,7 @@ export default {
   'components.aiGenerate.entityRequirement': 'requirement',
   'components.aiGenerate.entityApi': 'API',
   'components.aiGenerate.newSession': 'New Session',
+  'components.aiGenerate.deleteSession': 'Delete session',
   'components.aiGenerate.deleteSessionConfirm': 'Delete this session? (Adopted cases will not be affected)',
   'components.aiGenerate.adoptedCount': 'Adopted {count}',
   'components.aiGenerate.expired': 'Expired',

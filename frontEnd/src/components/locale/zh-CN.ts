@@ -205,6 +205,7 @@ export default {
   'components.aiGenerate.entityRequirement': '需求',
   'components.aiGenerate.entityApi': '接口',
   'components.aiGenerate.newSession': '新会话',
+  'components.aiGenerate.deleteSession': '删除会话',
   'components.aiGenerate.deleteSessionConfirm': '删除该会话？（不影响已入库用例）',
   'components.aiGenerate.adoptedCount': '已采纳 {count}',
   'components.aiGenerate.expired': '已过期',

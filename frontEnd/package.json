@@ -31,6 +31,8 @@
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
+    "@antdv-next/x": "1.2.10",
+    "@antdv-next/x-markdown": "0.3.2",
     "@antv/x6": "^2.18.1",
     "@antv/x6-plugin-selection": "^2.2.2",
     "@antv/x6-vue-shape": "^2.1.2",
@@ -50,9 +52,6 @@
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "^5.1.12",
     "@wangeditor/plugin-mention": "^1.0.0",
-    "@ant-design-x-vue/x-markdown": "2.10.0",
-    "ant-design-vue": "4.2.6",
-    "ant-design-x-vue": "2.10.0",
     "antdv-next": "1.8.5",
     "axios": "^0.24.0",
     "codemirror": "^6.0.2",
@@ -139,6 +138,16 @@
   "resolutions": {
     "bin-wrapper": "npm:bin-wrapper-china",
     "rollup": "^2.56.3",
-    "gifsicle": "5.2.0"
+    "gifsicle": "5.2.0",
+    "vue": "3.5.34",
+    "@vue/compiler-core": "3.5.34",
+    "@vue/compiler-dom": "3.5.34",
+    "@vue/compiler-sfc": "3.5.34",
+    "@vue/compiler-ssr": "3.5.34",
+    "@vue/reactivity": "3.5.34",
+    "@vue/runtime-core": "3.5.34",
+    "@vue/runtime-dom": "3.5.34",
+    "@vue/server-renderer": "3.5.34",
+    "@vue/shared": "3.5.34"
   }
 }

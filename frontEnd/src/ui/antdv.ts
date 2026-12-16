@@ -1,7 +1,7 @@
 import { theme } from 'antdv-next';
 import type { ThemeConfig } from 'antdv-next';
 
-// 品牌蓝取自 logo，同时供全局 ConfigProvider 与 X 组件主题使用。
+// 品牌蓝取自 logo，供全局 XProvider 主题使用。
 export const BRAND_PRIMARY = {
   light: '#2f6bff',
   dark: '#5c8dff',

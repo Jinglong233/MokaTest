@@ -3,8 +3,8 @@
     <div class="xs-title">{{ $t('qa.ai.showcase.title') }}</div>
 
     <div class="xs-section">
-      <div class="xs-label">FileCard.List</div>
-      <FileCard.List :items="files" size="small" />
+      <div class="xs-label">FileCardList</div>
+      <FileCardList :items="files" size="small" />
     </div>
 
     <div class="xs-section">
@@ -14,12 +14,12 @@
 
     <div class="xs-section">
       <div class="xs-label">CodeHighlighter</div>
-      <CodeHighlighter lang="ts" header="agent-reply.ts">{{ codeSample }}</CodeHighlighter>
+      <CodeHighlighter :content="codeSample" language="ts" />
     </div>
 
     <div class="xs-section">
       <div class="xs-label">Mermaid</div>
-      <Mermaid>{{ chart }}</Mermaid>
+      <Mermaid :content="chart" />
     </div>
 
     <div class="xs-section xs-inline">
@@ -40,7 +40,7 @@ export default { name: 'XComponentsShowcaseCard' };
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { App, Button } from 'antdv-next';
-import { CodeHighlighter, FileCard, Folder, Mermaid, notification as xNotification } from 'ant-design-x-vue';
+import { CodeHighlighter, FileCardList, Folder, Mermaid, Notification as xNotification } from '@antdv-next/x';
 import { IconNotification } from '@/ui/icons';
 
 defineProps<{ data?: any }>();

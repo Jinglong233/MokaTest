@@ -1,5 +1,4 @@
 <template>
-  <XProvider :theme="xTheme" :locale="xLocale">
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiWorkbench']" />
     <div class="copilot-shell" :class="{ 'preview-open': !!previewReq }">
@@ -63,21 +62,21 @@
           @suggestion="useSuggestion"
           @cardEvent="onCardEvent"
           @retry="retryLastMessage"
+          @focus-input="senderRef?.focus?.()"
         />
         </div>
 
           <div class="copilot-sender">
             <div v-if="anchor" class="anchor-context">
-              <span class="anchor-context-chip" :title="`${anchor.code} ${anchor.title}`">
-                <ThunderboltOutlined />
+              <Tag
+                color="processing"
+                closable
+                :title="`${anchor.code} ${anchor.title}`"
+                @close="setAnchor(null)"
+              >
+                <ThunderboltOutlined class="anchor-context-icon" />
                 <span class="anchor-context-text">{{ $t('qa.ai.workbench.anchorChip', { code: anchor.code }) }}</span>
-                <button
-                  type="button"
-                  class="anchor-context-clear"
-                  :title="$t('qa.ai.workbench.anchorClear')"
-                  @click="setAnchor(null)"
-                >×</button>
-              </span>
+              </Tag>
             </div>
           <Sender
               ref="senderRef"
@@ -98,6 +97,7 @@
                     :items="attachments"
                     :placeholder="attachmentPlaceholder"
                     :before-upload="beforeUploadAttachment"
+                    :get-drop-container="() => senderRef?.nativeElement"
                     @change="onAttachmentChange"
                 />
                 </SenderHeader>
@@ -119,7 +119,6 @@
     <AiGenerateChatModal ref="aiCaseModalRef" scene="apiCase" :entity-id="aiCaseApiId" />
   </div>
   <NoProjectPlaceholder v-else />
-  </XProvider>
 </template>
 
 <script lang="ts">
@@ -127,11 +126,10 @@
 </script>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount, h } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, h, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { App, Button, Popover, Spin } from 'antdv-next';
-import { theme as antdTheme } from 'ant-design-vue';
+import { App, Button, Popover, Spin, Tag } from 'antdv-next';
 import {
   CloudUploadOutlined,
   CommentOutlined,
@@ -139,35 +137,22 @@ import {
   PlusOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons-vue';
-import { Attachments, Conversations, Sender, SenderHeader, XProvider, zh_CN as xZhCN, en_US as xEnUS } from 'ant-design-x-vue';
+import { Attachments, Conversations, Sender, SenderHeader } from '@antdv-next/x';
 import { IconPlus, IconDelete } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
-import { useAppStore, useProjectStore } from '@/store';
+import { useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
 import type { AgentChatBody } from '@/api/MyApi/aiAgent';
-import { APP_FONT_FAMILY, BRAND_PRIMARY } from '@/ui/antdv';
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const router = useRouter();
 const { message, modal } = App.useApp();
 
-const appStore = useAppStore();
 const projectStore = useProjectStore();
-
-// X 组件主题：沿用全局亮暗模式，品牌色与 antdv-next 对齐
-const xTheme = computed(() => ({
-  algorithm: appStore.theme === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
-  token: {
-    colorPrimary: appStore.theme === 'dark' ? BRAND_PRIMARY.dark : BRAND_PRIMARY.light,
-    borderRadius: 6,
-    fontFamily: APP_FONT_FAMILY,
-  },
-}));
-const xLocale = computed(() => (locale.value === 'en-US' ? xEnUS : xZhCN));
 
 const sessions = ref<any[]>([]);
 const sessionsLoading = ref(false);
@@ -222,7 +207,7 @@ function onHistoryConversationChange(key: string) {
   onConversationChange(key);
 }
 
-const attachmentPlaceholder = (type: string) =>
+const attachmentPlaceholder = (type: string): any =>
   type === 'drop'
     ? { title: t('qa.ai.workbench.dropFileHere') }
     : {
@@ -416,16 +401,16 @@ const boundSkillScene = ref<string>('');
 const skillBound = computed(() => !!boundSkillScene.value);
 
 const suggestions = computed(() => [
-  t('qa.ai.workbench.suggestion1'),
-  t('qa.ai.workbench.suggestion2'),
-  t('qa.ai.workbench.suggestion3'),
-  t('qa.ai.workbench.suggestion4'),
-  t('qa.ai.workbench.suggestion5'),
-  t('qa.ai.workbench.suggestion6'),
+  { label: t('qa.ai.workbench.suggestion1'), description: t('qa.ai.workbench.suggestion1Desc') },
+  { label: t('qa.ai.workbench.suggestion2'), description: t('qa.ai.workbench.suggestion2Desc') },
+  { label: t('qa.ai.workbench.suggestion3'), description: t('qa.ai.workbench.suggestion3Desc') },
+  { label: t('qa.ai.workbench.suggestion4'), description: t('qa.ai.workbench.suggestion4Desc') },
+  { label: t('qa.ai.workbench.suggestion5'), description: t('qa.ai.workbench.suggestion5Desc') },
+  { label: t('qa.ai.workbench.suggestion6'), description: t('qa.ai.workbench.suggestion6Desc') },
 ]);
 
 // ==================== 会话管理 ====================
-const conversationItems = computed(() =>
+const conversationItems = computed<any[]>(() =>
   sessions.value.map((s: any) => ({
     key: String(s.id),
     label: h('div', { class: 'conv-label' }, [
@@ -437,7 +422,7 @@ const conversationItems = computed(() =>
 const activeConversationKey = computed(() =>
   currentSessionId.value != null ? String(currentSessionId.value) : undefined
 );
-const conversationCreation = computed(() => ({
+const conversationCreation = computed<any>(() => ({
   label: t('qa.ai.workbench.newSession'),
   icon: h(IconPlus),
   onClick: () => newSession(),
@@ -446,7 +431,8 @@ const conversationMenu = (item: any) => ({
   items: [
     { key: 'delete', label: t('qa.ai.workbench.deleteSession'), icon: h(IconDelete), danger: true },
   ],
-  onClick: ({ key }: any) => {
+  onClick: ({ key, domEvent }: any) => {
+    domEvent?.stopPropagation?.();
     if (key !== 'delete') return;
     const s = sessions.value.find((x: any) => String(x.id) === item.key);
     if (s) confirmDeleteSession(s);
@@ -633,6 +619,11 @@ async function deleteSession(s: any) {
 async function sendMessage(value?: string) {
   const text = (value ?? inputText.value).trim();
   if (!text || generating.value) return;
+  if (text === 'mock' || text.includes('思考链')) {
+    inputText.value = '';
+    playThinkingChainMock(text);
+    return;
+  }
   // 先置生成态：首个会话建会话期间即显示 loading，并阻止重复提交
   generating.value = true;
   // 无会话时自动创建（输入即开始，无需先点「新会话」）
@@ -661,6 +652,79 @@ async function sendMessage(value?: string) {
   pushMsg({ role: 'user', content: text, skillScene: scene });
   // 统一走 Agent 通道（快捷指令通过 skillScene 参数后端注入 system prompt）
   startStream(text, scene);
+}
+
+// ==================== 思考链 Mock ====================
+
+let mockTimers: number[] = [];
+
+function stopMockTimers() {
+  mockTimers.forEach((id) => clearTimeout(id));
+  mockTimers = [];
+}
+
+/** 输入 mock 或「思考链」触发：模拟思考过程、工具调用链与最终回复 */
+function playThinkingChainMock(text: string) {
+  stopMockTimers();
+  pushMsg({ role: 'user', content: text });
+  const msg: any = reactive({
+    role: 'assistant',
+    content: '',
+    thinking: '',
+    toolSteps: [],
+    _done: false,
+  });
+  pushMsg(msg);
+  generating.value = true;
+  const thinkingChunks = [
+    '用户想看思考链的展示效果。',
+    '先检索与登录相关的需求，确认可用的需求信息；',
+    '再查询关联的测试用例，检查覆盖情况；',
+    '最后整理结果并给出回答。',
+  ];
+  const runTools = () => {
+    if (!generating.value) return;
+    msg.toolSteps.push({
+      toolCallId: 'mock-1',
+      tool: 'search_requirements',
+      status: 'loading',
+      input: { keyword: '登录' },
+    });
+    mockTimers.push(window.setTimeout(() => {
+      if (!generating.value) return;
+      Object.assign(msg.toolSteps[0], {
+        status: 'success',
+        result: '{"total":2,"requirements":[{"id":1,"reqCode":"REQ-001","title":"用户登录支持短信验证码"}]}',
+      });
+      msg.toolSteps.push({
+        toolCallId: 'mock-2',
+        tool: 'search_cases',
+        status: 'loading',
+        input: { requirementId: 1 },
+      });
+      mockTimers.push(window.setTimeout(() => {
+        if (!generating.value) return;
+        Object.assign(msg.toolSteps[1], {
+          status: 'success',
+          result: '{"total":3,"cases":[{"id":101,"name":"手机号格式校验"},{"id":102,"name":"验证码错误提示"}]}',
+        });
+        msg.content = '已找到 **1 条登录相关需求** 和 **3 条关联测试用例**：\n\n- 需求 `REQ-001`：用户登录支持短信验证码\n- 用例：手机号格式校验、验证码错误提示、验证码过期重发\n\n需要继续查看详情或补充用例吗？';
+        msg._done = true;
+        generating.value = false;
+      }, 800));
+    }, 700));
+  };
+  let index = 0;
+  const appendThinking = () => {
+    if (!generating.value) return;
+    if (index >= thinkingChunks.length) {
+      runTools();
+      return;
+    }
+    msg.thinking += thinkingChunks[index++];
+    mockTimers.push(window.setTimeout(appendThinking, 350));
+  };
+  mockTimers.push(window.setTimeout(appendThinking, 300));
 }
 
 // ==================== Agent 对话（Vercel UI Message Stream v1） ====================
@@ -816,6 +880,7 @@ function retryLastMessage() {
 // ==================== 停止/继续/重新生成 ====================
 
 function stopGenerating() {
+  stopMockTimers();
   // 先 flush 未刷新的 delta 到 content，再清理 rAF，确保已生成内容完整
   flushPendingDelta();
   // Agent/Skill 对话：先通知后端协作式取消（前端 abort 只断连接，后端 LLM 还在跑会烧 token）
@@ -933,6 +998,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  stopMockTimers();
   window.removeEventListener('keydown', onKeydown);
 });
 </script>
@@ -1006,33 +1072,15 @@ onBeforeUnmount(() => {
   padding: 4px 12px 12px;
 }
 .anchor-context { padding: 0 4px 6px; }
-.anchor-context-chip {
+.anchor-context :deep(.ant-tag) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   max-width: 260px;
-  height: 22px;
-  padding: 0 4px 0 8px;
-  border-radius: 11px;
-  background: var(--ant-color-primary-bg);
-  color: var(--ant-color-primary);
-  font-size: 12px;
+  margin: 0;
 }
+.anchor-context-icon { font-size: 12px; }
 .anchor-context-text { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.anchor-context-clear {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ant-color-primary);
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 1;
-  padding: 0;
-}
-.anchor-context-clear:hover { background: var(--ant-color-primary-border); }
 .sender-footer { display: flex; justify-content: flex-end; padding: 2px 4px 0; }
 
 .copilot-history {

@@ -1,21 +1,18 @@
 <template>
   <Watermark :content="['MokaTest']">
-    <AdConfigProvider :theme="antdvThemeConfig" :locale="antdvLocale">
+    <XProvider :theme="antdvThemeConfig" :locale="antdvLocale">
       <AdApp>
         <router-view />
         <global-setting />
       </AdApp>
-    </AdConfigProvider>
+    </XProvider>
   </Watermark>
 </template>
 
 <script lang="ts" setup>
   import { computed } from 'vue';
-  import {
-    App as AdApp,
-    ConfigProvider as AdConfigProvider,
-    Watermark,
-  } from 'antdv-next';
+  import { App as AdApp, Watermark } from 'antdv-next';
+  import { XProvider } from '@antdv-next/x';
   import antdvEnUS from 'antdv-next/dist/locale/en_US';
   import antdvZhCN from 'antdv-next/dist/locale/zh_CN';
   import { getAntdvThemeConfig } from '@/ui/antdv';

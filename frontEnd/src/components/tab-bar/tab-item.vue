@@ -178,10 +178,42 @@
 
 <style scoped lang="less">
   .tab-tag {
-    color: var(--color-text-2);
+    height: 29px;
+    padding: 0 8px 0 12px;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--color-text-1);
+    background-color: var(--color-fill-2);
+    border: none;
+    border-radius: 8px 8px 0 0;
+    transition: color 0.15s, background-color 0.15s;
+
+    &:hover {
+      color: var(--color-text-1);
+      background-color: var(--color-fill-3);
+    }
+
+    :deep(.ant-tag-close-icon) {
+      margin-inline-start: 4px;
+      font-size: 11px;
+      color: var(--color-text-2);
+      border-radius: 50%;
+      transition: color 0.15s, background-color 0.15s;
+
+      &:hover {
+        color: var(--color-text-1);
+        background-color: var(--color-fill-3);
+      }
+    }
   }
   .link-activated {
-    color: rgb(var(--link-6));
-    border-color: rgb(var(--link-6));
+    font-weight: 600;
+    color: rgb(var(--primary-7));
+    background-color: rgb(var(--primary-2));
+
+    &:hover {
+      color: rgb(var(--primary-7));
+      background-color: rgb(var(--primary-2));
+    }
   }
 </style>
