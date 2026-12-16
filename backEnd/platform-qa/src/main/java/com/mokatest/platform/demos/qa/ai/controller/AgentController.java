@@ -2,6 +2,7 @@ package com.mokatest.platform.demos.qa.ai.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.util.SaResult;
+import com.mokatest.platform.demos.qa.ai.dto.AgentCardRequest;
 import com.mokatest.platform.demos.qa.ai.dto.ChatRequest;
 import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import com.mokatest.platform.demos.qa.ai.dto.SessionIdRequest;
@@ -60,6 +61,13 @@ public class AgentController {
     @GetMapping("/session/{id}/messages")
     public SaResult listMessages(@PathVariable("id") String sessionId) {
         return agentService.listMessages(sessionId);
+    }
+
+    /** 保存或更新会话中的卡片消息 */
+    @SaCheckPermission("qa:ai:use")
+    @PostMapping("/session/{id}/card")
+    public SaResult saveCard(@PathVariable("id") String sessionId, @RequestBody AgentCardRequest request) {
+        return agentService.saveCard(sessionId, request);
     }
 
     /** 对话（SSE，v1） */

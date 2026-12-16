@@ -1,6 +1,7 @@
 package com.mokatest.platform.demos.qa.ai.service;
 
 import cn.dev33.satoken.util.SaResult;
+import com.mokatest.platform.demos.qa.ai.dto.AgentCardRequest;
 import com.mokatest.platform.demos.qa.ai.dto.ChatRequest;
 import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,6 +20,8 @@ public interface AgentService {
     SaResult deleteSession(String sessionId);
 
     SaResult listMessages(String sessionId);
+
+    SaResult saveCard(String sessionId, AgentCardRequest request);
 
     Flux<ServerSentEvent<String>> chat(ChatRequest request, HttpServletResponse response);
 

@@ -64,7 +64,9 @@ class AgentQueryToolsTest {
 
         assertThat(definitions.keySet()).containsExactlyInAnyOrder(
                 "search_requirements", "search_cases", "search_bugs",
-                "get_requirement_trace", "search_apis", "start_case_generation");
+                "get_requirement_trace", "search_apis", "start_case_generation",
+                "ask_case_gen_type", "start_requirement_review",
+                "start_api_case_generation", "create_test_case");
         assertThat(definitions.get("search_requirements").inputSchema())
                 .contains("\"keyword\"")
                 .doesNotContain("toolContext");
@@ -74,6 +76,16 @@ class AgentQueryToolsTest {
                 .contains("\"keyword\"");
         assertThat(definitions.get("start_case_generation").inputSchema())
                 .contains("\"requirementId\"")
+                .doesNotContain("toolContext");
+        assertThat(definitions.get("start_requirement_review").inputSchema())
+                .contains("\"requirementId\"")
+                .doesNotContain("toolContext");
+        assertThat(definitions.get("start_api_case_generation").inputSchema())
+                .contains("\"apiId\"")
+                .doesNotContain("toolContext");
+        assertThat(definitions.get("create_test_case").inputSchema())
+                .contains("\"caseName\"")
+                .contains("\"testSteps\"")
                 .doesNotContain("toolContext");
     }
 
@@ -228,6 +240,138 @@ class AgentQueryToolsTest {
         when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:requirement:view")).thenReturn(false);
 
         assertThat(tools.startCaseGeneration(8, internalContext(7, "7")))
+                .isEqualTo("{\"error\":\"无权限调用此工具\"}");
+        verifyNoInteractions(requirementMapper, testCaseMapper);
+    }
+
+    @Test
+    void askCaseGenTypeReturnsTypeMarker() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:ai:use")).thenReturn(true);
+
+        assertThat(tools.askCaseGenType(internalContext(7, "7")))
+                .isEqualTo("{\"type\":\"case_gen_type_select\"}");
+        verifyNoInteractions(requirementMapper, testCaseMapper, bugMapper, apiRequestMapper);
+    }
+
+    @Test
+    void askCaseGenTypePermissionDeniedReturnsError() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:ai:use")).thenReturn(false);
+
+        assertThat(tools.askCaseGenType(internalContext(7, "7")))
+                .isEqualTo("{\"error\":\"无权限调用此工具\"}");
+    }
+
+    @Test
+    void startRequirementReviewRequiresIdAndReturnsReviewEntry() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:requirement:view")).thenReturn(true);
+
+        assertThat(tools.startRequirementReview(null, internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"requirementId 必填\"}");
+        verifyNoInteractions(requirementMapper);
+
+        Requirement requirement = new Requirement();
+        requirement.setId(8);
+        requirement.setReqCode("REQ-8");
+        requirement.setTitle("支付需求");
+        when(requirementMapper.selectOne(any(QueryWrapper.class))).thenReturn(requirement);
+
+        String result = tools.startRequirementReview(8, internalContext(7, "7"));
+
+        assertThat(result).isEqualTo(
+                "{\"mode\":\"review\",\"requirementId\":8,\"reqCode\":\"REQ-8\",\"title\":\"支付需求\","
+                        + "\"lastScore\":null,\"lastTime\":null,\"lastStatus\":null}");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<QueryWrapper<Requirement>> queryCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(requirementMapper).selectOne(queryCaptor.capture());
+        assertThat(queryCaptor.getValue().getSqlSegment()).contains("project_id").contains("id");
+        assertThat(queryCaptor.getValue().getParamNameValuePairs().values()).contains(7, 8);
+
+        when(requirementMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
+        assertThat(tools.startRequirementReview(9, internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"需求不存在\"}");
+    }
+
+    @Test
+    void startApiCaseGenerationScopesToProjectInterfaceAndReturnsSummary() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "auto:api:view")).thenReturn(true);
+
+        assertThat(tools.startApiCaseGeneration(null, internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"apiId 必填\"}");
+        verifyNoInteractions(apiRequestMapper);
+
+        ApiRequest api = new ApiRequest();
+        api.setId(12);
+        api.setApiName("登录接口");
+        api.setRequestMethod(RequestMethod.POST);
+        api.setRequestPath("/api/login");
+        when(apiRequestMapper.selectOne(any(QueryWrapper.class))).thenReturn(api);
+
+        String result = tools.startApiCaseGeneration(12, internalContext(7, "7"));
+
+        assertThat(result).isEqualTo(
+                "{\"apiId\":12,\"name\":\"登录接口\",\"method\":\"POST\",\"path\":\"/api/login\"}");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<QueryWrapper<ApiRequest>> queryCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(apiRequestMapper).selectOne(queryCaptor.capture());
+        QueryWrapper<ApiRequest> query = queryCaptor.getValue();
+        assertThat(query.getSqlSegment()).contains("project_id").contains("api_node").contains("id");
+        assertThat(query.getParamNameValuePairs().values()).contains(7, 12);
+
+        when(apiRequestMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
+        assertThat(tools.startApiCaseGeneration(13, internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"接口不存在或无权限\"}");
+    }
+
+    @Test
+    void createTestCaseReturnsEditableDraftWithoutSaving() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:testcase:view")).thenReturn(true);
+        Requirement requirement = new Requirement();
+        requirement.setId(8);
+        when(requirementMapper.selectOne(any(QueryWrapper.class))).thenReturn(requirement);
+        AgentQueryTools.TestCaseStepParam step = new AgentQueryTools.TestCaseStepParam();
+        step.setStep("输入账号密码");
+        step.setExpected("登录成功");
+
+        String result = tools.createTestCase(" 登录用例 ", "function", "p0", 8, "已注册",
+                List.of(step), internalContext(7, "7"));
+
+        assertThat(result).isEqualTo(
+                "{\"caseName\":\"登录用例\",\"caseType\":\"FUNCTION\",\"priority\":\"P0\",\"requirementId\":8,"
+                        + "\"preCondition\":\"已注册\",\"testSteps\":[{\"step\":\"输入账号密码\",\"expected\":\"登录成功\"}],"
+                        + "\"notice\":\"此为草稿，用户可在卡片中编辑后确认入库\"}");
+        verifyNoInteractions(testCaseMapper);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<QueryWrapper<Requirement>> queryCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(requirementMapper).selectOne(queryCaptor.capture());
+        assertThat(queryCaptor.getValue().getSqlSegment()).contains("project_id");
+        assertThat(queryCaptor.getValue().getParamNameValuePairs().values()).contains(7, 8);
+    }
+
+    @Test
+    void createTestCaseDefaultsInvalidEnumsAndValidatesInputs() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:testcase:view")).thenReturn(true);
+
+        assertThat(tools.createTestCase(" ", null, null, null, null, null, internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"caseName 必填\"}");
+        verifyNoInteractions(requirementMapper, testCaseMapper);
+
+        String result = tools.createTestCase("草稿", "UNKNOWN", "P9", null, null, null,
+                internalContext(7, "7"));
+        assertThat(result).isEqualTo(
+                "{\"caseName\":\"草稿\",\"caseType\":\"FUNCTION\",\"priority\":\"P2\",\"testSteps\":[],"
+                        + "\"notice\":\"此为草稿，用户可在卡片中编辑后确认入库\"}");
+        verifyNoInteractions(requirementMapper, testCaseMapper);
+
+        when(requirementMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
+        assertThat(tools.createTestCase("草稿", null, null, 99, null, null, internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"需求不存在\"}");
+    }
+
+    @Test
+    void createTestCasePermissionDeniedReturnsErrorWithoutQuerying() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:testcase:view")).thenReturn(false);
+
+        assertThat(tools.createTestCase("草稿", null, null, null, null, null, internalContext(7, "7")))
                 .isEqualTo("{\"error\":\"无权限调用此工具\"}");
         verifyNoInteractions(requirementMapper, testCaseMapper);
     }

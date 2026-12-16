@@ -9,6 +9,7 @@ import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.config.saTokenConfig.TeamContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
+import com.mokatest.platform.demos.qa.ai.dto.AgentCardRequest;
 import com.mokatest.platform.demos.qa.ai.dto.AgentMessageView;
 import com.mokatest.platform.demos.qa.ai.dto.AgentSessionView;
 import com.mokatest.platform.demos.qa.ai.dto.AgentToolStepView;
@@ -98,6 +99,10 @@ public class AgentServiceImpl implements AgentService {
     private static final String META_ERROR_MSG = "errorMsg";
     private static final String META_TOOL_STEPS = "toolSteps";
 
+    private static final EventType CARD_EVENT = EventType.of("CARD");
+    private static final Set<String> ALLOWED_CARD_TYPES =
+            Set.of("casegen-workflow", "review-entry", "case-type-select", "api-candidates", "case-draft");
+
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final SessionService sessionService;
@@ -162,10 +167,40 @@ public class AgentServiceImpl implements AgentService {
     public SaResult listMessages(String sessionId) {
         Integer projectId = requireProjectId();
         Session session = requireSession(sessionId, projectId);
-        List<AgentMessageView> views = projectedEvents(session.id()).stream()
+        List<AgentMessageView> views = displayEvents(session.id()).stream()
                 .map(event -> toMessageView(event))
                 .toList();
         return SaResult.ok().setData(views);
+    }
+
+    @Override
+    public SaResult saveCard(String sessionId, AgentCardRequest request) {
+        Integer projectId = requireProjectId();
+        Session session = requireSession(sessionId, projectId);
+        if (request == null || !StringUtils.hasText(request.getCardType())) {
+            throw new BusinessException("cardType 不能为空");
+        }
+        String cardType = request.getCardType().trim();
+        if (!ALLOWED_CARD_TYPES.contains(cardType)) {
+            throw new BusinessException("不支持的卡片类型");
+        }
+        Object data = request.getData() == null ? new LinkedHashMap<>() : request.getData();
+        String requestedId = StringUtils.hasText(request.getMessageId()) ? request.getMessageId().trim() : null;
+        String cardId = requestedId != null && findCardEvent(session.id(), requestedId) != null
+                ? requestedId
+                : newCardId();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("cardId", cardId);
+        payload.put("cardType", cardType);
+        payload.put("data", data);
+        sessionService.appendEvent(SessionEvent.builder()
+                .id("cardevt_" + UUID.randomUUID().toString().replace("-", ""))
+                .sessionId(session.id())
+                .type(CARD_EVENT)
+                .payload(payload)
+                .build());
+        touchSession(session.id(), null);
+        return SaResult.ok("已保存").setData(cardId);
     }
 
     @Override
@@ -618,6 +653,78 @@ public class AgentServiceImpl implements AgentService {
     }
 
     /**
+     * 读取历史消息展示用事件：用户/助手消息与卡片事件按发生顺序合并，
+     * 同一张卡片的更新事件替换原位置上的旧事件。
+     */
+    private List<SessionEvent> displayEvents(String sessionId) {
+        EventFilter filter = EventFilter.builder()
+                .eventTypes(Set.of(EventType.MESSAGE, CARD_EVENT))
+                .build();
+        List<SessionEvent> events = sessionService.getEvents(sessionId, filter);
+        List<SessionEvent> display = new ArrayList<>(events.size());
+        for (SessionEvent event : events) {
+            if (CARD_EVENT.equals(event.getType())) {
+                String cardId = cardIdOf(event);
+                int existing = -1;
+                for (int i = display.size() - 1; i >= 0; i--) {
+                    SessionEvent candidate = display.get(i);
+                    if (CARD_EVENT.equals(candidate.getType()) && cardId.equals(cardIdOf(candidate))) {
+                        existing = i;
+                        break;
+                    }
+                }
+                if (existing >= 0) {
+                    display.set(existing, event);
+                } else {
+                    display.add(event);
+                }
+                continue;
+            }
+            if (!event.hasMessage()) {
+                continue;
+            }
+            MessageType messageType = event.getMessageType();
+            if (messageType != MessageType.USER && messageType != MessageType.ASSISTANT) {
+                continue;
+            }
+            if (messageType == MessageType.USER && isRetryEvent(event)) {
+                for (int i = display.size() - 1; i >= 0; i--) {
+                    SessionEvent previous = display.get(i);
+                    if (EventType.MESSAGE.equals(previous.getType()) && previous.hasMessage()
+                            && previous.getMessageType() == MessageType.ASSISTANT) {
+                        display.remove(i);
+                        break;
+                    }
+                }
+            }
+            display.add(event);
+        }
+        return display;
+    }
+
+    private SessionEvent findCardEvent(String sessionId, String cardId) {
+        EventFilter filter = EventFilter.builder()
+                .eventTypes(Set.of(CARD_EVENT))
+                .build();
+        SessionEvent found = null;
+        for (SessionEvent event : sessionService.getEvents(sessionId, filter)) {
+            if (CARD_EVENT.equals(event.getType()) && cardId.equals(cardIdOf(event))) {
+                found = event;
+            }
+        }
+        return found;
+    }
+
+    private static String cardIdOf(SessionEvent event) {
+        Object cardId = event.getPayload().get("cardId");
+        return cardId == null ? event.getId() : String.valueOf(cardId);
+    }
+
+    private static String newCardId() {
+        return "card_" + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    /**
      * 读取投影后的对话事件：重试时追加的用户事件（retry=true）会隐藏它前一条助手回复。
      */
     private List<SessionEvent> projectedEvents(String sessionId) {
@@ -628,7 +735,14 @@ public class AgentServiceImpl implements AgentService {
         List<SessionEvent> events = sessionService.getEvents(sessionId, filter);
         List<SessionEvent> projected = new ArrayList<>(events.size());
         for (SessionEvent event : events) {
-            if (event.getMessageType() == MessageType.USER && isRetryEvent(event)) {
+            if (!EventType.MESSAGE.equals(event.getType()) || !event.hasMessage()) {
+                continue;
+            }
+            MessageType messageType = event.getMessageType();
+            if (messageType != MessageType.USER && messageType != MessageType.ASSISTANT) {
+                continue;
+            }
+            if (messageType == MessageType.USER && isRetryEvent(event)) {
                 if (!projected.isEmpty()
                         && projected.get(projected.size() - 1).getMessageType() == MessageType.ASSISTANT) {
                     projected.remove(projected.size() - 1);
@@ -666,7 +780,7 @@ public class AgentServiceImpl implements AgentService {
         List<SessionEvent> events = projectedEvents(sessionId);
         for (int i = events.size() - 1; i >= 0; i--) {
             SessionEvent event = events.get(i);
-            if (event.getMessageType() == MessageType.USER) {
+            if (event.hasMessage() && event.getMessageType() == MessageType.USER) {
                 return event.getMessage().getText();
             }
         }
@@ -762,6 +876,23 @@ public class AgentServiceImpl implements AgentService {
     }
 
     private AgentMessageView toMessageView(SessionEvent event) {
+        if (CARD_EVENT.equals(event.getType())) {
+            Map<String, Object> payload = event.getPayload();
+            Map<String, Object> content = new LinkedHashMap<>();
+            content.put("cardType", payload.get("cardType"));
+            content.put("data", payload.get("data") == null ? new LinkedHashMap<>() : payload.get("data"));
+            return new AgentMessageView(
+                    cardIdOf(event),
+                    event.getSessionId(),
+                    "card",
+                    JSON.toJSONString(content),
+                    null,
+                    null,
+                    null,
+                    null,
+                    formatInstant(event.getTimestamp()),
+                    List.of());
+        }
         String role = event.getMessageType() == MessageType.USER ? "user" : "assistant";
         return new AgentMessageView(
                 event.getId(),

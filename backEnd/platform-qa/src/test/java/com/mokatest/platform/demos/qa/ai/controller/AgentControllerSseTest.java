@@ -31,6 +31,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.DefaultToolDefinition;
 import org.springframework.ai.session.EventFilter;
+import org.springframework.ai.session.EventType;
 import org.springframework.ai.session.Session;
 import org.springframework.ai.session.SessionEvent;
 import org.springframework.ai.session.SessionRepository;
@@ -578,6 +579,104 @@ class AgentControllerSseTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(toolResponse.getResponses().get(0).responseData()).isEqualTo("工具不存在");
+    }
+
+    @Test
+    void saveCardPersistsAndUpdatesInPlaceInHistory() throws Exception {
+        String createResponse = mockMvc.perform(post("/qa/ai/agent/session/" + SESSION_ID + "/card")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cardType\":\"case-draft\",\"data\":{\"caseName\":\"登录草稿\",\"saved\":false}}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"code\":200")))
+                .andReturn().getResponse().getContentAsString();
+        String cardId = JSON.parseObject(createResponse).getString("data");
+        assertThat(cardId).startsWith("card_");
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).getType().name()).isEqualTo("CARD");
+        assertThat(events.get(0).getPayload().get("cardId")).isEqualTo(cardId);
+        assertThat(events.get(0).getPayload().get("cardType")).isEqualTo("case-draft");
+
+        String updateResponse = mockMvc.perform(post("/qa/ai/agent/session/" + SESSION_ID + "/card")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cardType\":\"case-draft\",\"messageId\":\"" + cardId
+                                + "\",\"data\":{\"caseName\":\"登录草稿\",\"saved\":true,\"caseCode\":\"CASE-9\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("\"code\":200")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JSON.parseObject(updateResponse).getString("data")).isEqualTo(cardId);
+        assertThat(events).hasSize(2);
+        assertThat(events.get(1).getType().name()).isEqualTo("CARD");
+        assertThat(events.get(1).getPayload().get("cardId")).isEqualTo(cardId);
+
+        String messagesResponse = mockMvc.perform(get("/qa/ai/agent/session/" + SESSION_ID + "/messages"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        com.alibaba.fastjson.JSONArray data = JSON.parseObject(messagesResponse).getJSONArray("data");
+        assertThat(data).hasSize(1);
+        assertThat(data.getJSONObject(0).getString("id")).isEqualTo(cardId);
+        assertThat(data.getJSONObject(0).getString("role")).isEqualTo("card");
+        com.alibaba.fastjson.JSONObject content =
+                JSON.parseObject(data.getJSONObject(0).getString("content"));
+        assertThat(content.getString("cardType")).isEqualTo("case-draft");
+        assertThat(content.getJSONObject("data").getBooleanValue("saved")).isTrue();
+        assertThat(content.getJSONObject("data").getString("caseCode")).isEqualTo("CASE-9");
+    }
+
+    @Test
+    void saveCardRejectsUnknownCardType() throws Exception {
+        mockMvc.perform(post("/qa/ai/agent/session/" + SESSION_ID + "/card")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cardType\":\"not-exists\",\"data\":{}}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("不支持的卡片类型")));
+        verify(sessionService, never()).appendEvent(any(SessionEvent.class));
+    }
+
+    @Test
+    void saveCardRejectsSessionOutsideCurrentProject() throws Exception {
+        ProjectContextHolder.setProjectId(2);
+
+        mockMvc.perform(post("/qa/ai/agent/session/" + SESSION_ID + "/card")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cardType\":\"case-draft\",\"data\":{}}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("会话不存在")));
+        verify(sessionService, never()).appendEvent(any(SessionEvent.class));
+    }
+
+    @Test
+    void cardEventsAreExcludedFromModelHistory() throws Exception {
+        events.add(SessionEvent.builder()
+                .id("cardevt_1")
+                .sessionId(SESSION_ID)
+                .type(EventType.of("CARD"))
+                .payload(Map.of("cardId", "card_1", "cardType", "case-draft",
+                        "data", Map.of("caseName", "历史草稿敏感内容")))
+                .build());
+
+        OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
+        when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().model("test-model").build());
+        when(chatClientProvider.getChatClient(1)).thenReturn(ChatClient.create(chatModel));
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(chunk("好的"), finishChunk()));
+
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsInt).thenReturn(7);
+
+            MvcResult result = mockMvc.perform(post("/qa/ai/agent/chat")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sessionId\":\"" + SESSION_ID + "\",\"message\":\"你好\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(request().asyncStarted())
+                    .andReturn();
+            mockMvc.perform(asyncDispatch(result))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("\"finishReason\":\"stop\"")));
+        }
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        assertThat(promptCaptor.getValue().getInstructions())
+                .noneMatch(message -> message.getText() != null && message.getText().contains("历史草稿敏感内容"));
     }
 
     @Test

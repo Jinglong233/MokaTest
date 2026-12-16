@@ -3,6 +3,7 @@ package com.mokatest.platform.demos.qa.ai.tool;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.serializer.SerializerFeature;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.mokatest.platform.demos.api.domain.ApiRequest;
 import com.mokatest.platform.demos.api.domain.apiEnum.ApiNodeType;
@@ -16,6 +17,7 @@ import com.mokatest.platform.demos.qa.mapper.TestCaseMapper;
 import com.mokatest.platform.demos.service.ProjectPermissionChecker;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.mcp.McpToolUtils;
@@ -28,7 +30,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 对话查询工具：既供内部 ChatClient 工具调用，也通过 MCP 对外暴露同一批工具。
@@ -44,6 +48,13 @@ public class AgentQueryTools implements ToolCallbackProvider {
     private static final String REQUIREMENT_ID_REQUIRED = "{\"error\": \"requirementId 必填\"}";
     private static final String REQUIREMENT_NOT_FOUND = "{\"error\": \"需求不存在\"}";
     private static final String KEYWORD_REQUIRED = "{\"error\": \"keyword 必填\"}";
+    private static final String API_ID_REQUIRED = "{\"error\": \"apiId 必填\"}";
+    private static final String API_NOT_FOUND = "{\"error\": \"接口不存在或无权限\"}";
+    private static final String CASE_NAME_REQUIRED = "{\"error\": \"caseName 必填\"}";
+    private static final String CASE_DRAFT_NOTICE = "此为草稿，用户可在卡片中编辑后确认入库";
+    private static final Set<String> CASE_TYPES =
+            Set.of("FUNCTION", "API", "PERFORMANCE", "COMPATIBILITY", "SMOKE");
+    private static final Set<String> PRIORITIES = Set.of("P0", "P1", "P2");
 
     private final RequirementMapper requirementMapper;
     private final TestCaseMapper testCaseMapper;
@@ -283,6 +294,165 @@ public class AgentQueryTools implements ToolCallbackProvider {
         return result.toJSONString();
     }
 
+    /**
+     * 返回用例生成类型选择标记，供前端展示类型选择卡片。
+     *
+     * @param toolContext 工具调用上下文
+     * @return 固定类型选择标记 JSON；无权限时返回错误 JSON
+     */
+    @Tool(name = "ask_case_gen_type", description = "当用户想生成测试用例但未说明是功能用例（基于需求）还是接口用例（基于 API 接口）时调用，让用户先选择要生成的用例类型。用户已明确类型时不要调用")
+    public String askCaseGenType(ToolContext toolContext) {
+        ToolAccess access = requireAccess(toolContext, "qa:ai:use");
+        if (access == null) {
+            return NO_PERMISSION;
+        }
+        JSONObject result = new JSONObject(true);
+        result.put("type", "case_gen_type_select");
+        return result.toJSONString();
+    }
+
+    /**
+     * 返回指定需求的 AI 评审入口摘要，不执行评审。
+     *
+     * @param requirementId 需求ID，必填
+     * @param toolContext 工具调用上下文
+     * @return 评审入口摘要 JSON；参数缺失、需求不存在或无权限时返回错误 JSON
+     */
+    @Tool(name = "start_requirement_review", description = "当用户想对某个明确指定的需求进行 AI 评审时调用，传入需求ID，返回需求摘要和最近评审状态供前端展示评审入口卡片。用户未指明具体需求时先通过 search_requirements 列出候选请用户选择")
+    public String startRequirementReview(
+            @ToolParam(description = "需求ID（必填）", required = false) Integer requirementId,
+            ToolContext toolContext) {
+        ToolAccess access = requireAccess(toolContext, "qa:requirement:view");
+        if (access == null) {
+            return NO_PERMISSION;
+        }
+        if (requirementId == null) {
+            return REQUIREMENT_ID_REQUIRED;
+        }
+        Requirement requirement = requirementMapper.selectOne(new QueryWrapper<Requirement>()
+                .eq("id", requirementId)
+                .eq("project_id", access.projectId())
+                .select("id", "req_code", "title"));
+        if (requirement == null) {
+            return REQUIREMENT_NOT_FOUND;
+        }
+        JSONObject result = new JSONObject(true);
+        result.put("mode", "review");
+        result.put("requirementId", requirement.getId());
+        result.put("reqCode", requirement.getReqCode());
+        result.put("title", requirement.getTitle());
+        result.put("lastScore", null);
+        result.put("lastTime", null);
+        result.put("lastStatus", null);
+        return JSONObject.toJSONString(result, SerializerFeature.WriteMapNullValue);
+    }
+
+    /**
+     * 返回指定接口的摘要，供前端打开接口用例生成入口。
+     *
+     * @param apiId 接口ID，必填
+     * @param toolContext 工具调用上下文
+     * @return 接口摘要 JSON；参数缺失、接口不存在或无权限时返回错误 JSON
+     */
+    @Tool(name = "start_api_case_generation", description = "当用户已明确要为某个具体接口生成测试用例时调用，传入接口ID，系统会打开该接口的生成入口。一次只能为一个接口生成，用户尚未指明具体接口时先用 search_apis 列出候选")
+    public String startApiCaseGeneration(
+            @ToolParam(description = "接口ID（必填）", required = false) Integer apiId,
+            ToolContext toolContext) {
+        ToolAccess access = requireAccess(toolContext, "auto:api:view");
+        if (access == null) {
+            return NO_PERMISSION;
+        }
+        if (apiId == null) {
+            return API_ID_REQUIRED;
+        }
+        ApiRequest api = apiRequestMapper.selectOne(new QueryWrapper<ApiRequest>()
+                .eq("id", apiId)
+                .eq("project_id", access.projectId())
+                .eq("api_node", ApiNodeType.INTERFACE)
+                .select("id", "api_name", "request_method", "request_path"));
+        if (api == null) {
+            return API_NOT_FOUND;
+        }
+        JSONObject result = new JSONObject(true);
+        result.put("apiId", api.getId());
+        result.put("name", api.getApiName());
+        result.put("method", api.getRequestMethod() != null ? api.getRequestMethod().name() : null);
+        result.put("path", api.getRequestPath());
+        return JSONObject.toJSONString(result, SerializerFeature.WriteMapNullValue);
+    }
+
+    /**
+     * 生成一条测试用例草稿，不写入数据库。
+     *
+     * @param caseName 用例名称，必填
+     * @param caseType 用例类型，可选，默认 FUNCTION
+     * @param priority 优先级，可选，默认 P2
+     * @param requirementId 关联需求ID，可选
+     * @param preCondition 前置条件，可选
+     * @param testSteps 测试步骤列表，可选
+     * @param toolContext 工具调用上下文
+     * @return 用例草稿 JSON；参数缺失、需求不存在或无权限时返回错误 JSON
+     */
+    @Tool(name = "create_test_case", description = "生成一条步骤型测试用例草稿，返回可编辑的草稿摘要供前端展示确认卡片，不直接保存入库。仅用于功能/手工类用例；用户要为接口生成接口用例时不要调用本工具，应调用 search_apis")
+    public String createTestCase(
+            @ToolParam(description = "用例名称（必填）", required = false) String caseName,
+            @ToolParam(description = "用例类型：FUNCTION/API/PERFORMANCE/COMPATIBILITY/SMOKE，默认 FUNCTION", required = false) String caseType,
+            @ToolParam(description = "优先级：P0/P1/P2，默认 P2", required = false) String priority,
+            @ToolParam(description = "关联需求ID（可选）", required = false) Integer requirementId,
+            @ToolParam(description = "前置条件（可选）", required = false) String preCondition,
+            @ToolParam(description = "测试步骤列表，每项包含 step 与 expected", required = false) List<TestCaseStepParam> testSteps,
+            ToolContext toolContext) {
+        ToolAccess access = requireAccess(toolContext, "qa:testcase:view");
+        if (access == null) {
+            return NO_PERMISSION;
+        }
+        if (!StringUtils.hasText(caseName)) {
+            return CASE_NAME_REQUIRED;
+        }
+        if (requirementId != null) {
+            Requirement requirement = requirementMapper.selectOne(new QueryWrapper<Requirement>()
+                    .eq("id", requirementId)
+                    .eq("project_id", access.projectId())
+                    .select("id"));
+            if (requirement == null) {
+                return REQUIREMENT_NOT_FOUND;
+            }
+        }
+        JSONObject draft = new JSONObject(true);
+        draft.put("caseName", caseName.trim());
+        draft.put("caseType", normalizeEnum(caseType, CASE_TYPES, "FUNCTION"));
+        draft.put("priority", normalizeEnum(priority, PRIORITIES, "P2"));
+        if (requirementId != null) {
+            draft.put("requirementId", requirementId);
+        }
+        if (StringUtils.hasText(preCondition)) {
+            draft.put("preCondition", preCondition);
+        }
+        JSONArray steps = new JSONArray();
+        if (testSteps != null) {
+            for (TestCaseStepParam item : testSteps) {
+                if (item == null) {
+                    continue;
+                }
+                JSONObject step = new JSONObject(true);
+                step.put("step", item.getStep() == null ? "" : item.getStep());
+                step.put("expected", item.getExpected() == null ? "" : item.getExpected());
+                steps.add(step);
+            }
+        }
+        draft.put("testSteps", steps);
+        draft.put("notice", CASE_DRAFT_NOTICE);
+        return draft.toJSONString();
+    }
+
+    private static String normalizeEnum(String value, Set<String> allowed, String fallback) {
+        if (!StringUtils.hasText(value)) {
+            return fallback;
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        return allowed.contains(normalized) ? normalized : fallback;
+    }
+
     private ToolAccess requireAccess(ToolContext toolContext, String permissionCode) {
         ToolAccess access = resolveAccess(toolContext);
         if (access == null) {
@@ -357,5 +527,11 @@ public class AgentQueryTools implements ToolCallbackProvider {
     }
 
     private record ToolAccess(Integer projectId, String loginId) {
+    }
+
+    @Data
+    public static class TestCaseStepParam {
+        private String step;
+        private String expected;
     }
 }
