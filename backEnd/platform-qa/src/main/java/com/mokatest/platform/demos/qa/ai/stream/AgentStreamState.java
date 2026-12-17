@@ -19,13 +19,17 @@ public class AgentStreamState {
     private final String sessionId;
     private final String messageId;
     private final String textId;
+    private final String reasoningId;
     private final Integer projectId;
     private final Integer teamId;
     private final Integer userId;
     private final String promptSummary;
 
     private final StringBuilder buffer = new StringBuilder();
+    private final StringBuilder reasoningBuffer = new StringBuilder();
+    private boolean reasoningStarted = false;
     private final List<Map<String, Object>> toolSteps = new ArrayList<>();
+    private final java.util.Set<String> citedSources = new java.util.LinkedHashSet<>();
     private final AtomicBoolean finalized = new AtomicBoolean(false);
     private final Sinks.Empty<Void> stopSignal = Sinks.empty();
 
@@ -38,12 +42,13 @@ public class AgentStreamState {
     private volatile String modelName;
     private volatile String finishReason;
 
-    public AgentStreamState(String sessionId, String messageId, String textId,
+    public AgentStreamState(String sessionId, String messageId, String textId, String reasoningId,
                             Integer projectId, Integer teamId, Integer userId,
                             String promptSummary, AiUiMessageStreamWriter writer) {
         this.sessionId = sessionId;
         this.messageId = messageId;
         this.textId = textId;
+        this.reasoningId = reasoningId;
         this.projectId = projectId;
         this.teamId = teamId;
         this.userId = userId;
@@ -59,6 +64,35 @@ public class AgentStreamState {
     public synchronized void appendAndSend(String text) {
         buffer.append(text);
         writer.textDelta(textId, text);
+    }
+
+    public synchronized String snapshotReasoning() {
+        return reasoningBuffer.toString();
+    }
+
+    /** 推理增量落缓冲并发送；首次发送时开启 reasoning-start 帧 */
+    public synchronized void appendReasoningAndSend(String delta) {
+        if (!reasoningStarted) {
+            reasoningStarted = true;
+            writer.reasoningStart(reasoningId);
+        }
+        reasoningBuffer.append(delta);
+        writer.reasoningDelta(reasoningId, delta);
+    }
+
+    /** 结束推理块；未产生过推理时不发帧 */
+    public synchronized void endReasoning() {
+        if (reasoningStarted) {
+            writer.reasoningEnd(reasoningId);
+        }
+    }
+
+    /** 发送知识库引用帧；同一文档只发一次 */
+    public synchronized void sourceDocument(String sourceId, String title, String docType) {
+        String key = sourceId != null ? sourceId : title;
+        if (title != null && key != null && citedSources.add(key)) {
+            writer.sourceDocument(sourceId, title, docType);
+        }
     }
 
     /** 发送工具调用开始帧 */
@@ -194,6 +228,10 @@ public class AgentStreamState {
 
     public String getTextId() {
         return textId;
+    }
+
+    public String getReasoningId() {
+        return reasoningId;
     }
 
     public Integer getProjectId() {

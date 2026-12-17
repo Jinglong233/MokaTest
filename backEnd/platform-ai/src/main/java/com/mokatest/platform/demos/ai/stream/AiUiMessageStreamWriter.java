@@ -56,6 +56,30 @@ public class AiUiMessageStreamWriter {
         writePart(map("type", "text-delta", "id", id, "delta", delta));
     }
 
+    public synchronized void reasoningStart(String id) {
+        writePart(map("type", "reasoning-start", "id", id));
+    }
+
+    public synchronized void reasoningDelta(String id, String delta) {
+        writePart(map("type", "reasoning-delta", "id", id, "delta", delta));
+    }
+
+    public synchronized void reasoningEnd(String id) {
+        writePart(map("type", "reasoning-end", "id", id));
+    }
+
+    /** 知识库引用来源 */
+    public synchronized void sourceDocument(String sourceId, String title, String docType) {
+        Map<String, Object> part = new LinkedHashMap<>();
+        part.put("type", "source-document");
+        part.put("sourceId", sourceId);
+        part.put("title", title);
+        if (docType != null) {
+            part.put("docType", docType);
+        }
+        writePart(part);
+    }
+
     public synchronized void toolInputStart(String toolCallId, String toolName) {
         Map<String, Object> part = new LinkedHashMap<>();
         part.put("type", "tool-input-start");

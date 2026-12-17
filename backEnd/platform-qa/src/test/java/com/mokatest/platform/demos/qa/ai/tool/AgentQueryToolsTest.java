@@ -8,6 +8,7 @@ import com.mokatest.platform.demos.api.mapper.ApiRequestMapper;
 import com.mokatest.platform.demos.qa.domain.Bug;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 import com.mokatest.platform.demos.qa.domain.TestCase;
+import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeIndexService;
 import com.mokatest.platform.demos.qa.mapper.BugMapper;
 import com.mokatest.platform.demos.qa.mapper.RequirementMapper;
 import com.mokatest.platform.demos.qa.mapper.TestCaseMapper;
@@ -43,6 +44,7 @@ class AgentQueryToolsTest {
     private BugMapper bugMapper;
     private ApiRequestMapper apiRequestMapper;
     private ProjectPermissionChecker permissionChecker;
+    private KnowledgeIndexService knowledgeIndexService;
     private AgentQueryTools tools;
 
     @BeforeEach
@@ -52,8 +54,9 @@ class AgentQueryToolsTest {
         bugMapper = mock(BugMapper.class);
         apiRequestMapper = mock(ApiRequestMapper.class);
         permissionChecker = mock(ProjectPermissionChecker.class);
+        knowledgeIndexService = mock(KnowledgeIndexService.class);
         tools = new AgentQueryTools(requirementMapper, testCaseMapper, bugMapper,
-                apiRequestMapper, permissionChecker);
+                apiRequestMapper, permissionChecker, knowledgeIndexService);
     }
 
     @Test
@@ -66,7 +69,7 @@ class AgentQueryToolsTest {
                 "search_requirements", "search_cases", "search_bugs",
                 "get_requirement_trace", "search_apis", "start_case_generation",
                 "ask_case_gen_type", "start_requirement_review",
-                "start_api_case_generation", "create_test_case");
+                "start_api_case_generation", "create_test_case", "search_knowledge");
         assertThat(definitions.get("search_requirements").inputSchema())
                 .contains("\"keyword\"")
                 .doesNotContain("toolContext");
@@ -374,6 +377,20 @@ class AgentQueryToolsTest {
         assertThat(tools.createTestCase("草稿", null, null, null, null, null, internalContext(7, "7")))
                 .isEqualTo("{\"error\":\"无权限调用此工具\"}");
         verifyNoInteractions(requirementMapper, testCaseMapper);
+    }
+
+    @Test
+    void searchKnowledgeRequiresPermissionAndQuery() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "knowledge:view")).thenReturn(false);
+        assertThat(tools.searchKnowledge("登录", internalContext(7, "7")))
+                .isEqualTo("{\"error\":\"无权限调用此工具\"}");
+
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "knowledge:view")).thenReturn(true);
+        assertThat(tools.searchKnowledge(" ", internalContext(7, "7")))
+                .isEqualTo("{\"error\": \"query 必填\"}");
+
+        when(knowledgeIndexService.search(7, "登录", 5)).thenReturn(List.of());
+        assertThat(tools.searchKnowledge(" 登录 ", internalContext(7, "7"))).isEqualTo("[]");
     }
 
     @Test

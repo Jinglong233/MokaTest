@@ -2,9 +2,9 @@
 
 - 状态：implemented
 
-> 实施状态（2026-12-15）：9 个接口已实施，服务后端 context-path 为 `/api`，本文路径均已带 `/api` 前缀。本文覆盖 AI 对话模块；会话与消息持久化使用 Spring AI 官方 Session 表，会话 ID 为字符串 UUID；流式接口统一返回 `Flux<ServerSentEvent>`，协议遵循 Vercel UI Message Stream v1。对话工具共 10 个（5 个查询工具：需求、用例、BUG、需求追踪、API 接口；5 个工作台生成/写入入口工具：`start_case_generation`、`ask_case_gen_type`、`start_requirement_review`、`start_api_case_generation`、`create_test_case`），对话流支持工具调用帧；新增卡片消息保存接口 `POST /api/qa/ai/agent/session/{id}/card`，相关工作台生成/写入闭环改动尚未提交。
+> 实施状态（2026-12-17）：9 个接口已实施，服务后端 context-path 为 `/api`，本文路径均已带 `/api` 前缀。本文覆盖 AI 对话模块；会话与消息持久化使用 Spring AI 官方 Session 表，会话 ID 为字符串 UUID；流式接口统一返回 `Flux<ServerSentEvent>`，协议遵循 Vercel UI Message Stream v1。对话工具共 11 个（6 个查询工具：需求、用例、BUG、需求追踪、API 接口、知识库检索 `search_knowledge`；5 个工作台生成/写入入口工具：`start_case_generation`、`ask_case_gen_type`、`start_requirement_review`、`start_api_case_generation`、`create_test_case`），对话流支持工具调用帧与知识库引用 `source-document` 帧；新增卡片消息保存接口 `POST /api/qa/ai/agent/session/{id}/card`，相关工作台生成/写入闭环改动尚未提交。
 
-> 范围说明：AI 对话面向拥有 `qa:ai:use` 权限的项目内用户，提供会话管理、流式对话、工具调用与卡片消息持久化能力；工具由服务端在对话过程中自动执行，前端只消费流式帧并可通过卡片保存接口持久化工作台卡片。当前工具包含查询类工具与工作台生成/写入入口工具（生成入口摘要或可编辑用例草稿，不直接写入业务数据），不含新增/修改/删除业务数据的工具、知识库引用等业务 `data-*` 帧。本文不包含 AI 配置、用例生成、需求评审等其他 AI 能力接口，也不包含外部 MCP 协议对接。联调中若发现字段与本文冲突，以当前后端实现为准。
+> 范围说明：AI 对话面向拥有 `qa:ai:use` 权限的项目内用户，提供会话管理、流式对话、工具调用与卡片消息持久化能力；工具由服务端在对话过程中自动执行，前端只消费流式帧并可通过卡片保存接口持久化工作台卡片。当前工具包含查询类工具与工作台生成/写入入口工具（生成入口摘要或可编辑用例草稿，不直接写入业务数据），不含新增/修改/删除业务数据的工具；`search_knowledge` 命中知识库时下发 `source-document` 引用帧（仍不下发 `data-*` 业务帧），引用帧细节详见《[知识库-前端对接文档](./知识库-前端对接文档.md)》。本文不包含 AI 配置、用例生成、需求评审等其他 AI 能力接口，也不包含外部 MCP 协议对接。联调中若发现字段与本文冲突，以当前后端实现为准。
 
 ## 接口清单
 
@@ -56,9 +56,9 @@
 | `other` | 其他未知原因 |
 | `error` | 生成中途失败或超时，配合 `error` 帧使用 |
 
-**AI 对话流式协议（Vercel UI Message Stream v1）**：5 号 `/chat` 与 8 号 `/chat/resume` 成功时返回 `text/event-stream`，响应头含 `x-vercel-ai-ui-message-stream: v1`、`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。所有帧均为 `data: <JSON>\n\n`（只发 data 帧，不发命名 `event:` 帧），终态哨兵为 `data: [DONE]\n\n`（只出现一次），约每 15 秒发送一次心跳注释行 `:ping`（以 `:` 开头，前端解析时忽略即可）。流开始前的校验失败不走 SSE，按普通统一 JSON 返回，前端必须按响应 `Content-Type` 区分。当前不下发 `data-*` 业务帧；前端需处理 `start`、`start-step`、`text-start`、`text-delta`、`text-end`、`finish-step`、`finish`、`error`、`abort`、`tool-input-start`、`tool-input-available`、`tool-output-available` 与 `[DONE]`。
+**AI 对话流式协议（Vercel UI Message Stream v1）**：5 号 `/chat` 与 8 号 `/chat/resume` 成功时返回 `text/event-stream`，响应头含 `x-vercel-ai-ui-message-stream: v1`、`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。所有帧均为 `data: <JSON>\n\n`（只发 data 帧，不发命名 `event:` 帧），终态哨兵为 `data: [DONE]\n\n`（只出现一次），约每 15 秒发送一次心跳注释行 `:ping`（以 `:` 开头，前端解析时忽略即可）。流开始前的校验失败不走 SSE，按普通统一 JSON 返回，前端必须按响应 `Content-Type` 区分。当前不下发 `data-*` 业务帧；前端需处理 `start`、`start-step`、`text-start`、`text-delta`、`text-end`、`finish-step`、`finish`、`error`、`abort`、`tool-input-start`、`tool-input-available`、`tool-output-available`、`source-document`（知识库引用）与 `[DONE]`。
 
-**对话工具清单**：对话过程中模型可调用以下 10 个工具（5 个只读查询工具与 5 个工作台生成/写入入口工具），全部限定在当前项目（`X-Project-Id`）内并按当前登录用户校验项目权限，模型不能跨项目访问。工具帧的详细字段见 5 号「流式对话」的响应说明。
+**对话工具清单**：对话过程中模型可调用以下 11 个工具（6 个只读查询工具与 5 个工作台生成/写入入口工具），全部限定在当前项目（`X-Project-Id`）内并按当前登录用户校验项目权限，模型不能跨项目访问。工具帧的详细字段见 5 号「流式对话」的响应说明。
 
 | 工具名 | 用途 | 参数 | 所需项目权限 | 工具结果内容 |
 |---|---|---|---|---|
@@ -67,6 +67,7 @@
 | `search_bugs` | 按关键词搜索当前项目 BUG，最多 20 条 | `keyword`（可选，标题模糊匹配） | `qa:bug:view` | 数组对象：`id`、`bugCode`、`title`、`severity`、`status` |
 | `get_requirement_trace` | 查询需求详情及关联用例数、BUG 数 | `requirementId`（必填，需求 ID） | `qa:requirement:view` | 对象：`reqCode`、`title`、`status`、`priority`、`caseCount`、`bugCount` |
 | `search_apis` | 按接口名或路径搜索当前项目 API 候选，最多 10 条 | `keyword`（必填） | `auto:api:view` | 数组对象：`id`、`name`、`method`、`path`；该工具结果会额外透传到工具输出帧 `result` 字段 |
+| `search_knowledge` | 检索当前项目知识库，优先返回向量相似度不低于 `0.2` 的前 5 条文档片段，向量不可用时降级为关键词匹配；命中时额外下发 `source-document` 引用帧 | `query`（必填，检索问题或关键词） | `knowledge:view` | 数组对象：`chunkId`、`docId`、`title`、`docType`、`chunkIndex`、`chunkText`、`similarity`（关键词降级时为命中关键词占比）；无命中返回空数组 |
 | `start_case_generation` | 为用户指定需求返回 AI 生成用例入口卡片摘要，不生成用例正文 | `requirementId`（必填，需求 ID） | `qa:requirement:view` | 对象：`mode`（固定 `casegen`）、`requirementId`、`reqCode`、`title`、`caseCount`；该工具结果会额外透传到工具输出帧 `result` 字段，前端据此渲染跳转该需求生成用例页面的入口卡片 |
 | `ask_case_gen_type` | 用户想生成测试用例但未说明功能用例还是接口用例时，返回用例类型选择标记 | 无 | `qa:ai:use` | 对象：`type`（固定 `case_gen_type_select`）；该工具结果会额外透传到工具输出帧 `result` 字段，前端据此渲染用例类型选择卡片 |
 | `start_requirement_review` | 为指定需求返回 AI 评审入口卡片摘要，不执行评审 | `requirementId`（必填，需求 ID） | `qa:requirement:view` | 对象：`mode`（固定 `review`）、`requirementId`、`reqCode`、`title`、`lastScore`、`lastTime`、`lastStatus`（当前固定为 `null`）；该工具结果会额外透传到工具输出帧 `result` 字段，前端据此渲染需求评审入口卡片 |
@@ -505,6 +506,7 @@ Vercel UIMessage 形态：
 | `tool-input-start` | `toolCallId`、`toolName` | 模型确定调用某工具，开始输出工具调用 |
 | `tool-input-available` | `toolCallId`、`toolName`、`input` | 工具调用参数已生成；`input` 为参数对象（如 `{"keyword":"登录"}`），参数无法解析时可能为原始字符串 |
 | `tool-output-available` | `toolCallId`、`output` | 工具执行完成，`output` 为结果对象，见下方「工具输出帧字段」 |
+| `source-document` | `sourceId`、`title`、`docType` | 知识库引用来源；`search_knowledge` 成功返回命中片段时，在该工具结果帧之后逐个文档下发，同一文档一次生成内只发一次（按 `sourceId` 去重）。`sourceId` 形如 `doc:<docId>`，`title` 为文档标题，`docType` 为文档类型标签（`MD` / `TXT`，未知或缺失时不返回）；前端按 `sourceId`/`title` 去重，并用 `docType` 区分文件类型，细节见《[知识库-前端对接文档](./知识库-前端对接文档.md)》 |
 | `finish` | `finishReason` | 结束帧；`finishReason` 取值见共同约定枚举 |
 | `error` | `errorText` | 生成中途失败、超时或工具调用轮次超限的错误提示，可直接展示 |
 | `abort` | `reason` | 用户停止后的终态，`reason` 为 `user cancelled` |
@@ -515,9 +517,9 @@ Vercel UIMessage 形态：
 |---|---|---|
 | `duration` | number | 工具执行耗时，单位毫秒 |
 | `error` | boolean | 仅工具执行出错时出现且为 `true`；成功时不返回该字段 |
-| `result` | string | 工具原始返回字符串（所有工具均返回，成功与失败均返回）：成功时为工具返回的 JSON 或文本；失败时可能是错误 JSON 或失败文案。`search_apis` 成功时为接口候选数组的 JSON 字符串；`start_case_generation` 成功时为需求用例生成入口摘要对象（`mode`、`requirementId`、`reqCode`、`title`、`caseCount`）的 JSON 字符串；`ask_case_gen_type` 成功时为 `{"type":"case_gen_type_select"}`；`start_requirement_review` 成功时为评审入口摘要对象（`mode`、`requirementId`、`reqCode`、`title`、`lastScore`、`lastTime`、`lastStatus`）的 JSON 字符串；`start_api_case_generation` 成功时为接口摘要对象（`apiId`、`name`、`method`、`path`）的 JSON 字符串；`create_test_case` 成功时为用户用例草稿对象（`caseName`、`caseType`、`priority`、`testSteps`、`notice` 等）的 JSON 字符串；其余工具返回查询结果 JSON 或文本 |
+| `result` | string | 工具原始返回字符串（所有工具均返回，成功与失败均返回）：成功时为工具返回的 JSON 或文本；失败时可能是错误 JSON 或失败文案。`search_apis` 成功时为接口候选数组的 JSON 字符串；`search_knowledge` 成功时为命中片段数组（`chunkId`、`docId`、`title`、`docType`、`chunkIndex`、`chunkText`、`similarity`）的 JSON 字符串，并额外触发 `source-document` 引用帧；`start_case_generation` 成功时为需求用例生成入口摘要对象（`mode`、`requirementId`、`reqCode`、`title`、`caseCount`）的 JSON 字符串；`ask_case_gen_type` 成功时为 `{"type":"case_gen_type_select"}`；`start_requirement_review` 成功时为评审入口摘要对象（`mode`、`requirementId`、`reqCode`、`title`、`lastScore`、`lastTime`、`lastStatus`）的 JSON 字符串；`start_api_case_generation` 成功时为接口摘要对象（`apiId`、`name`、`method`、`path`）的 JSON 字符串；`create_test_case` 成功时为用户用例草稿对象（`caseName`、`caseType`、`priority`、`testSteps`、`notice` 等）的 JSON 字符串；其余工具返回查询结果 JSON 或文本 |
 
-按 `toolCallId` 关联同一工具调用的开始、入参与结果帧。工具执行期间可能连续调用多个工具，各工具按模型返回顺序依次发出三帧；服务端最多执行 8 轮工具调用，超过后以 `error` 帧结束。
+按 `toolCallId` 关联同一工具调用的开始、入参与结果帧。工具执行期间可能连续调用多个工具，各工具按模型返回顺序依次发出三帧；`search_knowledge` 命中时会在对应 `tool-output-available` 帧之后追加若干 `source-document` 帧。服务端最多执行 8 轮工具调用，超过后以 `error` 帧结束。
 
 正常结束帧序：`start` → `start-step` → `text-start` → `text-delta`* → `text-end` → `finish-step` → `finish`（`finishReason`）→ `[DONE]`。含工具调用的帧序：`start` → `start-step` → `text-start` →（可能先有 `text-delta`，如模型先输出说明文字）→ `tool-input-start` → `tool-input-available` → `tool-output-available`（可重复多组）→ 工具结果回填模型后继续调用，后续 `text-delta` 为最终回答 → `text-end` → `finish-step` → `finish`（`finishReason`）→ `[DONE]`。中途失败/超时：`text-end` → `finish-step` → `error` → `finish`（`finishReason="error"`）→ `[DONE]`。用户停止：`text-end` → `abort` → `[DONE]`（不发送 `finish-step` 与 `finish`）。
 
@@ -997,4 +999,4 @@ Content-Type: application/json
 1. **会话列表隔离口径**：当前会话列表与按 id 访问仅按项目隔离，不按登录用户过滤、无分页，同项目成员可看到彼此会话；是否需要按用户隔离或增加分页待产品确认。
 2. **会话视图预留字段**：`skillScene`、`toolsEnabled` 当前固定返回 `null`，是否在后续阶段启用（工具调用场景）及前端是否预留展示待定。
 
-已裁决并记录（历史）：会话与消息持久化使用 Spring AI 官方 Session 表，会话 ID 为字符串 UUID；重试采用追加 `retry=true` 用户事件 + 投影隐藏上一条助手回复；AI 流式接口统一使用 Vercel UI Message Stream v1 与后端 Flux 写入，全仓后端不再使用 `SseEmitter`；`ChatRequest.partialContent` 为兼容保留字段，当前版本不参与生成逻辑；当前已接入 10 个对话工具（5 个查询类工具：需求、用例、BUG、需求追踪、API 接口；5 个工作台生成/写入入口工具：`start_case_generation`、`ask_case_gen_type`、`start_requirement_review`、`start_api_case_generation`、`create_test_case`），工具由服务端自动执行并通过 `tool-input-start` / `tool-input-available` / `tool-output-available` 帧下发，仍不下发 `data-*` 业务帧；工具调用步骤随助手消息持久化，历史消息接口通过 `toolSteps` 返回；工作台卡片通过会话事件日志持久化，历史消息接口以 `role="card"` 混排返回，卡片更新按卡片 ID 原位替换且不进入模型上下文。
+已裁决并记录（历史）：会话与消息持久化使用 Spring AI 官方 Session 表，会话 ID 为字符串 UUID；重试采用追加 `retry=true` 用户事件 + 投影隐藏上一条助手回复；AI 流式接口统一使用 Vercel UI Message Stream v1 与后端 Flux 写入，全仓后端不再使用 `SseEmitter`；`ChatRequest.partialContent` 为兼容保留字段，当前版本不参与生成逻辑；当前已接入 11 个对话工具（6 个查询类工具：需求、用例、BUG、需求追踪、API 接口、知识库检索 `search_knowledge`；5 个工作台生成/写入入口工具：`start_case_generation`、`ask_case_gen_type`、`start_requirement_review`、`start_api_case_generation`、`create_test_case`），工具由服务端自动执行并通过 `tool-input-start` / `tool-input-available` / `tool-output-available` 帧下发，仍不下发 `data-*` 业务帧；`search_knowledge` 命中时额外下发 `source-document` 引用帧（`sourceId`、`title`、`docType`）；工具调用步骤随助手消息持久化，历史消息接口通过 `toolSteps` 返回；工作台卡片通过会话事件日志持久化，历史消息接口以 `role="card"` 混排返回，卡片更新按卡片 ID 原位替换且不进入模型上下文。

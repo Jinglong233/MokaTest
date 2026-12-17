@@ -3,6 +3,8 @@ package com.mokatest.platform.demos.qa.ai.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.mokatest.platform.demos.ai.service.AiChatClientProvider;
 import com.mokatest.platform.demos.ai.service.AiUsageRecorder;
 import com.mokatest.platform.demos.ai.stream.AiUiMessageStreamWriter;
@@ -98,6 +100,8 @@ public class AgentServiceImpl implements AgentService {
     private static final String META_FINISH_REASON = "finishReason";
     private static final String META_ERROR_MSG = "errorMsg";
     private static final String META_TOOL_STEPS = "toolSteps";
+    private static final String META_THINKING = "thinking";
+    private static final String REASONING_METADATA_KEY = "reasoningContent";
 
     private static final EventType CARD_EVENT = EventType.of("CARD");
     private static final Set<String> ALLOWED_CARD_TYPES =
@@ -241,9 +245,10 @@ public class AgentServiceImpl implements AgentService {
                 ? request.getMessageId()
                 : "msg_" + UUID.randomUUID().toString().replace("-", "");
         String textId = "txt_" + UUID.randomUUID().toString().replace("-", "");
+        String reasoningId = "rsn_" + UUID.randomUUID().toString().replace("-", "");
         String promptSummary = prompt.length() > 200 ? prompt.substring(0, 200) : prompt;
 
-        AgentStreamState state = new AgentStreamState(session.id(), messageId, textId,
+        AgentStreamState state = new AgentStreamState(session.id(), messageId, textId, reasoningId,
                 projectId, teamId, userId, promptSummary, writer);
         // 先占位再落库，避免并发双击两条请求都通过 isActive 校验后重复写入用户事件
         if (registry.register(state) == null) {
@@ -315,6 +320,11 @@ public class AgentServiceImpl implements AgentService {
         state.switchWriterAndReplay(writer, fullText -> {
             writer.start(state.getMessageId(), Map.of("sessionId", session.id(), "resumed", true));
             writer.startStep();
+            String fullReasoning = state.snapshotReasoning();
+            if (!fullReasoning.isEmpty()) {
+                writer.reasoningStart(state.getReasoningId());
+                writer.reasoningDelta(state.getReasoningId(), fullReasoning);
+            }
             writer.textStart(state.getTextId());
             if (!fullText.isEmpty()) {
                 writer.textDelta(state.getTextId(), fullText);
@@ -430,6 +440,12 @@ public class AgentServiceImpl implements AgentService {
         try {
             if (response.getResult() != null && response.getResult().getOutput() != null) {
                 AssistantMessage output = response.getResult().getOutput();
+                String reasoning = reasoningOf(output);
+                if (StringUtils.hasText(reasoning) && reasoning.length() > round.reasoningLength) {
+                    String delta = reasoning.substring(round.reasoningLength);
+                    round.reasoningLength = reasoning.length();
+                    state.appendReasoningAndSend(delta);
+                }
                 String text = output.getText();
                 if (text != null && !text.isEmpty()) {
                     round.text.append(text);
@@ -491,7 +507,28 @@ public class AgentServiceImpl implements AgentService {
         boolean error = isToolError(result);
         state.completeTool(toolCall.id(), toolCall.name(), input, result, error,
                 System.currentTimeMillis() - startedAt);
+        if (!error && "search_knowledge".equals(toolCall.name())) {
+            emitKnowledgeCitations(state, result);
+        }
         return result;
+    }
+
+    private void emitKnowledgeCitations(AgentStreamState state, String result) {
+        try {
+            JSONArray hits = JSON.parseArray(result);
+            if (hits == null) {
+                return;
+            }
+            for (int i = 0; i < hits.size(); i++) {
+                JSONObject hit = hits.getJSONObject(i);
+                if (hit == null || !StringUtils.hasText(hit.getString("title"))) {
+                    continue;
+                }
+                state.sourceDocument("doc:" + hit.get("docId"), hit.getString("title"), hit.getString("docType"));
+            }
+        } catch (Exception e) {
+            log.debug("知识库引用解析失败 sessionId={}: {}", state.getSessionId(), e.getMessage());
+        }
     }
 
     private static Map<String, ToolCallback> indexToolCallbacks(ToolCallback[] toolCallbacks) {
@@ -528,12 +565,23 @@ public class AgentServiceImpl implements AgentService {
         }
     }
 
+    /** 取 Spring AI 从模型响应中聚合的推理文本（OpenAI 兼容协议 reasoning_content） */
+    private static String reasoningOf(AssistantMessage output) {
+        Map<String, Object> metadata = output.getMetadata();
+        if (metadata == null) {
+            return null;
+        }
+        Object value = metadata.get(REASONING_METADATA_KEY);
+        return value instanceof String text ? text : null;
+    }
+
     private static final class RoundState {
         private final StringBuilder text = new StringBuilder();
         private final Map<String, AssistantMessage.ToolCall> toolCalls = new LinkedHashMap<>();
         private Integer inputTokens;
         private Integer outputTokens;
         private String modelName;
+        private int reasoningLength;
     }
 
     private void finalizeSuccess(AgentStreamState state, long elapsedMs) {
@@ -546,11 +594,12 @@ public class AgentServiceImpl implements AgentService {
         String finishReason = mapFinishReason(state.getFinishReason());
         AiUiMessageStreamWriter writer = state.getWriter();
         try {
+            state.endReasoning();
             writer.textEnd(state.getTextId());
             writer.finishStep();
             writer.finish(finishReason, null);
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, finishReason,
-                    state.snapshotToolSteps());
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
+                    null, finishReason, state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -570,12 +619,13 @@ public class AgentServiceImpl implements AgentService {
         String content = state.snapshot();
         AiUiMessageStreamWriter writer = state.getWriter();
         try {
+            state.endReasoning();
             writer.textEnd(state.getTextId());
             writer.finishStep();
             writer.error(userMessage);
             writer.finish("error", null);
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, userMessage, "error",
-                    state.snapshotToolSteps());
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
+                    userMessage, "error", state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -596,10 +646,11 @@ public class AgentServiceImpl implements AgentService {
         String content = state.snapshot();
         AiUiMessageStreamWriter writer = state.getWriter();
         try {
+            state.endReasoning();
             writer.textEnd(state.getTextId());
             writer.abort("user cancelled");
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, null, "abort",
-                    state.snapshotToolSteps());
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
+                    null, "abort", state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -620,12 +671,13 @@ public class AgentServiceImpl implements AgentService {
         String content = state.snapshot();
         AiUiMessageStreamWriter writer = state.getWriter();
         try {
+            state.endReasoning();
             writer.textEnd(state.getTextId());
             writer.finishStep();
             writer.error("生成超时");
             writer.finish("error", null);
-            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, "生成超时", "error",
-                    state.snapshotToolSteps());
+            persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
+                    "生成超时", "error", state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -787,12 +839,12 @@ public class AgentServiceImpl implements AgentService {
         return null;
     }
 
-    private void persistAssistantMessage(String sessionId, String messageId, String content,
+    private void persistAssistantMessage(String sessionId, String messageId, String content, String thinking,
                                          String errorMsg, String finishReason,
                                          List<Map<String, Object>> toolSteps) {
         String text = content == null ? "" : content;
         try {
-            if (StringUtils.hasText(text) || errorMsg != null || !toolSteps.isEmpty()) {
+            if (StringUtils.hasText(text) || StringUtils.hasText(thinking) || errorMsg != null || !toolSteps.isEmpty()) {
                 SessionEvent.Builder builder = SessionEvent.builder()
                         .id(messageId)
                         .sessionId(sessionId)
@@ -803,6 +855,9 @@ public class AgentServiceImpl implements AgentService {
                 }
                 if (errorMsg != null) {
                     builder.metadata(META_ERROR_MSG, errorMsg);
+                }
+                if (StringUtils.hasText(thinking)) {
+                    builder.metadata(META_THINKING, thinking);
                 }
                 if (!toolSteps.isEmpty()) {
                     builder.metadata(META_TOOL_STEPS, toolSteps);
@@ -890,6 +945,7 @@ public class AgentServiceImpl implements AgentService {
                     null,
                     null,
                     null,
+                    null,
                     formatInstant(event.getTimestamp()),
                     List.of());
         }
@@ -899,6 +955,7 @@ public class AgentServiceImpl implements AgentService {
                 event.getSessionId(),
                 role,
                 event.getMessage().getText(),
+                metaString(event.getMetadata(), META_THINKING),
                 null,
                 null,
                 metaString(event.getMetadata(), META_SKILL_SCENE),

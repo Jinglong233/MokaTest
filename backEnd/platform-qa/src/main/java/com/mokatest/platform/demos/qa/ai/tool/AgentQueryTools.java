@@ -1,6 +1,7 @@
 package com.mokatest.platform.demos.qa.ai.tool;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.alibaba.fastjson.serializer.SerializerFeature;
@@ -8,9 +9,11 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.mokatest.platform.demos.api.domain.ApiRequest;
 import com.mokatest.platform.demos.api.domain.apiEnum.ApiNodeType;
 import com.mokatest.platform.demos.api.mapper.ApiRequestMapper;
+import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.qa.domain.Bug;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 import com.mokatest.platform.demos.qa.domain.TestCase;
+import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeIndexService;
 import com.mokatest.platform.demos.qa.mapper.BugMapper;
 import com.mokatest.platform.demos.qa.mapper.RequirementMapper;
 import com.mokatest.platform.demos.qa.mapper.TestCaseMapper;
@@ -31,6 +34,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -61,6 +65,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
     private final BugMapper bugMapper;
     private final ApiRequestMapper apiRequestMapper;
     private final ProjectPermissionChecker projectPermissionChecker;
+    private final KnowledgeIndexService knowledgeIndexService;
 
     @Override
     public ToolCallback[] getToolCallbacks() {
@@ -255,6 +260,35 @@ public class AgentQueryTools implements ToolCallbackProvider {
             result.add(row);
         }
         return result.toJSONString();
+    }
+
+    /**
+     * 检索当前项目知识库，返回命中的文档片段。
+     *
+     * @param query 检索问题或关键词，必填
+     * @param toolContext 工具调用上下文
+     * @return 命中片段列表 JSON；参数缺失或无权限时返回错误 JSON
+     */
+    @Tool(name = "search_knowledge", description = "从当前项目知识库检索与问题相关的文档片段，返回文档标题、片段内容与相似度；用户询问业务规则、领域知识或平台使用说明时调用")
+    public String searchKnowledge(
+            @ToolParam(description = "检索问题或关键词（必填）", required = false) String query,
+            ToolContext toolContext) {
+        ToolAccess access = requireAccess(toolContext, "knowledge:view");
+        if (access == null) {
+            return NO_PERMISSION;
+        }
+        if (!StringUtils.hasText(query)) {
+            return "{\"error\": \"query 必填\"}";
+        }
+        try {
+            List<Map<String, Object>> hits =
+                    knowledgeIndexService.search(access.projectId(), query.trim(), 5);
+            return JSON.toJSONString(hits);
+        } catch (BusinessException e) {
+            JSONObject error = new JSONObject(true);
+            error.put("error", e.getMessage());
+            return error.toJSONString();
+        }
     }
 
     /**

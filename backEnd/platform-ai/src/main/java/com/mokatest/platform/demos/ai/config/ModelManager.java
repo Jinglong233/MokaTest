@@ -65,6 +65,15 @@ public class ModelManager {
         return embeddingModelCache.computeIfAbsent(config.getId(), id -> buildEmbeddingModel(config));
     }
 
+    /** 向量模型名（用于向量表按模型过滤，两级回落） */
+    public String getEmbeddingModelName(Integer projectId) {
+        AiConfig config = resolveConfig("EMBEDDING", projectId);
+        if (config == null) {
+            throw new BusinessException("向量模型未配置，请先在 AI 配置中添加 EMBEDDING 类默认配置（不使用知识库可不配）");
+        }
+        return config.getModelName();
+    }
+
     /** 配置变更后清空模型实例缓存 */
     public void invalidate() {
         chatModelCache.clear();

@@ -10,6 +10,7 @@ public record AgentMessageView(
         String sessionId,
         String role,
         String content,
+        String thinking,
         String toolName,
         String toolResult,
         String skillScene,
