@@ -541,6 +541,54 @@ class AgentControllerSseTest {
     }
 
     @Test
+    void startCaseGenerationEmitsAndPersistsPreRetrievedKnowledgeCitations() throws Exception {
+        ToolCallback callback = mock(ToolCallback.class);
+        when(callback.getToolDefinition()).thenReturn(
+                new DefaultToolDefinition("start_case_generation", "打开用例生成入口", "{}"));
+        when(callback.call(eq("{\"requirementId\":8}"), any(ToolContext.class)))
+                .thenReturn("{\"mode\":\"casegen\",\"requirementId\":8,\"reqCode\":\"REQ-8\","
+                        + "\"title\":\"支付需求\",\"caseCount\":5,\"knowledge\":[{"
+                        + "\"chunkId\":1,\"docId\":12,\"title\":\"身份证业务规则\","
+                        + "\"docType\":\"MD\",\"chunkIndex\":0,\"chunkText\":\"校验规则\",\"similarity\":0.9}]}");
+        when(queryTools.getToolCallbacks()).thenReturn(new ToolCallback[]{callback});
+
+        OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
+        when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().model("test-model").build());
+        when(chatClientProvider.getChatClient(1)).thenReturn(ChatClient.create(chatModel));
+        AssistantMessage.ToolCall toolCall = new AssistantMessage.ToolCall(
+                "call_gen", "function", "start_case_generation", "{\"requirementId\":8}");
+        ChatResponse toolCallResponse = new ChatResponse(List.of(new Generation(
+                AssistantMessage.builder().toolCalls(List.of(toolCall)).build(),
+                ChatGenerationMetadata.builder().finishReason("tool_calls").build())));
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.just(toolCallResponse),
+                Flux.just(chunk("请点击卡片前往用例生成页面"), finishChunk()));
+
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsInt).thenReturn(7);
+
+            MvcResult result = mockMvc.perform(post("/qa/ai/agent/chat")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"sessionId\":\"" + SESSION_ID + "\",\"message\":\"给支付需求生成用例\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(request().asyncStarted())
+                    .andReturn();
+
+            mockMvc.perform(asyncDispatch(result))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("\"type\":\"source-document\"")))
+                    .andExpect(content().string(containsString("\"sourceId\":\"doc:12\"")))
+                    .andExpect(content().string(containsString("\"title\":\"身份证业务规则\"")))
+                    .andExpect(content().string(containsString("\"docType\":\"MD\"")));
+
+            mockMvc.perform(get("/qa/ai/agent/session/" + SESSION_ID + "/messages"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("\"citations\":[{")))
+                    .andExpect(content().string(containsString("\"sourceId\":\"doc:12\"")));
+        }
+    }
+
+    @Test
     void unknownToolCallReportsErrorAndFeedsToolNotFound() throws Exception {
         OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
         when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().model("test-model").build());
@@ -645,13 +693,27 @@ class AgentControllerSseTest {
     }
 
     @Test
-    void cardEventsAreExcludedFromModelHistory() throws Exception {
+    void previousToolResultsAndCardsAreIncludedInModelHistory() throws Exception {
+        Map<String, Object> step = new java.util.LinkedHashMap<>();
+        step.put("toolCallId", "call_1");
+        step.put("toolName", "search_requirements");
+        step.put("input", JSON.parse("{\"keyword\":\"\"}"));
+        step.put("result", "[{\"id\":8,\"reqCode\":\"REQ-8\",\"title\":\"支付需求\"}]");
+        step.put("error", false);
+        events.add(messageEvent("usr_1", SESSION_ID, MessageType.USER, "查需求", null));
+        events.add(SessionEvent.builder()
+                .id("msg_1")
+                .sessionId(SESSION_ID)
+                .type(EventType.MESSAGE)
+                .message(new AssistantMessage("已找到 1 条需求"))
+                .metadata("toolSteps", List.of(step))
+                .build());
         events.add(SessionEvent.builder()
                 .id("cardevt_1")
                 .sessionId(SESSION_ID)
                 .type(EventType.of("CARD"))
                 .payload(Map.of("cardId", "card_1", "cardType", "case-draft",
-                        "data", Map.of("caseName", "历史草稿敏感内容")))
+                        "data", Map.of("caseName", "历史草稿内容")))
                 .build());
 
         OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
@@ -664,7 +726,7 @@ class AgentControllerSseTest {
 
             MvcResult result = mockMvc.perform(post("/qa/ai/agent/chat")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"sessionId\":\"" + SESSION_ID + "\",\"message\":\"你好\"}"))
+                            .content("{\"sessionId\":\"" + SESSION_ID + "\",\"message\":\"第一个需求生成测试用例\"}"))
                     .andExpect(status().isOk())
                     .andExpect(request().asyncStarted())
                     .andReturn();
@@ -676,7 +738,13 @@ class AgentControllerSseTest {
         ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel).stream(promptCaptor.capture());
         assertThat(promptCaptor.getValue().getInstructions())
-                .noneMatch(message -> message.getText() != null && message.getText().contains("历史草稿敏感内容"));
+                .anyMatch(message -> message.getText() != null
+                        && message.getText().contains("已找到 1 条需求")
+                        && message.getText().contains("search_requirements")
+                        && message.getText().contains("REQ-8"))
+                .anyMatch(message -> message.getText() != null
+                        && message.getText().contains("卡片 case-draft 数据")
+                        && message.getText().contains("历史草稿内容"));
     }
 
     @Test

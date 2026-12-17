@@ -29,6 +29,7 @@ public class AgentStreamState {
     private final StringBuilder reasoningBuffer = new StringBuilder();
     private boolean reasoningStarted = false;
     private final List<Map<String, Object>> toolSteps = new ArrayList<>();
+    private final List<Map<String, Object>> citations = new ArrayList<>();
     private final java.util.Set<String> citedSources = new java.util.LinkedHashSet<>();
     private final AtomicBoolean finalized = new AtomicBoolean(false);
     private final Sinks.Empty<Void> stopSignal = Sinks.empty();
@@ -87,12 +88,23 @@ public class AgentStreamState {
         }
     }
 
-    /** 发送知识库引用帧；同一文档只发一次 */
+    /** 发送知识库引用帧；同一文档只发一次，并记录来源供历史回放 */
     public synchronized void sourceDocument(String sourceId, String title, String docType) {
         String key = sourceId != null ? sourceId : title;
         if (title != null && key != null && citedSources.add(key)) {
+            Map<String, Object> citation = new LinkedHashMap<>();
+            citation.put("sourceId", sourceId);
+            citation.put("title", title);
+            if (docType != null) {
+                citation.put("docType", docType);
+            }
+            citations.add(citation);
             writer.sourceDocument(sourceId, title, docType);
         }
+    }
+
+    public synchronized List<Map<String, Object>> snapshotCitations() {
+        return List.copyOf(citations);
     }
 
     /** 发送工具调用开始帧 */

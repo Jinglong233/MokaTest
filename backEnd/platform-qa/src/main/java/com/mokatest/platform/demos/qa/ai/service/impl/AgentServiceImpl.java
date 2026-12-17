@@ -12,6 +12,7 @@ import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.config.saTokenConfig.TeamContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.qa.ai.dto.AgentCardRequest;
+import com.mokatest.platform.demos.qa.ai.dto.AgentCitationView;
 import com.mokatest.platform.demos.qa.ai.dto.AgentMessageView;
 import com.mokatest.platform.demos.qa.ai.dto.AgentSessionView;
 import com.mokatest.platform.demos.qa.ai.dto.AgentToolStepView;
@@ -86,8 +87,11 @@ public class AgentServiceImpl implements AgentService {
 
     private static final long CHAT_TIMEOUT_MS = 300_000L;
     private static final int HISTORY_LIMIT = 20;
+    private static final int MAX_HISTORY_PAYLOAD_CHARS = 4000;
     private static final int MAX_TOOL_ROUNDS = 8;
     private static final String SYSTEM_PROMPT = loadSystemPrompt();
+    private static final String HISTORY_CONTEXT_HEADER =
+            "【本轮工具调用与卡片数据（仅作历史上下文参考，不要原样复述）】";
 
     private static final String META_PROJECT_ID = "projectId";
     private static final String META_USER_ID = "userId";
@@ -101,11 +105,14 @@ public class AgentServiceImpl implements AgentService {
     private static final String META_ERROR_MSG = "errorMsg";
     private static final String META_TOOL_STEPS = "toolSteps";
     private static final String META_THINKING = "thinking";
+    private static final String META_CITATIONS = "citations";
     private static final String REASONING_METADATA_KEY = "reasoningContent";
 
     private static final EventType CARD_EVENT = EventType.of("CARD");
     private static final Set<String> ALLOWED_CARD_TYPES =
-            Set.of("casegen-workflow", "review-entry", "case-type-select", "api-candidates", "case-draft");
+            Set.of("casegen-workflow", "review-entry", "api-candidates", "case-draft");
+    private static final Set<String> KNOWLEDGE_PRE_RETRIEVAL_TOOLS = Set.of(
+            "start_case_generation", "start_requirement_review", "start_api_case_generation");
 
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -507,15 +514,18 @@ public class AgentServiceImpl implements AgentService {
         boolean error = isToolError(result);
         state.completeTool(toolCall.id(), toolCall.name(), input, result, error,
                 System.currentTimeMillis() - startedAt);
-        if (!error && "search_knowledge".equals(toolCall.name())) {
-            emitKnowledgeCitations(state, result);
+        if (!error && ("search_knowledge".equals(toolCall.name())
+                || KNOWLEDGE_PRE_RETRIEVAL_TOOLS.contains(toolCall.name()))) {
+            emitKnowledgeCitations(state, toolCall.name(), result);
         }
         return result;
     }
 
-    private void emitKnowledgeCitations(AgentStreamState state, String result) {
+    private void emitKnowledgeCitations(AgentStreamState state, String toolName, String result) {
         try {
-            JSONArray hits = JSON.parseArray(result);
+            JSONArray hits = "search_knowledge".equals(toolName)
+                    ? JSON.parseArray(result)
+                    : knowledgeHitsOf(result);
             if (hits == null) {
                 return;
             }
@@ -529,6 +539,14 @@ public class AgentServiceImpl implements AgentService {
         } catch (Exception e) {
             log.debug("知识库引用解析失败 sessionId={}: {}", state.getSessionId(), e.getMessage());
         }
+    }
+
+    private static JSONArray knowledgeHitsOf(String result) {
+        if (!StringUtils.hasText(result)) {
+            return null;
+        }
+        JSONObject payload = JSON.parseObject(result);
+        return payload == null ? null : payload.getJSONArray("knowledge");
     }
 
     private static Map<String, ToolCallback> indexToolCallbacks(ToolCallback[] toolCallbacks) {
@@ -599,7 +617,7 @@ public class AgentServiceImpl implements AgentService {
             writer.finishStep();
             writer.finish(finishReason, null);
             persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
-                    null, finishReason, state.snapshotToolSteps());
+                    state.snapshotCitations(), null, finishReason, state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -625,7 +643,7 @@ public class AgentServiceImpl implements AgentService {
             writer.error(userMessage);
             writer.finish("error", null);
             persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
-                    userMessage, "error", state.snapshotToolSteps());
+                    state.snapshotCitations(), userMessage, "error", state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -650,7 +668,7 @@ public class AgentServiceImpl implements AgentService {
             writer.textEnd(state.getTextId());
             writer.abort("user cancelled");
             persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
-                    null, "abort", state.snapshotToolSteps());
+                    state.snapshotCitations(), null, "abort", state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -677,7 +695,7 @@ public class AgentServiceImpl implements AgentService {
             writer.error("生成超时");
             writer.finish("error", null);
             persistAssistantMessage(state.getSessionId(), state.getMessageId(), content, state.snapshotReasoning(),
-                    "生成超时", "error", state.snapshotToolSteps());
+                    state.snapshotCitations(), "生成超时", "error", state.snapshotToolSteps());
             usageRecorder.record(state.getProjectId(), state.getTeamId(), state.getUserId(),
                     AiUsageRecorder.SCENE_AGENT_CHAT, state.getModelName(),
                     state.getInputTokens(), state.getOutputTokens(),
@@ -809,23 +827,160 @@ public class AgentServiceImpl implements AgentService {
         return Boolean.parseBoolean(String.valueOf(event.getMetadata().get(META_RETRY)));
     }
 
+    /**
+     * 读取最近 HISTORY_LIMIT 条消息所属轮次的展示事件，包含工具调用结果与卡片数据。
+     */
+    private List<SessionEvent> historyEvents(String sessionId) {
+        List<SessionEvent> events = displayEvents(sessionId);
+        int messageCount = 0;
+        int from = events.size();
+        while (from > 0 && messageCount < HISTORY_LIMIT) {
+            from--;
+            SessionEvent event = events.get(from);
+            if (isHistoryMessage(event)) {
+                messageCount++;
+            }
+        }
+        // 避免窗口从助手消息中间截断，向前补回该轮的用户消息与卡片
+        if (from < events.size() && isAssistantMessage(events.get(from))) {
+            while (from > 0) {
+                from--;
+                SessionEvent previous = events.get(from);
+                if (isHistoryMessage(previous) && previous.getMessageType() == MessageType.USER) {
+                    break;
+                }
+            }
+        }
+        return events.subList(from, events.size());
+    }
+
+    private static boolean isHistoryMessage(SessionEvent event) {
+        return EventType.MESSAGE.equals(event.getType()) && event.hasMessage()
+                && (event.getMessageType() == MessageType.USER || event.getMessageType() == MessageType.ASSISTANT);
+    }
+
+    private static boolean isAssistantMessage(SessionEvent event) {
+        return EventType.MESSAGE.equals(event.getType()) && event.hasMessage()
+                && event.getMessageType() == MessageType.ASSISTANT;
+    }
+
     private List<Message> buildHistory(String sessionId) {
-        List<SessionEvent> events = projectedEvents(sessionId);
-        int from = Math.max(0, events.size() - HISTORY_LIMIT);
+        List<SessionEvent> events = historyEvents(sessionId);
+        List<HistoryTurn> turns = new ArrayList<>();
+        HistoryTurn current = null;
+        for (SessionEvent event : events) {
+            if (isHistoryMessage(event) && event.getMessageType() == MessageType.USER) {
+                current = new HistoryTurn(event.getMessage().getText());
+                turns.add(current);
+            } else if (isAssistantMessage(event)) {
+                if (current == null) {
+                    current = new HistoryTurn(null);
+                    turns.add(current);
+                }
+                current.assistantEvents.add(event);
+            } else if (CARD_EVENT.equals(event.getType())) {
+                if (current == null) {
+                    current = new HistoryTurn(null);
+                    turns.add(current);
+                }
+                current.cardEvents.add(event);
+            }
+        }
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(SYSTEM_PROMPT));
-        for (SessionEvent event : events.subList(from, events.size())) {
-            String text = event.getMessage().getText();
-            if (!StringUtils.hasText(text)) {
-                continue;
+        for (HistoryTurn turn : turns) {
+            if (StringUtils.hasText(turn.userText)) {
+                messages.add(new UserMessage(turn.userText));
             }
-            if (event.getMessageType() == MessageType.USER) {
-                messages.add(new UserMessage(text));
-            } else if (event.getMessageType() == MessageType.ASSISTANT) {
-                messages.add(new AssistantMessage(text));
+            String assistantText = renderAssistantHistory(turn);
+            if (StringUtils.hasText(assistantText)) {
+                messages.add(new AssistantMessage(assistantText));
             }
         }
         return messages;
+    }
+
+    private static String renderAssistantHistory(HistoryTurn turn) {
+        StringBuilder text = new StringBuilder();
+        for (SessionEvent event : turn.assistantEvents) {
+            String reply = event.hasMessage() ? event.getMessage().getText() : null;
+            if (StringUtils.hasText(reply)) {
+                if (text.length() > 0) {
+                    text.append("\n\n");
+                }
+                text.append(reply);
+            }
+        }
+        List<String> contextLines = new ArrayList<>();
+        for (SessionEvent event : turn.assistantEvents) {
+            for (AgentToolStepView step : readToolSteps(event.getMetadata())) {
+                contextLines.add(renderToolStepHistory(step));
+            }
+        }
+        for (SessionEvent event : turn.cardEvents) {
+            Map<String, Object> payload = event.getPayload();
+            Object cardType = payload.get("cardType");
+            Object data = payload.get("data");
+            contextLines.add("卡片 " + (cardType == null ? "" : cardType)
+                    + " 数据：" + truncateHistoryValue(historyValueText(data)));
+        }
+        if (!contextLines.isEmpty()) {
+            if (text.length() > 0) {
+                text.append("\n\n");
+            }
+            text.append(HISTORY_CONTEXT_HEADER);
+            for (String line : contextLines) {
+                text.append("\n- ").append(line);
+            }
+        }
+        return text.toString();
+    }
+
+    private static String renderToolStepHistory(AgentToolStepView step) {
+        StringBuilder line = new StringBuilder("工具调用 ");
+        line.append(step.toolName() == null ? "" : step.toolName());
+        if (step.error()) {
+            line.append("（失败）");
+        }
+        if (step.input() != null) {
+            line.append("，入参：").append(truncateHistoryValue(historyValueText(step.input())));
+        }
+        if (StringUtils.hasText(step.result())) {
+            line.append("，返回：").append(truncateHistoryValue(step.result()));
+        }
+        return line.toString();
+    }
+
+    private static String historyValueText(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof String text) {
+            return text;
+        }
+        try {
+            return JSON.toJSONString(value);
+        } catch (Exception e) {
+            return String.valueOf(value);
+        }
+    }
+
+    private static String truncateHistoryValue(String value) {
+        if (value == null || value.length() <= MAX_HISTORY_PAYLOAD_CHARS) {
+            return value == null ? "" : value;
+        }
+        return value.substring(0, MAX_HISTORY_PAYLOAD_CHARS)
+                + "…（已截断，共" + value.length() + "字符）";
+    }
+
+    private static final class HistoryTurn {
+        private final String userText;
+        private final List<SessionEvent> assistantEvents = new ArrayList<>();
+        private final List<SessionEvent> cardEvents = new ArrayList<>();
+
+        private HistoryTurn(String userText) {
+            this.userText = userText;
+        }
     }
 
     private String findLastUserPrompt(String sessionId) {
@@ -840,11 +995,13 @@ public class AgentServiceImpl implements AgentService {
     }
 
     private void persistAssistantMessage(String sessionId, String messageId, String content, String thinking,
+                                         List<Map<String, Object>> citations,
                                          String errorMsg, String finishReason,
                                          List<Map<String, Object>> toolSteps) {
         String text = content == null ? "" : content;
         try {
-            if (StringUtils.hasText(text) || StringUtils.hasText(thinking) || errorMsg != null || !toolSteps.isEmpty()) {
+            if (StringUtils.hasText(text) || StringUtils.hasText(thinking) || !citations.isEmpty()
+                    || errorMsg != null || !toolSteps.isEmpty()) {
                 SessionEvent.Builder builder = SessionEvent.builder()
                         .id(messageId)
                         .sessionId(sessionId)
@@ -861,6 +1018,9 @@ public class AgentServiceImpl implements AgentService {
                 }
                 if (!toolSteps.isEmpty()) {
                     builder.metadata(META_TOOL_STEPS, toolSteps);
+                }
+                if (!citations.isEmpty()) {
+                    builder.metadata(META_CITATIONS, citations);
                 }
                 sessionService.appendEvent(builder.build());
             }
@@ -947,6 +1107,7 @@ public class AgentServiceImpl implements AgentService {
                     null,
                     null,
                     formatInstant(event.getTimestamp()),
+                    List.of(),
                     List.of());
         }
         String role = event.getMessageType() == MessageType.USER ? "user" : "assistant";
@@ -961,7 +1122,8 @@ public class AgentServiceImpl implements AgentService {
                 metaString(event.getMetadata(), META_SKILL_SCENE),
                 metaString(event.getMetadata(), META_ERROR_MSG),
                 formatInstant(event.getTimestamp()),
-                readToolSteps(event.getMetadata()));
+                readToolSteps(event.getMetadata()),
+                readCitations(event.getMetadata()));
     }
 
     private static List<AgentToolStepView> readToolSteps(Map<String, Object> metadata) {
@@ -981,6 +1143,23 @@ public class AgentServiceImpl implements AgentService {
             }
         }
         return steps;
+    }
+
+    private static List<AgentCitationView> readCitations(Map<String, Object> metadata) {
+        Object raw = metadata.get(META_CITATIONS);
+        if (!(raw instanceof List<?> items) || items.isEmpty()) {
+            return List.of();
+        }
+        List<AgentCitationView> citations = new ArrayList<>(items.size());
+        for (Object item : items) {
+            if (item instanceof Map<?, ?> map) {
+                citations.add(new AgentCitationView(
+                        map.get("sourceId") == null ? null : String.valueOf(map.get("sourceId")),
+                        map.get("title") == null ? null : String.valueOf(map.get("title")),
+                        map.get("docType") == null ? null : String.valueOf(map.get("docType"))));
+            }
+        }
+        return citations;
     }
 
     private static boolean isDeleted(Session session) {

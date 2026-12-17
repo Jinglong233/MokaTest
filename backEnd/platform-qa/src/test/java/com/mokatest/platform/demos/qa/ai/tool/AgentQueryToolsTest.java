@@ -8,7 +8,7 @@ import com.mokatest.platform.demos.api.mapper.ApiRequestMapper;
 import com.mokatest.platform.demos.qa.domain.Bug;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 import com.mokatest.platform.demos.qa.domain.TestCase;
-import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeIndexService;
+import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeRetrievalService;
 import com.mokatest.platform.demos.qa.mapper.BugMapper;
 import com.mokatest.platform.demos.qa.mapper.RequirementMapper;
 import com.mokatest.platform.demos.qa.mapper.TestCaseMapper;
@@ -44,7 +44,7 @@ class AgentQueryToolsTest {
     private BugMapper bugMapper;
     private ApiRequestMapper apiRequestMapper;
     private ProjectPermissionChecker permissionChecker;
-    private KnowledgeIndexService knowledgeIndexService;
+    private KnowledgeRetrievalService knowledgeRetrievalService;
     private AgentQueryTools tools;
 
     @BeforeEach
@@ -54,9 +54,9 @@ class AgentQueryToolsTest {
         bugMapper = mock(BugMapper.class);
         apiRequestMapper = mock(ApiRequestMapper.class);
         permissionChecker = mock(ProjectPermissionChecker.class);
-        knowledgeIndexService = mock(KnowledgeIndexService.class);
+        knowledgeRetrievalService = mock(KnowledgeRetrievalService.class);
         tools = new AgentQueryTools(requirementMapper, testCaseMapper, bugMapper,
-                apiRequestMapper, permissionChecker, knowledgeIndexService);
+                apiRequestMapper, permissionChecker, knowledgeRetrievalService);
     }
 
     @Test
@@ -68,7 +68,7 @@ class AgentQueryToolsTest {
         assertThat(definitions.keySet()).containsExactlyInAnyOrder(
                 "search_requirements", "search_cases", "search_bugs",
                 "get_requirement_trace", "search_apis", "start_case_generation",
-                "ask_case_gen_type", "start_requirement_review",
+                "start_requirement_review",
                 "start_api_case_generation", "create_test_case", "search_knowledge");
         assertThat(definitions.get("search_requirements").inputSchema())
                 .contains("\"keyword\"")
@@ -248,23 +248,6 @@ class AgentQueryToolsTest {
     }
 
     @Test
-    void askCaseGenTypeReturnsTypeMarker() {
-        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:ai:use")).thenReturn(true);
-
-        assertThat(tools.askCaseGenType(internalContext(7, "7")))
-                .isEqualTo("{\"type\":\"case_gen_type_select\"}");
-        verifyNoInteractions(requirementMapper, testCaseMapper, bugMapper, apiRequestMapper);
-    }
-
-    @Test
-    void askCaseGenTypePermissionDeniedReturnsError() {
-        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:ai:use")).thenReturn(false);
-
-        assertThat(tools.askCaseGenType(internalContext(7, "7")))
-                .isEqualTo("{\"error\":\"无权限调用此工具\"}");
-    }
-
-    @Test
     void startRequirementReviewRequiresIdAndReturnsReviewEntry() {
         when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:requirement:view")).thenReturn(true);
 
@@ -389,8 +372,66 @@ class AgentQueryToolsTest {
         assertThat(tools.searchKnowledge(" ", internalContext(7, "7")))
                 .isEqualTo("{\"error\": \"query 必填\"}");
 
-        when(knowledgeIndexService.search(7, "登录", 5)).thenReturn(List.of());
+        when(knowledgeRetrievalService.search(7, "登录", 5)).thenReturn(List.of());
         assertThat(tools.searchKnowledge(" 登录 ", internalContext(7, "7"))).isEqualTo("[]");
+    }
+
+    @Test
+    void startToolsPreRetrieveKnowledgeWhenPermitted() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:requirement:view")).thenReturn(true);
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "auto:api:view")).thenReturn(true);
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "knowledge:view")).thenReturn(true);
+        Map<String, Object> hit = Map.of(
+                "docId", 12L, "title", "身份证业务规则", "docType", "MD", "chunkText", "身份证校验规则");
+        Requirement requirement = new Requirement();
+        requirement.setId(8);
+        requirement.setReqCode("REQ-8");
+        requirement.setTitle("支付需求");
+        requirement.setDescription("<p>支持身份证识别</p>");
+        when(requirementMapper.selectOne(any(QueryWrapper.class))).thenReturn(requirement);
+        when(testCaseMapper.selectCount(any(QueryWrapper.class))).thenReturn(5L);
+        when(knowledgeRetrievalService.retrieveForRequirement(7, "支付需求", "<p>支持身份证识别</p>"))
+                .thenReturn(List.of(hit));
+
+        String casegen = tools.startCaseGeneration(8, internalContext(7, "7"));
+        String review = tools.startRequirementReview(8, internalContext(7, "7"));
+
+        assertThat(casegen).contains("\"mode\":\"casegen\"").contains("\"knowledge\":[{")
+                .contains("\"title\":\"身份证业务规则\"");
+        assertThat(review).contains("\"mode\":\"review\"").contains("\"knowledge\":[{")
+                .contains("\"title\":\"身份证业务规则\"");
+
+        ApiRequest api = new ApiRequest();
+        api.setId(11);
+        api.setApiName("登录接口");
+        api.setRequestMethod(RequestMethod.POST);
+        api.setRequestPath("/api/login");
+        when(apiRequestMapper.selectOne(any(QueryWrapper.class))).thenReturn(api);
+        when(knowledgeRetrievalService.retrieveForApi(7, "登录接口", "POST", "/api/login"))
+                .thenReturn(List.of(hit));
+
+        String apiCase = tools.startApiCaseGeneration(11, internalContext(7, "7"));
+
+        assertThat(apiCase).contains("\"apiId\":11").contains("\"knowledge\":[{")
+                .contains("\"title\":\"身份证业务规则\"");
+    }
+
+    @Test
+    void startToolsSkipKnowledgeRetrievalWithoutKnowledgePermission() {
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "qa:requirement:view")).thenReturn(true);
+        when(permissionChecker.hasPermissionByProjectId(7, "7", "knowledge:view")).thenReturn(false);
+        Requirement requirement = new Requirement();
+        requirement.setId(8);
+        requirement.setReqCode("REQ-8");
+        requirement.setTitle("支付需求");
+        requirement.setDescription("<p>支持身份证识别</p>");
+        when(requirementMapper.selectOne(any(QueryWrapper.class))).thenReturn(requirement);
+        when(testCaseMapper.selectCount(any(QueryWrapper.class))).thenReturn(5L);
+
+        String result = tools.startCaseGeneration(8, internalContext(7, "7"));
+
+        assertThat(result).doesNotContain("knowledge");
+        verifyNoInteractions(knowledgeRetrievalService);
     }
 
     @Test

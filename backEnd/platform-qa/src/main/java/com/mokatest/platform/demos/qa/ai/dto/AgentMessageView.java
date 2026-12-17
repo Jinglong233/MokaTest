@@ -16,6 +16,7 @@ public record AgentMessageView(
         String skillScene,
         String errorMsg,
         String createTime,
-        List<AgentToolStepView> toolSteps
+        List<AgentToolStepView> toolSteps,
+        List<AgentCitationView> citations
 ) {
 }

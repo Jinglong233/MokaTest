@@ -13,7 +13,7 @@ import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.qa.domain.Bug;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 import com.mokatest.platform.demos.qa.domain.TestCase;
-import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeIndexService;
+import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeRetrievalService;
 import com.mokatest.platform.demos.qa.mapper.BugMapper;
 import com.mokatest.platform.demos.qa.mapper.RequirementMapper;
 import com.mokatest.platform.demos.qa.mapper.TestCaseMapper;
@@ -65,7 +65,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
     private final BugMapper bugMapper;
     private final ApiRequestMapper apiRequestMapper;
     private final ProjectPermissionChecker projectPermissionChecker;
-    private final KnowledgeIndexService knowledgeIndexService;
+    private final KnowledgeRetrievalService knowledgeRetrievalService;
 
     @Override
     public ToolCallback[] getToolCallbacks() {
@@ -282,7 +282,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
         }
         try {
             List<Map<String, Object>> hits =
-                    knowledgeIndexService.search(access.projectId(), query.trim(), 5);
+                    knowledgeRetrievalService.search(access.projectId(), query.trim(), 5);
             return JSON.toJSONString(hits);
         } catch (BusinessException e) {
             JSONObject error = new JSONObject(true);
@@ -312,7 +312,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
         Requirement requirement = requirementMapper.selectOne(new QueryWrapper<Requirement>()
                 .eq("id", requirementId)
                 .eq("project_id", access.projectId())
-                .select("id", "req_code", "title"));
+                .select("id", "req_code", "title", "description"));
         if (requirement == null) {
             return REQUIREMENT_NOT_FOUND;
         }
@@ -325,23 +325,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
         result.put("reqCode", requirement.getReqCode());
         result.put("title", requirement.getTitle());
         result.put("caseCount", caseCount);
-        return result.toJSONString();
-    }
-
-    /**
-     * 返回用例生成类型选择标记，供前端展示类型选择卡片。
-     *
-     * @param toolContext 工具调用上下文
-     * @return 固定类型选择标记 JSON；无权限时返回错误 JSON
-     */
-    @Tool(name = "ask_case_gen_type", description = "当用户想生成测试用例但未说明是功能用例（基于需求）还是接口用例（基于 API 接口）时调用，让用户先选择要生成的用例类型。用户已明确类型时不要调用")
-    public String askCaseGenType(ToolContext toolContext) {
-        ToolAccess access = requireAccess(toolContext, "qa:ai:use");
-        if (access == null) {
-            return NO_PERMISSION;
-        }
-        JSONObject result = new JSONObject(true);
-        result.put("type", "case_gen_type_select");
+        putKnowledge(result, retrieveRequirementKnowledge(access, requirement));
         return result.toJSONString();
     }
 
@@ -366,7 +350,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
         Requirement requirement = requirementMapper.selectOne(new QueryWrapper<Requirement>()
                 .eq("id", requirementId)
                 .eq("project_id", access.projectId())
-                .select("id", "req_code", "title"));
+                .select("id", "req_code", "title", "description"));
         if (requirement == null) {
             return REQUIREMENT_NOT_FOUND;
         }
@@ -378,6 +362,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
         result.put("lastScore", null);
         result.put("lastTime", null);
         result.put("lastStatus", null);
+        putKnowledge(result, retrieveRequirementKnowledge(access, requirement));
         return JSONObject.toJSONString(result, SerializerFeature.WriteMapNullValue);
     }
 
@@ -410,8 +395,10 @@ public class AgentQueryTools implements ToolCallbackProvider {
         JSONObject result = new JSONObject(true);
         result.put("apiId", api.getId());
         result.put("name", api.getApiName());
-        result.put("method", api.getRequestMethod() != null ? api.getRequestMethod().name() : null);
+        String method = api.getRequestMethod() != null ? api.getRequestMethod().name() : null;
+        result.put("method", method);
         result.put("path", api.getRequestPath());
+        putKnowledge(result, retrieveApiKnowledge(access, api, method));
         return JSONObject.toJSONString(result, SerializerFeature.WriteMapNullValue);
     }
 
@@ -477,6 +464,30 @@ public class AgentQueryTools implements ToolCallbackProvider {
         draft.put("testSteps", steps);
         draft.put("notice", CASE_DRAFT_NOTICE);
         return draft.toJSONString();
+    }
+
+    private List<Map<String, Object>> retrieveRequirementKnowledge(ToolAccess access, Requirement requirement) {
+        if (!projectPermissionChecker.hasPermissionByProjectId(
+                access.projectId(), access.loginId(), "knowledge:view")) {
+            return List.of();
+        }
+        return knowledgeRetrievalService.retrieveForRequirement(
+                access.projectId(), requirement.getTitle(), requirement.getDescription());
+    }
+
+    private List<Map<String, Object>> retrieveApiKnowledge(ToolAccess access, ApiRequest api, String method) {
+        if (!projectPermissionChecker.hasPermissionByProjectId(
+                access.projectId(), access.loginId(), "knowledge:view")) {
+            return List.of();
+        }
+        return knowledgeRetrievalService.retrieveForApi(
+                access.projectId(), api.getApiName(), method, api.getRequestPath());
+    }
+
+    private static void putKnowledge(JSONObject result, List<Map<String, Object>> hits) {
+        if (hits != null && !hits.isEmpty()) {
+            result.put("knowledge", hits);
+        }
     }
 
     private static String normalizeEnum(String value, Set<String> allowed, String fallback) {
