@@ -32,7 +32,9 @@
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
     "@antdv-next/x": "1.2.10",
+    "@antdv-next/x-card": "0.0.1",
     "@antdv-next/x-markdown": "0.3.2",
+    "@antdv-next/x-pro": "0.0.3",
     "@antv/x6": "^2.18.1",
     "@antv/x6-plugin-selection": "^2.2.2",
     "@antv/x6-vue-shape": "^2.1.2",

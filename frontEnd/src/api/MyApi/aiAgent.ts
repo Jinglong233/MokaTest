@@ -28,6 +28,11 @@ export function stopAgentChat(sessionId: string) {
     return axios.post(`${BASE}/chat/stop`, { sessionId });
 }
 
+/** 保存或更新会话卡片消息（传 messageId 时原地更新既有卡片，返回卡片消息 ID） */
+export function saveCardMessage(sessionId: string, cardType: string, data: any, messageId?: string) {
+    return axios.post(`${BASE}/session/${encodeURIComponent(sessionId)}/card`, { cardType, data, messageId });
+}
+
 /** 查询会话是否有进行中的生成（断线恢复探测） */
 export function getStreamStatus(sessionId: string) {
     return axios.get(`${BASE}/session/${encodeURIComponent(sessionId)}/stream-status`);
@@ -42,8 +47,6 @@ export interface AgentChatBody {
     messages?: { id?: string; role: string; parts: { type: string; text?: string }[] }[];
     /** 客户端预分配的助手消息 ID（可缺省） */
     messageId?: string;
-    /** 重新生成：取会话最后一条用户消息重跑，无需传 message/messages */
-    retry?: boolean;
     /** 场景标识，写入用户事件元数据 */
     skillScene?: string;
     /** 兼容字段，不参与生成逻辑 */

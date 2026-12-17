@@ -12,8 +12,8 @@ export interface KnowledgeDocItem {
     indexStatus: 'PENDING' | 'INDEXING' | 'READY' | 'FAILED';
     citeCount: number;
     chunkCount: number;
-    createUserId?: string;
-    updateUserId?: string;
+    createUserId?: number | null;
+    updateUserId?: number | null;
     createTime?: string;
     updateTime?: string;
 }
@@ -64,7 +64,7 @@ export function rebuildKnowledgeIndex(id: number) {
     return axios.post(`/api/knowledge/rebuildIndex/${id}`);
 }
 
-/** 全量重建索引（超管）：重建所有项目知识库索引，灌入 Qdrant */
+/** 全量重建索引（超管）：重建所有项目知识库索引，重新分块并生成向量 */
 export function rebuildAllKnowledge() {
     return axios.post('/api/knowledge/rebuildAll');
 }

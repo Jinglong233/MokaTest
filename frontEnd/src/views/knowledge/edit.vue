@@ -72,7 +72,7 @@ async function handleSave() {
         const res: any = await saveKnowledgeDoc({
             id: docId.value || undefined,
             title: form.value.title,
-            docType: 'MD',
+            docType: form.value.docType || 'MD',
             content: form.value.content,
         });
         message.success('已保存，索引构建中');
@@ -81,7 +81,7 @@ async function handleSave() {
             router.replace({query: {id: String(docId.value)}});
         }
         goBack();
-    } finally {
+    } catch { /* 错误提示由响应拦截器统一处理 */ } finally {
         saving.value = false;
     }
 }

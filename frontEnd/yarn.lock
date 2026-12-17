@@ -68,6 +68,11 @@
     "@ant-design/icons-svg" "^4.5.0"
     "@v-c/util" "^1.0.19"
 
+"@antdv-next/x-card@0.0.1":
+  version "0.0.1"
+  resolved "https://registry.yarnpkg.com/@antdv-next/x-card/-/x-card-0.0.1.tgz#c04085154a00bb4eaa94d97ed7cda1bab5f80771"
+  integrity sha512-9mCwL8ttmp6hGXsyTjmD2h4EvdrqHtmZ9vwD6LT6RIvHrFdedIIq0jbhvajghIGVNbdL/Bqz3l9rEGTogZztIQ==
+
 "@antdv-next/x-markdown@0.3.2":
   version "0.3.2"
   resolved "https://registry.yarnpkg.com/@antdv-next/x-markdown/-/x-markdown-0.3.2.tgz#5dc61131f652fc4ac2b681a2942af219215a23f8"
@@ -77,6 +82,16 @@
     katex "^0.16.25"
     linkify-it "^6.1.0"
     marked "^18.4.0"
+
+"@antdv-next/x-pro@0.0.3":
+  version "0.0.3"
+  resolved "https://registry.yarnpkg.com/@antdv-next/x-pro/-/x-pro-0.0.3.tgz#b63512c309d7563b919575d7c06ecb80f2c85a46"
+  integrity sha512-GaPNX+ZZkBh0su6dJC9y/tAE3LuY6lQjIN8yo8/Uxmh/xryg94EAlCEKujM/U+QsQTk9ChYPz2B/cO41rKEAHg==
+  dependencies:
+    "@antdv-next/cssinjs" "^1.0.4"
+    "@v-c/util" "^1.0.21"
+    antdv-next "^1.2.0"
+    vue "^3.5.29"
 
 "@antdv-next/x@1.2.10":
   version "1.2.10"

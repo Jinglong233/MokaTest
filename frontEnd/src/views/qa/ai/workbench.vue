@@ -61,7 +61,6 @@
           :skills="allSkills"
           @suggestion="useSuggestion"
           @cardEvent="onCardEvent"
-          @retry="retryLastMessage"
           @focus-input="senderRef?.focus?.()"
         />
         </div>
@@ -145,8 +144,9 @@ import AiChatPanel from './AiChatPanel.vue';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
 import { useProjectStore } from '@/store';
-import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
+import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
 import type { AgentChatBody } from '@/api/MyApi/aiAgent';
+import { buildQueryCard, isQueryTool } from './cards/a2ui/buildQueryCard';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -306,57 +306,98 @@ function applyToolInput(target: any, info: { toolCallId: string; toolName?: stri
   step.input = info.input;
 }
 
-/** search_apis 的工具结果附带候选接口 JSON 字符串，解析后并入本轮回复的接口候选卡片 */
-function attachApiCandidates(target: any, rawResult: unknown) {
-  let apis: unknown = rawResult;
-  if (typeof rawResult === 'string') {
-    try {
-      apis = JSON.parse(rawResult);
-    } catch {
-      return;
-    }
-  }
-  if (!Array.isArray(apis) || !apis.length) return;
-  if (!target._cards) target._cards = [];
-  target._cards.push({
-    _uid: ++msgUid,
-    role: 'card',
-    cardType: 'api-candidates',
-    data: { apis },
-    _done: true,
-  });
+/** 卡片去重标识：A2UI 用工具调用 key，需求类按 requirementId，接口候选按首个接口 ID，草稿按用例名 */
+function cardKey(cardType: string, data: any): string {
+  if (data?.key) return `${cardType}:${data.key}`;
+  if (data?.requirementId != null) return `${cardType}:${data.requirementId}`;
+  if (Array.isArray(data?.apis)) return `${cardType}:${data.apis.map((a: any) => a?.id).join(',')}`;
+  if (data?.caseName) return `${cardType}:${data.caseName}`;
+  return cardType;
 }
 
-/** start_case_generation 的入口摘要解析后并入本轮回复的用例生成入口卡片 */
-function attachCasegenEntry(target: any, rawResult: unknown) {
-  let summary: any = rawResult;
+/** 向本轮回复追加卡片并持久化（历史还原传入 existingKeys 避免与已保存卡片重复） */
+function appendCard(target: any, cardType: string, data: any, persist = true, existingKeys?: Set<string>): any | null {
+  const key = cardKey(cardType, data);
+  if (existingKeys?.has(key)) return null;
+  if (!target._cards) target._cards = [];
+  if (target._cards.some((c: any) => cardKey(c.cardType, c.data) === key)) return null;
+  const card: any = {
+    _uid: ++msgUid,
+    role: 'card',
+    cardType,
+    data,
+    _done: true,
+  };
+  target._cards.push(card);
+  existingKeys?.add(key);
+  if (persist && currentSessionId.value) {
+    card._savePromise = saveCardMessage(currentSessionId.value, cardType, data)
+      .then((res: any) => {
+        if (res?.data) card._messageId = res.data;
+      })
+      .catch(() => {});
+  }
+  return card;
+}
+
+/** 按工具结果派生工作台卡片：查询结果转 A2UI 动态卡片，生成/评审入口、用例类型选择、接口用例入口、用例草稿 */
+function attachToolCard(
+  target: any,
+  tool: string,
+  rawResult: unknown,
+  persist = true,
+  existingKeys?: Set<string>,
+  context: { input?: any; toolCallId?: string } = {},
+) {
+  let result: any = rawResult;
   if (typeof rawResult === 'string') {
     try {
-      summary = JSON.parse(rawResult);
+      result = JSON.parse(rawResult);
     } catch {
       return;
     }
   }
-  if (!summary || summary.mode !== 'casegen' || !summary.requirementId) return;
-  if (!target._cards) target._cards = [];
-  const exists = target._cards.some(
-    (c: any) =>
-      c.cardType === 'casegen-entry' &&
-      String(c.data?.requirementId) === String(summary.requirementId)
-  );
-  if (exists) return;
-  target._cards.push({
-    _uid: ++msgUid,
-    role: 'card',
-    cardType: 'casegen-entry',
-    data: {
-      requirementId: summary.requirementId,
-      reqCode: summary.reqCode || '',
-      title: summary.title || '',
-      caseCount: summary.caseCount ?? null,
-    },
-    _done: true,
-  });
+  if (!result) return;
+  if (isQueryTool(tool)) {
+    const card = buildQueryCard(tool, result, context);
+    if (card) appendCard(target, 'a2ui', card, false, existingKeys);
+    return;
+  }
+  if (tool === 'start_case_generation') {
+    if (result.mode === 'casegen' && result.requirementId) {
+      appendCard(target, 'casegen-workflow', {
+        requirementId: result.requirementId,
+        reqCode: result.reqCode || '',
+        title: result.title || '',
+        caseCount: result.caseCount ?? null,
+      }, persist, existingKeys);
+    }
+  } else if (tool === 'start_requirement_review') {
+    if (result.mode === 'review' && result.requirementId) {
+      appendCard(target, 'review-entry', {
+        requirementId: result.requirementId,
+        reqCode: result.reqCode || '',
+        title: result.title || '',
+        lastScore: result.lastScore ?? null,
+        lastTime: result.lastTime ?? null,
+        lastStatus: result.lastStatus ?? null,
+      }, persist, existingKeys);
+    }
+  } else if (tool === 'start_api_case_generation') {
+    if (result.apiId) {
+      appendCard(target, 'api-candidates', {
+        apis: [{ id: result.apiId, name: result.name, method: result.method, path: result.path }],
+      }, persist, existingKeys);
+      if (persist) {
+        aiCaseApiId.value = result.apiId;
+        nextTick(() => aiCaseModalRef.value?.open());
+      }
+    }
+  } else if (tool === 'create_test_case') {
+    if (result.caseName) {
+      appendCard(target, 'case-draft', result, persist, existingKeys);
+    }
+  }
 }
 
 function applyToolResult(target: any, info: {
@@ -372,12 +413,39 @@ function applyToolResult(target: any, info: {
   if (out.duration != null) step.duration = out.duration;
   if (out.result !== undefined) step.result = out.result;
   if (!out.error && out.result !== undefined) {
-    if (step.tool === 'search_apis') attachApiCandidates(target, out.result);
-    else if (step.tool === 'start_case_generation') attachCasegenEntry(target, out.result);
+    attachToolCard(target, step.tool, out.result, true, undefined, { input: step.input, toolCallId: step.toolCallId });
   }
 }
 
 /** 历史消息的工具步骤还原为与实时流一致的步骤结构 */
+/** 从历史 search_knowledge 工具结果还原引用来源（按 docId 去重，与实时 source-document 帧结构一致） */
+function appendKnowledgeCitations(msg: any, rawResult: unknown) {
+  let hits: any = rawResult;
+  if (typeof rawResult === 'string') {
+    try {
+      hits = JSON.parse(rawResult);
+    } catch {
+      return;
+    }
+  }
+  if (!Array.isArray(hits) || !hits.length) return;
+  if (!msg.citations) msg.citations = [];
+  const seen = new Set<string>(msg.citations.map((c: any) => c.sourceId || c.title));
+  for (const hit of hits) {
+    const docId = Number(hit?.docId);
+    const title = hit?.title;
+    if (!title || !Number.isInteger(docId) || docId <= 0) continue;
+    const sourceId = `doc:${docId}`;
+    if (seen.has(sourceId)) continue;
+    seen.add(sourceId);
+    msg.citations.push({
+      sourceId,
+      title,
+      ...(hit.docType ? {docType: hit.docType} : {}),
+    });
+  }
+}
+
 function restoreToolSteps(rawSteps: any[]): any[] {
   return (rawSteps || []).map((s: any, i: number) => {
     const step: any = {
@@ -469,6 +537,30 @@ function goCaseGen(reqId: number) {
 }
 
 function onCardEvent(payload: any) {
+  // A2UI 查询结果卡片：预览/生成需求、选接口、打开知识文档
+  if (payload?.cardType === 'a2ui') {
+    const ctx = payload.context || {};
+    if (payload.action === 'requirement-preview' && ctx.requirement) {
+      openPreview(ctx.requirement);
+      return;
+    }
+    if (payload.action === 'requirement-generate' && ctx.requirement) {
+      goCaseGen(Number(ctx.requirement.requirementId ?? ctx.requirement.id));
+      return;
+    }
+    if (payload.action === 'api-select' && ctx.api?.id) {
+      aiCaseApiId.value = ctx.api.id;
+      nextTick(() => aiCaseModalRef.value?.open());
+      return;
+    }
+    if (payload.action === 'knowledge-open' && ctx.docId != null) {
+      const docId = Number(ctx.docId);
+      if (Number.isInteger(docId) && docId > 0) {
+        router.push({ name: 'KnowledgeEdit', query: { id: String(docId) } });
+      }
+      return;
+    }
+  }
   // 需求检索卡：预览 → 展开主区预览面板；生成用例 → 跳专用生成页
   if (payload?.cardType === 'requirement-results' && payload.requirement) {
     if (payload.action === 'preview') {
@@ -488,23 +580,26 @@ function onCardEvent(payload: any) {
     goCaseGen(Number(req.requirementId));
     return;
   }
-  // 类型选择卡片：替用户发送明确消息，走正常 LLM 路由
-  if (payload?.cardType === 'case-type-select') {
-    inputText.value = payload.type === 'apiCase'
-      ? t('qa.ai.workbench.genApiCases')
-      : t('qa.ai.workbench.genFunctionCases');
-    sendMessage();
-    return;
-  }
   // 接口候选卡片：直接唤起接口用例生成弹窗（不经过 LLM）
   if (payload?.cardType === 'api-candidates' && payload.api?.id) {
     aiCaseApiId.value = payload.api.id;
     nextTick(() => aiCaseModalRef.value?.open());
     return;
   }
-  // 用例草稿卡入库成功：就地更新卡片数据（新后端无卡片持久化接口，仅本地回显）
+  // 用例草稿卡入库成功：就地更新卡片数据并回写持久化（刷新后保持已保存态）
   if (payload?.cardType === 'case-draft' && payload.action === 'saved') {
-    if (payload.msg) payload.msg.data = payload.data;
+    const cardMsg = payload.msg;
+    if (cardMsg) cardMsg.data = payload.data;
+    const sessionId = currentSessionId.value;
+    if (sessionId) {
+      (async () => {
+        try {
+          await cardMsg?._savePromise;
+        } catch { /* 首次保存失败时按新建处理 */ }
+        await saveCardMessage(sessionId, 'case-draft', payload.data, cardMsg?._messageId).catch(() => {});
+      })();
+    }
+    return;
   }
 }
 
@@ -533,10 +628,23 @@ async function loadMessages(sessionId: string) {
   const res: any = await getAgentMessages(sessionId);
   const list = res.data || [];
   if (sessionId !== currentSessionId.value) return;
-  messages.value = list.map((m: any) => {
+  const existingKeys = new Set<string>();
+  const mapped = list.map((m: any) => {
+    if (m.role === 'card') {
+      let cardType = 'unknown';
+      let data: any = {};
+      try {
+        const parsed = JSON.parse(m.content || '{}');
+        cardType = parsed.cardType || cardType;
+        data = parsed.data || {};
+      } catch { /* 非法卡片 JSON 按空卡片渲染 */ }
+      existingKeys.add(cardKey(cardType, data));
+      return { role: 'card', cardType, data, _done: true, _messageId: m.id, _uid: ++msgUid };
+    }
     const msg: any = {
       role: m.role,
       content: m.content || '',
+      thinking: m.thinking || '',
       skillScene: m.skillScene,
       toolName: m.toolName,
       toolResult: m.toolResult,
@@ -546,18 +654,30 @@ async function loadMessages(sessionId: string) {
       _done: true,
       _uid: ++msgUid,
     };
-    const steps = restoreToolSteps(m.toolSteps);
-    if (steps.length) {
-      msg.toolSteps = steps;
-      for (const step of steps) {
-        if (!step.error && step.result !== undefined) {
-          if (step.tool === 'search_apis') attachApiCandidates(msg, step.result);
-          else if (step.tool === 'start_case_generation') attachCasegenEntry(msg, step.result);
-        }
-      }
+    if (Array.isArray(m.citations) && m.citations.length) {
+      msg.citations = m.citations.map((c: any) => ({
+        ...(c.sourceId ? {sourceId: c.sourceId} : {}),
+        ...(c.title ? {title: c.title} : {}),
+        ...(c.docType ? {docType: c.docType} : {}),
+      }));
     }
+    const steps = restoreToolSteps(m.toolSteps);
+    if (steps.length) msg.toolSteps = steps;
     return msg;
   });
+  // 已保存卡片优先；旧数据没有卡片消息时用工具步骤补出对应卡片，同时还原知识库引用来源
+  for (const msg of mapped) {
+    if (!msg.toolSteps) continue;
+    for (const step of msg.toolSteps) {
+      if (!step.error && step.result !== undefined) {
+        if (step.tool === 'search_knowledge') {
+          appendKnowledgeCitations(msg, step.result);
+        }
+        attachToolCard(msg, step.tool, step.result, false, existingKeys, { input: step.input, toolCallId: step.toolCallId });
+      }
+    }
+  }
+  messages.value = mapped;
 }
 
 async function selectSession(s: any) {
@@ -734,55 +854,48 @@ interface AgentStreamFlowOptions {
   /** 发起前已推入的用户消息（流前校验失败时回滚） */
   rollbackUserMsg?: any;
   rollbackText?: string;
-  /** 重试前被替换的旧助手消息 _uid：新流开始时移除（后端历史投影会隐藏旧回复） */
-  retryOldMsgUid?: number;
-  isRetry?: boolean;
 }
 
 function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
   const streamSessionId = opts.sessionId;
   abortCtrl = new AbortController();
-  let replaced = false;
-
-  const dropOldReply = () => {
-    if (replaced) return;
-    replaced = true;
-    if (opts.retryOldMsgUid == null) return;
-    const oldIdx = messages.value.findIndex((m: any) => m._uid === opts.retryOldMsgUid);
-    if (oldIdx >= 0) messages.value.splice(oldIdx, 1);
-  };
 
   streamAgentChat(
     body,
     {
       onStart: (info) => {
         if (streamSessionId !== currentSessionId.value) return;
-        dropOldReply();
         const target = ensureAssistant(streamSessionId);
         if (target && info?.messageId) target._messageId = info.messageId;
       },
       onDelta: (delta) => {
         if (streamSessionId !== currentSessionId.value) return;
-        dropOldReply();
         appendDelta(delta);
+      },
+      onReasoningDelta: (delta) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(streamSessionId);
+        if (target) target.thinking = (target.thinking || '') + delta;
       },
       onToolStart: (info) => {
         if (streamSessionId !== currentSessionId.value) return;
-        dropOldReply();
         const target = ensureAssistant(streamSessionId);
         if (target) applyToolStart(target, info);
       },
       onToolInput: (info) => {
         if (streamSessionId !== currentSessionId.value) return;
-        dropOldReply();
         const target = ensureAssistant(streamSessionId);
         if (target) applyToolInput(target, info);
       },
       onToolResult: (info) => {
         if (streamSessionId !== currentSessionId.value) return;
-        dropOldReply();
         const target = ensureAssistant(streamSessionId);
         if (target) applyToolResult(target, info);
+      },
+      onCitations: (citations) => {
+        if (streamSessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(streamSessionId);
+        if (target) target.citations = citations;
       },
       onDone: () => {
         if (streamSessionId !== currentSessionId.value) return;
@@ -807,11 +920,6 @@ function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
         flushPendingDelta();
         generating.value = false;
         const errMsg = msg || t('qa.ai.workbench.generateFailed');
-        if (opts.isRetry && !replaced) {
-          // 重试在流开始前失败：保留原回复，仅提示错误
-          message.error(errMsg);
-          return;
-        }
         const last = messages.value[messages.value.length - 1];
         if (last && last.role === 'assistant' && !last._done) {
           last._done = true;
@@ -855,29 +963,11 @@ function startStream(text: string, skillScene?: string) {
   );
 }
 
-/** 重新生成：取会话最后一条用户消息重跑（不新增用户输入，历史投影隐藏上一条助手回复） */
-function retryLastMessage() {
-  if (!currentSessionId.value || generating.value) return;
-  const streamSessionId = currentSessionId.value;
-  let oldUid: number | undefined;
-  for (let i = messages.value.length - 1; i >= 0; i--) {
-    if (messages.value[i].role === 'assistant') {
-      oldUid = messages.value[i]._uid;
-      break;
-    }
-  }
-  generating.value = true;
-  runAgentStream(
-    { sessionId: streamSessionId, retry: true },
-    { sessionId: streamSessionId, isRetry: true, retryOldMsgUid: oldUid },
-  );
-}
-
 // ==================== 快捷指令（chip 模式，后端注入） ====================
 
 // selectedSkillScene 选中后持续生效，用户可 allow-clear 移除
 
-// ==================== 停止/继续/重新生成 ====================
+// ==================== 停止/继续 ====================
 
 function stopGenerating() {
   stopMockTimers();
@@ -899,6 +989,7 @@ function stopGenerating() {
 function resumeStream(sessionId: string) {
   abortCtrl = new AbortController();
   let firstDelta = true;
+  let firstReasoning = true;
   resumeStreamChat(
     { sessionId },
     {
@@ -921,6 +1012,17 @@ function resumeStream(sessionId: string) {
           appendDelta(delta);
         }
       },
+      onReasoningDelta: (delta) => {
+        if (sessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(sessionId);
+        if (!target) return;
+        if (firstReasoning) {
+          firstReasoning = false;
+          target.thinking = delta;
+        } else {
+          target.thinking = (target.thinking || '') + delta;
+        }
+      },
       onToolStart: (info) => {
         if (sessionId !== currentSessionId.value) return;
         const target = ensureAssistant(sessionId);
@@ -935,6 +1037,11 @@ function resumeStream(sessionId: string) {
         if (sessionId !== currentSessionId.value) return;
         const target = ensureAssistant(sessionId);
         if (target) applyToolResult(target, info);
+      },
+      onCitations: (citations) => {
+        if (sessionId !== currentSessionId.value) return;
+        const target = ensureAssistant(sessionId);
+        if (target) target.citations = citations;
       },
       onDone: () => {
         if (sessionId !== currentSessionId.value) return;
@@ -1088,8 +1195,9 @@ onBeforeUnmount(() => {
   padding: 8px;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
-.copilot-history :deep(.ant-spin-nested-loading),
+.copilot-history :deep(.ant-spin),
 .copilot-history :deep(.ant-spin-container) {
   display: flex;
   flex-direction: column;

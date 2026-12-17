@@ -117,9 +117,9 @@
         <div v-for="chunk in chunks" :key="chunk.id" class="chunk-card">
           <div class="chunk-meta">
             <Tag>#{{ chunk.chunkIndex + 1 }}</Tag>
-            <span>约 {{ chunk.tokenCount }} tokens</span>
+            <span>{{ chunk.tokenCount }} 字符</span>
             <Tag :color="chunk.hasEmbedding ? 'green' : undefined">
-              {{ chunk.hasEmbedding ? '已向量化' : '关键词检索' }}
+              {{ chunk.hasEmbedding ? '已向量化' : '未向量化' }}
             </Tag>
           </div>
           <pre class="chunk-text">{{ chunk.chunkText }}</pre>
@@ -185,7 +185,7 @@ async function handleRebuildAll() {
         message.success(res.msg || '已触发全量重建');
         loadData();
     } catch (e: any) {
-        message.error(e.response?.data?.msg || '重建失败');
+        message.error(e?.msg || '重建失败');
     }
 }
 
@@ -267,15 +267,19 @@ async function handleUpload({ file, onSuccess, onError }: any) {
 }
 
 async function handleDelete(record: any) {
-    await deleteKnowledgeDoc(record.id);
-    message.success('已删除');
-    loadData();
+    try {
+        await deleteKnowledgeDoc(record.id);
+        message.success('已删除');
+        loadData();
+    } catch { /* 错误提示由响应拦截器统一处理 */ }
 }
 
 async function handleRebuild(record: any) {
-    await rebuildKnowledgeIndex(record.id);
-    message.success('已触发重建');
-    loadData();
+    try {
+        await rebuildKnowledgeIndex(record.id);
+        message.success('已触发重建');
+        loadData();
+    } catch { /* 错误提示由响应拦截器统一处理 */ }
 }
 
 async function openChunks(record: any) {

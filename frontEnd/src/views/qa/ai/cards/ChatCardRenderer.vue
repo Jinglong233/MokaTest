@@ -14,10 +14,6 @@
     v-else-if="msg.cardType === 'requirement-pick'"
     :data="msg.data" :disabled="disabled"
     @select="(req) => emit('event', { cardType: 'requirement-pick', requirement: req })" />
-  <CaseTypeCard
-    v-else-if="msg.cardType === 'case-type-select'"
-    :data="msg.data" :disabled="disabled"
-    @select="(type) => emit('event', { cardType: 'case-type-select', type })" />
   <ApiCandidateCard
     v-else-if="msg.cardType === 'api-candidates'"
     :data="msg.data" :disabled="disabled"
@@ -26,6 +22,10 @@
     v-else-if="msg.cardType === 'case-draft'"
     :data="msg.data" :disabled="disabled"
     @saved="(data) => emit('event', { cardType: 'case-draft', action: 'saved', data })" />
+  <A2uiCard
+    v-else-if="msg.cardType === 'a2ui'"
+    :data="msg.data" :disabled="disabled"
+    @event="(e) => emit('event', { ...e, cardType: 'a2ui' })" />
   <XComponentsShowcaseCard
     v-else-if="msg.cardType === 'x-showcase'"
     :data="msg.data" />
@@ -41,9 +41,9 @@ import CasegenEntryCard from './CasegenEntryCard.vue';
 import ReviewEntryCard from './ReviewEntryCard.vue';
 import RequirementPickCard from './RequirementPickCard.vue';
 import RequirementResultsCard from './RequirementResultsCard.vue';
-import CaseTypeCard from '../CaseTypeCard.vue';
 import ApiCandidateCard from '../ApiCandidateCard.vue';
 import CaseDraftConfirmCard from '../CaseDraftConfirmCard.vue';
+import A2uiCard from './A2uiCard.vue';
 
 const XComponentsShowcaseCard = defineAsyncComponent(() => import('./XComponentsShowcaseCard.vue'));
 

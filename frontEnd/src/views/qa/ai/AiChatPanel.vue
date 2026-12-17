@@ -7,6 +7,11 @@
         :items="bubbleItems"
         auto-scroll
       >
+        <template #loadingRender>
+          <span class="msg-pending">
+            <ThinkingOrb activity="solving" :speed="1.5" :size="25" aria-hidden="true" />
+          </span>
+        </template>
         <template #contentRender="{ item }">
           <!-- 卡片消息：fallback 渲染工作台内置卡片，调用方可用 #card 插槽完全接管 -->
           <template v-if="item.role === 'card'">
@@ -25,20 +30,53 @@
               class="msg-think"
               :title="msgOf(item)._done ? $t('qa.ai.chat.thinkingTitle') : $t('qa.ai.chat.thinking')"
               :default-expanded="false"
-              :loading="!msgOf(item)._done"
+              :loading="!msgOf(item)._done ? thinkingOrb() : false"
             >
               <div class="think-text">{{ msgOf(item).thinking }}</div>
             </Think>
-            <ThoughtChain
-              v-if="hasTools(msgOf(item))"
-              class="msg-tools"
-              line="dashed"
-              :items="toolItems(msgOf(item))"
-            >
-              <template #content="{ item }">
-                <pre v-if="item.content" class="tool-step-log">{{ item.content }}</pre>
-              </template>
-            </ThoughtChain>
+            <div v-if="hasTools(msgOf(item))" class="msg-tools">
+              <ThoughtChain
+                line="dashed"
+                :expanded-keys="toolsExpandedKeys(msgOf(item))"
+                :items="toolItems(msgOf(item))"
+                @update:expanded-keys="(keys) => setToolsExpanded(msgOf(item), keys)"
+              >
+                <template #iconRender="{ status, originNode }">
+                  <ThinkingOrb
+                    v-if="status === 'loading'"
+                    activity="solving"
+                    :speed="1.5"
+                    :size="25"
+                    aria-hidden="true"
+                  />
+                  <OriginIcon v-else :node="originNode" />
+                </template>
+                <template #content>
+                  <ThoughtChain
+                    :line="false"
+                    :items="toolStepItems(msgOf(item))"
+                  >
+                    <template #iconRender="{ item: step, status, originNode }">
+                      <ThinkingOrb
+                        v-if="status === 'loading'"
+                        activity="solving"
+                        :speed="1.5"
+                        :size="25"
+                        aria-hidden="true"
+                      />
+                      <OriginIcon v-else :node="originNode" />
+                    </template>
+                    <template #title="{ item: step }">
+                      <span>{{ step.title }}</span>
+                      <span v-if="step.arg" class="tool-step-arg">{{ step.arg }}</span>
+                    </template>
+                    <template #content="{ item: step }">
+                      <pre v-if="step.content" class="tool-step-log">{{ step.content }}</pre>
+                    </template>
+                  </ThoughtChain>
+                </template>
+              </ThoughtChain>
+            </div>
             <div class="md-body">
               <XMarkdown
                 :content="msgOf(item).content || ''"
@@ -56,8 +94,13 @@
               v-if="sourceItems(msgOf(item)).length"
               class="msg-sources"
               :title="$t('qa.ai.chat.basis')"
-              :items="sourceItems(msgOf(item))"
-            />
+            >
+              <FileCardList
+                :items="sourceItems(msgOf(item))"
+                size="small"
+                overflow="wrap"
+              />
+            </Sources>
             <!-- 卡片并入本轮回复，随内容一起出现，避免独立气泡割裂 -->
             <div v-if="msgOf(item)._cards?.length" class="msg-cards">
               <ChatCardRenderer
@@ -91,12 +134,6 @@
                 :items="suggestionItems(msgOf(item))"
                 @item-click="onFollowupClick"
               />
-            </div>
-            <div v-if="item.extraInfo?.isLast && !props.generating && msgOf(item)._done && (msgOf(item).content || msgOf(item)._error)" class="msg-retry">
-              <Button type="text" size="small" @click="emit('retry')">
-                <template #icon><IconRefresh /></template>
-                {{ $t('qa.ai.workbench.regenerate') }}
-              </Button>
             </div>
           </template>
           <!-- 用户消息 -->
@@ -153,17 +190,27 @@ export default { name: 'AiChatPanel' };
 </script>
 
 <script setup lang="ts">
-import { computed, h } from 'vue';
+import { computed, defineComponent, h } from 'vue';
+import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Avatar, Button, Tooltip } from 'antdv-next';
-import { Actions, ActionsCopy, ActionsFeedback, BubbleList, Prompts, Sources, Think, ThoughtChain, Welcome } from '@antdv-next/x';
+import { Actions, ActionsCopy, ActionsFeedback, BubbleList, FileCardList, Prompts, Sources, Think, ThoughtChain, Welcome } from '@antdv-next/x';
+import type { FileCardProps } from '@antdv-next/x';
+import { ThinkingOrb } from '@antdv-next/x-pro';
 import { XMarkdown } from '@antdv-next/x-markdown';
 import '@antdv-next/x-markdown/themes/index.css';
 import '@antdv-next/x-markdown/themes/light.css';
 import '@antdv-next/x-markdown/themes/dark.css';
-import { IconBook, IconBug, IconExclamationCircle, IconInfoCircleFill, IconOrderedList, IconRefresh, IconRobot, IconSearch, IconSend, IconThunderbolt, IconUser } from '@/ui/icons';
+import { IconBook, IconBug, IconExclamationCircle, IconInfoCircleFill, IconOrderedList, IconRobot, IconSearch, IconSend, IconThunderbolt, IconUser } from '@/ui/icons';
 import { useAppStore } from '@/store';
 import ChatCardRenderer from './cards/ChatCardRenderer.vue';
+
+/** fallback 渲染 ThoughtChain 原状态图标 VNode */
+const OriginIcon = defineComponent({
+  name: 'OriginIcon',
+  props: { node: { type: null, default: null } },
+  setup: (p) => () => p.node,
+});
 
 const props = withDefaults(defineProps<{
   messages: any[];
@@ -181,7 +228,7 @@ const props = withDefaults(defineProps<{
     get_requirement_trace: 'qa.ai.tool.getRequirementTrace',
     create_test_case: 'qa.ai.tool.createTestCase',
     start_case_generation: 'qa.ai.tool.startCaseGeneration',
-    ask_case_gen_type: 'qa.ai.tool.askCaseGenType',
+    start_requirement_review: 'qa.ai.tool.startRequirementReview',
     search_apis: 'qa.ai.tool.searchApis',
     start_api_case_generation: 'qa.ai.tool.startApiCaseGeneration',
   }),
@@ -266,6 +313,24 @@ function hasTools(msg: any): boolean {
   return !!msg?.toolSteps?.length;
 }
 
+function toolsRunning(msg: any): boolean {
+  return (msg?.toolSteps || []).some((s: any) => s.status === 'loading');
+}
+
+function toolsFailed(msg: any): boolean {
+  return (msg?.toolSteps || []).some((s: any) => s.error || s.status === 'error');
+}
+
+const TOOLS_KEY = 'tools';
+
+function toolsExpandedKeys(msg: any): string[] {
+  return msg?._toolsOpen ? [TOOLS_KEY] : [];
+}
+
+function setToolsExpanded(msg: any, keys: string[]) {
+  if (msg) msg._toolsOpen = keys.includes(TOOLS_KEY);
+}
+
 /** 工具入参摘要：关键字、需求 ID，或前两个普通参数 */
 function toolArgText(step: any): string {
   const tool = step?.tool || '';
@@ -311,13 +376,32 @@ function toolDetailText(step: any): string {
   return lines.join('\n');
 }
 
-/** 工具调用链（ThoughtChain）：节点标题为工具名，描述为参数摘要，展开内容为原样入参与结果 */
+/** 工具调用链（ThoughtChain）：外层一个折叠项，展开后为每个工具调用的嵌套项与原样日志 */
 function toolItems(msg: any): any[] {
+  return [{
+    key: TOOLS_KEY,
+    title: t('qa.ai.chat.toolCalls', { count: msg?.toolSteps?.length || 0 }),
+    status: toolsRunning(msg) ? 'loading' : toolsFailed(msg) ? 'error' : 'success',
+    collapsible: true,
+  }];
+}
+
+function stepStatus(step: any) {
+  return step?.error || step?.status === 'error' ? 'error' : step?.status === 'loading' ? 'loading' : 'success';
+}
+
+/** Think 自定义 loading 指示器 */
+function thinkingOrb() {
+  return h(ThinkingOrb, { activity: 'solving', speed: 1.5, size: 25, 'aria-hidden': 'true' });
+}
+
+/** 内层每个工具调用节点的折叠明细：标题为工具名与参数摘要（同行），展开内容为原样入参与结果 */
+function toolStepItems(msg: any): any[] {
   return (msg?.toolSteps || []).map((s: any, i: number) => ({
     key: s.toolCallId || `${s.tool || 'tool'}-${i}`,
     title: toolLabel(s.tool),
-    description: toolArgText(s) || undefined,
-    status: s.error ? 'error' : s.status === 'loading' ? 'loading' : 'success',
+    arg: toolArgText(s) || undefined,
+    status: stepStatus(s),
     collapsible: true,
     collapseIcon: false,
     content: toolDetailText(s),
@@ -329,11 +413,41 @@ function toolLabel(tool?: string): string {
   return key.includes('.') ? t(key) : key;
 }
 
-/** 引用来源（Sources） */
-function sourceItems(msg: any): any[] {
-  return (msg?.citations || []).map((c: any, i: number) =>
-    typeof c === 'string' ? { key: i, title: c } : { key: c.key ?? i, ...c }
-  );
+/** 文档类型：优先用后端返回的 docType，旧数据缺省时按标题后缀推断 */
+function docTypeOf(title: string, docType?: string): string {
+  if (docType) return docType.toUpperCase();
+  const lower = (title || '').toLowerCase();
+  if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.mdx')) return 'MD';
+  if (lower.endsWith('.txt')) return 'TXT';
+  return '';
+}
+
+/** 引用来源（Sources + FileCardList），有文档 ID 时点击跳到知识库编辑页 */
+function sourceItems(msg: any): FileCardProps[] {
+  return (msg?.citations || []).map((c: any, i: number): FileCardProps => {
+    const source = typeof c === 'string' ? { title: c } : (c || {});
+    const title = source.title || source.name || '';
+    const docType = docTypeOf(title, source.docType);
+    const docId = citationDocId(source);
+    return {
+      key: source.sourceId ?? source.key ?? i,
+      name: title,
+      icon: docType === 'MD' ? 'markdown' : 'default',
+      ...(docType ? { description: docType } : {}),
+      ...(docId != null ? { onClick: () => openKnowledgeDoc(docId) } : {}),
+    };
+  });
+}
+
+/** sourceId 形如 doc:12，缺省时兼容直接返回的 docId */
+function citationDocId(source: any): number | null {
+  const raw = source.docId ?? String(source.sourceId ?? '').replace(/^doc:/, '');
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function openKnowledgeDoc(docId: number) {
+  router.push({name: 'KnowledgeEdit', query: {id: String(docId)}});
 }
 
 function suggestionItems(msg: any): any[] {
@@ -357,7 +471,6 @@ const promptItems = computed(() =>
 const emit = defineEmits<{
   cardEvent: [data: any];
   suggestion: [text: string];
-  retry: [];
   focusInput: [];
 }>();
 
@@ -371,6 +484,7 @@ function onCardEvent(data: any) {
 }
 
 const { t } = useI18n();
+const router = useRouter();
 const appStore = useAppStore();
 const mdThemeClass = computed(() => (appStore.theme === 'dark' ? 'x-markdown-dark' : 'x-markdown-light'));
 
@@ -402,10 +516,13 @@ function onFollowupClick({ data }: { data: any }) {
 .chat-panel :deep(.msg-card) { padding-inline-end: 0; }
 .chat-panel :deep(.msg-card .antd-bubble-content) { background: transparent; padding: 0; }
 
-.msg-think, .msg-tools { margin-bottom: 8px; }
+.msg-think { margin-bottom: 8px; }
+.msg-tools { margin-bottom: 8px; }
+.msg-pending { display: inline-flex; align-items: center; align-self: center; padding: 0 4px; }
 .msg-tools :deep(.antd-thought-chain-node-box) { flex: 1; min-width: 0; }
 .msg-tools :deep(.antd-thought-chain-node-header) { min-width: 0; }
 .msg-tools :deep(.antd-thought-chain-node-collapsible) { min-width: 0; padding-inline-end: 0; }
+.tool-step-arg { margin-left: 6px; font-size: 12px; color: var(--ant-color-text-tertiary); }
 .msg-tools :deep(.tool-step-log) {
   margin: 0; padding: 6px 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -423,6 +540,22 @@ function onFollowupClick({ data }: { data: any }) {
 }
 .msg-sources { margin-top: 8px; }
 .msg-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 640px; }
+.chat-panel :deep(.msg-cards .entry-card),
+.chat-panel :deep(.msg-card .entry-card),
+.chat-panel :deep(.msg-cards .a2ui-query-card),
+.chat-panel :deep(.msg-card .a2ui-query-card),
+.chat-panel :deep(.msg-cards .x-showcase),
+.chat-panel :deep(.msg-card .x-showcase),
+.chat-panel :deep(.msg-cards .adopt-result-card),
+.chat-panel :deep(.msg-card .adopt-result-card),
+.chat-panel :deep(.msg-cards .adopt-workspace-card),
+.chat-panel :deep(.msg-card .adopt-workspace-card),
+.chat-panel :deep(.msg-cards .req-confirm-card),
+.chat-panel :deep(.msg-card .req-confirm-card),
+.chat-panel :deep(.msg-cards .cdc),
+.chat-panel :deep(.msg-card .cdc) {
+  box-shadow: var(--ant-box-shadow-tertiary, 0 1px 4px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04));
+}
 .msg-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
 .msg-followups { flex-basis: 100%; }
 .msg-followups :deep(.antd-prompts-list) { padding: 0; }
@@ -435,7 +568,6 @@ function onFollowupClick({ data }: { data: any }) {
 }
 .skill-chip-disabled span { background: var(--ant-color-fill-secondary); color: var(--ant-color-text-tertiary); }
 .msg-error { margin-top: 4px; font-size: 12px; color: var(--ant-color-error); display: flex; align-items: center; gap: 4px; }
-.msg-retry { margin-top: 2px; }
 
 .md-body { text-align: left; word-break: break-word; }
 

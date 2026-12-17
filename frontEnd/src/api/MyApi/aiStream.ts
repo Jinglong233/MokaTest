@@ -23,8 +23,8 @@ export interface AiStreamCallbacks {
     onToolResult?: (data: { tool: string; result: string }) => void;
     /** 完成 */
     onDone?: (data: any) => void;
-    /** RAG 引用溯源（检索命中的知识库文档标题列表） */
-    onCitations?: (titles: string[]) => void;
+    /** RAG 引用溯源（检索命中的知识库文档） */
+    onCitations?: (citations: SourceDocument[]) => void;
     /** 复用缓存（需求未变更） */
     onReused?: (data: any) => void;
     /** 重试清屏 */
@@ -161,7 +161,14 @@ async function readEventStream(resp: Response, callbacks: AiStreamCallbacks, ext
                     }
                 } else if (eventName === 'citations') {
                     try {
-                        callbacks.onCitations?.(JSON.parse(data));
+                        const list = JSON.parse(data);
+                        if (Array.isArray(list)) {
+                            callbacks.onCitations?.(list.map((item: any) =>
+                                typeof item === 'string'
+                                    ? { title: item }
+                                    : { ...item, title: item?.title || '' }
+                            ));
+                        }
                     } catch { /* 引用列表解析失败忽略 */ }
                 } else if (eventName === 'done') {
                     terminalReceived = true;
@@ -211,11 +218,20 @@ async function readEventStream(resp: Response, callbacks: AiStreamCallbacks, ext
         }
 }
 
+/** 知识库引用来源（source-document 帧） */
+export interface SourceDocument {
+    sourceId?: string;
+    title: string;
+    docType?: string;
+}
+
 export interface UiMessageStreamCallbacks {
     /** 流开始（start 帧）：messageId 为本轮助手消息 ID；resumed 为恢复流标记 */
     onStart?: (info: { messageId?: string; sessionId?: string; resumed?: boolean }) => void;
     /** 文本增量（text-delta 帧） */
     onDelta?: (delta: string) => void;
+    /** 模型推理增量（reasoning-delta 帧） */
+    onReasoningDelta?: (delta: string) => void;
     /** 工具调用开始（tool-input-start 帧） */
     onToolStart?: (info: { toolCallId: string; toolName: string }) => void;
     /** 工具入参就绪（tool-input-available 帧） */
@@ -228,6 +244,8 @@ export interface UiMessageStreamCallbacks {
     }) => void;
     /** 收到终态哨兵 [DONE] */
     onDone?: () => void;
+    /** 知识库引用（source-document 帧，按 sourceId/title 去重累积） */
+    onCitations?: (citations: SourceDocument[]) => void;
     /** 用户停止终态（abort 帧） */
     onStopped?: () => void;
     /** 流内错误（error 帧）或网络异常 */
@@ -271,6 +289,8 @@ export async function streamUiMessagePost(
         let buffer = '';
         let terminalReceived = false;
         let doneNotified = false;
+        const citationDocuments: SourceDocument[] = [];
+        const citationKeys = new Set<string>();
 
         const handleFrame = (frame: string) => {
             const dataLines: string[] = [];
@@ -304,6 +324,9 @@ export async function streamUiMessagePost(
                 case 'text-delta':
                     if (typeof payload.delta === 'string') callbacks.onDelta?.(payload.delta);
                     break;
+                case 'reasoning-delta':
+                    if (typeof payload.delta === 'string') callbacks.onReasoningDelta?.(payload.delta);
+                    break;
                 case 'tool-input-start':
                     callbacks.onToolStart?.({
                         toolCallId: String(payload.toolCallId ?? ''),
@@ -324,6 +347,22 @@ export async function streamUiMessagePost(
                         output: payload.output || {},
                     });
                     break;
+                case 'source-document': {
+                    if (payload.title) {
+                        const item: SourceDocument = {
+                            title: payload.title,
+                            ...(payload.sourceId ? { sourceId: payload.sourceId } : {}),
+                            ...(payload.docType ? { docType: payload.docType } : {}),
+                        };
+                        const key = item.sourceId || item.title;
+                        if (!citationKeys.has(key)) {
+                            citationKeys.add(key);
+                            citationDocuments.push(item);
+                            callbacks.onCitations?.([...citationDocuments]);
+                        }
+                    }
+                    break;
+                }
                 case 'error':
                     terminalReceived = true;
                     callbacks.onError?.(payload.errorText || '生成失败，请稍后重试');
