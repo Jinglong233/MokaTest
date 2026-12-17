@@ -15,6 +15,7 @@ import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenPointsRequest;
 import com.mokatest.platform.demos.qa.ai.casegen.mapper.AiCaseGenRecordMapper;
 import com.mokatest.platform.demos.qa.ai.casegen.stream.AiCaseGenStreamRegistry;
 import com.mokatest.platform.demos.qa.ai.casegen.stream.AiCaseGenStreamState;
+import com.mokatest.platform.demos.qa.ai.common.RequirementContextSnapshotService;
 import com.mokatest.platform.demos.qa.common.ProjectEntityGuard;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 import com.mokatest.platform.demos.qa.domain.TestCase;
@@ -85,7 +86,8 @@ class AiCaseGenServiceTest {
             return null;
         }).when(executor).execute(any(Runnable.class));
         service = new AiCaseGenService(recordMapper, requirementMapper, chatClientProvider, usageRecorder,
-                knowledgeRetrievalService, testCaseService, registry, executor, new AiCaseGenPromptService());
+                new RequirementContextSnapshotService(requirementMapper, knowledgeRetrievalService),
+                testCaseService, registry, executor, new AiCaseGenPromptService());
         ProjectContextHolder.setProjectId(1);
     }
 

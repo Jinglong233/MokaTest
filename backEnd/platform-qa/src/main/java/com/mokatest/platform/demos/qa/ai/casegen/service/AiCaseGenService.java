@@ -21,10 +21,10 @@ import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenTestPoint;
 import com.mokatest.platform.demos.qa.ai.casegen.mapper.AiCaseGenRecordMapper;
 import com.mokatest.platform.demos.qa.ai.casegen.stream.AiCaseGenStreamRegistry;
 import com.mokatest.platform.demos.qa.ai.casegen.stream.AiCaseGenStreamState;
+import com.mokatest.platform.demos.qa.ai.common.RequirementContextSnapshotService;
 import com.mokatest.platform.demos.qa.common.ProjectEntityGuard;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 import com.mokatest.platform.demos.qa.domain.TestCase;
-import com.mokatest.platform.demos.qa.knowledge.service.KnowledgeRetrievalService;
 import com.mokatest.platform.demos.qa.mapper.RequirementMapper;
 import com.mokatest.platform.demos.qa.service.TestCaseService;
 import lombok.RequiredArgsConstructor;
@@ -38,17 +38,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 
-import java.security.MessageDigest;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -94,7 +90,7 @@ public class AiCaseGenService {
     private final RequirementMapper requirementMapper;
     private final AiChatClientProvider chatClientProvider;
     private final AiUsageRecorder usageRecorder;
-    private final KnowledgeRetrievalService knowledgeRetrievalService;
+    private final RequirementContextSnapshotService snapshotService;
     private final TestCaseService testCaseService;
     private final AiCaseGenStreamRegistry registry;
     private final ExecutorService aiExecutor;
@@ -131,7 +127,7 @@ public class AiCaseGenService {
         }
         ChatClient chatClient = chatClientProvider.getChatClient(projectId);
 
-        Map<String, Object> snapshot = buildSnapshot(projectId, requirement);
+        Map<String, Object> snapshot = snapshotService.buildSnapshot(projectId, requirement);
         Date now = new Date();
         AiCaseGenRecord record = new AiCaseGenRecord();
         record.setRecordNo(newRecordNo());
@@ -953,93 +949,15 @@ public class AiCaseGenService {
 
     // ==================== 数据校验与转换 ====================
 
-    private Map<String, Object> buildSnapshot(Integer projectId, Requirement requirement) {
-        Map<String, Object> snapshot = new LinkedHashMap<>();
-        Map<String, Object> reqMap = new LinkedHashMap<>();
-        reqMap.put("id", requirement.getId());
-        reqMap.put("reqCode", requirement.getReqCode());
-        reqMap.put("title", requirement.getTitle());
-        reqMap.put("description", requirement.getDescription());
-        reqMap.put("priority", requirement.getPriority());
-        reqMap.put("version", requirement.getVersion());
-        snapshot.put("requirement", reqMap);
-
-        List<Map<String, Object>> related = new ArrayList<>();
-        Integer parentId = requirement.getParentId();
-        if (parentId != null && parentId > 0 && !parentId.equals(requirement.getId())) {
-            Requirement parent = requirementMapper.selectById(parentId);
-            if (parent != null && Objects.equals(parent.getProjectId(), projectId)) {
-                related.add(relatedRequirement(parent, "PARENT"));
-            }
-        }
-        List<Requirement> children = requirementMapper.selectList(new QueryWrapper<Requirement>()
-                .eq("project_id", projectId)
-                .eq("parent_id", requirement.getId())
-                .ne("id", requirement.getId())
-                .orderByAsc("id")
-                .last("LIMIT 10"));
-        if (children != null) {
-            for (Requirement child : children) {
-                if (related.size() >= 10) {
-                    break;
-                }
-                related.add(relatedRequirement(child, "CHILD"));
-            }
-        }
-        snapshot.put("relatedRequirements", related);
-        List<Map<String, Object>> knowledge = knowledgeRetrievalService.retrieveForRequirement(
-                projectId, requirement.getTitle(), requirement.getDescription());
-        snapshot.put("knowledge", knowledge == null ? new ArrayList<>() : knowledge);
-        snapshot.put("requirementFingerprint", fingerprint(requirement));
-        snapshot.put("capturedAt", Instant.now().toString());
-        return snapshot;
-    }
-
-    private Map<String, Object> relatedRequirement(Requirement requirement, String relation) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("id", requirement.getId());
-        item.put("reqCode", requirement.getReqCode());
-        item.put("title", requirement.getTitle());
-        item.put("description", requirement.getDescription());
-        item.put("priority", requirement.getPriority());
-        item.put("version", requirement.getVersion());
-        item.put("relation", relation);
-        return item;
-    }
-
     private boolean isRequirementChanged(AiCaseGenRecord record) {
-        Map<String, Object> snapshot = parseSnapshot(record);
-        String savedFingerprint = String.valueOf(snapshot.get("requirementFingerprint"));
-        if (record.getRequirementId() == null) {
-            return true;
-        }
-        Requirement current = requirementMapper.selectById(record.getRequirementId());
-        if (current == null || !Objects.equals(current.getProjectId(), record.getProjectId())) {
-            return true;
-        }
-        return !Objects.equals(savedFingerprint, fingerprint(current));
+        return snapshotService.isRequirementChanged(parseSnapshot(record),
+                record.getProjectId(), record.getRequirementId());
     }
 
     private void assertRequirementCurrent(AiCaseGenRecord record, Boolean confirmOutdated) {
         if (isRequirementChanged(record) && !Boolean.TRUE.equals(confirmOutdated)) {
             throw new BusinessException("需求已更新，当前任务基于创建时的需求内容，请确认继续或新建任务");
         }
-    }
-
-    private String fingerprint(Requirement requirement) {
-        String content = safe(requirement.getTitle()) + "\n" + safe(requirement.getDescription()) + "\n"
-                + safe(requirement.getPriority());
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = digest.digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(bytes);
-        } catch (Exception e) {
-            throw new IllegalStateException("计算需求指纹失败", e);
-        }
-    }
-
-    private static String safe(String value) {
-        return value == null ? "" : value;
     }
 
     private Map<String, Object> buildView(AiCaseGenRecord record) {
