@@ -141,6 +141,8 @@ export default {
 
   // ===== 变更历史字段名 =====
   'qa.bug.environment': '环境',
+  'qa.bug.foundVersion': '发现版本',
+  'qa.bug.reproduceRate': '重现概率',
   'qa.bug.deadline': '截止日期',
   'qa.bug.fixedVersion': '修复版本',
   'qa.bug.closeReason': '关闭原因',

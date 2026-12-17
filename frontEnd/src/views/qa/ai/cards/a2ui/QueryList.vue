@@ -1,49 +1,59 @@
 <template>
   <div class="a2ui-query-list">
     <template v-if="kind === 'requirements'">
-      <div v-for="(item, idx) in items" :key="item.id ?? idx" class="aq-row">
-        <div class="aq-main">
-          <div class="aq-row-head">
-            <span class="aq-code">{{ item.code }}</span>
-            <span class="aq-name" :title="item.name">{{ item.name }}</span>
-            <Tag v-if="item.status" class="aq-tag">{{ item.status }}</Tag>
-            <Tag v-if="item.priority" class="aq-tag">{{ item.priority }}</Tag>
-          </div>
-        </div>
-        <div v-if="item.id" class="aq-actions">
-          <Button size="small" @click="fire('requirement-preview', { requirement: toRequirement(item) })">
-            {{ $t('qa.ai.cards.preview') }}
-          </Button>
-          <Button size="small" type="primary" @click="fire('requirement-generate', { requirement: toRequirement(item) })">
-            {{ $t('qa.ai.cards.generateCases') }}
-          </Button>
-        </div>
+      <div
+        v-for="(item, idx) in items"
+        :key="item.id ?? idx"
+        class="aq-row aq-req-row"
+        :class="{ 'aq-row-clickable': !!item.id }"
+        @click="previewRequirement(item)"
+      >
+        <span class="aq-code" :title="item.code">{{ item.code }}</span>
+        <span class="aq-name" :title="item.name">{{ item.name }}</span>
+        <span class="aq-tag-cell">
+          <Tag v-if="item.status" class="aq-tag">{{ requirementStatusText(item.status) }}</Tag>
+        </span>
+        <span class="aq-tag-cell">
+          <Tag v-if="item.priority" class="aq-tag">{{ item.priority }}</Tag>
+        </span>
       </div>
     </template>
 
     <template v-else-if="kind === 'cases'">
-      <div v-for="(item, idx) in items" :key="item.id ?? idx" class="aq-row">
-        <div class="aq-main">
-          <div class="aq-row-head">
-            <span class="aq-code">{{ item.code }}</span>
-            <span class="aq-name" :title="item.name">{{ item.name }}</span>
-            <Tag v-if="item.type" class="aq-tag">{{ item.type }}</Tag>
-            <Tag v-if="item.priority" class="aq-tag">{{ item.priority }}</Tag>
-          </div>
-        </div>
+      <div
+        v-for="(item, idx) in items"
+        :key="item.id ?? idx"
+        class="aq-row aq-case-row"
+        :class="{ 'aq-row-clickable': !!item.id }"
+        @click="previewCase(item)"
+      >
+        <span class="aq-code" :title="item.code">{{ item.code }}</span>
+        <span class="aq-name" :title="item.name">{{ item.name }}</span>
+        <span class="aq-tag-cell">
+          <Tag v-if="item.type" class="aq-tag">{{ item.type }}</Tag>
+        </span>
+        <span class="aq-tag-cell">
+          <Tag v-if="item.priority" class="aq-tag">{{ item.priority }}</Tag>
+        </span>
       </div>
     </template>
 
     <template v-else-if="kind === 'bugs'">
-      <div v-for="(item, idx) in items" :key="item.id ?? idx" class="aq-row">
-        <div class="aq-main">
-          <div class="aq-row-head">
-            <span class="aq-code">{{ item.code }}</span>
-            <span class="aq-name" :title="item.name">{{ item.name }}</span>
-            <Tag v-if="item.severity" class="aq-tag">{{ item.severity }}</Tag>
-            <Tag v-if="item.status" class="aq-tag">{{ item.status }}</Tag>
-          </div>
-        </div>
+      <div
+        v-for="(item, idx) in items"
+        :key="item.id ?? idx"
+        class="aq-row aq-bug-row"
+        :class="{ 'aq-row-clickable': !!item.id }"
+        @click="previewBug(item)"
+      >
+        <span class="aq-code" :title="item.code">{{ item.code }}</span>
+        <span class="aq-name" :title="item.name">{{ item.name }}</span>
+        <span class="aq-tag-cell">
+          <Tag v-if="item.severity" class="aq-tag">{{ item.severity }}</Tag>
+        </span>
+        <span class="aq-tag-cell">
+          <Tag v-if="item.status" class="aq-tag">{{ item.status }}</Tag>
+        </span>
       </div>
     </template>
 
@@ -86,9 +96,27 @@
 </template>
 
 <script setup lang="ts">
-import { Button, Tag } from 'antdv-next';
+import { Tag } from 'antdv-next';
+import { useI18n } from 'vue-i18n';
 
 defineOptions({ name: 'QueryList', inheritAttrs: false });
+
+const { t } = useI18n();
+
+const REQUIREMENT_STATUS_KEYS: Record<string, string> = {
+  DRAFT: 'qa.requirement.status.draft',
+  REVIEWING: 'qa.requirement.status.reviewing',
+  CONFIRMED: 'qa.requirement.status.confirmed',
+  DEVELOPING: 'qa.requirement.status.developing',
+  TESTING: 'qa.requirement.status.testing',
+  RELEASED: 'qa.requirement.status.released',
+  CLOSED: 'qa.requirement.status.closed',
+};
+
+function requirementStatusText(status: string): string {
+  const key = REQUIREMENT_STATUS_KEYS[String(status || '').toUpperCase()];
+  return key ? t(key) : status;
+}
 
 const props = withDefaults(defineProps<{
   kind?: string;
@@ -113,6 +141,41 @@ function toRequirement(item: any) {
     status: item.status || '',
     priority: item.priority || '',
   };
+}
+
+function previewRequirement(item: any) {
+  if (!item?.id) return;
+  fire('requirement-preview', { requirement: toRequirement(item) });
+}
+
+function toCase(item: any) {
+  return {
+    id: item.id,
+    caseCode: item.code || '',
+    caseName: item.name || '',
+    caseType: item.type || '',
+    priority: item.priority || '',
+  };
+}
+
+function previewCase(item: any) {
+  if (!item?.id) return;
+  fire('case-preview', { testCase: toCase(item) });
+}
+
+function toBug(item: any) {
+  return {
+    id: item.id,
+    bugCode: item.code || '',
+    title: item.name || '',
+    severity: item.severity || '',
+    status: item.status || '',
+  };
+}
+
+function previewBug(item: any) {
+  if (!item?.id) return;
+  fire('bug-preview', { bug: toBug(item) });
 }
 
 function hasDocId(item: any): boolean {
@@ -149,13 +212,16 @@ function methodColor(method?: string): string {
 .aq-row + .aq-row { border-top: 1px solid var(--ant-color-split); }
 .aq-row-clickable { cursor: pointer; transition: background 0.15s; }
 .aq-row-clickable:hover { background: var(--ant-color-fill-tertiary); }
+.aq-req-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 72px 52px; align-items: center; column-gap: 8px; }
+.aq-case-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 96px 52px; align-items: center; column-gap: 8px; }
+.aq-bug-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 56px 72px; align-items: center; column-gap: 8px; }
 .aq-main { flex: 1; min-width: 0; }
 .aq-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.aq-code { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--ant-color-primary); }
+.aq-code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--ant-color-primary); }
 .aq-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .aq-meta { flex-shrink: 0; font-size: 12px; color: var(--ant-color-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aq-tag { flex-shrink: 0; margin-inline-end: 0; }
-.aq-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.aq-tag-cell { display: flex; align-items: center; min-width: 0; }
+.aq-tag { max-width: 100%; flex-shrink: 0; margin-inline-end: 0; }
 .aq-method { width: 52px; flex-shrink: 0; font-size: 12px; font-weight: 700; }
 .aq-knowledge-row { align-items: flex-start; }
 .aq-snippet { margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--ant-color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

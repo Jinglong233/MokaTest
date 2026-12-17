@@ -46,6 +46,7 @@ export default {
   'qa.testCase.selectModule': '请选择所属模块',
   'qa.testCase.tagsPlaceholder': '输入标签后按回车',
   'qa.testCase.executeTimeAt': '执行时间：{time}',
+  'qa.testCase.lastExecuteTime': '最近执行时间',
   'qa.testCase.noExecuteTime': '暂无执行时间',
   'qa.testCase.nameRequired': '用例名称不能为空',
   'qa.testCase.namePlaceholder': '请输入用例名称',

@@ -166,6 +166,7 @@ export default {
 
   // ==================== Requirement preview ====================
   'qa.ai.preview.close': 'Close preview',
+  'qa.ai.preview.edit': 'Edit',
   'qa.ai.preview.status': 'Status',
   'qa.ai.preview.priority': 'Priority',
   'qa.ai.preview.caseCount': 'Cases',

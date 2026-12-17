@@ -5,8 +5,7 @@
   <RequirementResultsCard
     v-else-if="msg.cardType === 'requirement-results'"
     :data="msg.data" :disabled="disabled"
-    @preview="(req) => emit('event', { cardType: 'requirement-results', action: 'preview', requirement: req })"
-    @generate="(req) => emit('event', { cardType: 'requirement-results', action: 'generate', requirement: req })" />
+    @preview="(req) => emit('event', { cardType: 'requirement-results', action: 'preview', requirement: req })" />
   <ReviewEntryCard
     v-else-if="msg.cardType === 'review-entry'"
     :data="msg.data" :disabled="disabled" />

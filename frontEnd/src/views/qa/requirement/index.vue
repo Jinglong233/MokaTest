@@ -1256,7 +1256,7 @@ const handleSave = async () => {
 };
 
 const handleModalCancel = () => {
-  confirmIfDirty(!!requirementFormRef.value?.isDirty?.(), () => { modalVisible.value = false; });
+  confirmIfDirty(!!requirementFormRef.value?.isDirty?.(), () => { modalVisible.value = false; }, modal);
 };
 
 useDirtyGuard(() => modalVisible.value && (requirementFormRef.value?.isDirty?.() ?? false));

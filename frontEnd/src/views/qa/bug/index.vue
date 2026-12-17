@@ -997,7 +997,7 @@
   };
 
   const handleModalCancel = () => {
-    confirmIfDirty(!!bugFormRef.value?.isDirty?.(), () => { modalVisible.value = false; });
+    confirmIfDirty(!!bugFormRef.value?.isDirty?.(), () => { modalVisible.value = false; }, modal);
   };
 
   useDirtyGuard(() => modalVisible.value && (bugFormRef.value?.isDirty?.() ?? false));

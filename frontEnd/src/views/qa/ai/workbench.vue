@@ -1,20 +1,7 @@
 <template>
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiWorkbench']" />
-    <div class="copilot-shell" :class="{ 'preview-open': !!previewReq }">
-      <!-- 需求预览区：默认收起，点击对话卡片「预览」后伸缩展开 -->
-      <div class="preview-panel">
-        <div class="preview-panel-inner">
-          <RequirementPreviewPanel
-            v-if="previewReq"
-            :requirement="previewReq"
-            @close="closePreview"
-            @generate="onPreviewGenerate"
-            @review="onPreviewReview"
-          />
-        </div>
-      </div>
-
+    <div class="copilot-shell" :class="{ 'preview-open': !!previewTarget }">
       <!-- 对话面板 -->
       <div class="copilot-panel">
         <div class="copilot-panel-inner">
@@ -110,6 +97,29 @@
         </div>
       </div>
     </div>
+
+      <!-- 详情预览区：默认收起，点击对话卡片后从右侧同平面展开 -->
+      <div class="preview-panel">
+        <div class="preview-panel-inner">
+          <RequirementPreviewPanel
+            v-if="previewTarget?.kind === 'requirement'"
+            :requirement="previewTarget.item"
+            @close="closePreview"
+            @generate="onPreviewGenerate"
+            @review="onPreviewReview"
+          />
+          <CasePreviewPanel
+            v-else-if="previewTarget?.kind === 'case'"
+            :test-case="previewTarget.item"
+            @close="closePreview"
+          />
+          <BugPreviewPanel
+            v-else-if="previewTarget?.kind === 'bug'"
+            :bug="previewTarget.item"
+            @close="closePreview"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- AI 工作台全部操作在卡片内闭环，不再使用抽屉 -->
@@ -142,6 +152,8 @@ import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
+import CasePreviewPanel from './preview/CasePreviewPanel.vue';
+import BugPreviewPanel from './preview/BugPreviewPanel.vue';
 import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
 import { useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
@@ -164,8 +176,9 @@ const generating = ref(false);
 const attachments = ref<any[]>([]);
 const attachmentsOpen = ref(false);
 const historyOpen = ref(false);
-// 需求预览：默认收起，由对话卡片「预览」按钮触发伸缩展开
-const previewReq = ref<any>(null);
+// 详情预览：默认收起，点击对话卡片后从右侧同平面展开
+type PreviewTarget = { kind: 'requirement' | 'case' | 'bug'; item: any };
+const previewTarget = ref<PreviewTarget | null>(null);
 const senderRef = ref<any>();
 // 需求锚定：写操作（生成/评审）默认作用于锚定需求，未锚定时由意图识别或确认卡决定
 type Anchor = { id: number; code: string; title: string };
@@ -179,13 +192,23 @@ function setAnchor(r: any | null) {
 
 // 主工作区仅保留按需预览：不再自动注册制品，也不再有画布标签
 
-function openPreview(item: any) {
+function openRequirementPreview(item: any) {
   if (!item) return;
-  previewReq.value = { ...item };
+  previewTarget.value = { kind: 'requirement', item: { ...item } };
+}
+
+function openCasePreview(item: any) {
+  if (!item) return;
+  previewTarget.value = { kind: 'case', item: { ...item } };
+}
+
+function openBugPreview(item: any) {
+  if (!item) return;
+  previewTarget.value = { kind: 'bug', item: { ...item } };
 }
 
 function closePreview() {
-  previewReq.value = null;
+  previewTarget.value = null;
 }
 
 function onPreviewGenerate(item: any) {
@@ -541,7 +564,15 @@ function onCardEvent(payload: any) {
   if (payload?.cardType === 'a2ui') {
     const ctx = payload.context || {};
     if (payload.action === 'requirement-preview' && ctx.requirement) {
-      openPreview(ctx.requirement);
+      openRequirementPreview(ctx.requirement);
+      return;
+    }
+    if (payload.action === 'case-preview' && ctx.testCase) {
+      openCasePreview(ctx.testCase);
+      return;
+    }
+    if (payload.action === 'bug-preview' && ctx.bug) {
+      openBugPreview(ctx.bug);
       return;
     }
     if (payload.action === 'requirement-generate' && ctx.requirement) {
@@ -564,7 +595,7 @@ function onCardEvent(payload: any) {
   // 需求检索卡：预览 → 展开主区预览面板；生成用例 → 跳专用生成页
   if (payload?.cardType === 'requirement-results' && payload.requirement) {
     if (payload.action === 'preview') {
-      openPreview(payload.requirement);
+      openRequirementPreview(payload.requirement);
       return;
     }
     if (payload.action === 'generate') {
@@ -1093,7 +1124,7 @@ function resumeStream(sessionId: string) {
 
 /** Esc 收起预览（弹窗/抽屉打开时让位给它们） */
 function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || !previewReq.value) return;
+  if (e.key !== 'Escape' || !previewTarget.value) return;
   const overlay = document.querySelector('.ant-modal-wrap, .ant-drawer-open') as HTMLElement | null;
   if (overlay && overlay.offsetParent !== null) return;
   closePreview();
@@ -1118,30 +1149,37 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 .copilot-shell {
+  --preview-w: 480px;
   display: flex;
   flex: 1;
   min-height: 0;
   margin-top: 8px;
 }
-/* 预览区：默认收起，点击对话卡片「预览」后伸缩展开 */
+/* 预览区：默认收起，点击对话卡片后从右侧同平面展开 */
 .preview-panel {
   width: 0;
-  margin-right: 0;
+  margin-left: 0;
   flex-shrink: 0;
   overflow: hidden;
-  transition: width 0.25s ease, margin-right 0.25s ease;
+  transition: width 0.25s ease, margin-left 0.25s ease;
 }
 .copilot-shell.preview-open .preview-panel {
-  width: 480px;
-  margin-right: 12px;
+  width: var(--preview-w);
+  margin-left: 12px;
 }
 .preview-panel-inner {
-  width: 480px;
+  width: var(--preview-w);
   height: 100%;
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
   box-shadow: var(--ant-box-shadow-tertiary);
   overflow: hidden;
+}
+@media (max-width: 1280px) {
+  .copilot-shell { --preview-w: 400px; }
+}
+@media (max-width: 1024px) {
+  .copilot-shell { --preview-w: 340px; }
 }
 .copilot-panel {
   flex: 1;

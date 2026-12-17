@@ -954,7 +954,7 @@
 
   const router = useRouter();
   const { t } = useI18n();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const projectStore = useProjectStore();
   const userStore = useUserStore();
   const permissionStore = usePermissionStore();
@@ -1126,7 +1126,7 @@
   };
 
   const cancelEdit = () => {
-    confirmIfDirty(!!editFormRef.value?.isDirty?.(), () => { editing.value = false; }, t('qa.testCase.unsavedCancelConfirm'));
+    confirmIfDirty(!!editFormRef.value?.isDirty?.(), () => { editing.value = false; }, modal, t('qa.testCase.unsavedCancelConfirm'));
   };
 
   const saveEdit = async () => {

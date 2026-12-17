@@ -166,6 +166,7 @@ export default {
 
   // ==================== 需求预览 ====================
   'qa.ai.preview.close': '关闭预览',
+  'qa.ai.preview.edit': '编辑',
   'qa.ai.preview.status': '状态',
   'qa.ai.preview.priority': '优先级',
   'qa.ai.preview.caseCount': '用例数',

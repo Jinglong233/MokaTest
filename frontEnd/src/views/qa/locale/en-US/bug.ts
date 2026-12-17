@@ -142,6 +142,8 @@ export default {
 
   // ===== Change history field names =====
   'qa.bug.environment': 'Environment',
+  'qa.bug.foundVersion': 'Found Version',
+  'qa.bug.reproduceRate': 'Reproducibility',
   'qa.bug.deadline': 'Deadline',
   'qa.bug.fixedVersion': 'Fixed Version',
   'qa.bug.closeReason': 'Close Reason',

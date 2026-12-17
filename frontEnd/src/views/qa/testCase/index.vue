@@ -566,7 +566,7 @@
   // 未保存拦截：脑图有未保存修改时，切回列表需确认（脑图组件会被销毁，修改丢失）
   const handleViewModeChange = (mode: 'list' | 'mindmap') => {
     if (mode === 'list' && caseViewMode.value === 'mindmap' && caseMindmapRef.value?.isDirty?.()) {
-      confirmIfDirty(!!caseMindmapRef.value?.isDirty?.(), () => { caseViewMode.value = 'list'; }, t('qa.testCase.mindmap.dirtySwitch'));
+      confirmIfDirty(!!caseMindmapRef.value?.isDirty?.(), () => { caseViewMode.value = 'list'; }, modal, t('qa.testCase.mindmap.dirtySwitch'));
       return;
     }
     caseViewMode.value = mode;

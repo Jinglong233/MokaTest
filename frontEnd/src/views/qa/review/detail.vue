@@ -719,7 +719,7 @@ const handleCreateCase = async () => {
 };
 
 const handleCaseDrawerClose = () => {
-  confirmIfDirty(!!caseFormRef.value?.isDirty?.(), () => { caseFormDrawerVisible.value = false; });
+  confirmIfDirty(!!caseFormRef.value?.isDirty?.(), () => { caseFormDrawerVisible.value = false; }, modal);
 };
 
 const handleBack = () => {

@@ -46,6 +46,7 @@ export default {
   'qa.testCase.selectModule': 'Please select a module',
   'qa.testCase.tagsPlaceholder': 'Type a tag and press Enter',
   'qa.testCase.executeTimeAt': 'Executed at: {time}',
+  'qa.testCase.lastExecuteTime': 'Last Executed At',
   'qa.testCase.noExecuteTime': 'No execution time',
   'qa.testCase.nameRequired': 'Case name cannot be empty',
   'qa.testCase.namePlaceholder': 'Please enter case name',

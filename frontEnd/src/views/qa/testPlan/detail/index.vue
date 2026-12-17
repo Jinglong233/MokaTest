@@ -732,7 +732,7 @@ const isMindmapDirty = () => activeTab.value === 'mindmap' && !!mindMapRef.value
 const handleTabChange = (key: string | number) => {
   const k = String(key);
   if (k !== 'mindmap' && isMindmapDirty()) {
-    confirmIfDirty(true, () => { activeTab.value = k; }, t('qa.testPlan.mindmapDirtySwitch'));
+    confirmIfDirty(true, () => { activeTab.value = k; }, modal, t('qa.testPlan.mindmapDirtySwitch'));
     return;
   }
   activeTab.value = k;

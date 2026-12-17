@@ -678,6 +678,7 @@ onMounted(() => {
     flex-shrink: 0;
   }
 
+  :deep(.ant-form-item-row),
   :deep(.ant-form-item-control),
   :deep(.ant-form-item-control-input),
   :deep(.ant-form-item-control-input-content) {

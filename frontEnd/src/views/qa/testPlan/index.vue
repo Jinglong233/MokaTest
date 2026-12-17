@@ -536,7 +536,7 @@ const handleSave = async () => {
 };
 
 const handleModalCancel = () => {
-  confirmIfDirty(JSON.stringify(formData.value) !== initialFormData.value, () => { modalVisible.value = false; });
+  confirmIfDirty(JSON.stringify(formData.value) !== initialFormData.value, () => { modalVisible.value = false; }, modal);
 };
 
 useDirtyGuard(() => modalVisible.value && JSON.stringify(formData.value) !== initialFormData.value);
