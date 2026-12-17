@@ -22,6 +22,18 @@
     </div>
     <!-- RichEditor：只读预览 / 编辑双态，与需求池同一组件保证渲染一致 -->
     <div ref="wrapRef" class="source-wrap">
+      <template v-if="editing">
+        <div class="source-field-label">{{ $t('qa.ai.review.source.titleLabel') }}</div>
+        <Input
+          v-model:value="titleDraft"
+          :placeholder="$t('qa.ai.review.source.titlePlaceholder')"
+        />
+      </template>
+      <template v-else>
+        <div class="source-field-label">{{ $t('qa.ai.review.source.titleLabel') }}</div>
+        <div class="source-title-preview">{{ title || $t('qa.ai.review.source.empty') }}</div>
+      </template>
+      <div class="source-field-label source-desc-label">{{ $t('qa.ai.review.source.descriptionLabel') }}</div>
       <RichEditor
         v-model="editHtml"
         :readonly="!editing"
@@ -35,7 +47,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { App, Button, Card, Space } from 'antdv-next';
+import { App, Button, Card, Input, Space } from 'antdv-next';
 import RichEditor from '@/components/rich-editor/index.vue';
 
 const { t } = useI18n();
@@ -49,34 +61,71 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  save: [html: string];
+  save: [payload: { title: string; description: string }];
 }>();
 
 const wrapRef = ref<HTMLElement>();
 const editing = ref(false);
+const titleDraft = ref(props.title || '');
 const editHtml = ref(props.html || '');
 
 watch(() => props.html, (v) => {
   if (!editing.value) editHtml.value = v || '';
 });
 
+watch(() => props.title, (v) => {
+  if (!editing.value) titleDraft.value = v || '';
+});
+
 function enterEdit() {
+  titleDraft.value = props.title || '';
   editHtml.value = props.html || '';
   editing.value = true;
 }
 
 function cancelEdit() {
   editing.value = false;
+  titleDraft.value = props.title || '';
   editHtml.value = props.html || '';
 }
 
 function onSave() {
-  emit('save', editHtml.value);
+  const title = String(titleDraft.value || '').trim();
+  if (!title) {
+    message.warning(t('qa.ai.review.source.titleRequired'));
+    return;
+  }
+  emit('save', { title, description: editHtml.value });
 }
 
 /** 保存成功后由父组件调用，退出编辑态 */
 function exitEdit() {
   editing.value = false;
+}
+
+/** 将改写建议替换到编辑态对应字段的原引用片段，由父组件在采纳时调用 */
+function fillRewrite(field: string | undefined, text: string, quote?: string) {
+  if (!editing.value) {
+    titleDraft.value = props.title || '';
+    editHtml.value = props.html || '';
+    editing.value = true;
+  }
+  if (field === 'title') {
+    const next = replaceTextQuote(titleDraft.value, quote || '', text);
+    if (next == null) {
+      message.warning(t('qa.ai.review.source.rewriteTargetNotFound'));
+      return false;
+    }
+    titleDraft.value = next;
+    return true;
+  }
+  const next = replaceHtmlQuote(editHtml.value, quote || '', text);
+  if (next == null) {
+    message.warning(t('qa.ai.review.source.rewriteTargetNotFound'));
+    return false;
+  }
+  editHtml.value = next;
+  return true;
 }
 
 /** 规范化（去所有空白，与后端 quote 校验的 normalize 对齐） */
@@ -98,6 +147,62 @@ function clearMarks() {
 }
 
 interface TextNodeInfo { node: Text; start: number; end: number }
+
+function findNormalizedRange(rawText: string, quote: string): { start: number; end: number } | null {
+  const normToRaw: number[] = [];
+  let normText = '';
+  for (let i = 0; i < rawText.length; i++) {
+    if (!/\s/.test(rawText[i])) {
+      normToRaw.push(i);
+      normText += rawText[i];
+    }
+  }
+  const nq = normalize(quote);
+  if (!nq) return null;
+  const hit = normText.indexOf(nq);
+  if (hit < 0) return null;
+  return { start: normToRaw[hit], end: normToRaw[hit + nq.length - 1] + 1 };
+}
+
+function replaceTextQuote(rawText: string, quote: string, replacement: string): string | null {
+  const range = findNormalizedRange(rawText, quote);
+  if (!range) return null;
+  return rawText.slice(0, range.start) + replacement + rawText.slice(range.end);
+}
+
+function replaceHtmlQuote(html: string, quote: string, replacement: string): string | null {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html || '';
+  const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
+  const nodes: TextNodeInfo[] = [];
+  let rawText = '';
+  let n = walker.nextNode();
+  while (n) {
+    const text = n.textContent || '';
+    nodes.push({ node: n as Text, start: rawText.length, end: rawText.length + text.length });
+    rawText += text;
+    n = walker.nextNode();
+  }
+  const range = findNormalizedRange(rawText, quote);
+  if (!range) return null;
+  let inserted = false;
+  for (const info of nodes) {
+    const s = Math.max(range.start, info.start);
+    const e = Math.min(range.end, info.end);
+    if (s >= e) continue;
+    const node = info.node;
+    const localStart = s - info.start;
+    const localEnd = e - info.start;
+    const value = node.textContent || '';
+    if (!inserted) {
+      node.textContent = value.slice(0, localStart) + replacement + value.slice(localEnd);
+      inserted = true;
+    } else {
+      node.textContent = value.slice(0, localStart) + value.slice(localEnd);
+    }
+  }
+  return tpl.innerHTML;
+}
 
 /**
  * quote 定位：TreeWalker 遍历文本节点 → 规范化文本匹配 → 偏移映射回 DOM → mark 高亮
@@ -126,22 +231,13 @@ function locateQuote(quote: string) {
     n = walker.nextNode();
   }
 
-  const normToRaw: number[] = [];
-  let normText = '';
-  for (let i = 0; i < rawText.length; i++) {
-    if (!/\s/.test(rawText[i])) {
-      normToRaw.push(i);
-      normText += rawText[i];
-    }
-  }
-  const nq = normalize(quote);
-  const hit = normText.indexOf(nq);
-  if (hit < 0 || nq.length === 0) {
+  const range = findNormalizedRange(rawText, quote);
+  if (!range) {
     message.warning(t('qa.ai.review.source.quoteNotPrecise'));
     return;
   }
-  const rawStart = normToRaw[hit];
-  const rawEnd = normToRaw[hit + nq.length - 1] + 1;
+  const rawStart = range.start;
+  const rawEnd = range.end;
 
   let firstMark: HTMLElement | null = null;
   for (const info of nodes) {
@@ -164,13 +260,16 @@ function locateQuote(quote: string) {
   }
 }
 
-defineExpose({ locateQuote, enterEdit, exitEdit });
+defineExpose({ locateQuote, enterEdit, exitEdit, fillRewrite });
 </script>
 
 <style scoped>
 .source-card { height: 100%; overflow-y: auto; }
-.source-hint { font-size: 11px; color: var(--color-text-3); margin-bottom: 8px; }
+.source-hint { font-size: 11px; color: var(--ant-color-text-tertiary); margin-bottom: 8px; }
 .source-wrap { font-size: 13px; }
+.source-field-label { font-size: 12px; color: var(--ant-color-text-tertiary); margin-bottom: 4px; }
+.source-desc-label { margin-top: 12px; }
+.source-title-preview { font-size: 14px; font-weight: 600; color: var(--ant-color-text); margin-bottom: 4px; word-break: break-word; }
 .source-wrap :deep(mark.quote-hit) {
   background: rgb(var(--gold-2));
   padding: 1px 2px;

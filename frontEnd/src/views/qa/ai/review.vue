@@ -10,45 +10,134 @@
         <span class="rv-req-title">{{ reqData?.title }}</span>
       </Space>
       <Space size="small">
-        <Button v-if="reqData?.description" size="small" @click="sourceVisible = !sourceVisible">
+        <Button v-if="reqData" size="small" @click="sourceVisible = !sourceVisible">
           <template #icon><IconFile /></template>
           {{ sourceVisible ? $t('qa.ai.review.hideSource') : $t('qa.ai.review.showSource') }}
         </Button>
-        <Button v-if="!finalized && !latestReview" type="primary" size="small" @click="showDialog = true">{{ $t('qa.ai.review.start') }}</Button>
-        <Button v-if="latestReview && !finalized" size="small" type="primary" style="color: #00b42a; border-color: #00b42a" @click="doFinalize">{{ $t('qa.ai.review.finalize') }}</Button>
-        <Tag v-if="finalized" color="green">{{ $t('qa.ai.review.locked') }}</Tag>
-        <Button v-if="latestReview" size="small" @click="exportReport">
+        <Button v-if="!streaming" type="primary" size="small" :disabled="initializing || !reqId" @click="startReview">
+          {{ $t('qa.ai.review.start') }}
+        </Button>
+        <Popconfirm
+          v-else
+          :title="$t('qa.ai.review.stopConfirm')"
+          :ok-text="$t('qa.ai.common.ok')"
+          :cancel-text="$t('qa.common.cancel')"
+          :disabled="!activeReviewNo || stopping"
+          @confirm="handleStop"
+        >
+          <Button size="small" danger :loading="stopping" :disabled="!activeReviewNo">
+            {{ $t('qa.ai.review.stopReview') }}
+          </Button>
+        </Popconfirm>
+        <Button v-if="detail" size="small" :disabled="streaming || initializing" @click="exportReport">
           <template #icon><IconDownload /></template>
           {{ $t('qa.ai.review.export') }}
         </Button>
-        <Popconfirm v-if="latestReview" :title="finalized ? $t('qa.ai.review.restartConfirmFinalized') : $t('qa.ai.review.restartConfirm')" :ok-text="$t('qa.ai.common.ok')" :cancel-text="$t('qa.common.cancel')" @confirm="restartReview">
-          <Button size="small" :style="finalized ? { color: '#ff7d00', borderColor: '#ff7d00' } : undefined">{{ $t('qa.ai.review.restart') }}</Button>
-        </Popconfirm>
+        <Button
+          v-if="detail"
+          size="small"
+          danger
+          :disabled="deleting"
+          :loading="deleting"
+          @click="confirmDeleteCurrent"
+        >
+          <template #icon><IconDelete /></template>
+          {{ $t('qa.ai.review.deleteRecord') }}
+        </Button>
       </Space>
     </div>
 
-    <div class="rv-body" :class="{ 'with-source': sourceVisible }">
+    <div class="rv-body">
+      <div class="rv-history-panel">
+        <ReviewHistory
+          :records="historyRecords"
+          :selected-no="selectedReviewNo"
+          :busy="streaming"
+          :loading="historyLoading"
+          @select="handleSelectHistory"
+        />
+      </div>
+
       <div class="rv-main">
-        <!-- 评审结果展示（只读） -->
-        <div v-if="latestReview" class="rv-result">
-          <ReviewResult :review="latestReview" :risks="sortRisks(latestReview.risks || [])" :reused="false" @locate="locateQuote" />
-        </div>
-
-        <!-- 空状态 -->
-        <Empty v-else-if="!loading" :description="$t('qa.ai.review.emptyHint')">
-          <Button type="primary" style="margin-top: 12px" @click="showDialog = true">{{ $t('qa.ai.review.start') }}</Button>
-        </Empty>
-
-        <!-- 加载中（进度面板：Vue 直接渲染 ReviewProgressNode） -->
-        <div v-if="loading" class="rv-loading-panel">
-          <Progress v-if="progressItems.length > 0" :percent="progressPercent" :show-info="false" :stroke-width="6" style="margin-bottom: 12px" />
-          <ReviewProgressNode v-for="item in progressItems" :key="item.dim"
-            :dim="item.dim" :status="item.status" :score="item.score" />
-          <div class="rv-loading-status">
-            <Spin />
-            <span style="margin-left: 8px">{{ statusText }}</span>
+        <div v-if="streaming" class="rv-streaming-wrap">
+          <div class="rv-streaming-panel">
+            <div class="rv-streaming-head">
+              <Spin />
+              <div class="rv-streaming-text">
+                <div class="rv-streaming-title">
+                  {{ stopping ? $t('qa.ai.review.stopping') : $t('qa.ai.review.running') }}
+                </div>
+                <div class="rv-streaming-sub">
+                  {{ $t('qa.ai.review.stream.waiting') }} · {{ $t('qa.ai.review.stream.elapsed', { time: elapsedText }) }}
+                </div>
+              </div>
+              <Button size="small" danger :loading="stopping" :disabled="!activeReviewNo" @click="handleStop">
+                {{ $t('qa.ai.review.stopReview') }}
+              </Button>
+            </div>
+            <details v-if="streamDeltaText" class="rv-stream-process">
+              <summary>{{ $t('qa.ai.review.stream.process') }}</summary>
+              <pre>{{ streamDeltaText }}</pre>
+            </details>
           </div>
         </div>
+
+        <div v-else-if="initializing || detailLoading" class="rv-loading">
+          <Spin />
+        </div>
+
+        <template v-else-if="detail">
+          <div v-if="detail.status === 'COMPLETED'" class="rv-result">
+            <ReviewResult
+              :detail="detail"
+              :handling-id="handlingFindingId"
+              :streaming="streaming"
+              :readonly="isHistoryRecord"
+              @locate="locateFinding"
+              @adopt="adoptFinding"
+              @save-finding="handleSaveFinding"
+              @re-review="startReview"
+            />
+          </div>
+          <div v-else class="rv-result">
+            <Alert
+              v-if="detail.requirementChanged"
+              type="warning"
+              show-icon
+              class="rv-banner"
+              :message="$t('qa.ai.review.requirementChangedBanner')"
+            >
+              <template #action>
+                <Button size="small" type="link" @click="startReview">{{ $t('qa.ai.review.reReview') }}</Button>
+              </template>
+            </Alert>
+            <Card size="small" variant="borderless" class="rv-card">
+              <div class="rv-state-head">
+                <Tag :color="reviewStatusColor(detail.status)">{{ reviewStatusText(detail.status, detail.statusLabel) }}</Tag>
+                <span v-if="detail.createTime" class="rv-state-time">{{ detail.createTime }}</span>
+              </div>
+              <div class="rv-state-hint">
+                <template v-if="detail.status === 'FAILED'">{{ $t('qa.ai.review.failureHint') }}</template>
+                <template v-else-if="detail.status === 'STOPPED'">{{ $t('qa.ai.review.stoppedHint') }}</template>
+                <template v-else>{{ $t('qa.ai.review.running') }}</template>
+              </div>
+              <Alert
+                v-if="detail.status === 'FAILED' && detail.lastError"
+                type="error"
+                show-icon
+                class="rv-state-error"
+                :message="detail.lastError"
+              />
+              <div class="rv-state-actions">
+                <Button type="primary" size="small" @click="startReview">{{ $t('qa.ai.review.start') }}</Button>
+              </div>
+            </Card>
+          </div>
+        </template>
+
+        <Empty v-else :description="$t('qa.ai.review.emptyHint')">
+          <Button type="primary" @click="startReview">{{ $t('qa.ai.review.start') }}</Button>
+        </Empty>
       </div>
 
       <transition name="slide">
@@ -63,17 +152,6 @@
         </div>
       </transition>
     </div>
-
-    <!-- 评审指令弹窗 -->
-    <Modal v-model:open="showDialog" :title="$t('qa.ai.review.dialogTitle')" @ok="startReview" :confirm-loading="loading" :ok-text="$t('qa.ai.review.dialogOk')" :cancel-text="$t('qa.common.cancel')" :mask-closable="false">
-      <TextArea
-        v-model:value="instructionText"
-        :placeholder="$t('qa.ai.review.instructionPlaceholder')"
-        :auto-size="{ minRows: 3, maxRows: 6 }"
-        @keydown.enter.ctrl="startReview"
-      />
-      <p style="margin-top: 8px; color: var(--color-text-3); font-size: 12px;">{{ $t('qa.ai.review.ctrlEnterTip') }}</p>
-    </Modal>
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -83,264 +161,652 @@ export default { name: 'AiReview' };
 </script>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { App, Button, Empty, Modal, Popconfirm, Progress, Space, Spin, Tag, TextArea } from 'antdv-next';
-import { IconLeft, IconDownload, IconFile } from '@/ui/icons';
-import { checklistText, getDims, dimOfId, answerText, levelText } from './review/constants';
+import { App, Alert, Button, Card, Empty, Popconfirm, Space, Spin, Tag } from 'antdv-next';
+import { IconLeft, IconDownload, IconDelete, IconFile } from '@/ui/icons';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import { useProjectStore } from '@/store';
 import { getRequirementDetail, updateRequirement } from '@/api/MyApi/qa';
-import { streamReviewAgent, clearReviewMemory, finalizeReview, listReviews, getReviewById, getReviewProgressStatus, resumeReviewProgress } from '@/api/MyApi/ai';
+import {
+  streamRequirementReview,
+  reconnectRequirementReviewStream,
+  stopRequirementReview,
+  listRequirementReviewRecords,
+  getRequirementReviewDetail,
+  saveRequirementReviewFindings,
+  deleteRequirementReviewRecord,
+} from '@/api/MyApi/aiRequirementReview';
+import type {
+  RequirementReviewDetail,
+  RequirementReviewFinding,
+  RequirementReviewFindingStatus,
+  RequirementReviewFindingUpdate,
+  RequirementReviewStreamCallbacks,
+  RequirementReviewSummary,
+} from '@/api/MyApi/aiRequirementReview';
 import ReviewResult from './review/ReviewResult.vue';
+import ReviewHistory from './review/ReviewHistory.vue';
 import RequirementSource from './review/RequirementSource.vue';
-import ReviewProgressNode from './review/ReviewProgressNode.vue';
+import {
+  reviewStatusColor,
+  reviewStatusText,
+  severityText,
+  fieldText,
+  findingStatusText,
+  suggestionText,
+} from './review/constants';
 
 const route = useRoute();
 const router = useRouter();
 const projectStore = useProjectStore();
 const { t } = useI18n();
-const { message } = App.useApp();
+const { message, modal } = App.useApp();
 
-const reqId = computed(() => { const n = Number(route.query.reqId); return Number.isNaN(n) ? 0 : n; });
-const reqData = ref<any>(null);
-const latestReview = ref<any>(null);
-const finalized = ref(false);
-const loading = ref(false);
-const statusText = ref('');
-const showDialog = ref(false);
-const instructionText = ref('');
-let abortCtrl: AbortController | null = null;
-
-// 评审进度面板（Vue 直接渲染，响应式更新组件 props）
-const progressItems = ref<Array<{dim: string, status: string, score?: number}>>([]);
-const progressPercent = computed(() => {
-  if (progressItems.value.length === 0) return 0;
-  const done = progressItems.value.filter(p => p.status === 'done').length;
-  return Math.round((done / 6) * 100);
+const reqId = computed(() => {
+  const n = Number(route.query.reqId);
+  return Number.isNaN(n) ? 0 : n;
 });
+const reqData = ref<any>(null);
+const historyRecords = ref<RequirementReviewSummary[]>([]);
+const historyLoading = ref(false);
+const detail = ref<RequirementReviewDetail | null>(null);
+const detailLoading = ref(false);
+const initializing = ref(true);
+const selectedReviewNo = ref('');
+const streamReviewNo = ref('');
+const activeReviewNo = computed(() => streamReviewNo.value || selectedReviewNo.value);
+const latestReviewNo = computed(() => historyRecords.value[0]?.reviewNo || '');
+const isHistoryRecord = computed(() => !!detail.value?.reviewNo && detail.value.reviewNo !== latestReviewNo.value);
+const streaming = ref(false);
+const stopping = ref(false);
+const deleting = ref(false);
+const handlingFindingId = ref<string | null>(null);
+const streamDeltaText = ref('');
+const elapsedSeconds = ref(0);
 
-/** 收到进度事件时的统一处理：新维度 running → 之前 running 自动 done */
-function handleProgress(data: any) {
-  if (data.status === 'running') {
-    progressItems.value.forEach(item => {
-      if (item.status === 'running') item.status = 'done';
-    });
-  }
-  const idx = progressItems.value.findIndex(p => p.dim === data.dim);
-  if (idx >= 0) progressItems.value[idx] = { ...progressItems.value[idx], ...data };
-  else progressItems.value.push(data);
-}
-
-const sourceRef = ref();
-const sourceSaving = ref(false);
+const sourceRef = ref<any>();
 const sourceVisible = ref(false);
+const sourceSaving = ref(false);
+
+let abortCtrl: AbortController | null = null;
+let streamSeq = 0;
+let detailSeq = 0;
+let streamStartAt = 0;
+let elapsedTimer: number | undefined;
+let stopFallbackTimer: number | undefined;
+
+const elapsedText = computed(() => {
+  const m = Math.floor(elapsedSeconds.value / 60);
+  const s = elapsedSeconds.value % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+});
 
 function goBack() {
   const from = route.query.from as string;
   router.push({ name: from || 'Requirement' });
 }
 
-function scoreColor(s?: number) {
-  if (s == null) return '#86909c';
-  return s >= 70 ? '#00b42a' : s >= 50 ? '#ff7d00' : '#f53f3f';
+function clearElapsedTimer() {
+  if (elapsedTimer) {
+    window.clearInterval(elapsedTimer);
+    elapsedTimer = undefined;
+  }
 }
 
-function sortRisks(list: any[]) {
-  const order: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-  return [...list].sort((a, b) => (order[a.level] ?? 9) - (order[b.level] ?? 9));
+function clearStopFallback() {
+  if (stopFallbackTimer) {
+    window.clearTimeout(stopFallbackTimer);
+    stopFallbackTimer = undefined;
+  }
 }
 
-function locateQuote(quote: string) {
-  if (sourceRef.value && quote) sourceRef.value.locateQuote(quote);
+function startElapsed() {
+  clearElapsedTimer();
+  streamStartAt = Date.now();
+  elapsedSeconds.value = 0;
+  elapsedTimer = window.setInterval(() => {
+    elapsedSeconds.value = Math.floor((Date.now() - streamStartAt) / 1000);
+  }, 1000);
 }
 
-async function handleSaveSource(html: string) {
-  sourceSaving.value = true;
+function resetStreamRuntime() {
+  streaming.value = false;
+  stopping.value = false;
+  clearElapsedTimer();
+  clearStopFallback();
+  abortCtrl = null;
+  streamReviewNo.value = '';
+  streamDeltaText.value = '';
+}
+
+function abortStreamConnection() {
+  streamSeq++;
+  if (abortCtrl) {
+    abortCtrl.abort();
+    abortCtrl = null;
+  }
+  resetStreamRuntime();
+}
+
+function settleStreamRuntime() {
+  streamSeq++;
+  resetStreamRuntime();
+}
+
+function applyDetail(d: RequirementReviewDetail | null) {
+  detail.value = d;
+  if (d?.reviewNo) selectedReviewNo.value = d.reviewNo;
+}
+
+// ==================== 数据加载 ====================
+
+async function loadRequirement() {
+  const id = reqId.value;
+  if (!id) return;
   try {
-    await updateRequirement({ ...reqData.value, description: html });
-    if (reqData.value) reqData.value.description = html;
-    sourceRef.value?.exitEdit();
-    message.success(t('qa.ai.review.sourceSaved'));
-  } catch { message.error(t('qa.ai.review.saveFailed')); }
-  finally { sourceSaving.value = false; }
+    const res: any = await getRequirementDetail(id);
+    if (reqId.value !== id) return;
+    reqData.value = res?.data || null;
+  } catch {
+    if (reqId.value === id) reqData.value = null;
+  }
 }
 
-// ==================== 评审 ====================
+async function fetchHistory(silent = false): Promise<RequirementReviewSummary[]> {
+  if (!reqId.value) return historyRecords.value;
+  if (!silent) historyLoading.value = true;
+  try {
+    const res: any = await listRequirementReviewRecords(reqId.value);
+    const list: RequirementReviewSummary[] = Array.isArray(res?.data) ? res.data : [];
+    historyRecords.value = list;
+    return list;
+  } catch {
+    return historyRecords.value;
+  } finally {
+    if (!silent) historyLoading.value = false;
+  }
+}
+
+function refreshHistorySilently() {
+  return fetchHistory(true);
+}
+
+async function fetchDetail(no: string): Promise<RequirementReviewDetail | null> {
+  try {
+    const res: any = await getRequirementReviewDetail(no);
+    return res?.data || null;
+  } catch {
+    return null;
+  }
+}
+
+async function openRecord(no: string) {
+  if (!no || streaming.value) return;
+  selectedReviewNo.value = no;
+  detailLoading.value = true;
+  const seq = ++detailSeq;
+  const d = await fetchDetail(no);
+  if (seq !== detailSeq || selectedReviewNo.value !== no || streaming.value) return;
+  detailLoading.value = false;
+  if (!d) {
+    detail.value = null;
+    return;
+  }
+  detail.value = d;
+  if (d.status === 'RUNNING' && d.activeStream) {
+    startReconnect(d.reviewNo || no);
+  }
+}
+
+function handleSelectHistory(no: string) {
+  if (!no || streaming.value) return;
+  if (no === selectedReviewNo.value && detail.value?.reviewNo === no) return;
+  void openRecord(no);
+}
+
+async function reloadAfterStreamEnd(targetNo?: string) {
+  const list = await fetchHistory(true);
+  let no = targetNo || '';
+  if (no && !list.some((r) => r.reviewNo === no)) no = '';
+  if (!no) no = list[0]?.reviewNo || '';
+  if (no) {
+    await openRecord(no);
+  } else {
+    detailSeq++;
+    detailLoading.value = false;
+    detail.value = null;
+    selectedReviewNo.value = '';
+  }
+}
+
+// ==================== 评审流 ====================
+
+function buildStreamCallbacks(seq: number): RequirementReviewStreamCallbacks {
+  return {
+    onRecord: (no: string) => {
+      if (seq !== streamSeq || !no) return;
+      streamReviewNo.value = no;
+      selectedReviewNo.value = no;
+      void refreshHistorySilently();
+    },
+    onStage: (_stage: string) => {
+      if (seq !== streamSeq) return;
+    },
+    onDelta: (text: string) => {
+      if (seq !== streamSeq) return;
+      streamDeltaText.value += text;
+    },
+    onResult: (d: RequirementReviewDetail) => {
+      if (seq !== streamSeq) return;
+      handleStreamResult(d);
+    },
+    onError: (msg: string) => {
+      if (seq !== streamSeq) return;
+      void handleStreamError(msg);
+    },
+    onStopped: () => {
+      if (seq !== streamSeq) return;
+      void handleStreamStopped();
+    },
+  };
+}
+
+function handleStreamResult(d: RequirementReviewDetail) {
+  settleStreamRuntime();
+  if (!d) return;
+  applyDetail(d);
+  void refreshHistorySilently();
+}
+
+async function handleStreamError(msg: string) {
+  const targetNo = streamReviewNo.value || selectedReviewNo.value;
+  settleStreamRuntime();
+  message.error(t('qa.ai.review.failed', { msg: msg || t('qa.ai.review.unknownError') }));
+  await reloadAfterStreamEnd(targetNo);
+}
+
+async function handleStreamStopped() {
+  const targetNo = streamReviewNo.value || selectedReviewNo.value;
+  settleStreamRuntime();
+  message.info(t('qa.ai.review.stoppedToast'));
+  await reloadAfterStreamEnd(targetNo);
+}
 
 function startReview() {
-  if (!reqId.value || loading.value) return;
-  showDialog.value = false;
-  loading.value = true;
-  statusText.value = t('qa.ai.review.running');
-  progressItems.value = [];
+  if (!reqId.value || streaming.value || initializing.value) return;
+  abortStreamConnection();
+  detailSeq++;
+  detailLoading.value = false;
+  detail.value = null;
+  selectedReviewNo.value = '';
+  handlingFindingId.value = null;
+  streaming.value = true;
+  stopping.value = false;
+  startElapsed();
+  const seq = ++streamSeq;
   abortCtrl = new AbortController();
-
-  streamReviewAgent(
-    { requirementId: reqId.value, message: instructionText.value || '请进行全面评审' },
-    {
-      onStatus: (s: string) => { statusText.value = s; },
-      onProgress: (data: any) => handleProgress(data),
-      onDone: (data: any) => {
-        loading.value = false;
-        progressItems.value = [];
-        latestReview.value = data;
-      },
-      onError: (msg: string) => {
-        loading.value = false;
-        progressItems.value = [];
-        message.error(t('qa.ai.review.failed', { msg }));
-      },
-    },
-    abortCtrl.signal,
-  );
+  streamRequirementReview(reqId.value, buildStreamCallbacks(seq), abortCtrl.signal);
 }
 
-async function doFinalize() {
+function startReconnect(no: string) {
+  if (!no) return;
+  abortStreamConnection();
+  streamReviewNo.value = no;
+  selectedReviewNo.value = no;
+  streaming.value = true;
+  stopping.value = false;
+  startElapsed();
+  const seq = ++streamSeq;
+  abortCtrl = new AbortController();
+  reconnectRequirementReviewStream(no, buildStreamCallbacks(seq), abortCtrl.signal);
+}
+
+async function handleStop() {
+  const no = activeReviewNo.value;
+  if (!no || stopping.value) return;
+  stopping.value = true;
+  const seqAtStop = streamSeq;
   try {
-    await finalizeReview(reqId.value);
-    finalized.value = true;
-    exportReport();
-    message.success(t('qa.ai.review.finalizeSuccess'));
-  } catch { message.error(t('qa.ai.review.finalizeFailed')); }
+    await stopRequirementReview(no);
+    clearStopFallback();
+    stopFallbackTimer = window.setTimeout(async () => {
+      stopFallbackTimer = undefined;
+      if (seqAtStop !== streamSeq || !streaming.value) return;
+      const d = await fetchDetail(no);
+      if (seqAtStop !== streamSeq) return;
+      if (d && (d.status !== 'RUNNING' || !d.activeStream)) {
+        abortStreamConnection();
+        applyDetail(d);
+        message.info(t('qa.ai.review.stoppedToast'));
+        void refreshHistorySilently();
+      } else {
+        stopping.value = false;
+      }
+    }, 5000);
+  } catch {
+    stopping.value = false;
+  }
 }
 
-async function restartReview() {
-  loading.value = false;
-  latestReview.value = null;
-  finalized.value = false;
-  instructionText.value = '';
-  try { await clearReviewMemory(reqId.value); } catch { /* ignore */ }
-  showDialog.value = true;
+// ==================== 问题处理与原文编辑 ====================
+
+async function persistFinding(
+  f: RequirementReviewFinding,
+  status: RequirementReviewFindingStatus,
+  answer?: string,
+): Promise<boolean> {
+  const no = detail.value?.reviewNo;
+  if (!no || handlingFindingId.value || isHistoryRecord.value) return false;
+  handlingFindingId.value = f.findingId;
+  try {
+    const update: RequirementReviewFindingUpdate = { findingId: f.findingId, status };
+    if (status !== 'OPEN') update.confirmAnswer = answer ?? '';
+    const res: any = await saveRequirementReviewFindings(no, [update]);
+    if (res?.data && detail.value?.reviewNo === no) detail.value = res.data;
+    void refreshHistorySilently();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (handlingFindingId.value === f.findingId) handlingFindingId.value = null;
+  }
+}
+
+async function handleSaveFinding(
+  f: RequirementReviewFinding,
+  status: RequirementReviewFindingStatus,
+  answer?: string,
+) {
+  const ok = await persistFinding(f, status, answer);
+  if (ok) message.success(t('qa.ai.review.finding.handleSuccess'));
+}
+
+async function adoptFinding(f: RequirementReviewFinding) {
+  if (!f.suggestedText || isHistoryRecord.value) return;
+  const applied = sourceRef.value?.fillRewrite(f.field, f.suggestedText, f.quote);
+  sourceVisible.value = true;
+  if (!applied) return;
+  if (f.status === 'ADOPTED') {
+    message.success(t('qa.ai.review.finding.adoptedBackfill'));
+    return;
+  }
+  const ok = await persistFinding(f, 'ADOPTED', f.confirmAnswer ?? '');
+  if (ok) message.success(t('qa.ai.review.finding.adoptedBackfill'));
+}
+
+function locateFinding(f: RequirementReviewFinding) {
+  if (!f.quote) return;
+  sourceVisible.value = true;
+  nextTick(() => sourceRef.value?.locateQuote(f.quote));
+}
+
+async function handleSaveSource(payload: { title: string; description: string }) {
+  if (!reqData.value) return;
+  sourceSaving.value = true;
+  try {
+    await updateRequirement({ ...reqData.value, title: payload.title, description: payload.description });
+    reqData.value.title = payload.title;
+    reqData.value.description = payload.description;
+    sourceRef.value?.exitEdit();
+    message.success(t('qa.ai.review.sourceSaved'));
+    void refreshHistorySilently();
+    if (!streaming.value && selectedReviewNo.value) {
+      const no = selectedReviewNo.value;
+      const d = await fetchDetail(no);
+      if (d && !streaming.value && selectedReviewNo.value === no && detail.value?.reviewNo === no) detail.value = d;
+    }
+  } catch {
+    message.error(t('qa.ai.review.saveFailed'));
+  } finally {
+    sourceSaving.value = false;
+  }
+}
+
+// ==================== 删除记录 ====================
+
+async function handleDeleteRecord(record: RequirementReviewSummary) {
+  if (!record?.reviewNo || deleting.value) return;
+  deleting.value = true;
+  try {
+    const deletingActiveStream = streaming.value && record.reviewNo === activeReviewNo.value;
+    await deleteRequirementReviewRecord(record.reviewNo);
+    if (deletingActiveStream) abortStreamConnection();
+    message.success(t('qa.ai.review.deleteSuccess'));
+    if (selectedReviewNo.value === record.reviewNo) {
+      detail.value = null;
+      selectedReviewNo.value = '';
+    }
+    const list = await fetchHistory(true);
+    if (!selectedReviewNo.value) {
+      const latest = list[0];
+      if (latest) await openRecord(latest.reviewNo);
+      else {
+        detail.value = null;
+        detailLoading.value = false;
+      }
+    }
+  } catch {
+  } finally {
+    deleting.value = false;
+  }
+}
+
+function confirmDeleteCurrent() {
+  if (!detail.value) return;
+  const target: RequirementReviewSummary = {
+    reviewNo: detail.value.reviewNo,
+    requirementId: detail.value.requirementId,
+    status: detail.value.status,
+    createTime: detail.value.createTime,
+  };
+  modal.confirm({
+    title: t('qa.ai.review.deleteConfirmTitle'),
+    content: t('qa.ai.review.deleteConfirmContent'),
+    okText: t('qa.common.delete'),
+    okButtonProps: { danger: true },
+    cancelText: t('qa.common.cancel'),
+    onOk: () => handleDeleteRecord(target),
+  });
 }
 
 // ==================== 导出报告 ====================
 
 function exportReport() {
-  if (!latestReview.value) return;
-  const r = latestReview.value, req = reqData.value;
-  const dims = getDims();
-  const dimLabel = (k: string) => dims.find(d => d.key === k)?.label ?? k;
-  const esc = (s?: string) => (s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'));
-  const checklistByDim: Record<string, any[]> = {};
-  for (const item of (r.checklist || [])) { const dim = dimOfId(item.id); if (!checklistByDim[dim]) checklistByDim[dim] = []; checklistByDim[dim].push(item); }
-  const checklistHtml = dims.map(d => {
-    const items = checklistByDim[d.key] || []; if (!items.length) return '';
-    const rows = items.map((it: any) => {
-      const ans = answerText(it.answer);
-      const ansColor = it.answer === 'YES' ? '#00b42a' : it.answer === 'PARTIAL' ? '#ff7d00' : '#f53f3f';
-      const quote = it.quote ? `<span class="quote">"${esc(it.quote)}"</span>` : '';
-      return `<tr><td>${it.id}</td><td>${esc(checklistText(it.id))}</td><td style="color:${ansColor};font-weight:600">${ans}</td><td>${quote}</td></tr>`;
-    }).join('');
-    const score = r.scores?.[d.key];
-    const scoreBadge = score != null ? `<span style="color:${scoreColor(score)};font-weight:700">${score}</span>` : '';
-    return `<h3>${d.label} ${scoreBadge}</h3><table><thead><tr><th>ID</th><th>${t('qa.ai.review.report.thCheckItem')}</th><th>${t('qa.ai.review.report.thResult')}</th><th>${t('qa.ai.review.report.thQuote')}</th></tr></thead><tbody>${rows}</tbody></table>`;
-  }).join('');
-  const risksHtml = (r.risks || []).length ? r.risks.map((rk: any) => {
-    const lv = levelText(rk.level);
-    const lvColor = rk.level === 'HIGH' ? '#f53f3f' : rk.level === 'MEDIUM' ? '#ff7d00' : '#00b42a';
-    return `<div class="risk-item"><span class="risk-level" style="background:${lvColor}">${lv}</span><span class="risk-dim">${esc(dimLabel(rk.dimension))}</span><span class="risk-desc">${esc(rk.desc || '')}</span>${rk.suggestion ? `<span class="risk-sug">${t('qa.ai.review.report.suggestionPrefix')}${esc(rk.suggestion)}</span>` : ''}</div>`;
-  }).join('') : `<p>${t('qa.ai.review.report.noRisks')}</p>`;
+  const d = detail.value;
+  if (!d) return;
+  const req = reqData.value || {};
+  const esc = (s: any) => (s == null ? '' : String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;'));
+  const findings = Array.isArray(d.findings) ? d.findings : [];
+  const renderFinding = (f: RequirementReviewFinding) => {
+    const lines: string[] = [];
+    lines.push(`<div class="f-head"><span class="sev">${esc(severityText(f.severity))}</span><span class="muted">${esc(f.category || '')} · ${esc(fieldText(f.field))} · ${esc(suggestionText(f.suggestionType))} · ${esc(findingStatusText(f.status))}</span></div>`);
+    if (f.quote) lines.push(`<div class="quote">“${esc(f.quote)}”</div>`);
+    lines.push(`<div><b>${esc(t('qa.ai.review.finding.issueLabel'))}：</b>${esc(f.description)}</div>`);
+    if (f.risk) lines.push(`<div><b>${esc(t('qa.ai.review.finding.riskLabel'))}：</b>${esc(f.risk)}</div>`);
+    if (f.suggestionType === 'REWRITE' && f.suggestedText) {
+      lines.push(`<div><b>${esc(t('qa.ai.review.finding.suggestionLabel'))}：</b><pre>${esc(f.suggestedText)}</pre></div>`);
+    }
+    if (f.question) lines.push(`<div><b>${esc(t('qa.ai.review.finding.questionLabel'))}：</b>${esc(f.question)}</div>`);
+    if (f.confirmAnswer) lines.push(`<div><b>${esc(t('qa.ai.review.finding.answerLabel'))}</b>${esc(f.confirmAnswer)}</div>`);
+    if (f.sourceRefs?.length) lines.push(`<div><b>${esc(t('qa.ai.review.finding.refsLabel'))}</b>${esc(f.sourceRefs.join('、'))}</div>`);
+    return `<div class="finding">${lines.join('')}</div>`;
+  };
+  const findingsHtml = findings.length
+    ? findings.map(renderFinding).join('')
+    : `<p class="muted">${esc(t('qa.ai.review.report.noFindings'))}</p>`;
+  const comparison = d.comparison;
+  const notDetected = Array.isArray(comparison?.notDetectedFindings) ? comparison!.notDetectedFindings! : [];
+  const comparisonHtml = comparison
+    ? `<h2>${esc(t('qa.ai.review.comparison.title'))}</h2><p>${esc(t('qa.ai.review.comparison.new'))} ${comparison.newFindings?.length || 0} · ${esc(t('qa.ai.review.comparison.continuing'))} ${comparison.continuingFindings?.length || 0} · ${esc(t('qa.ai.review.comparison.notDetected'))} ${notDetected.length}</p>${notDetected.length ? `<h2>${esc(t('qa.ai.review.report.notDetected'))}</h2>${notDetected.map(renderFinding).join('')}` : ''}`
+    : '';
   const now = new Date();
-  const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-  const html = `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>${t('qa.ai.review.report.title')} - ${esc(req?.title)}</title>
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;padding:32px;color:#1d2129;max-width:900px;margin:0 auto}h1{font-size:22px;margin-bottom:4px}.meta{font-size:12px;color:#86909c;margin-bottom:24px}.score-overview{display:flex;gap:24px;align-items:center;margin-bottom:24px;padding:20px;background:#f7f8fa;border-radius:8px}.score-total{text-align:center}.score-total .num{font-size:36px;font-weight:800}.score-total .label{font-size:12px;color:#86909c}.score-dims{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px}.score-dim{display:flex;justify-content:space-between}.score-dim .label{font-size:13px;color:#4e5969}.score-dim .val{font-weight:700}h2{font-size:16px;margin:24px 0 12px;padding-bottom:6px;border-bottom:2px solid #e5e6eb}h3{font-size:14px;margin:16px 0 8px}table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px}th{background:#f7f8fa;text-align:left;padding:6px 8px;border-bottom:1px solid #e5e6eb;font-weight:600}td{padding:6px 8px;border-bottom:1px solid #f2f3f5;vertical-align:top}.quote{color:#86909c;font-style:italic}.risk-item{padding:8px 0;border-bottom:1px solid #f2f3f5;font-size:13px;display:flex;gap:8px;align-items:flex-start}.risk-level{color:#fff;font-size:11px;padding:1px 8px;border-radius:4px;flex-shrink:0}.risk-dim{color:#86909c;font-size:12px;flex-shrink:0;width:60px}.risk-desc{flex:1}.risk-sug{color:#4e5969;flex-basis:100%;padding-left:28px;font-size:12px}.summary{font-size:13px;line-height:1.7;white-space:pre-wrap;padding:16px;background:#f7f8fa;border-radius:8px}@media print{body{padding:16px}}</style></head><body>
-<h1>${t('qa.ai.review.report.title')}</h1><div class="meta">${esc(req?.reqCode)} | ${esc(req?.title)} | ${t('qa.ai.review.report.reviewTime')}${dateStr}</div>
-<div class="score-overview"><div class="score-total"><div class="num" style="color:${scoreColor(r.overall || 0)}">${r.overall ?? '—'}</div><div class="label">${t('qa.ai.review.report.overallPer100')}</div></div><div class="score-dims">${dims.map(d => { const s = r.scores?.[d.key]; return `<div class="score-dim"><span class="label">${d.label}</span><span class="val" style="color:${s!=null?scoreColor(s):'#86909c'}">${s ?? '—'}</span></div>`; }).join('')}</div></div>
-<h2>${t('qa.ai.review.report.checklistDetail')}</h2>${checklistHtml}<h2>${t('qa.ai.review.report.riskList')}</h2>${risksHtml}<h2>${t('qa.ai.review.report.aiSummary')}</h2><div class="summary">${esc(r.summary) || t('qa.ai.review.report.noSummary')}</div></body></html>`;
+  const fallbackTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const html = `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>${esc(t('qa.ai.review.report.title'))} - ${esc(req.title || d.inputSnapshot?.requirement?.title || '')}</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;padding:32px;color:#1d2129;max-width:900px;margin:0 auto}h1{font-size:22px;margin-bottom:4px}.meta{font-size:12px;color:#86909c;margin-bottom:20px}.overview{display:flex;gap:16px;margin-bottom:20px;padding:16px;background:#f7f8fa;border-radius:8px}.stat{flex:1;text-align:center}.stat .num{font-size:26px;font-weight:700}.stat .lbl{font-size:12px;color:#86909c;margin-top:2px}.finding{padding:12px 0;border-bottom:1px solid #e5e6eb;font-size:13px;line-height:1.7}.f-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}.sev{color:#fff;background:#4e5969;font-size:11px;padding:1px 8px;border-radius:4px}.muted{font-size:12px;color:#86909c}.quote{margin:4px 0;padding:6px 10px;background:#f7f8fa;border-radius:4px;color:#4e5969;font-style:italic}.finding pre{margin-top:4px;padding:8px 10px;background:#f7f8fa;border-radius:4px;white-space:pre-wrap;word-break:break-word;font-family:inherit}h2{font-size:16px;margin:22px 0 10px;padding-bottom:6px;border-bottom:2px solid #e5e6eb}@media print{body{padding:16px}}</style></head><body>
+<h1>${esc(t('qa.ai.review.report.title'))}</h1>
+<div class="meta">${esc(req.reqCode || d.inputSnapshot?.requirement?.reqCode || '')} | ${esc(req.title || d.inputSnapshot?.requirement?.title || '')} | ${esc(t('qa.ai.review.report.reviewTime'))}${esc(d.createTime || fallbackTime)} | ${esc(t('qa.ai.review.report.reviewNo'))}${esc(d.reviewNo)}</div>
+<div class="overview">
+<div class="stat"><div class="num">${d.totalCount ?? findings.length}</div><div class="lbl">${esc(t('qa.ai.review.stats.total'))}</div></div>
+<div class="stat"><div class="num" style="color:#f53f3f">${d.blockerCount || 0}</div><div class="lbl">${esc(t('qa.ai.review.stats.blocker'))}</div></div>
+<div class="stat"><div class="num" style="color:#ff7d00">${d.majorCount || 0}</div><div class="lbl">${esc(t('qa.ai.review.stats.major'))}</div></div>
+<div class="stat"><div class="num" style="color:#165dff">${d.minorCount || 0}</div><div class="lbl">${esc(t('qa.ai.review.stats.minor'))}</div></div>
+<div class="stat"><div class="num">${d.openCount || 0}</div><div class="lbl">${esc(t('qa.ai.review.stats.open'))}</div></div>
+</div>
+<h2>${esc(t('qa.ai.review.report.findings'))}</h2>
+${findingsHtml}
+${comparisonHtml}
+</body></html>`;
   const w = window.open('', '_blank');
-  if (!w) { message.warning(t('qa.ai.review.allowPopup')); return; }
-  w.document.write(html); w.document.close(); w.onload = () => { setTimeout(() => w.print(), 300); };
+  if (!w) {
+    message.warning(t('qa.ai.review.allowPopup'));
+    return;
+  }
+  w.document.write(html);
+  w.document.close();
+  w.onload = () => { setTimeout(() => w.print(), 300); };
 }
 
 // ==================== 生命周期 ====================
-async function init() {
-  if (!reqId.value) return;
-  try {
-    const res: any = await getRequirementDetail(reqId.value);
-    if (res.data) { reqData.value = res.data; finalized.value = res.data.aiReviewStatus === 'FINALIZED'; }
-  } catch { message.error(t('qa.ai.review.reqNotFound')); return; }
 
-  // 加载已有评审结果
+async function init() {
+  const id = reqId.value;
+  if (!id) {
+    initializing.value = false;
+    return;
+  }
+  initializing.value = true;
   try {
-    const listRes: any = await listReviews(reqId.value, 1, 1);
-    const records = listRes.data?.records || [];
-    if (records.length > 0) {
-      const latest = records[0];
-      if (latest?.id) {
-        const detailRes: any = await getReviewById(latest.id);
-        if (detailRes.data) {
-          const data = parseReviewDetail(detailRes.data);
-          latestReview.value = data;
+    await loadRequirement();
+    if (reqId.value !== id) return;
+    const list = await fetchHistory();
+    if (reqId.value !== id) return;
+    const latest = list[0];
+    if (latest?.reviewNo) {
+      selectedReviewNo.value = latest.reviewNo;
+      const d = await fetchDetail(latest.reviewNo);
+      if (reqId.value !== id) return;
+      if (d && selectedReviewNo.value === latest.reviewNo) {
+        detail.value = d;
+        if (d.status === 'RUNNING' && d.activeStream) {
+          startReconnect(d.reviewNo || latest.reviewNo);
         }
       }
     }
-  } catch { /* ignore */ }
-
-  // 检查是否有进行中的评审（断线恢复）
-  try {
-    const statusRes: any = await getReviewProgressStatus(reqId.value);
-    if (statusRes.data?.active && !latestReview.value) {
-      // 有进行中的评审：恢复进度面板
-      loading.value = true;
-      statusText.value = t('qa.ai.review.running');
-      progressItems.value = [];
-      abortCtrl = new AbortController();
-      resumeReviewProgress(reqId.value, {
-        onRestore: (items: any[]) => { progressItems.value = items; },
-        onProgress: (data: any) => handleProgress(data),
-        onDone: (data: any) => {
-          loading.value = false;
-          progressItems.value = [];
-          if (data && Object.keys(data).length > 0) latestReview.value = data;
-        },
-        onError: (msg: string) => {
-          loading.value = false;
-          progressItems.value = [];
-          message.error(t('qa.ai.review.resumeFailed', { msg }));
-        },
-      }, abortCtrl.signal);
-    }
-  } catch { /* ignore */ }
+  } finally {
+    if (reqId.value === id) initializing.value = false;
+  }
 }
 
-function parseReviewDetail(data: any) {
-  const scores: any = {};
-  if (data.scoresJson) {
-    try { Object.assign(scores, JSON.parse(data.scoresJson)); } catch { /* ignore */ }
-  }
-  let risks: any[] = [];
-  if (data.risksJson) {
-    try { risks = JSON.parse(data.risksJson); } catch { /* ignore */ }
-  }
-  let checklist: any[] = [];
-  if (data.checklistJson) {
-    try { checklist = JSON.parse(data.checklistJson); } catch { /* ignore */ }
-  }
-  return {
-    scores,
-    overall: data.overallScore,
-    risks,
-    checklist,
-    confidence: data.confidence,
-    summary: data.summary,
-  };
+function resetForRequirement() {
+  abortStreamConnection();
+  detailSeq++;
+  initializing.value = false;
+  detailLoading.value = false;
+  deleting.value = false;
+  handlingFindingId.value = null;
+  sourceSaving.value = false;
+  reqData.value = null;
+  detail.value = null;
+  historyRecords.value = [];
+  selectedReviewNo.value = '';
+  sourceVisible.value = false;
+  sourceRef.value?.exitEdit?.();
 }
 
-onMounted(() => { if (reqId.value) init(); });
+watch(reqId, (next, prev) => {
+  if (!next || next === prev) return;
+  resetForRequirement();
+  void init();
+});
+
+onMounted(() => {
+  if (reqId.value) void init();
+  else initializing.value = false;
+});
+
+onBeforeUnmount(() => {
+  detailSeq++;
+  abortStreamConnection();
+});
 </script>
 
 <style scoped>
-.review-page { position: relative; height: var(--page-container-height, calc(100vh - 60px)); display: flex; flex-direction: column; overflow: hidden; }
-.rv-header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; padding: 0 16px; height: 48px; background: var(--color-bg-1); border-bottom: 1px solid var(--color-border-2); }
-.rv-req-code { font-size: 12px; color: var(--color-text-3); }
-.rv-req-title { font-size: 16px; font-weight: 600; }
-.rv-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.review-page {
+  position: relative;
+  height: var(--page-container-height, calc(100vh - 60px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 16px;
+  min-height: 48px;
+  background: var(--ant-color-bg-container);
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.rv-req-code { font-size: 12px; color: var(--ant-color-text-tertiary); }
+.rv-req-title { font-size: 16px; font-weight: 600; color: var(--ant-color-text); }
+.rv-body { flex: 1; min-height: 0; display: flex; overflow: hidden; background: var(--ant-color-bg-layout); }
+.rv-history-panel {
+  width: 260px;
+  flex-shrink: 0;
+  padding: 8px;
+  border-right: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+  overflow-y: auto;
+}
 .rv-main { flex: 1; min-width: 0; overflow-y: auto; padding: 16px; }
-.rv-source-panel { width: 340px; flex-shrink: 0; border-left: 1px solid var(--color-border-2); overflow-y: auto; background: var(--color-bg-1); }
-.rv-result { max-width: 900px; margin: 0 auto; }
-.rv-loading { display: flex; align-items: center; justify-content: center; height: 200px; color: var(--color-text-2); }
-.rv-loading-panel { max-width: 900px; margin: 0 auto; padding: 20px 0; }
-.rv-loading-status { display: flex; align-items: center; justify-content: center; padding: 12px 0; color: var(--color-text-2); }
+.rv-source-panel {
+  width: 50%;
+  flex-shrink: 0;
+  border-left: 1px solid var(--ant-color-border-secondary);
+  overflow-y: auto;
+  background: var(--ant-color-bg-container);
+}
+.rv-result { width: 100%; }
+.rv-loading { display: flex; align-items: center; justify-content: center; height: 240px; color: var(--ant-color-text-secondary); }
+.rv-streaming-wrap { width: 100%; }
+.rv-streaming-panel {
+  padding: 20px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-tertiary);
+}
+.rv-streaming-head { display: flex; align-items: center; gap: 12px; }
+.rv-streaming-text { flex: 1; min-width: 0; }
+.rv-streaming-title { font-size: 14px; font-weight: 600; color: var(--ant-color-text); }
+.rv-streaming-sub { margin-top: 2px; font-size: 12px; color: var(--ant-color-text-tertiary); }
+.rv-stream-process { margin-top: 16px; }
+.rv-stream-process summary { cursor: pointer; font-size: 12px; color: var(--ant-color-text-secondary); user-select: none; }
+.rv-stream-process pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--ant-color-fill-quaternary);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ant-color-text-secondary);
+}
+.rv-banner { margin-bottom: 10px; }
+.rv-card { border-radius: 8px; }
+.rv-state-head { display: flex; align-items: center; gap: 10px; }
+.rv-state-time { font-size: 12px; color: var(--ant-color-text-tertiary); }
+.rv-state-hint { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--ant-color-text-secondary); }
+.rv-state-error { margin-top: 10px; }
+.rv-state-actions { margin-top: 12px; }
 </style>

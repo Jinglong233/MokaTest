@@ -1,116 +1,88 @@
 <template>
-  <Card size="small" variant="borderless" class="rv-card" :title="$t('qa.ai.review.history')">
-    <Timeline>
-      <!-- 进行中虚拟条目 -->
-      <TimelineItem v-if="streaming" color="blue">
-        <div class="history-item" :class="{ active: selectedId === 'streaming' }" @click="$emit('select', 'streaming')">
-          <span class="history-time">{{ $t('qa.ai.review.inProgress') }}</span>
-          <Tag color="blue">{{ streamProgress.done }}/{{ streamProgress.total }}</Tag>
-        </div>
-      </TimelineItem>
-
+  <Card size="small" variant="borderless" class="rv-card history-card" :title="$t('qa.ai.review.history')">
+    <div v-if="loading && !records.length" class="history-empty">
+      <Spin />
+    </div>
+    <div v-else-if="!records.length" class="history-empty">{{ $t('qa.ai.review.historyEmpty') }}</div>
+    <Timeline v-else class="history-timeline">
       <TimelineItem
-        v-for="(h, i) in history"
-        :key="h.id"
-        :color="selectedId === h.id ? 'blue' : 'gray'"
+        v-for="h in records"
+        :key="h.reviewNo"
+        :color="reviewStatusColor(h.status)"
       >
-        <div class="history-item" :class="{ active: selectedId === h.id }" @click="$emit('select', h.id)">
-          <span class="history-time">{{ h.createTime?.slice(0, 16) }}</span>
-          <Tag :color="scoreTagColor(h.overallScore)">{{ h.overallScore != null ? $t('qa.ai.review.scoreSuffix', { score: h.overallScore }) : '-' }}</Tag>
-          <span v-if="i < history.length - 1 && h.overallScore != null && history[i + 1].overallScore != null"
-            class="score-diff"
-            :class="scoreDiffClass(h.overallScore, history[i + 1].overallScore)">
-            {{ scoreDiffText(h.overallScore, history[i + 1].overallScore) }}
-          </span>
-          <Popconfirm :title="$t('qa.ai.review.deleteConfirm')" @confirm="handleDelete(h)">
-            <Button size="small" type="text" class="history-del-btn" @click.stop>
-              <template #icon><IconDelete /></template>
-            </Button>
-          </Popconfirm>
+        <div
+          class="history-item"
+          :class="{ active: h.reviewNo === selectedNo, disabled: busy }"
+          @click="onSelect(h)"
+        >
+          <div class="history-item-head">
+            <Tag :color="reviewStatusColor(h.status)">{{ reviewStatusText(h.status, h.statusLabel) }}</Tag>
+            <span class="history-time">{{ h.createTime }}</span>
+          </div>
+          <div v-if="h.status === 'COMPLETED'" class="history-counts">
+            <span>{{ $t('qa.ai.review.historyCounts', { total: h.totalCount || 0, open: h.openCount || 0 }) }}</span>
+          </div>
+          <div class="history-item-foot">
+            <span v-if="h.status === 'COMPLETED'" class="history-severity">
+              <span class="sev blocker">{{ $t('qa.ai.review.severity.BLOCKER') }} {{ h.blockerCount || 0 }}</span>
+              <span class="sev major">{{ $t('qa.ai.review.severity.MAJOR') }} {{ h.majorCount || 0 }}</span>
+              <span class="sev minor">{{ $t('qa.ai.review.severity.MINOR') }} {{ h.minorCount || 0 }}</span>
+            </span>
+            <Tag v-if="h.requirementChanged" color="orange">{{ $t('qa.ai.review.changedShort') }}</Tag>
+          </div>
         </div>
       </TimelineItem>
     </Timeline>
-
-    <Button v-if="hasMore" size="small" block @click="$emit('load-more')" :loading="loadingMore">
-      {{ $t('qa.ai.review.loadMore') }}
-    </Button>
   </Card>
 </template>
 
 <script setup lang="ts">
-import { Button, Card, Popconfirm, Tag, Timeline, TimelineItem } from 'antdv-next';
-import { IconDelete } from '@/ui/icons';
+import { Card, Spin, Tag, Timeline, TimelineItem } from 'antdv-next';
+import type { RequirementReviewSummary } from '@/api/MyApi/aiRequirementReview';
+import { reviewStatusColor, reviewStatusText } from './constants';
 
-defineProps<{
-  history: any[];
-  selectedId: number | string | undefined;
-  streaming: boolean;
-  streamProgress: { done: number; total: number };
-  hasMore: boolean;
-  loadingMore: boolean;
+const props = defineProps<{
+  records: RequirementReviewSummary[];
+  selectedNo?: string;
+  busy?: boolean;
+  loading?: boolean;
 }>();
 
 const emit = defineEmits<{
-  select: [id: number | string];
-  delete: [id: number];
-  'load-more': [];
+  select: [reviewNo: string];
 }>();
 
-function handleDelete(h: any) {
-  if (h && h.id) emit('delete', h.id);
-}
-
-function scoreTagColor(score: number | null | undefined) {
-  if (score == null) return 'default';
-  if (score >= 70) return 'green';
-  if (score >= 50) return 'orange';
-  return 'red';
-}
-function scoreDiffClass(curr: number, prev: number) {
-  const diff = curr - prev;
-  if (diff > 0) return 'diff-up';
-  if (diff < 0) return 'diff-down';
-  return '';
-}
-function scoreDiffText(curr: number, prev: number) {
-  const diff = curr - prev;
-  if (diff > 0) return `↑${diff}`;
-  if (diff < 0) return `↓${Math.abs(diff)}`;
-  return '–';
+function onSelect(record: RequirementReviewSummary) {
+  if (props.busy || !record?.reviewNo) return;
+  emit('select', record.reviewNo);
 }
 </script>
 
 <style scoped>
+.history-card { background: transparent; }
+.history-card :deep(.ant-card-head) { padding: 0 4px; min-height: 36px; border-bottom: none; }
+.history-card :deep(.ant-card-body) { padding: 0; }
+.history-empty { padding: 18px 4px; text-align: center; font-size: 12px; color: var(--ant-color-text-tertiary); }
+.history-timeline { padding-top: 4px; }
+.history-timeline :deep(.ant-timeline-item:last-child) { padding-bottom: 0; }
 .history-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
   cursor: pointer;
-  padding: 2px 0;
+  transition: border-color 0.2s, background 0.2s;
 }
-.history-item.active {
-  font-weight: 600;
-}
-.history-time {
-  font-size: 12px;
-  color: var(--color-text-2);
-}
-.score-diff {
-  font-size: 11px;
-  font-weight: 700;
-}
-.diff-up {
-  color: rgb(var(--green-6));
-}
-.diff-down {
-  color: rgb(var(--red-6));
-}
-.history-del-btn {
-  margin-left: auto;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.history-item:hover .history-del-btn {
-  opacity: 1;
-}
+.history-item:hover { border-color: var(--ant-color-primary-border); }
+.history-item.active { border-color: var(--ant-color-primary); background: var(--ant-color-primary-bg); }
+.history-item.disabled { cursor: not-allowed; opacity: 0.7; }
+.history-item-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.history-time { font-size: 11px; color: var(--ant-color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-counts { margin-top: 4px; font-size: 12px; color: var(--ant-color-text-secondary); }
+.history-item-foot { margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.history-severity { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ant-color-text-tertiary); }
+.sev.blocker { color: rgb(var(--red-6)); }
+.sev.major { color: rgb(var(--orange-6)); }
+.sev.minor { color: rgb(var(--blue-6)); }
 </style>
