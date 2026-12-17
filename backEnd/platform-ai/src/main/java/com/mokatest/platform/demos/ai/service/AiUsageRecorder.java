@@ -17,6 +17,8 @@ import java.util.Date;
 public class AiUsageRecorder {
 
     public static final String SCENE_AGENT_CHAT = "AGENT_CHAT";
+    public static final String SCENE_CASE_GEN_POINTS = "CASE_GEN_POINTS";
+    public static final String SCENE_CASE_GEN_CASES = "CASE_GEN_CASES";
 
     private final AiUsageLogMapper usageLogMapper;
 
