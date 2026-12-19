@@ -8,13 +8,13 @@ export class TestStep {
     // 步骤描述
     description?: string;
     // 父步骤ID
-    parentId?: string;
+    parentId?: string | number;
     // 执行顺序
     orderIndex?: number;
     // 所属项目ID
     projectId: string = '';
     // 所属场景ID
-    scenarioId: string = '';
+    scenarioId: string | number = '';
 
 
     // 是否禁用

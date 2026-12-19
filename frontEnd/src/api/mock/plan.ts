@@ -141,31 +141,7 @@ export const planMockRoutes: MockRoute[] = [
   },
 ];
 
-// ===== 计划详情依赖：场景列表 / Webhook 列表 / 报告详情 =====
-export const planSceneTree = [
-  {
-    id: 2001, name: '登录模块', sceneType: 'FOLDER', children: [
-      { id: 2101, name: '登录-密码错误提示', sceneType: 'SCENE', sceneCategory: 'UI' },
-      { id: 2102, name: '登录-记住密码', sceneType: 'SCENE', sceneCategory: 'UI' },
-    ],
-  },
-  {
-    id: 2002, name: '支付链路', sceneType: 'FOLDER', children: [
-      { id: 2201, name: '下单-正向流程', sceneType: 'SCENE', sceneCategory: 'API' },
-      { id: 2202, name: '回调-签名校验', sceneType: 'SCENE', sceneCategory: 'API' },
-    ],
-  },
-  { id: 2301, name: '巡检-公开接口', sceneType: 'SCENE', sceneCategory: 'API' },
-];
-
-const sceneMeta: Record<number, { name: string; description: string; createAt: string }> = {
-  2101: { name: '登录-密码错误提示', description: '错误密码登录的提示与不跳转', createAt: '2026-12-01 10:00:00' },
-  2102: { name: '登录-记住密码', description: '记住密码勾选持久化', createAt: '2026-12-02 14:00:00' },
-  2201: { name: '下单-正向流程', description: '下单主链路正向校验', createAt: '2026-11-25 09:30:00' },
-  2202: { name: '回调-签名校验', description: '支付回调签名正确性', createAt: '2026-11-28 16:00:00' },
-  2301: { name: '巡检-公开接口', description: '公开接口可用性巡检', createAt: '2026-12-03 11:00:00' },
-};
-
+// ===== 计划详情依赖：Webhook 列表 / 报告详情 =====
 const reportStore: Record<number, any> = {};
 
 // ===== Webhook 配置 =====
@@ -188,34 +164,6 @@ let webhooks: MockWebhook[] = [
 ];
 
 export const planDetailMockRoutes: MockRoute[] = [
-  {
-    method: 'get',
-    url: '/api/scene/allSceneList',
-    response: (config: AxiosRequestConfig) => {
-      const category = (config.params || {}).sceneCategory;
-      if (!category) return planSceneTree;
-      const filterTree = (nodes: any[]): any[] =>
-          nodes
-              .map((n: any) => {
-                  if (n.sceneType === 'FOLDER') {
-                      return { ...n, children: filterTree(n.children || []) };
-                  }
-                  return (n.sceneCategory || 'UI') === category ? n : null;
-              })
-              .filter(Boolean);
-      return filterTree(planSceneTree);
-    },
-  },
-  {
-    method: 'post',
-    url: '/api/scene/getSceneListByIds',
-    response: (config: AxiosRequestConfig) => {
-      const ids: number[] = JSON.parse(config.data || '[]');
-      return ids
-          .filter((id) => sceneMeta[id])
-          .map((id) => ({ id, ...sceneMeta[id], sceneType: 'SCENE' }));
-    },
-  },
   {
     method: 'get',
     url: '/api/planWebhook/list',

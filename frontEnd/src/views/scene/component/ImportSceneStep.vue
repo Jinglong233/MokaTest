@@ -99,6 +99,7 @@
     stepType?: string;
     originId?: number;
     scenarioId?: number;
+    orderIndex?: number;
     children?: TreeNode[];
     disabled?: boolean;
   }
@@ -192,6 +193,7 @@
         stepType: step.stepType,
         originId: step.id,
         scenarioId: Number(step.scenarioId),
+        orderIndex: step.orderIndex,
       };
       stepMap.set(step.id as number, node);
     }
@@ -215,11 +217,13 @@
       }
     }
 
-    // 按 orderIndex 排序
-    roots.sort((a, b) => (a.originId || 0) - (b.originId || 0));
+    // 按 orderIndex 排序，未返回时回退到 id
+    const sortByOrder = (a: TreeNode, b: TreeNode) =>
+        (a.orderIndex ?? 0) - (b.orderIndex ?? 0) || (a.originId || 0) - (b.originId || 0);
+    roots.sort(sortByOrder);
     stepMap.forEach((n) => {
       if (n.children) {
-        n.children.sort((a, b) => (a.originId || 0) - (b.originId || 0));
+        n.children.sort(sortByOrder);
       }
     });
 

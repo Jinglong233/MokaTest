@@ -181,13 +181,16 @@ const handleSend = async (data: any) => {
     const res = await debugByConfig(data);
     if (res.data) {
       debugResult.value = res.data;
+      if (res.data.status !== 'success') {
+        message.error({content: res.data.errorMessage || res.msg || '调试失败', duration: 2});
+      }
     } else {
       debugResult.value = null;
       message.error({content: res.msg || '调试失败', duration: 2});
     }
   } catch (e: any) {
-    debugResult.value = null;
-    message.error({content: '调试异常：' + (e.message || '未知错误'), duration: 2});
+    debugResult.value = e?.data && typeof e.data === 'object' ? e.data : null;
+    message.error({content: e?.msg || e?.data?.errorMessage || e?.message || '调试失败', duration: 2});
   } finally {
     debugLoading.value = false;
   }

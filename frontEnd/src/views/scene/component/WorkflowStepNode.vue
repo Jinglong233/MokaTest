@@ -256,7 +256,7 @@ const handleSave = async () => {
   testStep.scenarioId = props.data.scenarioId || '';
   testStep.stepName = detail.stepName;
   testStep.stepType = props.data.stepType;
-  testStep.parentId = props.data.parentId != null ? String(props.data.parentId) : '0';
+  testStep.parentId = props.data.parentId != null ? props.data.parentId : 0;
   testStep.stepDetail = detail;
 
   saving.value = true;

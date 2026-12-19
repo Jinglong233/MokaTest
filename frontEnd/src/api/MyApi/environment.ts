@@ -7,7 +7,7 @@ import {DataBaseParameter} from "@/types/domain/api/requestModel/DataBaseParamet
  * 保存或更新环境数据
  */
 export function saveOrUpdate(addEnvDTO: AddEnvDTO) {
-    return axios.post<boolean>('/api/env/saveOrUpdate', addEnvDTO);
+    return axios.post<number>('/api/env/saveOrUpdate', addEnvDTO);
 }
 
 /**
@@ -25,7 +25,7 @@ export function getEnvList(teamId: number) {
  * 删除环境
  */
 export function deleteEnvById(id: number) {
-    return axios.get<boolean>('/api/env/delete', {
+    return axios.get<null>('/api/env/delete', {
         params: {
             id: id
         }
@@ -37,17 +37,24 @@ export function deleteEnvById(id: number) {
  * 复制环境
  */
 export function copyEnv(id: number) {
-    return axios.get<boolean>('/api/env/copy', {
+    return axios.get<number>('/api/env/copy', {
         params: {
             id: id
         }
     })
 }
 
+export interface DbTestResult {
+    success: boolean;
+    message: string;
+    dbVersion?: string;
+    latencyMs?: number;
+}
+
 /**
  * 测试数据库连接
  */
 export function testDbConnectionApi(param: DataBaseParameter) {
-    return axios.post('/api/env/db/testConnection', param);
+    return axios.post<DbTestResult>('/api/env/db/testConnection', param);
 }
 

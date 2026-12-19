@@ -22,7 +22,7 @@ export function getStepList(sceneId: number) {
  * @param stepId
  */
 export function getStepDetail(stepId: number) {
-    return axios.get<TestStep[]>('/api/step/stepDetail', {
+    return axios.get<TestStep>('/api/step/stepDetail', {
         params: {
             stepId: stepId
         }
@@ -34,7 +34,7 @@ export function getStepDetail(stepId: number) {
  * @param step
  */
 export function addStep(step: TestStep) {
-    return axios.post<StepVO[]>('/api/step/addStep', step)
+    return axios.post<boolean>('/api/step/addStep', step)
 }
 
 
@@ -43,7 +43,7 @@ export function addStep(step: TestStep) {
  * @param step
  */
 export function addAdjacentTestStep(adjacentStepDTO: AddAdjacentStepDTO) {
-    return axios.post<StepVO[]>('/api/step/addAdjacentStep', adjacentStepDTO)
+    return axios.post<boolean>('/api/step/addAdjacentStep', adjacentStepDTO)
 }
 
 /**
@@ -85,7 +85,7 @@ export function getStepBySceneId(sceneId: string) {
  * @param step
  */
 export function updateStep(step: TestStep) {
-    return axios.post<TestStep[]>('/api/step/updateStep', step)
+    return axios.post<boolean>('/api/step/updateStep', step)
 
 }
 

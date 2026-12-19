@@ -51,7 +51,7 @@ export function updateScene(scene: Scene) {
  * 删除场景（目录 or 场景）
  * @param scene
  */
-export function deleteScene(sceneId: String) {
+export function deleteScene(sceneId: string) {
     return axios.get<boolean>('/api/scene/deleteFolderOrScene', {
         params: {
             sceneId: sceneId
@@ -105,7 +105,7 @@ export function getSceneById(sceneId: number) {
  * 复制场景
  */
 export function cpoyScene(sceneId: number) {
-    return axios.get<Scene>('/api/scene/copyScene', {
+    return axios.get<boolean>('/api/scene/copyScene', {
         params: {
             sceneId: sceneId
         }
@@ -125,7 +125,7 @@ export function updateSort(sceneVoList: SceneVO[]) {
  * @param sceneId
  * @param sceneSetting
  */
-export function updateSceneSetting(sceneId: any, sceneSetting: any) {
+export function updateSceneSetting(sceneId: any, sceneSetting: string) {
     return axios.post<boolean>('/api/scene/updateSceneSetting', {
         sceneId,
         sceneSetting

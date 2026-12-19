@@ -21,7 +21,7 @@ export function getFolderList(projectId: string) {
  * 添加（元素 or 目录）
  */
 export function add(element: Element) {
-    return axios.post<ElementVO[]>('/api/element/add', element);
+    return axios.post<boolean>('/api/element/add', element);
 }
 
 
@@ -70,8 +70,16 @@ export function deleteElementOrFolder(elementId: string) {
 /**
  * 搜索元素
  */
+export interface ElementPageResult {
+    records: Element[];
+    total: number;
+    size: number;
+    current: number;
+    pages?: number;
+}
+
 export function pageElementList(element: ElementQueryDTO) {
-    return axios.post<Element[]>('/api/element/pageElementList', element);
+    return axios.post<ElementPageResult>('/api/element/pageElementList', element);
 }
 
 
@@ -86,7 +94,7 @@ export function getElementList(element: any) {
  * 根据ids批量删除元素
  * @param elementIds
  */
-export function deleteElementBatch(elementIds: string[]) {
+export function deleteElementBatch(elementIds: number[]) {
     return axios.post<Boolean>('/api/element/deleteElementBatch', elementIds);
 }
 
@@ -94,7 +102,7 @@ export function deleteElementBatch(elementIds: string[]) {
  * 根据id获取元素详情
  * @param elementId
  */
-export function getElementById(elementId: number) {
+export function getElementById(elementId: number | string) {
     return axios.get<Element>('/api/element/getElementById', {
         params: {
             elementId: elementId

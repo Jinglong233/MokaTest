@@ -11,6 +11,7 @@
             @update:model-value="(val) => emit('update:modelValue', val)"
             @change="handleFormChange"
             @save="emit('save')"
+            @send="(data) => emit('send', data)"
             @save-and-debug="(data) => emit('saveAndDebug', data)"
             @save-as-case="(data) => emit('saveAsCase', data)"
         />
@@ -92,7 +93,7 @@ import {AddApiInterfaceDTO} from '@/types/domain/api/dto/AddApiInterfaceDTO';
 import {ApiNodeType} from '@/types/domain/api/apiEnum/ApiNodeType';
 import {ApiType} from '@/types/domain/api/apiEnum/ApiType';
 import {App, Button, Drawer, Empty, Spin, Splitter, SplitterPanel, TabPane, Tabs} from 'antdv-next';
-import {saveApi, debug} from '@/api/MyApi/apiInterface';
+import {saveApi, debugByConfig} from '@/api/MyApi/apiInterface';
 import {useProjectStore} from '@/store';
 import useTeamStore from '@/store/modules/team';
 import usePermission from '@/hooks/permission';
@@ -115,6 +116,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: ApiRequest): void;
   (e: 'change', hasChanges: boolean): void;
   (e: 'save'): void;
+  (e: 'send', value: AddApiInterfaceDTO): void;
   (e: 'saveAndDebug', value: AddApiInterfaceDTO): void;
   (e: 'saveAsCase', value: AddApiInterfaceDTO): void;
 }>();
@@ -213,21 +215,24 @@ const handleCaseSave = async () => {
 
 // 发送用例（调试用例，不保存）
 const handleCaseSend = async (data: AddApiInterfaceDTO) => {
-  if (!data.id) {
-    message.error({ content: t('api.detail.caseNotSaved'), duration: 2 });
-    return;
-  }
   caseDebugLoading.value = true;
   try {
-    const res = await debug(data.id);
-    if (res.code === 200) {
-      message.success({ content: t('api.common.debugSuccess'), duration: 2 });
+    const res = await debugByConfig(data);
+    if (res.code === 200 && res.data) {
       caseDebugResult.value = res.data;
+      if (res.data.status === 'success') {
+        message.success({ content: t('api.common.debugSuccess'), duration: 2 });
+      } else {
+        message.error({ content: res.data.errorMessage || t('api.common.debugFailed'), duration: 2 });
+      }
     } else {
-      message.error({ content: res.msg || t('api.common.debugFailed'), duration: 2 });
+      message.error({ content: res.msg || res.data?.errorMessage || t('api.common.debugFailed'), duration: 2 });
     }
-  } catch (e) {
-    message.error({ content: t('api.common.debugError'), duration: 2 });
+  } catch (e: any) {
+    if (e?.data && typeof e.data === 'object' && 'status' in e.data) {
+      caseDebugResult.value = e.data;
+    }
+    message.error({ content: e?.msg || e?.data?.errorMessage || t('api.common.debugError'), duration: 2 });
   } finally {
     caseDebugLoading.value = false;
   }

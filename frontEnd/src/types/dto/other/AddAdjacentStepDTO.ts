@@ -1,7 +1,7 @@
 import {TestStep} from "@/types/domain/TestStep";
 
 export class AddAdjacentStepDTO {
-    targetStepId: number = 0;
+    targetStepId: string | number = '';
     addStep: TestStep = null;
 
     /**

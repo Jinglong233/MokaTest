@@ -3,14 +3,14 @@ import {AddApiInterfaceDTO} from "@/types/domain/api/dto/AddApiInterfaceDTO";
 import {ApiFolderTreeVO} from "@/types/domain/api/vo/ApiFolderTreeVO";
 
 export function saveApi(addApiInterfaceDTO: AddApiInterfaceDTO) {
-    return axios.post('/api/interface/save', addApiInterfaceDTO)
+    return axios.post<number>('/api/interface/save', addApiInterfaceDTO)
 }
 
 /**
  * 保存并调试
  */
 export function debug(id: number) {
-    return axios.get('/api/interface/debug', {
+    return axios.get<any>('/api/interface/debug', {
         params: {
             id: id
         }
@@ -21,7 +21,7 @@ export function debug(id: number) {
  *获取接口目录列表
  */
 export function getFolderList(projectId: number) {
-    return axios.get<AddApiInterfaceDTO[]>('/api/interface/folderList', {
+    return axios.get<ApiFolderTreeVO[]>('/api/interface/folderList', {
         params: {
             projectId: projectId
         }
@@ -32,7 +32,7 @@ export function getFolderList(projectId: number) {
  * 获取接口树状列表
  */
 export function getApiTreeList(projectId: number) {
-    return axios.get<AddApiInterfaceDTO[]>('/api/interface/apiListTree', {
+    return axios.get<ApiFolderTreeVO[]>('/api/interface/apiListTree', {
         params: {
             projectId: projectId
         }
@@ -43,7 +43,7 @@ export function getApiTreeList(projectId: number) {
  * 根据id删除api节点
  */
 export function deleteApi(id: number) {
-    return axios.get<boolean>('/api/interface/deleteApi', {
+    return axios.get<null>('/api/interface/deleteApi', {
         params: {
             id: id
         }
@@ -54,7 +54,7 @@ export function deleteApi(id: number) {
  * 更新api树列表
  */
 export function updateApiTreeList(apiList: ApiFolderTreeVO[]) {
-    return axios.post<boolean>('/api/interface/updateApiSort', apiList)
+    return axios.post<null>('/api/interface/updateApiSort', apiList)
 }
 
 /**
@@ -72,7 +72,7 @@ export function getApiById(id: number) {
  * 复制接口
  */
 export function copyApi(id: number) {
-  return axios.get<AddApiInterfaceDTO>('/api/interface/copyApi', {
+  return axios.get<number>('/api/interface/copyApi', {
     params: {
       id: id,
     },
@@ -92,7 +92,7 @@ export function importSwagger(formData: FormData) {
  * 保存接口用例
  */
 export function saveCase(addApiInterfaceDTO: AddApiInterfaceDTO) {
-  return axios.post('/api/interface/saveCase', addApiInterfaceDTO);
+  return axios.post<number>('/api/interface/saveCase', addApiInterfaceDTO);
 }
 
 /**
@@ -122,5 +122,5 @@ export function getInterfaceCaseTree(projectId: number) {
  * 根据API配置直接调试（不查询数据库）
  */
 export function debugByConfig(apiRequest: any) {
-  return axios.post('/api/interface/debugByConfig', apiRequest);
+  return axios.post<any>('/api/interface/debugByConfig', apiRequest);
 }

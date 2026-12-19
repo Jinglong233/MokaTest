@@ -319,27 +319,36 @@ const addOrUpdateElementForm = ref<Element>(new Element())
 // 目录树列表
 const folderTree = ref<ElementVO[]>([])
 
+const sortFolderTree = (nodes: ElementVO[] = []): ElementVO[] =>
+    [...nodes]
+        .sort((a, b) => (Number(a.sort ?? 0) - Number(b.sort ?? 0)) || (Number(a.id ?? 0) - Number(b.id ?? 0)))
+        .map((node) => (node.children ? {...node, children: sortFolderTree(node.children)} : node));
+
+const sortElements = (list: Element[] = []): Element[] =>
+    [...list].sort((a, b) => (Number(a.sort ?? 0) - Number(b.sort ?? 0)) || (Number(a.id ?? 0) - Number(b.id ?? 0)));
+
 // 加载目录列表
 const reloadFolderTree = async () => {
   const folderList = await getFolderList(String(projectStore.getProjectId ?? ''))
-  folderTree.value = folderList.data
+  folderTree.value = sortFolderTree(folderList.data || [])
 }
 
 // 加载元素列表
 const reloadElementList = async (folderId: string) => {
+  const projectId = String(projectStore.getProjectId ?? '');
   let elList
   if (folderId == null) {
     elList = await getElementListByFolderId({
       folderId: '0',
-      projectId: projectStore.getProjectId
+      projectId
     })
   } else {
     elList = await getElementListByFolderId({
-      folderId: folderId,
-      projectId: projectStore.getProjectId
+      folderId: String(folderId),
+      projectId
     })
   }
-  elementList.value = elList.data
+  elementList.value = sortElements(elList.data || [])
 }
 
 onMounted(async () => {
@@ -378,6 +387,9 @@ const userAddOrUpdateElement = (mode: string, element: Element | undefined) => {
     addOrUpdateElementForm.value = {...new Element(), ...element}
   } else {
     addOrUpdateElementForm.value = {...new Element(), elementType: 'ELEMENT'}
+  }
+  if (mode !== '编辑') {
+    addOrUpdateElementForm.value.id = undefined
   }
 }
 
@@ -424,16 +436,27 @@ const handleElementBeforeOk = async () => {
     return false
   }
 
+  const form = addOrUpdateElementForm.value;
+  const locatorType = String(form.locatorType || '').trim().toUpperCase();
+  const locatorValue = String(form.locatorValue || '').trim();
+  const chain = Array.isArray(form.locatorChain) ? form.locatorChain.map((c) => ({...c})) : [];
+  if (chain.length > 0) {
+    chain[0] = {...chain[0], type: locatorType, value: locatorValue};
+  } else {
+    chain.push({type: locatorType, value: locatorValue});
+  }
+  form.locatorType = locatorType;
+  form.locatorValue = locatorValue;
+  form.locatorChain = chain;
+
   let result: any
-  if (addOrUpdateElementForm.value.id != null) {
+  if (form.id != null) {
     // id不为空代表是更新
-    result = await update(addOrUpdateElementForm.value)
+    result = await update(form)
   } else { // 添加
-    addOrUpdateElementForm.value.projectId = String(projectStore.getProjectId ?? '')
-    addOrUpdateElementForm.value.createUserId = '1'
-    addOrUpdateElementForm.value.updateUserId = "1"
-    addOrUpdateElementForm.value.elementType = 'ELEMENT'
-    result = await add(addOrUpdateElementForm.value)
+    form.projectId = String(projectStore.getProjectId ?? '')
+    form.elementType = 'ELEMENT'
+    result = await add(form)
   }
   if (result.data === true) {
     message.success({
@@ -441,16 +464,17 @@ const handleElementBeforeOk = async () => {
       duration: 1000
     })
     // 新建成功后：刷新目标目录元素列表，并自动选中新元素（来源切到库选），流程闭环
-    const folderId = addOrUpdateElementForm.value.parentId ?? '0';
+    const folderId = form.parentId ?? '0';
     const listResult = await getElementListByFolderId({
       folderId: String(folderId),
-      projectId: projectStore.getProjectId
+      projectId: String(projectStore.getProjectId ?? '')
     });
-    elementList.value = listResult.data;
+    const folderElements = sortElements(listResult.data || []);
+    elementList.value = folderElements;
     selectedFolder.value = [String(folderId)];
-    const newElement = (listResult.data || []).find(
-        (el: Element) => el.elementName === addOrUpdateElementForm.value.elementName
-            && el.locatorValue === addOrUpdateElementForm.value.locatorValue
+    const newElement = folderElements.find(
+        (el: Element) => el.elementName === form.elementName
+            && el.locatorValue === form.locatorValue
     );
     if (newElement) {
       // 自动选中：来源切到库选
@@ -479,10 +503,10 @@ const selectFolder = async (data: any) => {
     return;
   }
   const result = await getElementListByFolderId({
-    folderId: data[0],
-    projectId: projectStore.getProjectId
+    folderId: String(data[0]),
+    projectId: String(projectStore.getProjectId ?? '')
   })
-  elementList.value = result.data
+  elementList.value = sortElements(result.data || [])
 }
 
 // 获取全部元素：保留搜索词，按全部范围重新搜索
@@ -494,7 +518,7 @@ const allElement = async () => {
     return;
   }
   let axiosResponse = await getAllElementByProjectId(String(projectStore.getProjectId ?? ''))
-  elementList.value = axiosResponse.data
+  elementList.value = sortElements(axiosResponse.data || [])
 }
 
 const searchElement = async () => {
@@ -508,7 +532,7 @@ const searchElement = async () => {
   }
   // 进行搜索
   const result = await getElementList(searchElementForm.value);
-  elementList.value = result.data;
+  elementList.value = sortElements(result.data || []);
 }
 
 // 输入即时搜索（300ms 防抖）

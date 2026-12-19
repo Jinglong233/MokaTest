@@ -255,7 +255,8 @@
                           </Button>
                           <Button
                               :disabled="!batchResult || batchResult.length === 0"
-                              @click="handleExportBatch"
+                              :loading="exportLoading"
+                              @click="handleExportBatch('JSON')"
                           >
                             <template #icon>
                               <icon-export/>
@@ -264,7 +265,8 @@
                           </Button>
                           <Button
                               :disabled="!batchResult || batchResult.length === 0"
-                              @click="handleExportBatchCSV"
+                              :loading="exportLoading"
+                              @click="handleExportBatch('CSV')"
                           >
                             <template #icon>
                               <icon-export/>
@@ -273,8 +275,8 @@
                           </Button>
                           <Button
                               :disabled="!batchResult || batchResult.length === 0"
-                              :loading="excelExportLoading"
-                              @click="handleExportBatchExcel"
+                              :loading="exportLoading"
+                              @click="handleExportBatch('EXCEL')"
                           >
                             <template #icon>
                               <icon-export/>
@@ -490,7 +492,7 @@ const previewLoading = ref(false);
 const batchCount = ref(10);
 const batchResult = ref<any[] | null>(null);
 const batchLoading = ref(false);
-const excelExportLoading = ref(false);
+const exportLoading = ref(false);
 
 // 可被其他模板引用的数据模板列表（用于 Mock 值选择"数据模板"时填充下拉）
 const templateList = ref<DataTemplate[]>([]);
@@ -665,7 +667,7 @@ const loadTree = async () => {
   loading.value = true;
   try {
     const res: any = await getDataTemplateTree(projectId);
-    treeData.value = res.data || [{id: 0, name: '全部模板', nodeType: 'FOLDER', parentId: 0, children: []}];
+    treeData.value = res.data || [{id: 0, name: '根目录', nodeType: 'FOLDER', parentId: 0, children: []}];
     // 数据加载后，如果当前是展开状态，主动展开全部节点
     // （default-expand-all 只在初始化时生效，异步加载的数据不会自动展开）
     await nextTick();
@@ -854,7 +856,7 @@ const handleSave = async (showTip = true): Promise<boolean> => {
     }
     return true;
   } catch (e: any) {
-    const msg = e?.response?.data?.msg || e?.message || '保存失败';
+    const msg = e?.msg || e?.response?.data?.msg || e?.message || '保存失败';
     message.error(msg);
     return false;
   }
@@ -885,7 +887,7 @@ const handleCopyTemplate = async (id: number) => {
       });
     }
   } catch (e: any) {
-    const msg = e?.response?.data?.msg || e?.message || '复制失败';
+    const msg = e?.msg || e?.response?.data?.msg || e?.message || '复制失败';
     message.error(msg);
   }
 };
@@ -905,7 +907,7 @@ const handleDeleteTemplate = async (id: number) => {
         await loadTree();
         await loadTemplates();
       } catch (e: any) {
-        const msg = e?.response?.data?.msg || e?.message || '删除失败';
+        const msg = e?.msg || e?.response?.data?.msg || e?.message || '删除失败';
         message.error(msg);
       }
     },
@@ -929,7 +931,7 @@ const handleDeleteFolder = async (id: number) => {
         }
         await loadTree();
       } catch (e: any) {
-        const msg = e?.response?.data?.msg || e?.message || '删除失败';
+        const msg = e?.msg || e?.response?.data?.msg || e?.message || '删除失败';
         message.error(msg);
       }
     },
@@ -968,70 +970,53 @@ const handleBatchGenerate = async () => {
   }
 };
 
-const handleExportBatch = () => {
-  if (!batchResult.value) {
-    message.warning('请先生成数据');
-    return;
+const parseExportFileName = (contentDisposition: string, format: 'JSON' | 'CSV' | 'EXCEL'): string => {
+  const extMap = {JSON: 'json', CSV: 'csv', EXCEL: 'xlsx'};
+  const fallback = `data-template-${form.id}-${Date.now()}.${extMap[format]}`;
+  if (!contentDisposition) return fallback;
+  const utf8Match = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch (e) {
+      return utf8Match[1].trim();
+    }
   }
-  const blob = new Blob([JSON.stringify(batchResult.value, null, 2)], {type: 'application/json'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `data-template-${form.id}-${Date.now()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const nameMatch = contentDisposition.match(/filename="?([^";]+)"?/i);
+  return nameMatch?.[1]?.trim() || fallback;
 };
 
-const escapeCsvValue = (value: any): string => {
-  if (value === null || value === undefined) return '';
-  let text = typeof value === 'object' ? JSON.stringify(value) : String(value);
-  if (text.includes(',') || text.includes('"') || text.includes('\n') || text.includes('\r')) {
-    return '"' + text.replace(/"/g, '""') + '"';
-  }
-  return text;
-};
-
-const handleExportBatchCSV = () => {
-  if (!batchResult.value || batchResult.value.length === 0) {
-    message.warning('请先生成数据');
-    return;
-  }
-  const data = batchResult.value;
-  const keys = Object.keys(data[0]);
-  const header = keys.join(',');
-  const rows = data.map((row) => keys.map((k) => escapeCsvValue(row[k])).join(','));
-  const csv = [header, ...rows].join('\n');
-  const blob = new Blob(['﻿' + csv], {type: 'text/csv;charset=utf-8'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `data-template-${form.id}-${Date.now()}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-};
-
-const handleExportBatchExcel = async () => {
+const handleExportBatch = async (format: 'JSON' | 'CSV' | 'EXCEL') => {
   if (!form.id || !batchResult.value || batchResult.value.length === 0) {
     message.warning('请先生成数据');
     return;
   }
-  excelExportLoading.value = true;
+  exportLoading.value = true;
   try {
-    const res: any = await exportBatchData(form.id, batchResult.value.length, 'EXCEL');
-    const blobData = res.data || res;
-    const blob = blobData instanceof Blob ? blobData : new Blob([blobData], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    const url = URL.createObjectURL(blob);
+    const res = await exportBatchData(form.id, batchResult.value.length, format);
+    if ((res.contentType || '').includes('application/json')) {
+      let msg = '导出失败';
+      try {
+        const body = JSON.parse(await res.data.text());
+        msg = body?.msg || msg;
+      } catch (e) {
+        // 错误体解析失败时使用兜底文案
+      }
+      message.error(msg);
+      return;
+    }
+    const url = URL.createObjectURL(res.data);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `data-template-${form.id}-${Date.now()}.xlsx`;
+    a.download = parseExportFileName(res.contentDisposition, format);
     a.click();
     URL.revokeObjectURL(url);
     message.success('导出成功');
   } catch (e: any) {
-    const msg = e?.response?.data?.msg || e?.message || '导出失败';
+    const msg = e?.msg || e?.response?.data?.msg || e?.message || '导出失败';
     message.error(msg);
   } finally {
-    excelExportLoading.value = false;
+    exportLoading.value = false;
   }
 };
 
@@ -1131,7 +1116,7 @@ const handleSaveFolder = async () => {
     folderModalVisible.value = false;
     await loadTree();
   } catch (e: any) {
-    const msg = e?.response?.data?.msg || e?.message || '保存失败';
+    const msg = e?.msg || e?.response?.data?.msg || e?.message || '保存失败';
     message.error(msg);
   }
 };
@@ -1225,7 +1210,7 @@ const handleTreeDrop = async ({dragNode, dropNode, dropPosition}: any) => {
       await loadTree();
     }
   } catch (e: any) {
-    const msg = e?.response?.data?.msg || e?.message || '排序失败';
+    const msg = e?.msg || e?.response?.data?.msg || e?.message || '排序失败';
     message.error(msg);
     // 服务端保存失败，恢复树视图，避免视觉位置与服务端数据不一致
     await loadTree();

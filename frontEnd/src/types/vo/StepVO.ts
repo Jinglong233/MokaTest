@@ -15,6 +15,10 @@ export interface StepVO {
     projectId?: string,
     // 所属场景ID
     scenarioId?: string,
+    // 是否禁用
+    isDisable?: number,
+    // 步骤详情
+    stepDetail?: any,
     // 关联元素ID
     elementId?: string,
     // 自定义元素类型

@@ -100,8 +100,21 @@ axios.interceptors.response.use(
     (response: AxiosResponse<HttpResponse>) => {
         const res = response.data;
 
-        // 二进制下载（blob）：没有业务 code，直接放行
+        // 二进制下载（blob）：没有业务 code，直接放行；
+        // 需要区分文件流与 JSON 错误体时通过 returnBlobMeta 带回响应头
         if (response.config.responseType === 'blob') {
+            if ((response.config as any).returnBlobMeta) {
+                const headers: any = response.headers || {};
+                const getHeader = (name: string) =>
+                    typeof headers.get === 'function'
+                        ? headers.get(name)
+                        : headers[name] ?? headers[name.toLowerCase()];
+                return {
+                    data: res,
+                    contentType: getHeader('content-type') || '',
+                    contentDisposition: getHeader('content-disposition') || '',
+                };
+            }
             return res;
         }
 

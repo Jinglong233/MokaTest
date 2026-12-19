@@ -59,6 +59,7 @@
                         v-model="tabDataMap[tab.key]"
                         @change="(hasChange) => onChange(hasChange)"
                         @save="handleSaveTab(tab)"
+                        @send="(data) => handleDebugByConfig(tab, data)"
                         @save-and-debug="(data) => saveAndDebugApi(tab, data)"
                         @save-as-case="(data) => handleSaveAsCase(tab, data)"
                     />
@@ -157,7 +158,7 @@ import {useProjectStore} from '@/store';
 import useTeamStore from '@/store/modules/team';
 import {getEnvList} from '@/api/MyApi/environment';
 import {Environment} from '@/types/domain/api/Environment';
-import {debug, getApiById} from '@/api/MyApi/apiInterface';
+import {debug, debugByConfig, getApiById} from '@/api/MyApi/apiInterface';
 import {saveApi, saveCase} from '../../api/MyApi/apiInterface';
 import {IconRight, IconCode, IconStorage} from '@/ui/icons';
 import ApiDebugResult from "@/views/apiManager/component/ApiDebugResult.vue";
@@ -534,23 +535,55 @@ const saveAndDebugApi = async (tab: TabItem, formData?: AddApiInterfaceDTO) => {
   tabDataMap[savedIdStr] = JSON.parse(JSON.stringify(data));
   activeKey.value = savedIdStr;
   await apiFolderAndInterfaceRef.value.reloadList();
-
-  // 重新获取接口列表树
-  await apiFolderAndInterfaceRef.value.reloadList();
   // 同步左侧树状列表的选中状态
   apiFolderAndInterfaceRef.value.setSelectedApi(Number(savedIdStr));
 
   setLoading(true);
   try {
     const res = await debug(resSave.data);
-    if (res.code == 200) {
-      message.success({ content: t('api.common.debugSuccess'),
-        duration: 2,
-      });
+    if (res.code == 200 && res.data) {
       tabDebugResultMap[activeKey.value] = res.data;
+      if (res.data.status === 'success') {
+        message.success({ content: t('api.common.debugSuccess'), duration: 2 });
+      } else {
+        message.error({ content: res.data.errorMessage || t('api.common.debugFailed'), duration: 2 });
+      }
+    } else {
+      message.error({ content: res.msg || res.data?.errorMessage || t('api.common.debugFailed'), duration: 2 });
     }
+  } catch (e: any) {
+    if (e?.data && typeof e.data === 'object' && 'status' in e.data) {
+      tabDebugResultMap[activeKey.value] = e.data;
+    }
+    message.error({ content: e?.msg || e?.data?.errorMessage || t('api.common.debugError'), duration: 2 });
+  } finally {
     setLoading(false);
-  }catch (e){
+  }
+};
+
+/**
+ * 按当前表单配置直接调试（不保存）
+ */
+const handleDebugByConfig = async (tab: TabItem, data: AddApiInterfaceDTO) => {
+  setLoading(true);
+  try {
+    const res = await debugByConfig(data);
+    if (res.code == 200 && res.data) {
+      tabDebugResultMap[tab.key] = res.data;
+      if (res.data.status === 'success') {
+        message.success({ content: t('api.common.debugSuccess'), duration: 2 });
+      } else {
+        message.error({ content: res.data.errorMessage || t('api.common.debugFailed'), duration: 2 });
+      }
+    } else {
+      message.error({ content: res.msg || res.data?.errorMessage || t('api.common.debugFailed'), duration: 2 });
+    }
+  } catch (e: any) {
+    if (e?.data && typeof e.data === 'object' && 'status' in e.data) {
+      tabDebugResultMap[tab.key] = e.data;
+    }
+    message.error({ content: e?.msg || e?.data?.errorMessage || t('api.common.debugError'), duration: 2 });
+  } finally {
     setLoading(false);
   }
 };

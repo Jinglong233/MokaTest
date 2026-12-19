@@ -776,7 +776,7 @@
     } catch (e: any) {
       testConnResult.value = {
         success: false,
-        message: e?.response?.data?.msg || e?.message || t('components.envConfig.connectFailed'),
+        message: e?.msg || e?.response?.data?.msg || e?.message || t('components.envConfig.connectFailed'),
       };
       message.error(testConnResult.value.message || t('components.envConfig.connectFailed'));
     } finally {
@@ -1049,6 +1049,7 @@
     const updateData: Partial<Environment> = {
       id: selectedEnvId.value,
       envName: currentEnvData.value.envName,
+      teamId: currentEnvData.value.teamId ?? props.teamId,
       envVar: currentEnvData.value.envVar,
       cookies: currentEnvData.value.cookies,
       headers: currentEnvData.value.headers,

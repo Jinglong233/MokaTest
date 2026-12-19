@@ -1,5 +1,10 @@
 <template>
-  <Card class="empty-action-card" hoverable @click="emit('click')">
+  <Card
+    class="empty-action-card"
+    hoverable
+    :styles="{ body: { padding: '32px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' } }"
+    @click="emit('click')"
+  >
     <div class="card-icon" :class="{ 'swagger-icon': swagger }">
       <component :is="icon" v-if="icon && !swagger" />
       <svg v-if="swagger" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -35,14 +40,22 @@ const emit = defineEmits<{
 .empty-action-card {
   width: 180px;
   min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
   text-align: center;
   border-radius: 12px;
   background: var(--color-bg-2);
   border: 1px solid var(--color-border-2);
+  box-shadow: var(--ant-box-shadow-tertiary);
+  overflow: visible;
 
   :deep(.ant-card-body) {
+    flex: 1;
+    width: 100%;
     padding: 40px 16px;
     display: flex;
     flex-direction: column;

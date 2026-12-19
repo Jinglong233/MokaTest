@@ -867,7 +867,8 @@ const editStep = async (stepId: number[]) => {
   const result = await getStepDetail(stepId[0]);
   currentStep.value = result.data;
   currentStepDetail.value = {};
-  currentStepDetail.value = JSON.parse(result.data.stepDetail);
+  const rawDetail = result.data?.stepDetail;
+  currentStepDetail.value = typeof rawDetail === 'string' ? JSON.parse(rawDetail || '{}') : {...(rawDetail || {})};
   // 插入一个步骤顺序数据
   currentStepDetail.value.orderIndex = result.data.orderIndex;
   currentOperationFormConfig.value = STEP_REGISTRY[result.data.stepType];
@@ -882,9 +883,11 @@ const handleSubmit = async (stepDetail: any) => {
   }
   let testStep = new TestStep();
   testStep.stepName = stepDetail.stepName;
-  testStep.stepDetail = stepDetail.stepDetail;
   testStep.stepType = stepDetail.stepType;
-  testStep.parentId = stepDetail.parentId;
+  testStep.parentId = stepDetail.parentId != null && stepDetail.parentId !== ''
+      ? Number(stepDetail.parentId)
+      : 0;
+  delete stepDetail.parentId;
   testStep.stepDetail = stepDetail;
 
   // 判断是否是新增

@@ -132,7 +132,10 @@
         <span v-else class="resizer-line"/>
       </div>
       <!--    中间场景步骤列表-->
-      <div class="scene-col scene-right-col">
+      <Card
+          class="scene-col scene-right-col"
+          :styles="{ body: { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', padding: 0 } }"
+      >
         <template v-if="!currentEditScene?.id">
           <div class="scene-empty">
             <EmptyActionCard
@@ -146,7 +149,7 @@
         </template>
         <template v-else>
           <!--      顶部场景数据-->
-          <Card class="scene-top-card">
+          <div class="scene-top-card">
             <div v-if="topSceneInfo && topSceneInfo.id != null && selectedScene!=null && selectedScene[0] != 0" class="scene-top-bar">
               <!-- 第一行：左侧名称/描述上下堆叠（点击图标就地编辑），右侧环境/场景工具 + 调试主操作 -->
               <div class="scene-top-main">
@@ -248,26 +251,26 @@
                 <TabPane key="workflow" :tab="$t('scene.top.workflowView')"/>
               </Tabs>
             </div>
-          </Card>
+          </div>
           <!--      核心步骤列表-->
-          <Card v-if="stepListShowModel==='list'" class="scene-list-card">
-            <template #title v-if="currentEditScene && currentEditScene.id != null">
-              {{ $t('scene.step.title') }}
-            </template>
-            <template #extra>
-              <Button type="primary" v-if="stepDebugList && stepDebugList.length > 0 && !isApiScene"
-                        @click="debugScreenShotDrawerVisible = true">{{ $t('scene.top.debugPreview') }}
-              </Button>
-              <!--              批量操作-->
-              <Dropdown :trigger="['click']"
-                        :menu="{ items: batchStepMenuItems }"
-                        @menu-click="handleBatchStepMenuClick">
-                <Button :disabled="mutationsLocked">
-                  {{ $t('scene.step.batchOperation') }}&emsp;
-                  <icon-down/>
+          <div v-if="stepListShowModel==='list'" class="scene-list-card">
+            <div class="scene-list-head" v-if="currentEditScene && currentEditScene.id != null">
+              <div class="scene-list-title">{{ $t('scene.step.title') }}</div>
+              <div class="scene-list-extra">
+                <Button type="primary" v-if="stepDebugList && stepDebugList.length > 0 && !isApiScene"
+                          @click="debugScreenShotDrawerVisible = true">{{ $t('scene.top.debugPreview') }}
                 </Button>
-              </Dropdown>
-            </template>
+                <!--              批量操作-->
+                <Dropdown :trigger="['click']"
+                          :menu="{ items: batchStepMenuItems }"
+                          @menu-click="handleBatchStepMenuClick">
+                  <Button :disabled="mutationsLocked">
+                    {{ $t('scene.step.batchOperation') }}&emsp;
+                    <icon-down/>
+                  </Button>
+                </Dropdown>
+              </div>
+            </div>
             <div class="step-scroll-wrapper">
               <div class="step-scroll">
                 <NestedComponent
@@ -305,7 +308,7 @@
               </div>
             </div>
             <!--          底部添加步骤footer（宽度不足时自动收纳进「更多操作」）-->
-            <Card class="step-footer-card" v-if="currentEditScene!=null && currentEditScene.id!=null">
+            <div class="step-footer-card" v-if="currentEditScene!=null && currentEditScene.id!=null">
               <div class="footer-btn-bar" ref="footerBarRef">
                 <template v-for="(action, index) in footerActions" :key="action.key">
                   <Dropdown v-if="action.children && index < visibleActionCount" :trigger="['click']" placement="top"
@@ -351,10 +354,10 @@
                   </span>
                 </div>
               </div>
-            </Card>
+            </div>
 
-          </Card>
-          <Card v-if="stepListShowModel==='workflow'" class="scene-workflow-card">
+          </div>
+          <div v-if="stepListShowModel==='workflow'" class="scene-workflow-card">
             <SceneWorkflowCanvas
                 v-if="currentEditScene && currentEditScene.id != null"
                 :scene-id="currentEditScene.id"
@@ -371,9 +374,9 @@
                 @dirty-change="hasDirtyWorkflowNodes = $event"
                 @run-until-step="runUntilStep"
             />
-          </Card>
+          </div>
         </template>
-      </div>
+      </Card>
 
       <!--   步骤右侧编辑抽屉-->
       <StepDetailDraw
@@ -1027,7 +1030,6 @@ import SceneWorkflowCanvas from "@/views/scene/component/SceneWorkflowCanvas.vue
 import {useDebugStepLock} from "@/views/scene/component/useDebugStepLock";
 import {useResizableSidebar} from "@/hooks/useResizableSidebar";
 import { saveRecord, RecordStepDraft } from "@/api/MyApi/record";
-import {debugApiScene} from "@/api/MyApi/apiScene";
 import {getEnvList} from "@/api/MyApi/environment";
 import {getUserInfo} from "@/api/MyApi/user";
 import {getToken} from "@/utils/auth";
@@ -1479,17 +1481,27 @@ const clearAllSelectSceneInfo = () => {
 }
 
 
+const sortSceneTree = (nodes: SceneVO[] = []): SceneVO[] =>
+    [...nodes]
+        .sort((a, b) => (Number(a.sort ?? 0) - Number(b.sort ?? 0)) || (Number(a.id ?? 0) - Number(b.id ?? 0)))
+        .map((node) => (node.children ? {...node, children: sortSceneTree(node.children)} : node));
+
+const sortElementFolderTree = (nodes: ElementVO[] = []): ElementVO[] =>
+    [...nodes]
+        .sort((a, b) => (Number(a.sort ?? 0) - Number(b.sort ?? 0)) || (Number(a.id ?? 0) - Number(b.id ?? 0)))
+        .map((node) => (node.children ? {...node, children: sortElementFolderTree(node.children)} : node));
+
 const reloadSceneTree = async () => {
   const projectId = projectStore.getProjectId;
   const result = await getAllSceneList(projectId, props.sceneCategory);
-  sceneTree.value = result.data;
+  sceneTree.value = sortSceneTree(result.data || []);
 }
 
 
 const reloadFolderLIst = async () => {
   const projectId = projectStore.getProjectId;
   const result = await getFolderList(projectId, props.sceneCategory);
-  folderList.value = result.data;
+  folderList.value = sortSceneTree(result.data || []);
 }
 
 
@@ -1516,8 +1528,12 @@ const reloadSelectedScene = async () => {
   }
 
   const {data} = await getSceneById(selectedScene.value);
-  if (!data && data?.trim() != '') {
+  if (!data) {
     message.warning(t('scene.message.sceneNotFound', { id: selectedScene.value }));
+    currentEditScene.value = {};
+    sceneStepList.value = [];
+    topSceneInfo.value = {};
+    return;
   }
   currentEditScene.value = data;
   // 获取步骤列表
@@ -2248,8 +2264,6 @@ const handleFolderBeforeOk = async () => {
     result = await updateScene(addOrUpdateFolderForm.value);
   } else {
     addOrUpdateFolderForm.value.projectId = projectStore.getProjectId;
-    addOrUpdateFolderForm.value.createUserId = '1';
-    addOrUpdateFolderForm.value.updateUserId = "1";
     result = await addScene(addOrUpdateFolderForm.value);
   }
 
@@ -2286,8 +2300,6 @@ const handleSceneBeforeOk = async () => {
     result = await updateScene(addOrUpdateSceneForm.value);
   } else { // 添加
     addOrUpdateSceneForm.value.projectId = projectStore.getProjectId;
-    addOrUpdateSceneForm.value.createUserId = '1';
-    addOrUpdateSceneForm.value.updateUserId = "1";
     result = await addScene(addOrUpdateSceneForm.value);
   }
   if (result.data === true) {
@@ -2458,7 +2470,7 @@ const addOperation = (config: any, schema: any, stepType: any) => {
   stepFormVisible.value = true;
   currentOperationFormConfig.value = config;
   currentSchema.value = schema;
-  currentStepDetail.value = createStep(stepType);
+  currentStepDetail.value = {...createStep(stepType)};
 }
 
 
@@ -2476,7 +2488,7 @@ const addAdjacentStep = (step: TestStep, stepType: any, isChildren: boolean, sou
   stepFormVisible.value = true;
   // 将stepType转为大写
   currentOperationFormConfig.value = getStepConfig(stepType.toUpperCase());
-  currentStepDetail.value = createStep(stepType);
+  currentStepDetail.value = {...createStep(stepType)};
   // 判断是否是添加子步骤
   if (isChildren) {
     // 如果是子步骤就得关联parentId
@@ -2590,9 +2602,10 @@ const handleSubmit = async (stepDetail: any) => {
 
   let testStep = new TestStep();
   testStep.stepName = stepDetail.stepName;
-  testStep.stepDetail = stepDetail.stepDetail;
   testStep.stepType = stepDetail.stepType;
-  testStep.parentId = stepDetail.parentId;
+  testStep.parentId = stepDetail.parentId != null && stepDetail.parentId !== ''
+      ? Number(stepDetail.parentId)
+      : 0;
   // 详情中剔除parentId（为什么剔除？因为拖拽的时候只会修改testStep的parentId，不会修改StepDetail大json里边的parentId,这就会导致，进行拖拽操作之后，在对步骤进行编辑保存，顺序就会出错）
   delete stepDetail.parentId;
   testStep.stepDetail = stepDetail;
@@ -2617,7 +2630,7 @@ const handleSubmit = async (stepDetail: any) => {
   } else {
     // 没有id就是新增
     testStep.projectId = projectStore.getProjectId;
-    testStep.scenarioId = currentEditScene.value.id;
+    testStep.scenarioId = currentEditScene.value.id != null ? String(currentEditScene.value.id) : '';
 
     // 判断是否为相邻步骤新增
     if (!isAdjacentStepAdd.value) {
@@ -2757,21 +2770,28 @@ const startApiDebug = async (command?: string) => {
       } catch {
         parsedMsg = null;
       }
-      const isStepResultMsg = parsedMsg && typeof parsedMsg === 'object';
+      const isStepResultMsg = parsedMsg !== null && typeof parsedMsg === 'object';
+      const controlMsg = typeof parsedMsg === 'string'
+          ? parsedMsg
+          : (!parsedMsg && typeof event.data === 'string' ? event.data : '');
 
       // 处理文本消息（启动/结束通知）
-      if (!isStepResultMsg && typeof event.data === 'string') {
-        if (event.data.includes('启动成功')) {
+      if (!isStepResultMsg && controlMsg) {
+        if (controlMsg.includes('启动成功')) {
           return;
         }
-        // 登录失效或无权限，触发一次 HTTP 登录检查（拦截器会自动跳转登录页）
-        if (event.data.includes('启动失败：未获取到登录信息') || event.data.includes('启动失败：无权调试该场景')) {
-          getUserInfo().catch(() => {});
+        if (controlMsg.startsWith('启动失败')) {
+          // 登录失效或无权限，触发一次 HTTP 登录检查（拦截器会自动跳转登录页）
+          if (controlMsg.includes('未获取到登录信息') || controlMsg.includes('无权调试该场景')) {
+            getUserInfo().catch(() => {});
+          } else {
+            message.error({ content: controlMsg, duration: 2 });
+          }
           isDebugging.value = false;
           debugStatus.value = '未运行';
           return;
         }
-        if (event.data.includes('执行结束') || event.data.includes('执行异常')) {
+        if (controlMsg.includes('执行结束') || controlMsg.includes('执行异常')) {
           // 先 flush 待处理的 debounce 更新
           if (debounceTimer) {
             clearTimeout(debounceTimer);
@@ -2781,9 +2801,11 @@ const startApiDebug = async (command?: string) => {
             applyDebugUpdate(pendingUpdate);
             pendingUpdate = null;
           }
-          const allSuccess = stepDebugList.value.every((s: any) => s.result?.status === 'SUCCESS');
-          if (event.data.includes('执行异常')) {
-            message.error({ content: t('scene.debug.apiDebugErrorPrefix') + event.data, duration: 2 });
+          const allSuccess = stepDebugList.value.every((s: any) =>
+              s.result?.success === true || s.result?.status === 'SUCCESS' || s.result?.status === 'SKIPPED'
+          );
+          if (controlMsg.includes('执行异常')) {
+            message.error({ content: controlMsg, duration: 2 });
           } else if (allSuccess) {
             message.success({ content: t('scene.debug.apiDebugPass'), duration: 2 });
           } else {
@@ -2805,6 +2827,7 @@ const startApiDebug = async (command?: string) => {
       const mapApiResult = (raw: any): any => ({
         step: { id: raw.stepId, stepName: raw.stepName, stepType: raw.stepType || 'API_REQUEST' },
         result: {
+          success: raw.success,
           status: raw.status,
           errorMessage: raw.errorMessage,
           timeConsuming: raw.timeConsuming,
@@ -2969,10 +2992,19 @@ const applyLibraryHealSuggestion = async (item: any) => {
       item.status = 'ignored';
       return;
     }
+    const newType = String(item.newType || '').toUpperCase();
+    const newValue = item.newValue;
+    const chain = Array.isArray(el.locatorChain) ? [...el.locatorChain] : [];
+    if (chain.length > 0) {
+      chain[0] = {...chain[0], type: newType, value: newValue};
+    } else if (newType && newValue) {
+      chain.push({type: newType, value: newValue});
+    }
     await updateElement({
       ...el,
-      locatorType: String(item.newType || '').toLowerCase(),
-      locatorValue: item.newValue,
+      locatorType: newType,
+      locatorValue: newValue,
+      locatorChain: chain.length > 0 ? chain : el.locatorChain,
     });
     item.status = 'applied';
     message.success({content: t('scene.heal.libraryApplied', { name: item.elementName || t('scene.heal.elementFallback', { id: item.elementId }) }), duration: 2.5});
@@ -2992,14 +3024,27 @@ const applyCustomHealSuggestion = async (item: any) => {
   try {
     const result: any = await getStepDetail(item.stepId);
     const step = result.data;
-    const detail = JSON.parse(step.stepDetail);
+    const rawDetail = step.stepDetail;
+    const detail = typeof rawDetail === 'string'
+        ? JSON.parse(rawDetail || '{}')
+        : {...(rawDetail || {})};
     if (!detail.element) {
       detail.element = {locator: {}, customLocator: {}, locatorSource: 'CUSTOM'};
     }
+    const newType = String(item.newType || '').toUpperCase();
+    const newValue = item.newValue;
+    const customLocator = detail.element.customLocator || {};
+    const chain = Array.isArray(customLocator.locatorChain) ? [...customLocator.locatorChain] : [];
+    if (chain.length > 0) {
+      chain[0] = {...chain[0], type: newType, value: newValue};
+    } else if (newType && newValue) {
+      chain.push({type: newType, value: newValue});
+    }
     detail.element.customLocator = {
-      ...(detail.element.customLocator || {}),
-      locatorType: String(item.newType || '').toLowerCase(),
-      locatorValue: item.newValue,
+      ...customLocator,
+      locatorType: newType,
+      locatorValue: newValue,
+      locatorChain: chain,
     };
     detail.element.locatorSource = 'CUSTOM';
     await updateStep({...step, stepDetail: detail});
@@ -3008,7 +3053,7 @@ const applyCustomHealSuggestion = async (item: any) => {
     // 刷新步骤列表，让步骤行展示最新定位
     reloadSelectedScene();
   } catch (e: any) {
-    const errMsg = e?.response?.data?.message || '';
+    const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
     if (errMsg.includes('调试')) {
       message.warning({content: t('scene.heal.writeProtected'), duration: 3.5});
     } else {
@@ -3395,7 +3440,7 @@ const importScene = () => {
   importBatchId.value = crypto.randomUUID();
   // 加载元素库目录（元素目标目录选择器数据源）
   getElementFolderList(String(projectStore.getProjectId ?? '')).then((res) => {
-    elementFolderTree.value = res.data;
+    elementFolderTree.value = sortElementFolderTree(res.data || []);
   });
   nextTick(() => {
     importSceneFormRef.value?.resetFields();
@@ -3531,14 +3576,19 @@ const handleImportSceneBeforeOk = async () => {
       testStep.projectId = projectStore.getProjectId;
       stepList.push(testStep);
     })
-    importSceneForm.value.projectId = projectStore.getProjectId;
-    importSceneForm.value.syncElementsToLibrary = syncElementsToLibrary.value;
-    importSceneForm.value.importBatchId = importBatchId.value;
+    const scenePayload: any = {
+      name: importSceneForm.value.name,
+      description: importSceneForm.value.description,
+      parentId: importSceneForm.value.parentId,
+      projectId: projectStore.getProjectId,
+      importBatchId: importBatchId.value,
+      syncElementsToLibrary: syncElementsToLibrary.value,
+    };
     if (effectiveElementParentId.value !== undefined) {
-      importSceneForm.value.elementParentId = effectiveElementParentId.value;
+      scenePayload.elementParentId = effectiveElementParentId.value;
     }
     let result = await importSceneInfo({
-      scene: importSceneForm.value,
+      scene: scenePayload,
       stepList: stepList
     });
 
@@ -4425,6 +4475,7 @@ watch(
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 .scene-card :deep(.ant-card-body) {
@@ -4549,18 +4600,30 @@ watch(
 .scene-right-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   height: 100%;
   flex: 1;
+  min-width: 0;
+  box-shadow: var(--ant-box-shadow-tertiary);
+}
+
+.scene-right-col :deep(.ant-card-body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
 }
 
 .scene-empty {
   flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f7f8fa;
 }
 
 .scene-empty-tip {
@@ -4570,6 +4633,7 @@ watch(
 
 .scene-top-card {
   flex: 0 0 auto;
+  padding: 16px 16px 0;
 }
 
 /* 顶部栏：第一行身份+描述+调试主操作+环境/场景工具；分割线之下是列表/工作流切换 Tab；窄屏各自换行 */
@@ -4669,16 +4733,38 @@ watch(
   overflow: hidden;
 }
 
-.scene-list-card :deep(.ant-card-body),
-.scene-flow-card :deep(.ant-card-body),
-.scene-workflow-card :deep(.ant-card-body) {
-  flex: 1;
+.scene-list-card,
+.scene-workflow-card {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.scene-workflow-card {
+  padding: 12px 16px 16px;
+}
+
+.scene-list-head {
+  flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+.scene-list-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ant-color-text-heading);
+}
+
+.scene-list-extra {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .step-scroll-wrapper {
@@ -4700,10 +4786,9 @@ watch(
 .step-footer-card {
   flex: 0 0 auto;
   margin-top: 12px;
-}
-
-.step-footer-card :deep(.ant-card-body) {
   padding: 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
 }
 
 /* 底部步骤操作栏：单行排列，放不下的收纳进「更多操作」 */

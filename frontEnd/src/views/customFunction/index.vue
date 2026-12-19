@@ -104,7 +104,7 @@
                     </span>
                   </template>
                   <template #description>
-                    <div v-if="testResult.success" class="test-result-value">{{ testResult.value }}</div>
+                    <div v-if="testResult.success" class="test-result-value">{{ formatTestValue(testResult.value) }}</div>
                     <div v-else class="test-result-error">{{ testResult.errorMessage }}</div>
                   </template>
                 </Alert>
@@ -167,6 +167,16 @@ let savedSnapshot = '';
 const testArgsInput = ref('');
 const testRunning = ref(false);
 const testResult = ref<CustomFunctionTestRunResult | null>(null);
+
+const formatTestValue = (value: any) => {
+  if (value === undefined) return '';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+};
 
 // 参数个数与定义不一致时的提示（不阻断运行，JS 语义：少传为 undefined，多传忽略）
 const arityMismatchTip = computed(() => {

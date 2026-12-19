@@ -870,7 +870,7 @@ const testDbConnection = async () => {
       message.error(data.message || t('api.form.connectFailed'));
     }
   } catch (e: any) {
-    message.error(e?.response?.data?.msg || e?.message || t('api.form.connectFailed'));
+    message.error(e?.msg || e?.response?.data?.msg || e?.message || t('api.form.connectFailed'));
   } finally {
     testDbLoading.value = false;
   }

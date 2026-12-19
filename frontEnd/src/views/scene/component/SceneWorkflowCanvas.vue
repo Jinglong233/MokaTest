@@ -886,23 +886,10 @@ const applyReorder = async (draggingId: string, targetParentId: string | null, i
 
   // 把所有节点重新摆成树，并更新 parentNode / orderIndex
   const steps = graphToStepsFromGroups(grouped);
-  const flatSteps: StepVO[] = [];
-  const flatten = (list: StepVO[]) => {
-    for (const s of list) {
-      flatSteps.push(s);
-      if (s.children) flatten(s.children);
-    }
-  };
-  flatten(steps);
-
-  const realSteps = flatSteps.filter(s => !String(s.id).startsWith('temp-step-'));
-  if (realSteps.length === 0) return;
+  const payload = stripTempSteps(steps);
+  if (payload.length === 0) return;
 
   try {
-    const payload = realSteps.map(s => ({
-      ...s,
-      children: undefined,
-    }));
     const result = await updateStepSort(payload);
     if (result.data) {
       emits('refresh');
@@ -998,6 +985,17 @@ const setDraggingNodeStyle = (id: string | null) => {
 };
 
 /**
+ * 过滤临时节点，保留步骤树结构用于排序接口
+ */
+const stripTempSteps = (list: StepVO[]): StepVO[] =>
+    list
+        .filter(s => !String(s.id).startsWith('temp-step-'))
+        .map(s => ({
+          ...s,
+          children: s.children?.length ? stripTempSteps(s.children) : undefined,
+        }));
+
+/**
  * 保存顺序和父节点关系（兼容旧调用）
  */
 const saveOrderAndParent = async () => {
@@ -1009,21 +1007,9 @@ const saveOrderAndParent = async () => {
     grouped.get(key)!.push(n);
   });
   const steps = graphToStepsFromGroups(grouped);
-  const flatSteps: StepVO[] = [];
-  const flatten = (list: StepVO[]) => {
-    for (const s of list) {
-      flatSteps.push(s);
-      if (s.children) flatten(s.children);
-    }
-  };
-  flatten(steps);
-  const realSteps = flatSteps.filter(s => !String(s.id).startsWith('temp-step-'));
-  if (realSteps.length === 0) return;
+  const payload = stripTempSteps(steps);
+  if (payload.length === 0) return;
   try {
-    const payload = realSteps.map(s => ({
-      ...s,
-      children: undefined,
-    }));
     const result = await updateStepSort(payload);
     if (result.data) emits('refresh');
   } catch (e) {
@@ -1075,7 +1061,7 @@ const handleSubmit = async (stepDetail: any) => {
   const testStep = new TestStep();
   testStep.stepName = stepDetail.stepName;
   testStep.stepType = currentStep.value.stepType;
-  testStep.parentId = currentStep.value.parentId != null ? String(currentStep.value.parentId) : '0';
+  testStep.parentId = currentStep.value.parentId != null ? currentStep.value.parentId : 0;
   testStep.stepDetail = stepDetail;
   testStep.projectId = currentStep.value.projectId || String((projectStore as any).getProjectId || '');
   testStep.scenarioId = currentStep.value.scenarioId || String(props.sceneId || '');

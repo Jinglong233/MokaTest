@@ -275,6 +275,7 @@ import {
   add,
   deleteElementBatch,
   deleteElementOrFolder,
+  getElementById,
   getFolderList,
   pageElementList,
   update, updateElementSort
@@ -284,7 +285,6 @@ import {BasePageQueryDTO} from "@/types/dto/queryDTO/BasePageQueryDTO";
 import {Pagination as PaginationState} from "@/types/global";
 import {useProjectStore} from "@/store";
 import {useResizableSidebar} from "@/hooks/useResizableSidebar";
-import {updateSort} from "@/api/MyApi/scene";
 
 // 当前是否全部展开
 const isExpandAll = ref(true);
@@ -349,7 +349,11 @@ const locatorChainDraft = ref<LocatorChainItem[]>([]);
 const initLocatorChainDraft = () => {
   const chain = addOrUpdateElementForm.value.locatorChain;
   if (chain && chain.length > 0) {
-    locatorChainDraft.value = chain.map((c) => ({...c}));
+    locatorChainDraft.value = chain.map((c) => ({
+      ...c,
+      type: (c.type || '').toUpperCase(),
+      value: c.value || '',
+    }));
   } else if (addOrUpdateElementForm.value.locatorType || addOrUpdateElementForm.value.locatorValue) {
     locatorChainDraft.value = [{
       type: (addOrUpdateElementForm.value.locatorType || '').toUpperCase(),
@@ -377,10 +381,18 @@ const moveChainItem = (idx: number, offset: number) => {
   list[target] = tmp;
 };
 
+const sortFolderTree = (nodes: ElementVO[] = []): ElementVO[] =>
+    [...nodes]
+        .sort((a, b) => (Number(a.sort ?? 0) - Number(b.sort ?? 0)) || (Number(a.id ?? 0) - Number(b.id ?? 0)))
+        .map((node) => (node.children ? {...node, children: sortFolderTree(node.children)} : node));
+
+const sortElements = (list: Element[] = []): Element[] =>
+    [...list].sort((a, b) => (Number(a.sort ?? 0) - Number(b.sort ?? 0)) || (Number(a.id ?? 0) - Number(b.id ?? 0)));
+
 // 加载目录列表
 const reloadFolderTree = async () => {
-  const folderList = await getFolderList(projectStore.getProjectId);
-  folderTree.value = folderList.data;
+  const folderList = await getFolderList(String(projectStore.getProjectId ?? ''));
+  folderTree.value = sortFolderTree(folderList.data || []);
 }
 
 const pagination = ref<PaginationState>({current: 0, total: 0, ...new BasePageQueryDTO()});
@@ -388,12 +400,12 @@ const pagination = ref<PaginationState>({current: 0, total: 0, ...new BasePageQu
 // 加载元素列表
 const reloadElementList = async () => {
   let elList;
-  searchElementForm.value.projectId = projectStore.getProjectId;
+  searchElementForm.value.projectId = String(projectStore.getProjectId ?? '');
   elList = await pageElementList(searchElementForm.value);
-  elementList.value = elList.data.records;
-  pagination.value.current = elList.data.current;
-  pagination.value.pageSize = elList.data.size;
-  pagination.value.total = elList.data.total;
+  elementList.value = sortElements(elList.data?.records || []);
+  pagination.value.current = elList.data?.current ?? 0;
+  pagination.value.pageSize = elList.data?.size ?? 0;
+  pagination.value.total = elList.data?.total ?? 0;
 }
 onMounted(async () => {
   // 获取目录列表
@@ -553,7 +565,7 @@ const onDrop = async ({
       duration: 1
     })
   }
-  await reloadFolderTree(projectStore.getProjectId);
+  await reloadFolderTree();
   return;
 }
 
@@ -623,14 +635,15 @@ const handleFolderBeforeOk = async () => {
     return;
   }
 
+  const folderPayload: ElementVO = {...addOrUpdateFolderForm.value};
+  delete folderPayload.children;
   let result;
   // 判断是否有id，如果有就是更新
-  addOrUpdateElementForm.value.projectId = projectStore.getProjectId;
-  if (addOrUpdateFolderForm.value.id != null) {
-    result = await update(addOrUpdateFolderForm.value);
+  if (folderPayload.id != null) {
+    result = await update(folderPayload);
   } else {
-    addOrUpdateFolderForm.value.projectId = projectStore.getProjectId;
-    result = await add(addOrUpdateFolderForm.value);
+    folderPayload.projectId = String(projectStore.getProjectId ?? '');
+    result = await add(folderPayload);
   }
 
   if (result.data === true) {
@@ -662,17 +675,19 @@ const handleElementCancel = () => {
 }
 
 // 点击添加/编辑元素
-const userAddOrUpdateElement = (mode: string, element: Element | undefined) => {
+const userAddOrUpdateElement = async (mode: string, element: Element | undefined) => {
   modalMode.value = mode;
-  addOrUpdateElementVisible.value = true;
-
-  if (element != null) {
-    addOrUpdateElementForm.value = {...new Element(), ...element}
+  if (element?.id != null) {
+    const result: any = await getElementById(element.id);
+    const detail = result.data || element;
+    addOrUpdateElementForm.value = {...new Element(), ...detail};
+    addOrUpdateElementForm.value.parentId = detail.parentId ?? (selectedFolder.value ?? 0);
   } else {
-    addOrUpdateElementForm.value = {...new Element(), elementType: 'ELEMENT'}
+    addOrUpdateElementForm.value = {...new Element(), elementType: 'ELEMENT'};
+    addOrUpdateElementForm.value.parentId = selectedFolder.value ? selectedFolder.value : 0;
   }
-  addOrUpdateElementForm.value.parentId = selectedFolder.value ? selectedFolder.value : 0;
   initLocatorChainDraft();
+  addOrUpdateElementVisible.value = true;
 }
 
 // 添加元素表单校验（定位链在提交时单独校验）
@@ -701,7 +716,7 @@ const handleElementBeforeOk = async () => {
 
   // 过滤空候选，要求至少保留一个完整的定位（类型 + 值）
   const validChain = locatorChainDraft.value
-      .map((c) => ({...c, type: (c.type || '').trim(), value: (c.value || '').trim()}))
+      .map((c) => ({...c, type: (c.type || '').trim().toUpperCase(), value: (c.value || '').trim()}))
       .filter((c) => c.type && c.value);
   if (validChain.length === 0) {
     message.error({
@@ -720,7 +735,7 @@ const handleElementBeforeOk = async () => {
     // id不为空代表是更新
     result = await update(addOrUpdateElementForm.value);
   } else { // 添加
-    addOrUpdateElementForm.value.projectId = projectStore.getProjectId;
+    addOrUpdateElementForm.value.projectId = String(projectStore.getProjectId ?? '');
     result = await add(addOrUpdateElementForm.value);
   }
   if (result.data === true) {
@@ -831,7 +846,7 @@ const deleteFolderOrElement = async (id: string) => {
     })
     // 重新加载目录和元素
     await reloadFolderTree();
-    await reloadElementList(selectedFolder.value[0]);
+    await reloadElementList();
   } else {
     message.error({
       content: result.msg,
@@ -869,8 +884,8 @@ const handleElementDelete = async (deleteId: string) => {
 
 // 搜索元素列表
 const searchElementList = async () => {
-  searchElementForm.value.projectId = projectStore.getProjectId;
-  searchElementForm.value.parentId = selectedFolder.value;
+  searchElementForm.value.projectId = String(projectStore.getProjectId ?? '');
+  searchElementForm.value.parentId = selectedFolder.value as any;
   await reloadElementList();
 }
 
@@ -878,8 +893,8 @@ const searchElementList = async () => {
 const resetElementList = async () => {
   searchElementForm.value.elementName = '';
   searchElementForm.value.locatorType = '';
-  searchElementForm.value.projectId = projectStore.getProjectId;
-  searchElementForm.value.parentId = selectedFolder.value;
+  searchElementForm.value.projectId = String(projectStore.getProjectId ?? '');
+  searchElementForm.value.parentId = selectedFolder.value as any;
   await reloadElementList();
 }
 
@@ -909,7 +924,7 @@ const deleteBatchElement = async () => {
   // 判断是否是全选
   // 全选，则根据查询条件删除
 
-  const result = await deleteElementBatch(selectRowSelection.value);
+  const result = await deleteElementBatch(selectRowSelection.value.map((id) => Number(id)));
 
   if (result.data === true) {
     message.success({
@@ -920,7 +935,7 @@ const deleteBatchElement = async () => {
     selectRowSelection.value = [];
     // 重新加载目录和元素
     await reloadFolderTree();
-    await reloadElementList(selectedFolder.value[0]);
+    await reloadElementList();
   } else {
     message.error({
       content: result.msg,

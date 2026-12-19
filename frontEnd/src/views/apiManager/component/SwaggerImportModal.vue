@@ -193,7 +193,7 @@ const handleSubmit = async () => {
 
   const formData = new FormData();
   formData.append('projectId', String(projectStore.getProjectId ?? ''));
-  formData.append('teamId', String(teamStore.getTeamId ?? ''));
+  formData.append('teamId', String(teamStore.getTeamId ?? 0));
   formData.append('parentId', String(parentId.value ?? 0));
   formData.append('groupByTags', String(groupByTags.value));
   formData.append('overwrite', String(overwrite.value));
@@ -214,7 +214,7 @@ const handleSubmit = async () => {
       message.error(res.msg || t('api.swagger.importFailed'));
     }
   } catch (err: any) {
-    message.error(err?.response?.data?.msg || err?.message || t('api.swagger.importError'));
+    message.error(err?.msg || err?.response?.data?.msg || err?.message || t('api.swagger.importError'));
   } finally {
     loading.value = false;
   }
