@@ -111,16 +111,6 @@ import {IconDelete, IconLoading, IconPlus} from '@/ui/icons';
 import AiChatPanel from '@/views/qa/ai/AiChatPanel.vue';
 import ApiCaseDraftCard from '@/components/ai-generate/ApiCaseDraftCard.vue';
 import {
-  adoptAiCases,
-  appendCaseStream,
-  attachAiCaseStream,
-  deleteAiCaseRecord,
-  generateCaseStream,
-  listAiCaseRecords,
-  regenerateAiCaseStream,
-  stopAiCaseStream,
-} from '@/api/MyApi/aiCase';
-import {
   adoptAiApiCases,
   appendApiCaseStream,
   attachAiApiCaseStream,
@@ -138,7 +128,7 @@ import {
  * 停止保留部分内容；重新生成；跨关闭重连续流；会话列表分组/删除。
  */
 const props = defineProps<{
-  scene: 'case' | 'apiCase';
+  scene: 'apiCase';
   entityId: number;
 }>();
 
@@ -150,16 +140,7 @@ const {t} = useI18n();
 const {message, modal} = App.useApp();
 
 /** 场景 API 选择器 */
-const api = computed(() => props.scene === 'case' ? {
-    list: listAiCaseRecords,
-    generate: (body: any, cb: any, sig?: AbortSignal) => generateCaseStream({requirementId: props.entityId, ...body}, cb, sig),
-    append: appendCaseStream,
-    adopt: adoptAiCases,
-    stop: stopAiCaseStream,
-    regenerate: regenerateAiCaseStream,
-    attach: attachAiCaseStream,
-    deleteRecord: deleteAiCaseRecord,
-} : {
+const api = computed(() => ({
     list: listAiApiCaseRecords,
     generate: (body: any, cb: any, sig?: AbortSignal) => generateApiCaseStream({apiId: props.entityId, ...body}, cb, sig),
     append: appendApiCaseStream,
@@ -168,11 +149,12 @@ const api = computed(() => props.scene === 'case' ? {
     regenerate: regenerateAiApiCaseStream,
     attach: attachAiApiCaseStream,
     deleteRecord: deleteAiApiCaseRecord,
-});
+}));
 
-const sceneConfig = computed(() => props.scene === 'case'
-    ? {title: t('components.aiGenerate.titleCase'), entityName: t('components.aiGenerate.entityRequirement')}
-    : {title: t('components.aiGenerate.titleApiCase'), entityName: t('components.aiGenerate.entityApi')});
+const sceneConfig = computed(() => ({
+    title: t('components.aiGenerate.titleApiCase'),
+    entityName: t('components.aiGenerate.entityApi'),
+}));
 
 const visible = ref(false);
 const generating = ref(false);

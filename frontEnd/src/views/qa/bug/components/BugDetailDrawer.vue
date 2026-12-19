@@ -2,7 +2,7 @@
   <Drawer
     :open="visible"
     size="820px"
-
+    :styles="{ body: { overflow: 'hidden', display: 'flex', flexDirection: 'column' } }"
     class="bug-detail-drawer"
     @close="close"
   >
@@ -126,6 +126,7 @@
             size="small"
             row-key="id"
             :columns="linkedCaseColumns"
+            :scroll="{ y: 'calc(100vh - 400px)' }"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'actions'">
@@ -249,7 +250,7 @@
     <Drawer
       :open="caseSelectVisible"
       :size="1000"
-
+      :styles="{ body: { overflow: 'hidden', display: 'flex', flexDirection: 'column' } }"
       @close="caseSelectVisible = false"
     >
       <template #title>{{ $t('qa.bug.linkCase') }}</template>
@@ -1039,7 +1040,36 @@ watch(
 }
 
 .bdd-tabs {
-  :deep(.ant-tabs-content-holder) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  :deep(.ant-tabs-nav) {
+    flex-shrink: 0;
+  }
+
+  :deep(.ant-tabs-body-holder) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :deep(.ant-tabs-body) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :deep(.ant-tabs-content) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding-top: 8px;
   }
 }
@@ -1288,7 +1318,7 @@ watch(
 .case-select-body {
   display: flex;
   gap: 12px;
-  height: calc(100% - 52px);
+  height: 100%;
   min-height: 0;
 }
 

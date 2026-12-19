@@ -153,9 +153,10 @@
       :open="detailDrawer.visible"
       :title="detailDrawer.caseName"
       :size="620"
+      :styles="{ body: { overflow: 'hidden', display: 'flex', flexDirection: 'column' } }"
       @close="detailDrawer.visible = false"
     >
-      <Tabs v-model:activeKey="detailDrawer.tab">
+      <Tabs v-model:activeKey="detailDrawer.tab" class="cm-detail-tabs">
         <TabPane key="info" :tab="$t('qa.testPlan.exec.tab.basic')">
           <Descriptions layout="vertical" :column="2" :label-style="{ fontWeight: 'bold' }">
             <DescriptionsItem :label="$t('qa.testCase.code')">{{ detailDrawer.detail?.caseCode || '-' }}</DescriptionsItem>
@@ -183,7 +184,7 @@
             {{ $t('qa.testPlan.tab.bugs') }}
             <span class="tab-count-badge">{{ detailDrawer.bugs.length }}</span>
           </template>
-          <Table :data-source="detailDrawer.bugs" :columns="bugColumns" row-key="id" size="small" :pagination="false">
+          <Table :data-source="detailDrawer.bugs" :columns="bugColumns" row-key="id" size="small" :pagination="false" :scroll="{ y: 'calc(100vh - 360px)' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'bugStatus'">
                 <Tag :color="bugStatusColor(record.status)" size="small">{{ bugStatusText(record.status) }}</Tag>
@@ -200,7 +201,7 @@
             {{ $t('qa.testPlan.tab.history') }}
             <span class="tab-count-badge">{{ detailDrawer.history.length }}</span>
           </template>
-          <Table :data-source="detailDrawer.history" :columns="historyColumns" row-key="id" size="small" :pagination="false">
+          <Table :data-source="detailDrawer.history" :columns="historyColumns" row-key="id" size="small" :pagination="false" :scroll="{ y: 'calc(100vh - 360px)' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'historyResult'">
                 <Tag :color="resultColor(record.result)" size="small">{{ resultText(record.result) }}</Tag>
@@ -1172,6 +1173,34 @@ onBeforeUnmount(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .new-bug-body { height: 100%; overflow: hidden; }
+.cm-detail-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cm-detail-tabs :deep(.ant-tabs-nav) { flex-shrink: 0; }
+.cm-detail-tabs :deep(.ant-tabs-body-holder) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cm-detail-tabs :deep(.ant-tabs-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cm-detail-tabs :deep(.ant-tabs-content) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
+}
 .rich-text-preview {
   line-height: 1.6;
   :deep(p) { margin: 8px 0; }

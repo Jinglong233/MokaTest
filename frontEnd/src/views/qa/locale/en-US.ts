@@ -107,6 +107,8 @@ export default {
     'qa.common.confirmDelete': 'Confirm deletion?',
     'qa.common.operation': 'Actions',
     'qa.common.all': 'All',
+    'qa.common.selectedCount': '{count} selected',
+    'qa.common.clearSelection': 'Clear Selection',
     ...ai,
     ...bug,
     ...requirement,

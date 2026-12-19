@@ -39,31 +39,6 @@
       <!-- 右侧：需求列表 -->
       <div class="col content-col">
     <Card class="requirement-card general-card" variant="borderless">
-      <!-- 主操作行 -->
-      <div class="filter-toolbar">
-        <div class="filter-left">
-          <Button
-            v-permission="QA_REQUIREMENT_DELETE"
-            v-if="selectedKeys.length > 0"
-            danger
-            size="large"
-            @click="handleBatchDelete"
-          >
-            <template #icon><IconDelete /></template>
-            {{ $t('qa.requirement.batchDelete', { count: selectedKeys.length }) }}
-          </Button>
-          <Button
-            v-if="selectedKeys.length === 1"
-            v-permission="'qa:ai:use'"
-            type="primary"
-            size="large"
-            @click="handleAiReview"
-          >
-            <template #icon><IconBug /></template>
-            {{ $t('qa.requirement.aiReview') }}
-          </Button>
-        </div>
-      </div>
       <!-- 筛选区 -->
       <Row :wrap="true" :gutter="[16, 12]" align="middle" class="filter-grid" style="margin: 0 0 16px;">
         <Col flex="280px">
@@ -105,6 +80,21 @@
       </Row>
 
       <div class="table-fill">
+        <BatchActionBar :count="selectedKeys.length" @clear="selectedKeys = []">
+          <Button
+            v-if="selectedKeys.length === 1"
+            v-permission="'qa:ai:use'"
+            type="primary"
+            @click="handleAiReview"
+          >
+            <template #icon><IconBug /></template>
+            {{ $t('qa.requirement.aiReview') }}
+          </Button>
+          <Button v-permission="QA_REQUIREMENT_DELETE" danger @click="handleBatchDelete">
+            <template #icon><IconDelete /></template>
+            {{ $t('qa.requirement.batchDelete') }}
+          </Button>
+        </BatchActionBar>
         <Table
             :data-source="requirementList"
             :columns="columns"
@@ -235,14 +225,6 @@
       </div>
     </Modal>
 
-    <!-- AI 生成用例弹窗（聊天式） -->
-    <AiGenerateChatModal
-        ref="aiGenerateModalRef"
-        scene="case"
-        :entity-id="aiTargetRequirement?.id || 0"
-        @adopted="handleAiAdopted"
-    />
-
     <!-- 预览抽屉（多 tab：基本信息 / 关联用例 / 关联BUG / 子需求） -->
     <Drawer
         :open="previewVisible"
@@ -276,7 +258,7 @@
           <TabPane key="info" :tab="$t('qa.requirement.tab.info')">
             <!-- 基础属性 -->
             <Card class="preview-section" variant="borderless" size="small">
-              <Descriptions :bordered="true" :items="previewDescriptions" layout="horizontal" :column="2" :styles="{ label: { fontWeight: 'bold', width: '90px' }, content: { textAlign: 'right' } }" />
+              <Descriptions :bordered="true" :items="previewDescriptions" layout="horizontal" :column="2" size="small" :styles="{ label: { fontWeight: 'bold', width: '90px' }, content: { textAlign: 'right' } }" />
             </Card>
 
             <!-- 需求描述 -->
@@ -300,7 +282,7 @@
                 :loading="drawerLoading"
                 :pagination="drawerCasePaginationConfig"
                 row-key="id"
-                :scroll="{ x: 780 }"
+                :scroll="{ x: 780, y: 'calc(100vh - 400px)' }"
                 size="middle"
             >
               <template #bodyCell="{ column, record }">
@@ -343,7 +325,7 @@
                 :loading="bugDrawerLoading"
                 :pagination="bugDrawerPaginationConfig"
                 row-key="id"
-                :scroll="{ x: 680 }"
+                :scroll="{ x: 680, y: 'calc(100vh - 400px)' }"
                 size="middle"
             >
               <template #bodyCell="{ column, record }">
@@ -404,7 +386,7 @@
                 <Button v-permission="QA_REQUIREMENT_UPDATE" size="small" @click="openLinkChild">{{ $t('qa.requirement.linkExisting') }}</Button>
               </Space>
             </Row>
-            <Table :data-source="childRequirements" :columns="subReqColumns" row-key="id" :pagination="false" size="middle">
+            <Table :data-source="childRequirements" :columns="subReqColumns" row-key="id" :pagination="false" :scroll="{ y: 'calc(100vh - 340px)' }" size="middle">
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'subReqCode'">
                   <span class="req-title-link" @click="handlePreview(record)">{{ record.reqCode }}</span>
@@ -532,8 +514,8 @@ import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue'
 import RequirementForm from './components/RequirementForm.vue';
 import TestCaseForm from '../testCase/components/TestCaseForm.vue';
 import BugForm from '../bug/components/BugForm.vue';
-import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';
+import BatchActionBar from '@/views/qa/components/BatchActionBar.vue';
 import {usePermissionStore, useProjectStore} from '@/store';
 import useProjectConfigStore from '@/store/modules/projectConfig';
 import {useRoute} from 'vue-router';
@@ -813,16 +795,8 @@ function handleAiReview() {
 
 function handleAiReviewFromPreview() {
   if (!previewData.value?.id) return;
+  previewVisible.value = false;
   router.push({ name: 'AiReview', query: { reqId: String(previewData.value.id) } });
-}
-
-function handleSupplementFromReview(instruction: string) {
-  aiTargetRequirement.value = { id: Number(route.query.reqId) };
-  nextTick(() => aiGenerateModalRef.value?.open(instruction));
-}
-
-function handleGeneratePointsFromReview() {
-  router.push({ name: 'AiCaseGen', query: { reqId: String(route.query.reqId), from: 'Requirement' } });
 }
 
 const drawerCaseList = ref<any[]>([]);
@@ -856,19 +830,13 @@ const bugSaving = ref(false);
 const previewVisible = ref(false);
 const previewData = ref<any>({});
 // AI 生成用例
-const aiGenerateModalRef = ref<any>(null);
-const aiTargetRequirement = ref<any>(null);
 function handleAiGenerate(record: any) {
   router.push({ name: 'AiCaseGen', query: { reqId: String(record.id), from: 'Requirement' } });
 }
 
 function handleAiGenerateFromPreview() {
+  previewVisible.value = false;
   router.push({ name: 'AiCaseGen', query: { reqId: String(previewData.value.id), from: 'Requirement' } });
-}
-
-function handleAiAdopted() {
-  // 入库成功后刷新需求列表（关联用例计数变化）
-  loadData();
 }
 const previewTabKey = ref('comments');
 const previewComments = ref<any[]>([]);
@@ -1995,24 +1963,6 @@ watch(
   border-color: #c8f0c8;
 }
 
-// 主操作行
-.filter-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-
-  .filter-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    .add-btn {
-      font-weight: 600;
-    }
-  }
-}
-
 // 筛选区（a-row + a-col 栅格，gutter 控制间距）
 .filter-grid {
   margin: 0 0 16px;
@@ -2085,11 +2035,12 @@ watch(
     backdrop-filter: blur(4px);
   }
 
-  :deep(.ant-drawer-content) {
+  :deep(.ant-drawer-section) {
     height: 100vh;
     max-height: 100vh;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
   }
 
   :deep(.ant-drawer-header) {
@@ -2147,13 +2098,45 @@ watch(
 
 .preview-body {
   flex: 1;
-  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 16px 20px;
 }
 
-/* 多 tab 结构：tab 内容区留白与原卡片一致 */
+/* 多 tab 结构：tab 导航固定，内容区内部滚动 */
 .preview-tabs {
-  :deep(.ant-tabs-content-holder) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  :deep(.ant-tabs-nav) {
+    flex-shrink: 0;
+  }
+
+  :deep(.ant-tabs-body-holder) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :deep(.ant-tabs-body) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :deep(.ant-tabs-content) {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding-top: 8px;
   }
 }
@@ -2252,7 +2235,7 @@ watch(
 .preview-tabs-section {
   margin-bottom: 0;
 
-  :deep(.ant-tabs-content-holder) {
+  :deep(.ant-tabs-content) {
     padding-top: 12px;
   }
 }

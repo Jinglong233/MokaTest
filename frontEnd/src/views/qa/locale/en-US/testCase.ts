@@ -33,8 +33,6 @@ export default {
   'qa.testCase.updateTime': 'Update Time',
   'qa.testCase.createTime': 'Create Time',
   'qa.testCase.priorityLevel': 'Priority',
-  'qa.testCase.selectedCount': '{count} selected',
-  'qa.testCase.batchOperation': 'Batch Operations',
   'qa.testCase.moveToModule': 'Move to Module',
   'qa.testCase.batchDelete': 'Batch Delete',
   'qa.testCase.batchDeleteConfirm': 'Delete the selected {count} case(s)?',

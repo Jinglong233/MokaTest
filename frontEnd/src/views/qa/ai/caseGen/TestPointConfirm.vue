@@ -39,8 +39,9 @@
       </div>
       <div class="tc-list">
         <div class="tc-grid">
-          <div v-for="(p, idx) in points" :key="p.id" class="tc-card">
+          <div v-for="(p, idx) in points" :key="p.tpId || p._key || idx" class="tc-card" :class="{ excluded: !p.included }">
             <div class="tc-card-head">
+              <Checkbox v-model:checked="p.included" :disabled="busy" :title="$t('qa.ai.caseGen.pointIncluded')" />
               <span class="tc-index">{{ idx + 1 }}</span>
               <div class="tc-card-main">
                 <Input
@@ -50,20 +51,6 @@
                   :placeholder="$t('qa.ai.caseGen.pointTitlePlaceholder')"
                   :disabled="busy"
                 />
-                <div class="tc-card-meta">
-                  <span class="tc-cat-pill">
-                    <span class="tc-cat-dot" :class="CAT_DOT_CLASS[p.category] || 'cat-function'" />
-                    <Select
-                      v-model:value="p.category"
-                      class="tc-cat-select"
-                      size="small"
-                      variant="borderless"
-                      :disabled="busy"
-                      :options="categoryOptions"
-                    />
-                  </span>
-                  <span class="tc-status-pill">{{ $t('qa.ai.caseGen.pointStatusPending') }}</span>
-                </div>
               </div>
               <Button
                 class="tc-del"
@@ -76,7 +63,20 @@
                 <template #icon><IconDelete /></template>
               </Button>
             </div>
-            <div class="tc-card-desc">{{ categoryDesc(p.category) }}</div>
+            <div class="tc-card-main tc-card-body">
+              <TextArea
+                v-model:value="p.description"
+                class="tc-desc-input"
+                variant="borderless"
+                :auto-size="{ minRows: 1, maxRows: 3 }"
+                :placeholder="$t('qa.ai.caseGen.pointDescriptionPlaceholder')"
+                :disabled="busy"
+              />
+              <div v-if="p.sourceRefs?.length" class="tc-refs">
+                <span class="tc-refs-label">{{ $t('qa.ai.caseGen.sourceRefsLabel') }}</span>
+                <Tag v-for="(ref, ri) in p.sourceRefs" :key="ri" class="tc-ref-tag">{{ ref }}</Tag>
+              </div>
+            </div>
           </div>
 
           <div v-if="adding" class="tc-card tc-card-add">
@@ -109,12 +109,12 @@
         <div v-if="!points.length" class="tc-empty">{{ $t('qa.ai.caseGen.pointsEmpty') }}</div>
       </div>
       <div class="tc-footer">
-        <span class="tc-footer-summary">{{ $t('qa.ai.caseGen.pointsFooterSummary', { count: points.length }) }}</span>
+        <span class="tc-footer-summary">{{ $t('qa.ai.caseGen.pointsFooterSummary', { count: includedCount }) }}</span>
         <Button
           type="primary"
           class="tc-confirm-btn"
           :loading="confirming"
-          :disabled="busy || !points.length"
+          :disabled="busy || !includedCount"
           @click="$emit('confirm')"
         >
           {{ $t('qa.ai.caseGen.confirmGenerate') }}
@@ -131,7 +131,7 @@ export default { name: 'TestPointConfirm' };
 <script setup lang="ts">
 import { ref, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Button, Input, Select, Tag } from 'antdv-next';
+import { Button, Checkbox, Input, Tag, TextArea } from 'antdv-next';
 import { IconDelete, IconLoading, IconPlus, IconRefresh } from '@/ui/icons';
 
 const { t } = useI18n();
@@ -154,23 +154,8 @@ const emit = defineEmits(['confirm', 'regenerate', 'add', 'remove']);
 const adding = ref(false);
 const newTitle = ref('');
 const addInputRef = ref<any>();
-const CATEGORIES = ['FUNCTION', 'BOUNDARY', 'EXCEPTION', 'PERMISSION', 'SECURITY'];
-const CAT_DOT_CLASS: Record<string, string> = {
-  FUNCTION: 'cat-function',
-  BOUNDARY: 'cat-boundary',
-  EXCEPTION: 'cat-exception',
-  PERMISSION: 'cat-permission',
-  SECURITY: 'cat-security',
-};
-const categoryOptions = computed(() => CATEGORIES.map((value) => ({
-  value,
-  label: t(`qa.ai.caseGen.category.${value}`),
-})));
 
-function categoryDesc(category: string) {
-  const key = CATEGORIES.includes(category) ? category : 'FUNCTION';
-  return t(`qa.ai.caseGen.categoryDesc.${key}`);
-}
+const includedCount = computed(() => props.points.filter((p: any) => p.included !== false && String(p.title || '').trim()).length);
 
 function startAdd() {
   if (props.busy) return;
@@ -225,27 +210,22 @@ function onAddBlur() {
 .tc-refining-icon { font-size: 13px; }
 
 .tc-list { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 20px; }
-.tc-grid { min-height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(96px, 1fr); gap: 12px; }
-.tc-card { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 16px 16px 16px 18px; border: 1px solid var(--ant-color-border-secondary); border-radius: 12px; background: var(--ant-color-bg-container); transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease; }
+.tc-grid { min-height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(96px, max-content); gap: 12px; }
+.tc-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 14px 18px; border: 1px solid var(--ant-color-border-secondary); border-radius: 12px; background: var(--ant-color-bg-container); transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease; }
 .tc-card:hover { border-color: var(--ant-color-primary-border); background: var(--ant-color-fill-quaternary); }
 .tc-card:focus-within { border-color: var(--ant-color-primary); box-shadow: 0 0 0 2px var(--ant-color-primary-bg); }
-.tc-card-head { display: flex; align-items: center; gap: 12px; }
-.tc-index { flex-shrink: 0; width: 30px; height: 30px; border-radius: 9px; background: var(--ant-color-primary-bg); color: var(--ant-color-primary); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.tc-card.excluded { opacity: 0.62; background: var(--ant-color-fill-tertiary); }
+.tc-card-head { display: flex; align-items: center; gap: 10px; }
+.tc-index { flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; background: var(--ant-color-primary-bg); color: var(--ant-color-primary); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .tc-card-main { flex: 1; min-width: 0; }
+.tc-card-body { padding-left: 28px; }
 .tc-title-input { padding: 0; }
 .tc-title-input :deep(.ant-input) { padding: 2px 6px; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--ant-color-text); background: transparent; }
-.tc-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding-left: 6px; }
-.tc-cat-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; border-radius: 10px; background: var(--ant-color-fill-secondary); }
-.tc-cat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.cat-function { background: var(--ant-color-primary); }
-.cat-boundary { background: var(--ant-color-text-tertiary); }
-.cat-exception { background: var(--ant-color-warning); }
-.cat-permission { background: var(--ant-color-purple, var(--ant-color-primary)); }
-.cat-security { background: var(--ant-color-success); }
-.tc-cat-select { width: 78px; font-size: 12px; }
-.tc-cat-select :deep(.ant-select-selector) { padding: 0 2px; font-size: 12px; color: var(--ant-color-text-secondary); }
-.tc-status-pill { font-size: 11px; line-height: 20px; padding: 0 8px; border-radius: 10px; background: var(--ant-color-fill-quaternary); color: var(--ant-color-text-tertiary); white-space: nowrap; }
-.tc-card-desc { padding-left: 42px; font-size: 12px; line-height: 1.5; color: var(--ant-color-text-tertiary); }
+.tc-desc-input { padding: 0; }
+.tc-desc-input :deep(.ant-input) { padding: 2px 6px; font-size: 12px; line-height: 1.6; color: var(--ant-color-text-secondary); background: transparent; resize: none; }
+.tc-refs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-left: 6px; margin-top: 4px; }
+.tc-refs-label { font-size: 11px; color: var(--ant-color-text-tertiary); }
+.tc-ref-tag { margin-inline-end: 0; font-size: 11px; line-height: 18px; }
 .tc-del { flex-shrink: 0; opacity: 0; transition: opacity 0.15s ease; align-self: center; }
 .tc-card:hover .tc-del, .tc-card:focus-within .tc-del { opacity: 1; }
 @media (hover: none) { .tc-del { opacity: 1; } }
@@ -253,7 +233,7 @@ function onAddBlur() {
 .tc-card-add { flex-direction: row; align-items: center; justify-content: flex-start; border-style: dashed; border-color: var(--ant-color-primary-border); background: var(--ant-color-primary-bg); }
 .tc-card-add:hover { background: var(--ant-color-primary-bg); }
 .tc-index-add { background: var(--ant-color-bg-container); }
-.tc-add-tile { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 96px; border: 1px dashed var(--ant-color-border); border-radius: 12px; background: transparent; color: var(--ant-color-text-tertiary); font-size: 14px; cursor: pointer; transition: all 0.15s ease; }
+.tc-add-tile { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 76px; border: 1px dashed var(--ant-color-border); border-radius: 12px; background: transparent; color: var(--ant-color-text-tertiary); font-size: 14px; cursor: pointer; transition: all 0.15s ease; }
 .tc-add-tile:hover:not(:disabled) { color: var(--ant-color-primary); border-color: var(--ant-color-primary-border); background: var(--ant-color-primary-bg); }
 .tc-add-tile:disabled { cursor: not-allowed; opacity: 0.6; }
 .tc-empty { text-align: center; color: var(--ant-color-text-quaternary); font-size: 13px; padding: 28px 0 8px; }

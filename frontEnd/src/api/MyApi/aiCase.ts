@@ -1,397 +1,355 @@
-import axios from "axios";
-import {getToken} from '@/utils/auth';
-import {useTeamStore} from '@/store/modules/team';
-import {useProjectStore} from '@/store/modules/project';
-import { streamPost as streamPostGeneric, AiStreamCallbacks as GenericCallbacks } from './aiStream';
+import axios from 'axios';
+import { getToken } from '@/utils/auth';
+import { useTeamStore } from '@/store/modules/team';
+import { useProjectStore } from '@/store/modules/project';
 
 /**
- * AI 生成测试用例（场景一）
- *
- * 流式接口用 fetch 实现（axios 不支持 SSE 逐块读取）；
- * 非流式接口走 axios，自动带 Authorization / X-Team-Id / X-Project-Id。
+ * AI 用例生成接口。
+ * 流式接口使用 fetch 读取事件流，普通接口走 axios 并复用全局拦截器。
  */
 
-export interface AiCaseDraft {
-    caseName: string;
-    preCondition?: string;
-    testSteps?: { step: string; expected: string }[];
-    caseType?: string;
-    priority?: string;
-    tags?: string;
-    expectDuration?: number;
-    /** 枚举兜底标记，前端标黄 */
-    enumFallback?: boolean;
+export interface CaseGenTestPoint {
+  tpId?: string;
+  title: string;
+  description?: string;
+  sourceRefs?: string[];
+  included?: boolean;
+  sort?: number;
+  caseStatus?: string | null;
+  caseError?: string | null;
 }
 
-export interface AiStreamCallbacks {
-    /** 流式增量文本 */
-    onDelta?: (chunk: string) => void;
-    /** 完成：recordNo + 解析后的草稿 */
-    onResult?: (recordNo: string, drafts: AiCaseDraft[]) => void;
-    /** 失败 */
-    onError?: (message: string) => void;
+export interface CaseGenCaseDraft {
+  draftId?: string;
+  tpId: string;
+  caseName: string;
+  preCondition?: string | null;
+  testSteps?: { step: string; expected: string }[];
+  caseType?: string;
+  priority?: string;
+  tags?: string | null;
+  status?: string;
+  adoptedCaseId?: number | null;
 }
 
-function buildHeaders(): Record<string, string> {
-    const headers: Record<string, string> = {'Content-Type': 'application/json'};
-    const token = getToken();
-    if (token) headers.Authorization = token as string;
-    const teamId = useTeamStore().teamId;
-    if (teamId) headers['X-Team-Id'] = String(teamId);
-    const projectId = useProjectStore().projectId;
-    if (projectId) headers['X-Project-Id'] = String(projectId);
-    return headers;
+export interface CaseGenTaskDetail {
+  recordNo: string;
+  requirementId: number;
+  status: 'POINTS_GENERATING' | 'POINTS_PENDING_CONFIRM' | 'POINTS_CONFIRMED' | 'CASES_GENERATING' | 'CASES_PENDING_REVIEW' | 'COMPLETED' | string;
+  statusLabel?: string;
+  requirementChanged?: boolean;
+  inputSnapshot?: any;
+  testPointsDraft?: CaseGenTestPoint[];
+  testPointsConfirmed?: CaseGenTestPoint[];
+  caseDrafts?: CaseGenCaseDraft[];
+  lastError?: string | null;
+  pointsConfirmUserId?: number | null;
+  pointsConfirmTime?: string | null;
+  adoptUserId?: number | null;
+  adoptTime?: string | null;
+  createUserId?: number;
+  createTime?: string;
+  updateTime?: string;
+  activeStream?: boolean;
+  currentTpId?: string | null;
+}
+
+export interface CaseGenTaskSummary {
+  recordNo: string;
+  requirementId: number;
+  status: string;
+  statusLabel?: string;
+  requirementChanged?: boolean;
+  testPointCount?: number;
+  includedPointCount?: number;
+  activeDraftCount?: number;
+  adoptedCaseCount?: number;
+  lastError?: string | null;
+  adoptTime?: string | null;
+  createTime?: string;
+  updateTime?: string;
+  activeStream?: boolean;
+}
+
+export interface CaseGenStreamCallbacks {
+  onRecord?: (recordNo: string) => void;
+  onStage?: (stage: string) => void;
+  onDelta?: (text: string) => void;
+  onPointStart?: (data: { tpId: string; title: string }) => void;
+  onCase?: (draft: CaseGenCaseDraft) => void;
+  onPointDone?: (data: { tpId: string; status: string; caseCount: number; error?: string }) => void;
+  onResult?: (detail: CaseGenTaskDetail) => void;
+  onError?: (message: string) => void;
+  onStopped?: (message: string) => void;
+}
+
+function buildHeaders(withJson = true): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (withJson) headers['Content-Type'] = 'application/json';
+  const token = getToken();
+  if (token) headers.Authorization = token as string;
+  const teamId = useTeamStore().teamId;
+  if (teamId) headers['X-Team-Id'] = String(teamId);
+  const projectId = useProjectStore().projectId;
+  if (projectId) headers['X-Project-Id'] = String(projectId);
+  return headers;
 }
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || '/') + 'api/qa/ai/case';
 
-/** 后端发完 result 即 complete（无 done 事件），需告知公共封装 result 就是终态 */
-const TERMINAL_EVENTS = ['result'];
-
-/** 私有回调形态 → 公共 SSE 回调：result 走 onEvent 兜底，stopped 沿用 __STOPPED__ 约定 */
-function adaptCallbacks(callbacks: AiStreamCallbacks): GenericCallbacks {
-    return {
-        onDelta: (chunk) => callbacks.onDelta?.(chunk),
-        onError: (msg) => callbacks.onError?.(msg),
-        onStopped: () => callbacks.onError?.('__STOPPED__'),
-        onEvent: (event, data) => {
-            if (event === 'result') {
-                if (data && typeof data === 'object' && data.recordNo) {
-                    callbacks.onResult?.(data.recordNo, data.drafts || []);
-                } else {
-                    callbacks.onError?.('结果解析失败');
-                }
-            }
-        },
-    };
+function recordPath(recordNo: string): string {
+  return encodeURIComponent(recordNo);
 }
 
-/** 新会话：流式生成测试用例 */
-export function generateCaseStream(body: {
-    requirementId: number;
-    instruction?: string;
-}, callbacks: AiStreamCallbacks, signal?: AbortSignal) {
-    return streamPostGeneric(`${BASE}/generate`, body, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+function parseJson<T = any>(text: string, fallback: T): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return fallback;
+  }
 }
 
-/** 追加生成（同会话继续） */
-export function appendCaseStream(body: {
-    recordNo: string;
-    instruction?: string;
-}, callbacks: AiStreamCallbacks, signal?: AbortSignal) {
-    return streamPostGeneric(`${BASE}/append`, body, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+function errorFromBody(body: any, fallback: string): string {
+  if (body && typeof body === 'object') return body.msg || body.message || fallback;
+  return fallback;
 }
 
-/** 采纳入库 */
-export function adoptAiCases(body: { recordNo: string; items: AiCaseDraft[] }) {
-    return axios.post(`${BASE}/adopt`, body);
+async function readStreamError(resp: Response): Promise<string> {
+  try {
+    const text = await resp.text();
+    if (!text) return `请求失败（HTTP ${resp.status}）`;
+    const body = parseJson<any>(text, null);
+    return errorFromBody(body, text || `请求失败（HTTP ${resp.status}）`);
+  } catch {
+    return `请求失败（HTTP ${resp.status}）`;
+  }
 }
 
-/** 生成记录回溯 */
-export function listAiCaseRecords(requirementId: number) {
-    return axios.get(`${BASE}/records`, {params: {requirementId}});
+async function consumeEventStream(resp: Response, callbacks: CaseGenStreamCallbacks, signal?: AbortSignal) {
+  const contentType = resp.headers.get('content-type') || '';
+  if (!resp.ok || !contentType.includes('text/event-stream')) {
+    callbacks.onError?.(await readStreamError(resp));
+    return;
+  }
+  if (!resp.body) {
+    callbacks.onError?.('响应数据为空');
+    return;
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let terminalReceived = false;
+
+  const dispatchFrame = (frame: string) => {
+    let eventName = '';
+    const dataLines: string[] = [];
+    for (const line of frame.split('\n')) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        const value = line.slice(5);
+        dataLines.push(value.startsWith(' ') ? value.slice(1) : value);
+      }
+    }
+    if (!eventName || !dataLines.length) return;
+    const data = dataLines.join('\n');
+
+    if (eventName === 'delta') {
+      let text = data;
+      try {
+        const parsed = JSON.parse(data);
+        text = typeof parsed === 'string' ? parsed : data;
+      } catch {
+        text = data;
+      }
+      callbacks.onDelta?.(text);
+    } else if (eventName === 'record') {
+      const parsed = parseJson<any>(data, null);
+      const recordNo = parsed?.recordNo;
+      if (recordNo) callbacks.onRecord?.(String(recordNo));
+    } else if (eventName === 'stage') {
+      const parsed = parseJson<any>(data, null);
+      if (parsed?.stage) callbacks.onStage?.(String(parsed.stage));
+    } else if (eventName === 'point_start') {
+      const parsed = parseJson<any>(data, null);
+      if (parsed) callbacks.onPointStart?.(parsed);
+    } else if (eventName === 'case') {
+      const parsed = parseJson<any>(data, null);
+      if (parsed) callbacks.onCase?.(parsed);
+    } else if (eventName === 'point_done') {
+      const parsed = parseJson<any>(data, null);
+      if (parsed) callbacks.onPointDone?.(parsed);
+    } else if (eventName === 'result') {
+      terminalReceived = true;
+      const parsed = parseJson<any>(data, null);
+      if (parsed) callbacks.onResult?.(parsed);
+      else callbacks.onError?.('结果解析失败');
+    } else if (eventName === 'error') {
+      terminalReceived = true;
+      callbacks.onError?.(data || '生成失败');
+    } else if (eventName === 'stopped') {
+      terminalReceived = true;
+      callbacks.onStopped?.(data || '');
+    }
+  };
+
+  for (;;) {
+    if (signal?.aborted) return;
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    buffer = buffer.replace(/\r\n/g, '\n');
+    let idx: number;
+    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      dispatchFrame(frame);
+    }
+  }
+  if (!terminalReceived) {
+    callbacks.onError?.('连接已结束但未收到完成事件，请刷新后重试');
+  }
 }
 
-/** 停止生成（保留部分内容）；tpId 可选：逐点对话路径后端缓冲 key 为 recordNo_tpId */
+async function streamFetch(
+  input: string,
+  init: RequestInit,
+  callbacks: CaseGenStreamCallbacks,
+  signal?: AbortSignal,
+) {
+  try {
+    const resp = await fetch(input, { ...init, signal });
+    await consumeEventStream(resp, callbacks, signal);
+  } catch (e: any) {
+    if (e?.name !== 'AbortError') {
+      callbacks.onError?.(e?.message || '网络异常');
+    }
+  }
+}
+
+/**
+ * 生成或调整测试点。
+ * @param body 新建时传 requirementId，调整已有任务时传 recordNo，可附带调整指令 instruction
+ * @param callbacks 流式事件回调
+ * @param signal 取消请求信号
+ */
+export function streamTestPoints(
+  body: { requirementId?: number; recordNo?: string; instruction?: string },
+  callbacks: CaseGenStreamCallbacks,
+  signal?: AbortSignal,
+) {
+  const payload: Record<string, any> = {};
+  if (body.recordNo && body.recordNo.trim()) payload.recordNo = body.recordNo.trim();
+  if (body.requirementId != null) payload.requirementId = body.requirementId;
+  if (body.instruction && body.instruction.trim()) payload.instruction = body.instruction.trim();
+  return streamFetch(`${BASE}/points/stream`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify(payload),
+  }, callbacks, signal);
+}
+
+/**
+ * 保存测试点草稿，请求体为测试点数组本身。
+ * @param recordNo 任务编号
+ * @param testPoints 完整的测试点草稿列表
+ */
+export function saveTestPoints(recordNo: string, testPoints: CaseGenTestPoint[]) {
+  return axios.put(`${BASE}/record/${recordPath(recordNo)}/testPoints`, testPoints);
+}
+
+/**
+ * 确认测试点，确认服务端已保存的草稿。
+ * @param recordNo 任务编号
+ * @param confirmOutdated 需求已变化时是否确认按原需求快照继续
+ */
+export function confirmTestPoints(recordNo: string, confirmOutdated = false) {
+  return axios.post(`${BASE}/record/${recordPath(recordNo)}/testPoints/confirm`, confirmOutdated ? { confirmOutdated: true } : {});
+}
+
+/**
+ * 生成或调整用例草稿。
+ * @param body 任务编号及可选的目标测试点、补充指令、需求变更确认
+ * @param callbacks 流式事件回调
+ * @param signal 取消请求信号
+ */
+export function streamCaseDrafts(
+  body: { recordNo: string; targetTpId?: string; instruction?: string; confirmOutdated?: boolean },
+  callbacks: CaseGenStreamCallbacks,
+  signal?: AbortSignal,
+) {
+  const payload: Record<string, any> = { recordNo: body.recordNo };
+  if (body.targetTpId) payload.targetTpId = body.targetTpId;
+  if (body.instruction && body.instruction.trim()) payload.instruction = body.instruction.trim();
+  if (body.confirmOutdated) payload.confirmOutdated = true;
+  return streamFetch(`${BASE}/cases/stream`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify(payload),
+  }, callbacks, signal);
+}
+
+/**
+ * 保存用例草稿，请求体为当前有效草稿数组本身。
+ * @param recordNo 任务编号
+ * @param drafts 当前有效用例草稿列表
+ */
+export function saveCaseDrafts(recordNo: string, drafts: CaseGenCaseDraft[]) {
+  return axios.put(`${BASE}/record/${recordPath(recordNo)}/drafts`, drafts);
+}
+
+/**
+ * 请求停止当前活跃生成流。
+ * @param recordNo 任务编号
+ * @param tpId 可选，用例逐点生成时传当前正在生成的测试点编号
+ */
 export function stopAiCaseStream(recordNo: string, tpId?: string) {
-    return axios.post(`${BASE}/stop`, null, {params: tpId ? {recordNo, tpId} : {recordNo}});
+  return axios.post(`${BASE}/stop`, null, { params: tpId ? { recordNo, tpId } : { recordNo } });
 }
 
-/** 重新生成（删最后一轮，同指令重跑，SSE） */
-export function regenerateAiCaseStream(recordNo: string, callbacks: AiStreamCallbacks, signal?: AbortSignal) {
-    return streamPostGeneric(`${BASE}/regenerate?recordNo=${encodeURIComponent(recordNo)}`, {}, adaptCallbacks(callbacks), signal, TERMINAL_EVENTS);
+/**
+ * 重连任务生成流或查询当前阶段结果。
+ * @param recordNo 任务编号
+ * @param callbacks 流式事件回调
+ * @param signal 取消请求信号
+ */
+export function reconnectAiCaseStream(recordNo: string, callbacks: CaseGenStreamCallbacks, signal?: AbortSignal) {
+  return streamFetch(`${BASE}/stream?recordNo=${recordPath(recordNo)}`, {
+    method: 'GET',
+    headers: { ...buildHeaders(false), Accept: 'text/event-stream' },
+  }, callbacks, signal);
 }
 
-/** 重连生成流（SSE，GET）：restore 全量回放 + 后续增量 delta + 接续实时流 */
-export function attachAiCaseStream(recordNo: string, callbacks: {
-    onRestore?: (t: string) => void;
-    onDelta?: (t: string) => void;
-    onResult?: (d: any) => void;
-    onStage?: (stage: string) => void;
-    onDimensions?: (dims: any[]) => void;
-    onRoundStart?: (d: any) => void;
-    onRoundDone?: (d: any) => void;
-    onPointStart?: (d: any) => void;
-    onPointDone?: (d: any) => void;
-    onAudit?: (d: any) => void;
-    onError?: (m: string) => void;
-    onExpired?: () => void;
-}, signal?: AbortSignal) {
-    return streamGet(`${BASE}/stream?recordNo=${encodeURIComponent(recordNo)}`, callbacks, signal);
+/**
+ * 查询任务详情。
+ * @param recordNo 任务编号
+ */
+export function getAiCaseTask(recordNo: string) {
+  return axios.get(`${BASE}/record/${recordPath(recordNo)}`);
 }
 
-/** 删除会话记录 */
+/**
+ * 查询任务列表。
+ * @param requirementId 可选，按需求筛选
+ */
+export function listAiCaseRecords(requirementId?: number) {
+  return axios.get(`${BASE}/records`, { params: requirementId ? { requirementId } : undefined });
+}
+
+/**
+ * 采纳用例草稿为正式用例。
+ * @param body 任务编号、要采纳的草稿编号列表及需求变更确认
+ */
+export function adoptAiCases(body: { recordNo: string; draftIds: string[]; confirmOutdated?: boolean }) {
+  const payload: Record<string, any> = { recordNo: body.recordNo, draftIds: body.draftIds };
+  if (body.confirmOutdated) payload.confirmOutdated = true;
+  return axios.post(`${BASE}/adopt`, payload);
+}
+
+/**
+ * 删除未产出正式用例的任务。
+ * @param recordNo 任务编号
+ */
 export function deleteAiCaseRecord(recordNo: string) {
-    return axios.post(`${BASE}/deleteRecord`, null, {params: {recordNo}});
-}
-
-// ==================== Phase 4: 四阶段接口 ====================
-
-/** 阶段1：设计维度点生成 SSE */
-export function streamPoints(
-    body: { requirementId: number; instruction?: string; count?: number },
-    callbacks: { onDelta?: (t: string) => void; onDone?: (d: any) => void; onError?: (m: string) => void; onStopped?: () => void; onRecord?: (recordNo: string) => void },
-    signal?: AbortSignal,
-) {
-    return streamPostGeneric(`${BASE}/points/stream`, body, callbacks as GenericCallbacks, signal);
-}
-
-/** 保存用户确认的设计维度点 */
-export function saveTestPoints(recordNo: string, testPoints: any[]) {
-    return axios.put(`${BASE}/record/${recordNo}/testPoints`, JSON.stringify(testPoints), {
-        headers: { 'Content-Type': 'application/json' },
-    });
-}
-
-/** 用例生成 SSE（无设计点环节：recordNo 空时按 requirementId 直接发起，refine 事件已随自打磨下线） */
-export function streamCases(
-    body: { recordNo?: string; requirementId?: number; instruction?: string; count?: number; targetTpId?: string },
-    callbacks: {
-        onDelta?: (t: string) => void;
-        onThinking?: (t: string) => void;
-        onCase?: (draft: any) => void;
-        onResult?: (d: any) => void;
-        onReview?: (d: any) => void;
-        onRefine?: (d: any) => void;
-        onRecord?: (recordNo: string) => void;
-        onStage?: (stage: string) => void;
-        /** 维度清单（首轮解析完成 / 审查补充新维度时推送） */
-        onDimensions?: (dims: any[]) => void;
-        /** 自动补轮开始 {round, targetDims} */
-        onRoundStart?: (d: any) => void;
-        /** 单轮完成 {round, newCases, drafts} */
-        onRoundDone?: (d: any) => void;
-        /** 自动覆盖审查结论 */
-        onAudit?: (d: any) => void;
-        /** V2 逐点生成开始 {tpId, title} */
-        onPointStart?: (d: any) => void;
-        /** V2 单点完成 {tpId, caseCount} */
-        onPointDone?: (d: any) => void;
-        /** Agent 工具调用开始 {tool, args} */
-        onTool?: (d: any) => void;
-        onError?: (m: string) => void;
-        onStopped?: () => void;
-    },
-    signal?: AbortSignal,
-) {
-    streamPostOverride(`${BASE}/cases/stream`, body, callbacks, signal);
-}
-
-/** 获取记录全量状态（断线恢复） */
-export function getRecordState(recordNo: string) {
-    return axios.get(`${BASE}/record/${recordNo}`);
-}
-
-/** Phase 4 专用流式 POST：处理 result 事件的完整 JSON */
-async function streamPostOverride(
-    url: string,
-    body: any,
-    callbacks: { onDelta?: (t: string) => void; onThinking?: (t: string) => void; onCase?: (draft: any) => void; onResult?: (d: any) => void; onReview?: (d: any) => void; onRefine?: (d: any) => void; onRecord?: (recordNo: string) => void; onStage?: (stage: string) => void; onDimensions?: (dims: any[]) => void; onRoundStart?: (d: any) => void; onRoundDone?: (d: any) => void; onAudit?: (d: any) => void; onPointStart?: (d: any) => void; onPointDone?: (d: any) => void; onTool?: (d: any) => void; onError?: (m: string) => void; onStopped?: () => void },
-    signal?: AbortSignal,
-) {
-    try {
-        const resp = await fetch(url, {
-            method: 'POST',
-            headers: buildHeaders(),
-            body: JSON.stringify(body),
-            signal,
-        });
-        if (!resp.ok || !resp.body) {
-            callbacks.onError?.(`请求失败（HTTP ${resp.status}）`);
-            return;
-        }
-        const reader = resp.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let currentEvent = '';
-        // 终态兜底：连接正常结束但没收到 result/error/stopped 时必须报错，
-        // 否则 emitter 超时静默断流会让页面永远停在"生成中"
-        let terminalReceived = false;
-        for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            let idx;
-            while ((idx = buffer.indexOf('\n\n')) >= 0) {
-                const frame = buffer.slice(0, idx);
-                buffer = buffer.slice(idx + 2);
-                // 按 SSE 规范：一帧内多行 data 用 \n 拼接后统一派发
-                let eventName = currentEvent;
-                const dataLines: string[] = [];
-                for (const line of frame.split('\n')) {
-                    if (line.startsWith('event:')) {
-                        eventName = line.slice(6).trim();
-                        currentEvent = eventName;
-                    } else if (line.startsWith('data:')) {
-                        dataLines.push(line.slice(5));
-                    }
-                }
-                if (dataLines.length === 0) continue;
-                const data = dataLines.join('\n');
-                if (eventName === 'delta') {
-                    try { callbacks.onDelta?.(JSON.parse(data)); } catch { callbacks.onDelta?.(data); }
-                } else if (eventName === 'case') {
-                    try { callbacks.onCase?.(JSON.parse(data)); } catch { callbacks.onCase?.(data); }
-                } else if (eventName === 'thinking') {
-                    callbacks.onThinking?.(data);
-                } else if (eventName === 'result') {
-                    terminalReceived = true;
-                    try {
-                        callbacks.onResult?.(JSON.parse(data));
-                    } catch {
-                        callbacks.onError?.('结果解析失败');
-                    }
-                } else if (eventName === 'review') {
-                    try {
-                        callbacks.onReview?.(JSON.parse(data));
-                    } catch {
-                        callbacks.onReview?.(data);
-                    }
-                } else if (eventName === 'record') {
-                    try {
-                        callbacks.onRecord?.(JSON.parse(data).recordNo);
-                    } catch { callbacks.onRecord?.(data); }
-                } else if (eventName === 'stage') {
-                    try {
-                        callbacks.onStage?.(JSON.parse(data).stage);
-                    } catch { /* ignore */ }
-                } else if (eventName === 'dimensions') {
-                    try { callbacks.onDimensions?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'round_start') {
-                    try { callbacks.onRoundStart?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'round_done') {
-                    try { callbacks.onRoundDone?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'point_start') {
-                    try { callbacks.onPointStart?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'point_done') {
-                    try { callbacks.onPointDone?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'audit') {
-                    try { callbacks.onAudit?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'tool') {
-                    try { callbacks.onTool?.(JSON.parse(data)); } catch { callbacks.onTool?.(data); }
-                } else if (eventName === 'error') {
-                    terminalReceived = true;
-                    callbacks.onError?.(data || '生成失败');
-                } else if (eventName === 'stopped') {
-                    terminalReceived = true;
-                    callbacks.onStopped?.();
-                }
-            }
-        }
-        if (!terminalReceived) {
-            callbacks.onError?.('连接已结束但未收到完成事件，可能已超时，请重试');
-        }
-    } catch (e: any) {
-        if (e?.name !== 'AbortError') {
-            callbacks.onError?.(e?.message || '网络异常');
-        }
-    }
-}
-
-/** SSE GET 流式请求（重连用，支持 restore 全量回放） */
-async function streamGet(url: string, callbacks: {
-    onDelta?: (t: string) => void;
-    onRestore?: (t: string) => void;
-    /** result 事件完整载荷（含 poolDrafts/dimensions/audit/coverage） */
-    onResult?: (d: any) => void;
-    onStage?: (stage: string) => void;
-    onDimensions?: (dims: any[]) => void;
-    onRoundStart?: (d: any) => void;
-    onRoundDone?: (d: any) => void;
-    onPointStart?: (d: any) => void;
-    onPointDone?: (d: any) => void;
-    onAudit?: (d: any) => void;
-    onError?: (m: string) => void;
-    onExpired?: () => void;
-}, signal?: AbortSignal) {
-    try {
-        const resp = await fetch(url, {headers: buildHeaders(), signal});
-        if (!resp.ok || !resp.body) {
-            callbacks.onError?.(`请求失败（HTTP ${resp.status}）`);
-            return;
-        }
-        const reader = resp.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let currentEvent = '';
-        // 终态兜底：连接正常结束但没收到 result/error/stopped/expired 时必须报错，
-        // 否则 emitter 超时静默断流会让页面永远停在"生成中"
-        let terminalReceived = false;
-        for (; ;) {
-            const {done, value} = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, {stream: true});
-            let idx;
-            while ((idx = buffer.indexOf('\n\n')) >= 0) {
-                const frame = buffer.slice(0, idx);
-                buffer = buffer.slice(idx + 2);
-                let eventName = currentEvent;
-                const dataLines: string[] = [];
-                for (const line of frame.split('\n')) {
-                    if (line.startsWith('event:')) {
-                        eventName = line.slice(6).trim();
-                        currentEvent = eventName;
-                    } else if (line.startsWith('data:')) {
-                        dataLines.push(line.slice(5));
-                    }
-                }
-                if (dataLines.length === 0) continue;
-                const data = dataLines.join('\n');
-                if (eventName === 'restore') {
-                    callbacks.onRestore?.(data);
-                } else if (eventName === 'delta') {
-                    try { callbacks.onDelta?.(JSON.parse(data)); } catch { callbacks.onDelta?.(data); }
-                } else if (eventName === 'result') {
-                    terminalReceived = true;
-                    try {
-                        callbacks.onResult?.(JSON.parse(data));
-                    } catch { callbacks.onError?.('结果解析失败'); }
-                } else if (eventName === 'error') { terminalReceived = true; callbacks.onError?.(data || '生成失败'); }
-                else if (eventName === 'stopped') { terminalReceived = true; callbacks.onError?.('__STOPPED__'); }
-                else if (eventName === 'expired') { terminalReceived = true; callbacks.onExpired?.(); }
-                else if (eventName === 'stage') {
-                    try { callbacks.onStage?.(JSON.parse(data).stage); } catch { /* ignore */ }
-                } else if (eventName === 'dimensions') {
-                    try { callbacks.onDimensions?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'round_start') {
-                    try { callbacks.onRoundStart?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'round_done') {
-                    try { callbacks.onRoundDone?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'point_start') {
-                    try { callbacks.onPointStart?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'point_done') {
-                    try { callbacks.onPointDone?.(JSON.parse(data)); } catch { /* ignore */ }
-                } else if (eventName === 'audit') {
-                    try { callbacks.onAudit?.(JSON.parse(data)); } catch { /* ignore */ }
-                }
-            }
-        }
-        if (!terminalReceived) {
-            callbacks.onError?.('连接已结束但未收到完成事件，可能已超时，请重试');
-        }
-    } catch (e: any) {
-        if (e?.name !== 'AbortError') callbacks.onError?.(e?.message || '网络异常');
-    }
-}
-
-/** 需求摘要（Card 1 用） */
-export function getReqSummary(reqId: number) {
-    return axios.get(`${BASE}/req-summary/${reqId}`);
-}
-
-/** 增量保存草稿（前端就地编辑后调用） */
-export function saveDrafts(recordNo: string, drafts: any[]) {
-    return axios.put(`${BASE}/record/${recordNo}/drafts`, JSON.stringify(drafts), {
-        headers: { 'Content-Type': 'application/json' },
-    });
-}
-
-/** 覆盖度审查（同步返回审查结论） */
-export function auditCoverage(recordNo: string) {
-    return axios.post(`${BASE}/auditCoverage`, { recordNo });
-}
-
-/** 归档会话记录（标记为 ARCHIVED，不影响已入库用例） */
-export function archiveRecord(recordNo: string) {
-    return axios.post(`${BASE}/archive`, null, { params: { recordNo } });
+  return axios.delete(`${BASE}/record/${recordPath(recordNo)}`);
 }

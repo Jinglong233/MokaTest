@@ -36,21 +36,17 @@
               <template #icon><IconPlus /></template>
               {{ $t('qa.bug.add') }}
             </Button>
-            <Dropdown
-              v-permission="QA_BUG_DELETE"
-              :disabled="!selectedKeys.length"
-              :menu="batchMenu"
-            >
-              <Button :disabled="!selectedKeys.length">
-                {{ $t('qa.bug.batchOperation') }}
-                <template #icon><IconMore /></template>
-              </Button>
-            </Dropdown>
           </div>
         </Col>
       </Row>
 
       <div class="table-fill">
+      <BatchActionBar :count="selectedKeys.length" @clear="selectedKeys = []">
+        <Button v-permission="QA_BUG_DELETE" danger @click="handleBatchDelete">
+          <template #icon><IconDelete /></template>
+          {{ $t('qa.bug.batchDelete') }}
+        </Button>
+      </BatchActionBar>
       <Table
         :data-source="bugList"
         :columns="columns"
@@ -297,7 +293,6 @@
   import {
     ref,
     computed,
-    h,
     onMounted,
     onBeforeUnmount,
     watch,
@@ -341,10 +336,10 @@
     IconOrderedList,
     IconFile,
     IconLink,
-    IconMore,
     IconDown,
   } from '@/ui/icons';
   import Breadcrumb from '@/components/breadcrumb/index.vue';
+  import BatchActionBar from '@/views/qa/components/BatchActionBar.vue';
   import RichEditor from '@/components/rich-editor/index.vue';
   import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
   import BugForm from './components/BugForm.vue';
@@ -1114,21 +1109,6 @@
       },
     });
   };
-
-  const batchMenu = computed(() => ({
-    items: [
-      {
-        key: 'delete',
-        label: t('qa.bug.batchDelete'),
-        danger: true,
-        disabled: !selectedKeys.value.length,
-        icon: h(IconDelete),
-      },
-    ],
-    onClick: ({ key }: { key: string }) => {
-      if (key === 'delete') handleBatchDelete();
-    },
-  }));
 
   const openTransitionModal = (record: any) => {
     transitionForm.value = {
@@ -1962,7 +1942,7 @@
   }
 
   .preview-tabs {
-    :deep(.ant-tabs-content-holder) {
+    :deep(.ant-tabs-content) {
       padding-top: 12px;
     }
   }

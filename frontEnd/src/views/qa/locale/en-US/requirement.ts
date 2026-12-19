@@ -2,7 +2,7 @@ export default {
     // List page
     'qa.requirement.allRequirements': 'All Requirements',
     'qa.requirement.new': 'New',
-    'qa.requirement.batchDelete': 'Batch Delete ({count})',
+    'qa.requirement.batchDelete': 'Batch Delete',
     'qa.requirement.aiReview': 'AI Review',
     'qa.requirement.aiReviewShort': 'AI Review',
     'qa.requirement.aiScore': 'AI {score}',

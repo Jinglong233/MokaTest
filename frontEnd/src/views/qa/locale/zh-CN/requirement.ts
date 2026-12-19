@@ -2,7 +2,7 @@ export default {
     // 列表页
     'qa.requirement.allRequirements': '全部需求',
     'qa.requirement.new': '新建',
-    'qa.requirement.batchDelete': '批量删除({count})',
+    'qa.requirement.batchDelete': '批量删除',
     'qa.requirement.aiReview': 'AI 评审',
     'qa.requirement.aiReviewShort': 'AI评审',
     'qa.requirement.aiScore': 'AI {score}分',

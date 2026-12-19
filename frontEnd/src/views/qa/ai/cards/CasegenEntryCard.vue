@@ -38,7 +38,7 @@ import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Button, Tag } from 'antdv-next';
 import { IconFile } from '@/ui/icons';
-import { listAiCaseRecords, getRecordState } from '@/api/MyApi/aiCase';
+import { listAiCaseRecords } from '@/api/MyApi/aiCase';
 
 const { t } = useI18n();
 
@@ -53,55 +53,36 @@ const status = ref<'idle' | 'generating' | 'pending' | 'converged'>('idle');
 const statusText = ref('');
 const reqId = computed(() => props.data?.requirementId || props.data?.reqId || 0);
 
-const STATUS_LABELS: Record<string, string> = {
-  idle: '',
-  generating: t('qa.ai.cards.aiGenerating'),
-  pending: t('qa.ai.cards.draftsPending'),
-  converged: t('qa.ai.cards.coveragePassed'),
-};
+function isGeneratingRecord(r: any) {
+  const s = String(r?.status || '');
+  return !!r?.activeStream || s === 'POINTS_GENERATING' || s === 'CASES_GENERATING';
+}
 
 onMounted(async () => {
   if (!reqId.value) return;
   try {
     const res: any = await listAiCaseRecords(reqId.value);
-    const records = res.data || [];
-    const active = records.find((r: any) => r.status === 'ACTIVE');
-    if (!active) {
+    const records = Array.isArray(res.data) ? res.data : [];
+    const latest = records[0];
+    if (!latest) {
       status.value = 'idle';
       statusText.value = '';
       return;
     }
-    recordNo.value = active.recordNo;
-    const stateRes: any = await getRecordState(active.recordNo);
-    const state = stateRes.data;
-    if (!state) return;
-    // 解析状态
-    const stage = state.currentStage;
-    if (stage === 'CASE_GEN') {
+    recordNo.value = latest.recordNo || '';
+    if (isGeneratingRecord(latest)) {
       status.value = 'generating';
-    } else if (stage === 'DONE') {
-      // 维度清单状态（后端派生）：已覆盖 x/y + 问题数
-      const dims: any[] = state.dimensions || [];
-      const covered = dims.filter((d: any) => d.status === 'COVERED').length;
-      const issues = dims.filter((d: any) => d.status === 'ISSUE' || d.status === 'FAILED').length;
-      let payload: any = null;
-      if (state.stagePayload) {
-        try { payload = JSON.parse(state.stagePayload); } catch {}
-      }
-      const audit = payload?.audit ? JSON.parse(payload.audit) : null;
-      const poolCount = Array.isArray(payload?.pool) ? payload.pool.length : 0;
-      if (dims.length && covered === dims.length && !issues && audit?.overallVerdict === 'SUFFICIENT') {
-        status.value = 'converged';
-        statusText.value = t('qa.ai.cards.allDimsCovered', { count: dims.length });
-      } else if (dims.length) {
-        status.value = poolCount > 0 ? 'pending' : 'idle';
-        statusText.value = t('qa.ai.cards.dimsCovered', { covered, total: dims.length })
-          + (issues ? t('qa.ai.cards.issuesSuffix', { count: issues }) : '')
-          + (poolCount ? t('qa.ai.cards.poolSuffix', { count: poolCount }) : '');
-      } else {
-        status.value = poolCount > 0 ? 'pending' : 'idle';
-        if (poolCount > 0) statusText.value = t('qa.ai.cards.poolPending', { count: poolCount });
-      }
+      statusText.value = latest.statusLabel || t('qa.ai.cards.aiGenerating');
+    } else if (latest.status === 'COMPLETED') {
+      status.value = 'converged';
+      statusText.value = latest.statusLabel || t('qa.ai.cards.statusDone');
+    } else {
+      status.value = 'pending';
+      const label = latest.statusLabel || t('qa.ai.cards.draftsPending');
+      const pool = latest.activeDraftCount
+        ? t('qa.ai.cards.poolSuffix', { count: latest.activeDraftCount })
+        : '';
+      statusText.value = `${label}${pool}`;
     }
   } catch { /* ignore */ }
 });

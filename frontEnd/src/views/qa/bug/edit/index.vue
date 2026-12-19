@@ -164,6 +164,12 @@ const handleCancel = () => {
   min-height: 0;
 }
 
+.edit-page-body :deep(.main-card),
+.edit-page-body :deep(.side-card) {
+  border-radius: 8px;
+  box-shadow: var(--ant-box-shadow-tertiary);
+}
+
 /* 移动端底部悬浮操作栏：默认隐藏 */
 .mobile-footer-bar {
   display: none;

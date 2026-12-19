@@ -54,14 +54,19 @@
     </div>
 
     <!-- 用例详情抽屉：基本信息 + 评审历史 -->
-    <Drawer :open="detailDrawer.visible" :size="620" @close="detailDrawer.visible = false">
+    <Drawer
+      :open="detailDrawer.visible"
+      :size="620"
+      :styles="{ body: { overflow: 'hidden', display: 'flex', flexDirection: 'column' } }"
+      @close="detailDrawer.visible = false"
+    >
       <template #title>
         <span>{{ detailDrawer.detail?.caseName || $t('qa.review.caseDetailTitle') }}</span>
         <Tag v-if="detailDrawer.record" :color="finalResultColor(detailDrawer.record.finalResult)" size="small" style="margin-left: 8px">
           {{ finalResultText(detailDrawer.record.finalResult) }}
         </Tag>
       </template>
-      <Tabs v-model:activeKey="detailDrawer.tab">
+      <Tabs v-model:activeKey="detailDrawer.tab" class="rm-detail-tabs">
         <TabPane key="basic" :tab="$t('qa.review.tabBasic')">
           <Descriptions :column="1" size="small">
             <DescriptionsItem :label="$t('qa.testCase.code')">{{ detailDrawer.detail?.caseCode || '-' }}</DescriptionsItem>
@@ -83,7 +88,7 @@
           <div v-if="detailDrawer.detail?.preCondition" class="pre-condition-view" v-html="detailDrawer.detail.preCondition"></div>
           <div v-else class="pre-condition-empty">{{ $t('qa.review.none') }}</div>
           <div class="drawer-section-title">{{ $t('qa.testCase.steps') }}</div>
-          <Table v-if="detailDrawer.steps.length" :data-source="detailDrawer.steps" :columns="stepColumns" :pagination="false" size="small" row-key="index" bordered>
+          <Table v-if="detailDrawer.steps.length" :data-source="detailDrawer.steps" :columns="stepColumns" :pagination="false" size="small" row-key="index" bordered :scroll="{ y: 'calc(100vh - 480px)' }">
             <template #bodyCell="{ column, record, index }">
               <template v-if="column.key === 'index'">{{ index + 1 }}</template>
               <template v-else-if="column.key === 'step'">
@@ -1029,6 +1034,34 @@ onBeforeUnmount(() => {
 }
 
 /* 详情抽屉 */
+.rm-detail-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rm-detail-tabs :deep(.ant-tabs-nav) { flex-shrink: 0; }
+.rm-detail-tabs :deep(.ant-tabs-body-holder) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rm-detail-tabs :deep(.ant-tabs-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rm-detail-tabs :deep(.ant-tabs-content) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
+}
 .drawer-section-title {
   font-weight: 600;
   margin: 14px 0 10px;

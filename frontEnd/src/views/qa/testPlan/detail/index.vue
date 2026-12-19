@@ -48,7 +48,7 @@
     </Card>
 
     <!-- 用例执行列表 -->
-    <Tabs :active-key="activeTab" type="line" size="small" class="plan-main-tabs" @change="handleTabChange">
+    <Tabs :active-key="activeTab" type="line" class="plan-main-tabs" @change="handleTabChange">
         <!-- Tab: 测试规划（脑图） -->
         <TabPane key="mindmap" :tab="$t('qa.testPlan.tab.mindmap')">
           <Card class="list-card" variant="borderless">
@@ -164,33 +164,24 @@
         </Space>
       </div>
 
-      <!-- 批量操作工具栏 -->
-      <div v-if="selectedCaseKeys.length > 0" class="batch-toolbar">
-        <span class="batch-count">{{ $t('qa.testPlan.selectedCount', { count: selectedCaseKeys.length }) }}</span>
-        <Divider type="vertical" />
-        <Space>
-          <Button type="text" size="small" @click="handleBatchExecute('PASS')">
-            <template #icon><icon-check style="color: rgb(var(--success-6));" /></template>
-            {{ $t('qa.testPlan.batchPass') }}
-          </Button>
-          <Button type="text" size="small" danger @click="handleBatchExecute('FAIL')">
-            <template #icon><icon-close /></template>
-            {{ $t('qa.testPlan.batchFail') }}
-          </Button>
-          <Button type="text" size="small" @click="handleBatchExecute('BLOCK')">
-            <template #icon><icon-exclamation-circle style="color: rgb(var(--warning-6));" /></template>
-            {{ $t('qa.testPlan.batchBlock') }}
-          </Button>
-          <Popconfirm :title="$t('qa.testPlan.batchRemoveConfirm', { count: selectedCaseKeys.length })" @confirm="handleBatchRemove">
-            <Button type="text" size="small" danger>
-              <template #icon><icon-delete /></template>
-              {{ $t('qa.testPlan.batchRemove') }}
-            </Button>
-          </Popconfirm>
-          <Divider type="vertical" />
-          <Button type="text" size="small" @click="handleClearSelection">{{ $t('qa.testPlan.clearSelection') }}</Button>
-        </Space>
-      </div>
+      <BatchActionBar :count="selectedCaseKeys.length" @clear="handleClearSelection">
+        <Button @click="handleBatchExecute('PASS')">
+          <template #icon><icon-check style="color: var(--ant-color-success);" /></template>
+          {{ $t('qa.testPlan.batchPass') }}
+        </Button>
+        <Button @click="handleBatchExecute('FAIL')">
+          <template #icon><icon-close style="color: var(--ant-color-error);" /></template>
+          {{ $t('qa.testPlan.batchFail') }}
+        </Button>
+        <Button @click="handleBatchExecute('BLOCK')">
+          <template #icon><icon-exclamation-circle style="color: var(--ant-color-warning);" /></template>
+          {{ $t('qa.testPlan.batchBlock') }}
+        </Button>
+        <Button danger @click="handleBatchRemoveClick">
+          <template #icon><icon-delete /></template>
+          {{ $t('qa.testPlan.batchRemove') }}
+        </Button>
+      </BatchActionBar>
 
       <Table
           :data-source="filteredCaseList"
@@ -472,12 +463,14 @@
         </div>
       </div>
 
-      <div class="bug-preview-footer">
-        <Space>
-          <Button @click="bugPreviewVisible = false">{{ $t('qa.testPlan.close') }}</Button>
-          <Button type="primary" @click="handleEditBugFromPreview">{{ $t('qa.testPlan.action.edit') }}</Button>
-        </Space>
-      </div>
+      <template #footer>
+        <div class="bug-preview-footer">
+          <Space>
+            <Button @click="bugPreviewVisible = false">{{ $t('qa.testPlan.close') }}</Button>
+            <Button type="primary" @click="handleEditBugFromPreview">{{ $t('qa.testPlan.action.edit') }}</Button>
+          </Space>
+        </div>
+      </template>
     </Drawer>
 
     <!-- BUG列表抽屉（某用例下的全部BUG） -->
@@ -688,6 +681,7 @@ import MindMapExec from './MindMapExec.vue';
 import CaseMindMap from './CaseMindMap.vue';
 import CaseSelectDrawer from '@/views/qa/review/components/CaseSelectDrawer.vue';
 import BugDetailDrawer from '@/views/qa/bug/components/BugDetailDrawer.vue';
+import BatchActionBar from '@/views/qa/components/BatchActionBar.vue';
 import RichEditor from '@/components/rich-editor/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import {getUserListByPage} from '@/api/MyApi/user';
@@ -1069,6 +1063,18 @@ const handleBatchExecute = async (result: string) => {
     console.error(e);
     message.error(e?.response?.data?.msg || t('qa.testPlan.batchExecFail'));
   }
+};
+
+const handleBatchRemoveClick = () => {
+  if (selectedCaseKeys.value.length === 0) return;
+  modal.confirm({
+    title: t('qa.testPlan.batchRemove'),
+    content: t('qa.testPlan.batchRemoveConfirm', { count: selectedCaseKeys.value.length }),
+    okText: t('qa.common.delete'),
+    cancelText: t('qa.common.cancel'),
+    okButtonProps: { danger: true },
+    onOk: handleBatchRemove,
+  });
 };
 
 const handleBatchRemove = async () => {
@@ -1869,23 +1875,40 @@ onMounted(() => {
   flex-direction: column;
   overflow: hidden;
 }
-.plan-main-tabs :deep(.ant-tabs-content-holder) {
+.plan-main-tabs :deep(.ant-tabs-nav) {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  padding: 0 16px;
+  background: var(--ant-color-bg-container);
+  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.plan-main-tabs :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.plan-main-tabs :deep(.ant-tabs-body) {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 .plan-main-tabs :deep(.ant-tabs-content) {
+  flex: 1;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
-}
-.plan-main-tabs :deep(.ant-tabs-tabpane) {
-  height: 100%;
-}
-.plan-main-tabs :deep(.ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden)) {
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
+}
+.plan-main-tabs :deep(.ant-tabs-content:not(.ant-tabs-content-hidden)) {
+  display: flex;
+  flex-direction: column;
 }
 
 /* tab 标题计数徽标（灰色） */
@@ -2051,9 +2074,6 @@ onMounted(() => {
 }
 
 /* BUG预览抽屉 */
-.bug-preview-body {
-  padding-bottom: 64px;
-}
 .bug-preview-title {
   font-size: 18px;
   font-weight: 600;
@@ -2104,13 +2124,6 @@ onMounted(() => {
   border-left: 3px solid rgb(var(--primary-6));
 }
 .bug-preview-footer {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 16px;
-  background: var(--color-bg-2);
-  border-top: 1px solid var(--color-border-2);
   text-align: right;
 }
 
@@ -2534,22 +2547,6 @@ onMounted(() => {
   display: flex;
   align-items: center;
   margin-bottom: 12px;
-}
-
-/* 批量操作工具栏 */
-.batch-toolbar {
-  display: flex;
-  align-items: center;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  background: #e8f3ff;
-  border: 1px solid #bedaff;
-  border-radius: 6px;
-}
-.batch-count {
-  font-weight: 600;
-  color: rgb(var(--primary-6));
-  white-space: nowrap;
 }
 
 </style>

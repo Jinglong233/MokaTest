@@ -40,18 +40,20 @@ const props = withDefaults(defineProps<{
 defineEmits(['stop']);
 
 // 已完成维度数（失败也算处理完，进度不退回）
-const doneCount = computed(() => props.dimensions.filter((d: any) => ['COVERED', 'FAILED', 'ISSUE'].includes(d.status)).length);
+const doneCount = computed(() => props.dimensions.filter((d: any) => ['COVERED', 'FAILED', 'ISSUE', 'READY', 'SKIPPED'].includes(d.status)).length);
 const total = computed(() => props.dimensions.length);
+const stageKey = computed(() => String(props.stage || '').toLowerCase());
 const percent = computed(() => {
-  if (props.stage === 'points') return 0.18;
+  if (stageKey.value === 'points' || stageKey.value === 'test_points') return 0.18;
   return total.value ? doneCount.value / total.value : 0.05;
 });
 
 const stageText = computed(() => {
-  if (props.stage === 'points') return t('qa.ai.caseGen.progress.planningPoints');
-  if (props.stage === 'context') return t('qa.ai.caseGen.progress.context');
-  if (props.stage === 'audit') return t('qa.ai.caseGen.progress.audit');
-  if (props.stage === 'qa') return t('qa.ai.caseGen.progress.qa');
+  if (stageKey.value === 'points' || stageKey.value === 'test_points') return t('qa.ai.caseGen.progress.planningPoints');
+  if (stageKey.value === 'context') return t('qa.ai.caseGen.progress.context');
+  if (stageKey.value === 'audit') return t('qa.ai.caseGen.progress.audit');
+  if (stageKey.value === 'qa') return t('qa.ai.caseGen.progress.qa');
+  if (stageKey.value === 'cases' && !total.value) return t('qa.ai.caseGen.progress.generatingCases');
   // gen：维度未下发前在规划维度，下发后逐点生成
   return total.value
     ? t('qa.ai.caseGen.progress.genPoints', { done: doneCount.value, total: total.value })

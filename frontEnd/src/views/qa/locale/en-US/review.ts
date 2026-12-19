@@ -15,7 +15,6 @@ export default {
     'qa.review.status.cancelled': 'Cancelled',
     'qa.review.passRuleAll': 'Unanimous',
     'qa.review.passRuleMajority': 'Majority',
-    'qa.review.batchOperation': 'Batch Actions',
     'qa.review.moveToModule': 'Move to Module',
     'qa.review.batchDelete': 'Batch Delete',
     'qa.review.targetModule': 'Target Module',

@@ -107,6 +107,9 @@ const handleCancel = () => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 .edit-card :deep(.ant-card-body) {

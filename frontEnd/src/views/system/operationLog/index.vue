@@ -800,7 +800,7 @@ const FIELD_GROUPS: Record<string, Record<string, string[]>> = {
   },
   testCase: {
     基本信息: ['caseName', 'caseType', 'preCondition', 'testSteps'],
-    扩展信息: ['moduleId', 'setIds', 'priority', 'expectDuration'],
+    扩展信息: ['moduleId', 'setIds', 'priority'],
     状态管理: ['status', 'lastResult', 'lastExecuteTime'],
     协作信息: ['requirementId', 'tags'],
   },

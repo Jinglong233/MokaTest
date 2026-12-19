@@ -105,18 +105,13 @@
                 <RadioButton value="mindmap">{{ $t('qa.review.viewMindmap') }}</RadioButton>
               </RadioGroup>
               <span class="case-total">{{ $t('qa.review.totalCases', { count: filteredCases.length }) }}</span>
-              <Dropdown
-                :disabled="!reviewSelectedIds.length"
-                trigger="click"
-                :menu="{ items: batchMenuItems }"
-                style="margin-left: auto;"
-              >
-                <Button size="small" :disabled="!reviewSelectedIds.length">
-                  {{ $t('qa.review.batchOperation') }}
-                  <IconMore />
-                </Button>
-              </Dropdown>
             </div>
+            <BatchActionBar v-if="viewMode === 'list'" :count="reviewSelectedIds.length" @clear="reviewSelectedIds = []">
+              <Button danger @click="handleBatchRemoveFromReview">
+                <template #icon><IconDelete /></template>
+                {{ $t('qa.review.batchRemove') }}
+              </Button>
+            </BatchActionBar>
             <div class="main-table" v-if="viewMode === 'list'">
               <Table
                 :data-source="pagedCases"
@@ -280,7 +275,7 @@
 </script>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch, h } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
@@ -288,7 +283,6 @@ import {
   Button,
   Card,
   Drawer,
-  Dropdown,
   InputSearch,
   Pagination,
   RadioButton,
@@ -301,8 +295,9 @@ import {
   Tooltip,
   Tree,
 } from 'antdv-next';
-import { IconLeft, IconLink, IconPlus, IconEdit, IconMore, IconDelete, IconRight } from '@/ui/icons';
+import { IconLeft, IconLink, IconPlus, IconEdit, IconDelete, IconRight } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
+import BatchActionBar from '@/views/qa/components/BatchActionBar.vue';
 import { useUserStore } from '@/store';
 import { confirmIfDirty } from '@/hooks/useDirtyGuard';
 import CaseSelectDrawer from './components/CaseSelectDrawer.vue';
@@ -436,15 +431,6 @@ const reviewRowSelection = computed(() => ({
     reviewSelectedIds.value = keys as number[];
   },
 }));
-
-const batchMenuItems = computed(() => [
-  {
-    key: 'remove',
-    disabled: !reviewSelectedIds.value.length,
-    label: h('span', { style: 'color: #f53f3f' }, [h(IconDelete, { style: 'margin-right: 4px' }), t('qa.review.batchRemove')]),
-    onClick: handleBatchRemoveFromReview,
-  },
-]);
 
 const handleBatchRemoveFromReview = () => {
   modal.confirm({

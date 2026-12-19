@@ -9,7 +9,6 @@ export default {
   'qa.bug.updateUser': '更新人',
   'qa.bug.updateTime': '更新时间',
   'qa.bug.pleaseSelect': '请选择',
-  'qa.bug.batchOperation': '批量操作',
   'qa.bug.batchDelete': '批量删除',
   'qa.bug.empty': '暂无BUG数据',
   'qa.bug.currentStatus': '当前状态',

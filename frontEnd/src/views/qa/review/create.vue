@@ -363,6 +363,9 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 .create-card :deep(.ant-card-body) {

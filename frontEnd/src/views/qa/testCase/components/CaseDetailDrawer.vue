@@ -127,6 +127,7 @@
                   size="small"
                   row-key="index"
                   :bordered="true"
+                  :scroll="{ y: 'calc(100vh - 400px)' }"
                 >
                   <template #bodyCell="{ column, record, index }">
                     <template v-if="column.key === 'index'">
@@ -210,6 +211,7 @@
                 :pagination="false"
                 size="small"
                 row-key="id"
+                :scroll="{ y: 'calc(100vh - 400px)' }"
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'reqCode'">{{ record.reqCode }}</template>
@@ -258,6 +260,7 @@
                 :pagination="false"
                 size="small"
                 row-key="id"
+                :scroll="{ y: 'calc(100vh - 400px)' }"
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'autoType'">
@@ -325,6 +328,7 @@
                 :pagination="false"
                 size="small"
                 row-key="id"
+                :scroll="{ y: 'calc(100vh - 400px)' }"
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'bugCode'">{{ record.bugCode }}</template>
@@ -2043,9 +2047,11 @@
 
   // ===== 跳转 =====
   const goRequirement = (record: any) => {
+    close();
     router.push({ name: 'Requirement', query: { keyword: record.reqCode } });
   };
   const goBug = (record: any) => {
+    close();
     router.push({ name: 'Bug', query: { keyword: record.bugCode } });
   };
 
@@ -2200,17 +2206,27 @@
     display: flex;
     flex-direction: column;
   }
-  .dd-tabs :deep(.ant-tabs-content-holder) {
+  .dd-tabs :deep(.ant-tabs-nav) {
+    flex-shrink: 0;
+  }
+  .dd-tabs :deep(.ant-tabs-body-holder) {
     flex: 1 1 0;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
+  .dd-tabs :deep(.ant-tabs-body) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  /* 每个 tab 页撑满并自己滚动（隐藏页由组件 display:none，不参与布局） */
   .dd-tabs :deep(.ant-tabs-content) {
-    height: 100%;
-  }
-  /* 覆盖 arco 默认的 height:0/height:auto 规则，每个 tab 页撑满并自己滚动 */
-  .dd-tabs :deep(.ant-tabs-tabpane),
-  .dd-tabs :deep(.ant-tabs-tabpane.ant-tabs-tabpane-active) {
-    height: 100%;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
   }
   /* 自定义抽屉标题 */

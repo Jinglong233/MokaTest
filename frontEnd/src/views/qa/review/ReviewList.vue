@@ -68,19 +68,16 @@
               </Row>
 
               <div class="table-fill">
-                <!-- 批量操作工具栏 -->
-                <div class="batch-bar">
-                  <Dropdown
-                    :disabled="!selectedIds.length"
-                    trigger="click"
-                    :menu="{ items: batchMenuItems }"
-                  >
-                    <Button size="small" :disabled="!selectedIds.length">
-                      {{ $t('qa.review.batchOperation') }}
-                      <IconMore />
-                    </Button>
-                  </Dropdown>
-                </div>
+                <BatchActionBar :count="selectedIds.length" @clear="selectedIds = []">
+                  <Button @click="handleBatchMoveClick">
+                    <template #icon><IconToRight /></template>
+                    {{ $t('qa.review.moveToModule') }}
+                  </Button>
+                  <Button danger @click="handleBatchDelete">
+                    <template #icon><IconDelete /></template>
+                    {{ $t('qa.review.batchDelete') }}
+                  </Button>
+                </BatchActionBar>
                 <Table
                   :data-source="reviewList"
                   :columns="columns"
@@ -208,10 +205,11 @@ import {
   Tooltip,
   TreeSelect,
 } from 'antdv-next';
-import { IconMore, IconToRight, IconDelete, IconRight } from '@/ui/icons';
+import { IconToRight, IconDelete, IconRight } from '@/ui/icons';
 import { useProjectStore } from '@/store';
 import useReviewTodoStore from '@/store/modules/review-todo';
 import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';
+import BatchActionBar from '@/views/qa/components/BatchActionBar.vue';
 import {
   getTestCaseReviewList,
   deleteTestCaseReview,
@@ -377,23 +375,10 @@ const rowSelection = computed(() => ({
   },
 }));
 
-const batchMenuItems = computed(() => [
-  {
-    key: 'move',
-    disabled: !selectedIds.value.length,
-    label: h('span', [h(IconToRight, { style: 'margin-right: 4px' }), t('qa.review.moveToModule')]),
-    onClick: () => {
-      moveModalVisible.value = true;
-      loadMoveModuleTree();
-    },
-  },
-  {
-    key: 'delete',
-    disabled: !selectedIds.value.length,
-    label: h('span', { style: 'color: #f53f3f' }, [h(IconDelete, { style: 'margin-right: 4px' }), t('qa.review.batchDelete')]),
-    onClick: handleBatchDelete,
-  },
-]);
+const handleBatchMoveClick = () => {
+  moveModalVisible.value = true;
+  loadMoveModuleTree();
+};
 
 const loadMoveModuleTree = async () => {
   const pid = projectStore.getProjectId as number;
@@ -780,14 +765,6 @@ watch(
   :deep(.ant-btn) {
     min-width: 72px;
   }
-}
-
-.batch-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 4px 0;
-  margin-bottom: 8px;
 }
 
 .review-title-link {

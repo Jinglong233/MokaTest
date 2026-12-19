@@ -33,8 +33,6 @@ export default {
   'qa.testCase.updateTime': '更新时间',
   'qa.testCase.createTime': '创建时间',
   'qa.testCase.priorityLevel': '用例等级',
-  'qa.testCase.selectedCount': '已选 {count} 条',
-  'qa.testCase.batchOperation': '批量操作',
   'qa.testCase.moveToModule': '移动到模块',
   'qa.testCase.batchDelete': '批量删除',
   'qa.testCase.batchDeleteConfirm': '确认删除选中的 {count} 条用例？',

@@ -107,6 +107,8 @@ export default {
     'qa.common.confirmDelete': '确认删除吗？',
     'qa.common.operation': '操作',
     'qa.common.all': '全部',
+    'qa.common.selectedCount': '已选 {count} 条',
+    'qa.common.clearSelection': '取消选择',
     ...ai,
     ...bug,
     ...requirement,

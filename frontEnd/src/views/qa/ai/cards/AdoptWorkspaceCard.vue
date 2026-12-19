@@ -170,14 +170,12 @@ function toggleAll(val: any) {
 async function adoptSingle(d: any) {
   d._status = 'submitting';
   try {
-    const res: any = await adoptAiCases({ recordNo: props.recordNo, items: [{
-      draftId: d.draftId, caseName: d.caseName, preCondition: d.preCondition,
-      testSteps: d.testSteps, caseType: d.caseType, priority: d.priority, tags: d.tags, expectDuration: d.expectDuration,
-    }] as any });
-    const savedIds = res.data?.savedIds || [];
-    if (savedIds.length > 0) {
+    const res: any = await adoptAiCases({ recordNo: props.recordNo, draftIds: [d.draftId] });
+    const adopted = Array.isArray(res.data?.adopted) ? res.data.adopted : [];
+    const hit = adopted.find((a: any) => a.draftId === d.draftId) || adopted[0];
+    if (hit?.caseId != null) {
       d._status = 'adopted';
-      d._caseCode = res.data?.savedCodes?.[0] || '';
+      d._caseCode = String(hit.caseId);
     } else {
       d._status = 'failed';
       d._error = t('qa.ai.common.adoptFailed');
@@ -191,36 +189,37 @@ async function adoptSingle(d: any) {
 async function batchAdopt() {
   const selected = props.drafts.filter((d: any) => d._selected && (d._status || 'idle') === 'idle');
   if (!selected.length) return;
+  const draftIds = selected.map((d: any) => String(d.draftId || '')).filter(Boolean);
+  if (!draftIds.length) return;
   batching.value = true;
   batchProgress.value = { percent: 0, done: 0, total: selected.length, failed: 0 };
+  selected.forEach((d: any) => { d._status = 'submitting'; d._selected = false; });
   let success = 0, failed = 0;
-  for (const d of selected) {
-    d._status = 'submitting';
-    d._selected = false;
-    try {
-      const res: any = await adoptAiCases({ recordNo: props.recordNo, items: [{
-        draftId: d.draftId, caseName: d.caseName, preCondition: d.preCondition,
-        testSteps: d.testSteps, caseType: d.caseType, priority: d.priority, tags: d.tags, expectDuration: d.expectDuration,
-      }] as any });
-      const savedIds = res.data?.savedIds || [];
-      if (savedIds.length > 0) {
+  try {
+    const res: any = await adoptAiCases({ recordNo: props.recordNo, draftIds });
+    const adopted = Array.isArray(res.data?.adopted) ? res.data.adopted : [];
+    for (const d of selected) {
+      const hit = adopted.find((a: any) => a.draftId === d.draftId);
+      if (hit?.caseId != null) {
         d._status = 'adopted';
-        d._caseCode = res.data?.savedCodes?.[0] || '';
+        d._caseCode = String(hit.caseId);
         success++;
       } else {
         d._status = 'failed';
         d._error = t('qa.ai.cards.skipExists');
         failed++;
       }
-    } catch (e: any) {
+    }
+  } catch (e: any) {
+    for (const d of selected) {
       d._status = 'failed';
       d._error = e?.message || t('qa.ai.common.networkError');
       failed++;
     }
-    batchProgress.value.done++;
-    batchProgress.value.failed = failed;
-    batchProgress.value.percent = Math.round((batchProgress.value.done / batchProgress.value.total) * 100);
   }
+  batchProgress.value.done = selected.length;
+  batchProgress.value.failed = failed;
+  batchProgress.value.percent = 100;
   batching.value = false;
   if (failed === 0) message.success(t('qa.ai.cards.batchAdoptSuccess', { count: success }));
   else message.warning(t('qa.ai.cards.batchAdoptPartial', { success, failed }));

@@ -318,7 +318,6 @@ const resetForm = () => {
     moduleId: 0, // 默认归属根节点「全部用例」，提交时归一化为 NULL
     requirementIds: [],
     setIds: [], // 测试集字段保留（后端仍支持），UI 已隐藏
-    expectDuration: undefined, // UI 已隐藏
     tags: []
   };
   stepList.value = [createEmptyStep()];

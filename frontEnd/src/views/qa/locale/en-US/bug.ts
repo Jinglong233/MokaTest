@@ -9,7 +9,6 @@ export default {
   'qa.bug.updateUser': 'Updated By',
   'qa.bug.updateTime': 'Updated At',
   'qa.bug.pleaseSelect': 'Please select',
-  'qa.bug.batchOperation': 'Batch Actions',
   'qa.bug.batchDelete': 'Batch Delete',
   'qa.bug.empty': 'No bug data',
   'qa.bug.currentStatus': 'Current Status',

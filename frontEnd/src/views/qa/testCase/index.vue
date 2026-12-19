@@ -94,22 +94,16 @@
               </Row>
 
               <div class="table-fill">
-                <!-- 批量操作工具栏：常驻显示，无选中时置灰 -->
-                <div class="batch-bar">
-                  <span class="batch-count"
-                    >{{ $t('qa.testCase.selectedCount', { count: selectedIds.length }) }}</span
-                  >
-                  <Dropdown
-                    :disabled="!selectedIds.length"
-                    trigger="click"
-                    :menu="batchMenu"
-                  >
-                    <Button size="small" :disabled="!selectedIds.length">
-                      {{ $t('qa.testCase.batchOperation') }}
-                      <template #icon><IconMore /></template>
-                    </Button>
-                  </Dropdown>
-                </div>
+                <BatchActionBar :count="selectedIds.length" @clear="selectedIds = []">
+                  <Button v-if="hasPerm('qa:testcase:update')" @click="handleBatchMoveClick">
+                    <template #icon><IconToRight /></template>
+                    {{ $t('qa.testCase.moveToModule') }}
+                  </Button>
+                  <Button v-if="hasPerm('qa:testcase:delete')" danger @click="handleBatchDeleteClick">
+                    <template #icon><IconDelete /></template>
+                    {{ $t('qa.testCase.batchDelete') }}
+                  </Button>
+                </BatchActionBar>
                 <Table
                   :data-source="testCaseList"
                   :columns="columns"
@@ -384,13 +378,13 @@
     IconDown,
     IconRight,
     IconToRight,
-    IconMore,
   } from '@/ui/icons';
   import Breadcrumb from '@/components/breadcrumb/index.vue';
   import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
   import CaseDetailDrawer from './components/CaseDetailDrawer.vue';
   import ReviewList from '@/views/qa/review/ReviewList.vue';
   import ModuleTreeManager from '@/views/qa/components/ModuleTreeManager.vue';
+  import BatchActionBar from '@/views/qa/components/BatchActionBar.vue';
   import CaseLibMindMap from './CaseLibMindMap.vue';
   import { useProjectStore } from '@/store';
   import useProjectConfigStore from '@/store/modules/projectConfig';
@@ -596,6 +590,11 @@
     } catch (e) {
       console.error(e);
     }
+  };
+
+  const handleBatchMoveClick = () => {
+    moveModalVisible.value = true;
+    loadMoveModuleTree();
   };
 
   const handleBatchDeleteClick = () => {
@@ -1125,31 +1124,6 @@
       onClick: () => guardAndRun(op, record),
     })),
   });
-  const batchMenu = computed(() => ({
-    items: [
-      hasPerm('qa:testcase:update') && {
-        key: 'move',
-        icon: h(IconToRight),
-        disabled: !selectedIds.value.length,
-        label: t('qa.testCase.moveToModule'),
-        onClick: () => {
-          moveModalVisible.value = true;
-          loadMoveModuleTree();
-        },
-      },
-      hasPerm('qa:testcase:delete') && {
-        key: 'delete',
-        icon: h(IconDelete),
-        disabled: !selectedIds.value.length,
-        label: h(
-          'span',
-          { style: 'color: #f53f3f' },
-          t('qa.testCase.batchDelete')
-        ),
-        onClick: handleBatchDeleteClick,
-      },
-    ].filter(Boolean),
-  }));
   const guardAndRun = (op: CaseOp, record: any) => {
     if (op.disabled) return;
     op.handler(record);
@@ -1483,23 +1457,6 @@
 
   .list-card .stats-row {
     margin-top: 0;
-  }
-
-  .batch-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    margin-bottom: 8px;
-    background: var(--color-fill-1);
-    border-radius: 4px;
-    border: 1px solid var(--color-border-2);
-  }
-
-  .batch-count {
-    font-size: 13px;
-    color: var(--color-text-2);
-    font-weight: 500;
   }
 
   .rich-text-preview {
@@ -1852,7 +1809,7 @@
   }
 
   /* 预览抽屉 tabs */
-  .preview-tabs :deep(.ant-tabs-content-holder) {
+  .preview-tabs :deep(.ant-tabs-content) {
     padding-top: 4px;
   }
 

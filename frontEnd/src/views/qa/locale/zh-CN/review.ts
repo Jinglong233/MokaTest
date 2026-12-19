@@ -15,7 +15,6 @@ export default {
     'qa.review.status.cancelled': '已取消',
     'qa.review.passRuleAll': '全票通过',
     'qa.review.passRuleMajority': '多数通过',
-    'qa.review.batchOperation': '批量操作',
     'qa.review.moveToModule': '移动到模块',
     'qa.review.batchDelete': '批量删除',
     'qa.review.targetModule': '目标模块',
