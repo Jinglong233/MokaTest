@@ -47,8 +47,6 @@ public class TestCase implements com.mokatest.platform.demos.qa.common.ProjectSc
 
     private String tags;
 
-    private Integer expectDuration;
-
     /** 同级（同模块内）排序值，脑图拖拽/新建顺序持久化用 */
     private Integer sort;
 

@@ -73,8 +73,6 @@ public class TestCaseVO {
 
     private String tags;
 
-    private Integer expectDuration;
-
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date createTime;
 

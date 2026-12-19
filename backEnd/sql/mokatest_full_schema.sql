@@ -614,7 +614,6 @@ create table test_case
     last_result       varchar(10)  null, -- 最近执行结果: PASS/FAIL/BLOCK/NA
     last_execute_time timestamp    null, -- 最近执行时间
     tags              varchar(255) null, -- 标签
-    expect_duration   int          null, -- 预期执行时长(分钟)
     sort              int default 0 not null, -- 排序值
     requirement_id    int          null, -- 关联需求（多关联时为列表首个，兼容字段）
     requirement_ids   varchar(500) null, -- 关联需求ID列表（逗号分隔，多需求关联）

@@ -91,7 +91,6 @@ public class TestCaseVersionServiceImpl extends CrudRepository<TestCaseVersionMa
                     ? String.valueOf(snapshotCase.getRequirementId()) : "");
         }
         testCase.setTags(snapshotCase.getTags());
-        testCase.setExpectDuration(snapshotCase.getExpectDuration());
         testCase.setStatus("DRAFT");
         testCase.setUpdateUserId(StpUtil.getLoginIdAsInt());
         testCase.setUpdateTime(new Date());

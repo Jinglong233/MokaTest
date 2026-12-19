@@ -233,7 +233,6 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
                 vo.setLastResult(tc.getLastResult());
                 vo.setLastExecuteTime(tc.getLastExecuteTime());
                 vo.setTags(tc.getTags());
-                vo.setExpectDuration(tc.getExpectDuration());
                 vo.setCreateTime(tc.getCreateTime());
                 vo.setUpdateTime(tc.getUpdateTime());
                 voList.add(vo);
@@ -479,8 +478,7 @@ public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase
                 || (newCase.getModuleId() != null && !Objects.equals(oldCase.getModuleId(), newCase.getModuleId()))
                 || (newCase.getRequirementIds() != null && !Objects.equals(
                         oldCase.getRequirementIds() != null ? oldCase.getRequirementIds() : "",
-                        newCase.getRequirementIds()))
-                || (newCase.getExpectDuration() != null && !Objects.equals(oldCase.getExpectDuration(), newCase.getExpectDuration()));
+                        newCase.getRequirementIds()));
     }
 
     @Override
