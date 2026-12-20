@@ -5,12 +5,13 @@
     :overlay-style="{ width: '420px', padding: '16px' }"
     @open-change="onVisibleChange"
   >
-    <Button type="text" size="small" :disabled="disabled">
-      <template #icon>
-        <icon-settings />
-      </template>
-      {{ $t('api.mockAdv.title') }}
-    </Button>
+    <Tooltip :title="$t('api.mockAdv.title')">
+      <Button type="text" size="small" :disabled="disabled">
+        <template #icon>
+          <icon-settings />
+        </template>
+      </Button>
+    </Tooltip>
     <template #content>
       <div class="mock-advanced-form">
         <Row :gutter="[16, 12]">
@@ -342,7 +343,7 @@
 
 <script setup lang="ts">
   import { computed, reactive, watch } from 'vue';
-  import { AutoComplete, Button, Col, Input, InputNumber, Popover, Row, Select, Switch } from 'antdv-next';
+  import { AutoComplete, Button, Col, Input, InputNumber, Popover, Row, Select, Switch, Tooltip } from 'antdv-next';
   import { IconSettings } from '@/ui/icons';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { useI18n } from 'vue-i18n';

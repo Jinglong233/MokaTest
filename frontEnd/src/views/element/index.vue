@@ -488,11 +488,18 @@ const handleFolderMenuClick = (key: string, node: any) => {
 };
 
 // 元素列表拖拽
-const onDrop = async ({
-                        dragNode,
-                        dropNode,
-                        dropPosition
-                      }: { dragNode: any, dropNode: any, dropPosition: number }) => {
+// antdv-next 的 drop 载荷：{ event, node(落点), dragNode, dropPosition, dropToGap }，
+// 这里归一成 0=拖入内部 / -1=放前面 / 1=放后面
+const onDrop = async (info: any) => {
+  const {dragNode, node: dropNode, dropToGap} = info;
+  if (!dragNode || !dropNode) return;
+  let dropPosition: number;
+  if (!dropToGap) {
+    dropPosition = 0;
+  } else {
+    const lastIdx = Number(String(dropNode.pos ?? '0').split('-').pop());
+    dropPosition = info.dropPosition <= lastIdx ? -1 : 1;
+  }
 
   const data: any[] = treeData.value;
 

@@ -112,11 +112,21 @@
 
       <!-- 右侧内联编辑区 -->
       <div class="content-col">
-        <Card class="editor-card" :title="editorTitle">
+        <Card class="editor-card">
+          <template #title>
+            <span>{{ editorTitle }}</span>
+            <span v-if="isDirty" class="unsaved-mark">未保存</span>
+          </template>
           <template #extra>
             <Space v-if="selectedTemplate">
-              <Button type="primary" @click="handleSave">保存</Button>
+              <Button @click="previewModalVisible = true">
+                <template #icon>
+                  <icon-play-arrow/>
+                </template>
+                生成预览
+              </Button>
               <Button @click="handleCancel">取消</Button>
+              <Button type="primary" :disabled="!isDirty" @click="handleSave">保存</Button>
             </Space>
           </template>
 
@@ -152,152 +162,93 @@
 
               <Row :gutter="24">
                 <Col :span="12">
-                  <FormItem label="继承自">
+                  <FormItem>
+                    <template #label>
+                      <span class="label-with-tip">
+                        继承自
+                        <Tooltip title="继承规则：生成/校验时先加载父模板结构，同名字段覆盖，新字段追加">
+                          <icon-info-circle-fill :size="14" class="label-tip-icon"/>
+                        </Tooltip>
+                      </span>
+                    </template>
                     <Select
                         v-model:value="form.extendsId"
                         placeholder="不继承（可选）"
                         allow-clear
                         :options="extendableTemplateOptions"
                     />
+                    <div v-if="extendsTemplateName" class="extends-hint">
+                      <Tag color="blue">继承：{{ extendsTemplateName }}</Tag>
+                    </div>
+                  </FormItem>
+                </Col>
+                <Col :span="12">
+                  <FormItem label="描述">
+                    <TextArea
+                        v-model:value="form.description"
+                        placeholder="请输入描述"
+                        :maxlength="500"
+                        :auto-size="{minRows: 1, maxRows: 4}"
+                    />
                   </FormItem>
                 </Col>
               </Row>
-
-              <FormItem label="描述">
-                <TextArea
-                    v-model:value="form.description"
-                    placeholder="请输入描述"
-                    :maxlength="500"
-                    show-count
-                />
-              </FormItem>
             </Form>
 
-            <Splitter class="editor-split" @resize="onSplitResize">
-              <SplitterPanel :size="`${splitSize * 100}%`" min="35%" max="75%">
-                <div class="field-rule-pane">
-                  <div class="field-rule-label">
-                    <span class="field-rule-label-text">字段规则</span>
-                    <span class="field-rule-label-required">*</span>
-                  </div>
-                  <div class="field-rule-toolbar">
-                    <Space size="small">
-                      <Button type="text" size="small" @click="handleExportSchema">
+            <div class="field-rule-pane">
+              <div class="field-rule-label">
+                <span class="field-rule-label-text">字段规则</span>
+                <span class="field-rule-label-required">*</span>
+              </div>
+              <div class="field-rule-toolbar">
+                <Button type="primary" size="small" @click="handleAddField">
+                  <template #icon>
+                    <icon-plus/>
+                  </template>
+                  新增字段
+                </Button>
+                <Space size="small">
+                  <Tooltip :title="fieldExpandable ? (fieldFullyExpanded ? '折叠全部' : '展开全部') : '规则为空，没有可展开/折叠的内容'">
+                    <span class="toolbar-icon-wrap">
+                      <Button type="text" size="small" :disabled="!fieldExpandable" @click="handleToggleExpandFields">
                         <template #icon>
-                          <icon-export/>
+                          <icon-menu-fold v-if="fieldFullyExpanded"/>
+                          <icon-menu-unfold v-else/>
                         </template>
-                        导出规则
                       </Button>
-                      <Button type="text" size="small" @click="handleImportSchemaClick">
-                        <template #icon>
-                          <icon-import/>
-                        </template>
-                        导入规则
-                      </Button>
-                      <input
-                          ref="schemaFileInput"
-                          type="file"
-                          accept=".json"
-                          style="display: none;"
-                          @change="handleSchemaFileChange"
-                      />
-                    </Space>
-                  </div>
-                  <div class="field-rule-list">
-                    <MockFieldTreeNode
-                        v-model="form.templateSchema"
-                        :template-list="templateList"
-                        :exclude-template-id="form.id"
-                        @change="onDataChange"
-                    />
-                  </div>
-                </div>
-              </SplitterPanel>
-
-              <SplitterPanel>
-                <div class="preview-section">
-                  <div class="preview-section-title">
-                    <span style="font-size: 14px; font-weight: 600; color: rgb(var(--primary-6));">生成预览</span>
-                  </div>
-                  <Tabs v-if="form.id" type="card" size="small">
-                    <TabPane key="single" tab="单条预览">
-                      <div class="preview-tab-content">
-                        <Button
-                            type="primary"
-                            :loading="previewLoading"
-                            @click="handleGeneratePreview"
-                        >
-                          <template #icon>
-                            <icon-play-arrow/>
-                          </template>
-                          生成预览
-                        </Button>
-                        <MonacoViewer
-                            v-if="previewResult !== null"
-                            class="preview-monaco"
-                            :content="JSON.stringify(previewResult, null, 2)"
-                            lang="json"
-                        />
-                        <div v-else class="preview-placeholder">点击「生成预览」查看数据</div>
-                      </div>
-                    </TabPane>
-                    <TabPane key="batch" tab="批量生成">
-                      <div class="preview-tab-content">
-                        <Space>
-                          <InputNumber v-model:value="batchCount" :min="1" :max="1000" style="width: 120px"/>
-                          <Button
-                              type="primary"
-                              :disabled="!form.id"
-                              :loading="batchLoading"
-                              @click="handleBatchGenerate"
-                          >
-                            批量生成
-                          </Button>
-                          <Button
-                              :disabled="!batchResult || batchResult.length === 0"
-                              :loading="exportLoading"
-                              @click="handleExportBatch('JSON')"
-                          >
-                            <template #icon>
-                              <icon-export/>
-                            </template>
-                            导出 JSON
-                          </Button>
-                          <Button
-                              :disabled="!batchResult || batchResult.length === 0"
-                              :loading="exportLoading"
-                              @click="handleExportBatch('CSV')"
-                          >
-                            <template #icon>
-                              <icon-export/>
-                            </template>
-                            导出 CSV
-                          </Button>
-                          <Button
-                              :disabled="!batchResult || batchResult.length === 0"
-                              :loading="exportLoading"
-                              @click="handleExportBatch('EXCEL')"
-                          >
-                            <template #icon>
-                              <icon-export/>
-                            </template>
-                            导出 Excel
-                          </Button>
-                        </Space>
-                        <MonacoViewer
-                            v-if="batchResult !== null"
-                            class="preview-monaco"
-                            :content="JSON.stringify(batchResult, null, 2)"
-                            lang="json"
-                        />
-                        <div v-else class="preview-placeholder">输入数量后点击批量生成</div>
-                      </div>
-                    </TabPane>
-                  </Tabs>
-                  <div v-else class="preview-placeholder">保存模板后可在此生成预览数据</div>
-                </div>
-              </SplitterPanel>
-            </Splitter>
+                    </span>
+                  </Tooltip>
+                  <Button type="text" size="small" @click="handleExportSchema">
+                    <template #icon>
+                      <icon-export/>
+                    </template>
+                    导出规则
+                  </Button>
+                  <Button type="text" size="small" @click="handleImportSchemaClick">
+                    <template #icon>
+                      <icon-import/>
+                    </template>
+                    导入规则
+                  </Button>
+                  <input
+                      ref="schemaFileInput"
+                      type="file"
+                      accept=".json"
+                      style="display: none;"
+                      @change="handleSchemaFileChange"
+                  />
+                </Space>
+              </div>
+              <div class="field-rule-list">
+                <MockFieldTreeNode
+                    ref="fieldTreeRef"
+                    v-model="form.templateSchema"
+                    :template-list="templateList"
+                    :exclude-template-id="form.id"
+                    @change="onDataChange"
+                />
+              </div>
+            </div>
           </div>
         </Card>
       </div>
@@ -332,6 +283,100 @@
         </FormItem>
       </Form>
     </Modal>
+
+    <!-- 生成预览弹窗 -->
+    <Modal
+        v-model:open="previewModalVisible"
+        title="生成预览"
+        width="760px"
+        :footer="null"
+        destroy-on-hidden
+    >
+      <div class="preview-modal-body">
+        <template v-if="form.id">
+          <Tabs
+              type="card"
+              size="small"
+              class="preview-modal-tabs"
+              :styles="{ body: { height: '440px' }, content: { height: '100%' } }"
+          >
+            <TabPane key="single" tab="单条预览">
+              <div class="preview-tab-content">
+                <Button
+                    type="primary"
+                    :loading="previewLoading"
+                    @click="handleGeneratePreview"
+                >
+                  <template #icon>
+                    <icon-play-arrow/>
+                  </template>
+                  生成预览
+                </Button>
+                <MonacoViewer
+                    v-if="previewResult !== null"
+                    class="preview-monaco"
+                    :content="JSON.stringify(previewResult, null, 2)"
+                    lang="json"
+                />
+                <div v-else class="preview-placeholder">点击「生成预览」查看数据</div>
+              </div>
+            </TabPane>
+            <TabPane key="batch" tab="批量生成">
+              <div class="preview-tab-content">
+                <Space>
+                  <InputNumber v-model:value="batchCount" :min="1" :max="1000" style="width: 120px"/>
+                  <Button
+                      type="primary"
+                      :loading="batchLoading"
+                      @click="handleBatchGenerate"
+                  >
+                    批量生成
+                  </Button>
+                  <Button
+                      :disabled="!batchResult || batchResult.length === 0"
+                      :loading="exportLoading"
+                      @click="handleExportBatch('JSON')"
+                  >
+                    <template #icon>
+                      <icon-export/>
+                    </template>
+                    导出 JSON
+                  </Button>
+                  <Button
+                      :disabled="!batchResult || batchResult.length === 0"
+                      :loading="exportLoading"
+                      @click="handleExportBatch('CSV')"
+                  >
+                    <template #icon>
+                      <icon-export/>
+                    </template>
+                    导出 CSV
+                  </Button>
+                  <Button
+                      :disabled="!batchResult || batchResult.length === 0"
+                      :loading="exportLoading"
+                      @click="handleExportBatch('EXCEL')"
+                  >
+                    <template #icon>
+                      <icon-export/>
+                    </template>
+                    导出 Excel
+                  </Button>
+                </Space>
+                <MonacoViewer
+                    v-if="batchResult !== null"
+                    class="preview-monaco"
+                    :content="JSON.stringify(batchResult, null, 2)"
+                    lang="json"
+                />
+                <div v-else class="preview-placeholder">输入数量后点击批量生成</div>
+              </div>
+            </TabPane>
+          </Tabs>
+        </template>
+        <div v-else class="preview-placeholder preview-placeholder-empty">保存模板后可生成预览数据</div>
+      </div>
+    </Modal>
   </div>
   <NoProjectPlaceholder v-else/>
 </template>
@@ -344,13 +389,14 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {onBeforeRouteLeave} from 'vue-router';
-import { App, Button, Card, Col, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Row, Select, Space, Splitter, SplitterPanel, Tabs, TabPane, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
+import { App, Button, Card, Col, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Row, Select, Space, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
 import {
   IconExport,
   IconFile,
   IconFolder,
   IconFolderAdd,
   IconImport,
+  IconInfoCircleFill,
   IconMenuFold,
   IconMenuUnfold,
   IconMore,
@@ -486,7 +532,8 @@ const folderForm = ref<Partial<DataTemplate>>({
 });
 const isEditFolder = ref(false);
 
-// 内联预览
+// 生成预览（弹窗内）
+const previewModalVisible = ref(false);
 const previewResult = ref<any>(null);
 const previewLoading = ref(false);
 const batchCount = ref(10);
@@ -504,6 +551,12 @@ const extendableTemplateList = computed(() =>
 const extendableTemplateOptions = computed(() =>
   extendableTemplateList.value.map((t) => ({ label: t.templateName, value: t.id }))
 );
+// 当前继承的父模板名称（选中后在下方以 Tag 展示）
+const extendsTemplateName = computed(() => {
+  if (!form.extendsId) return '';
+  const found = templateList.value.find((t) => t.id === form.extendsId);
+  return found?.templateName || `模板 #${form.extendsId}`;
+});
 
 // 右侧表单
 const form = reactive<DataTemplate>({
@@ -521,8 +574,14 @@ const form = reactive<DataTemplate>({
 // 未保存快照
 const originalFormSnapshot = ref('');
 const schemaFileInput = ref<HTMLInputElement | null>(null);
-// 分隔栏大小记忆（持久化到 localStorage）
-const splitSize = ref(Number(localStorage.getItem('dataTemplateSplitSize')) || 0.55);
+// 字段规则树的操作入口（新增/展开/折叠）
+const fieldTreeRef = ref();
+const handleAddField = () => fieldTreeRef.value?.addTopLevelSibling();
+const handleToggleExpandFields = () => fieldTreeRef.value?.toggleExpandAll();
+// 与树内状态同步：所有容器展开时切换键显示「折叠」
+const fieldFullyExpanded = computed(() => !!fieldTreeRef.value?.isFullyExpanded);
+// 根节点有子字段时展开/折叠才有意义（折叠会连根一起收起）；规则为空时禁用
+const fieldExpandable = computed(() => (form.templateSchema?.children?.length ?? 0) > 0);
 
 const editorTitle = computed(() => {
   if (!selectedTemplate.value) return '模板详情';
@@ -556,6 +615,11 @@ const saveSnapshot = () => {
     extendsId: form.extendsId,
   });
 };
+
+// 新建模板没有可比对的快照，从建立那一刻起即为可保存的未保存状态
+const isNewTemplate = computed(() => !!selectedTemplate.value && !form.id);
+// 界面用的"有修改"状态：驱动标题「未保存」标记与保存按钮可用性
+const isDirty = computed(() => isNewTemplate.value || hasUnsavedChanges.value);
 
 const confirmDiscard = async (): Promise<boolean> => {
   if (!hasUnsavedChanges.value) return true;
@@ -1122,7 +1186,18 @@ const handleSaveFolder = async () => {
 };
 
 // 拖拽排序/移动
-const handleTreeDrop = async ({dragNode, dropNode, dropPosition}: any) => {
+// antdv-next 的 drop 载荷：{ event, node(落点), dragNode, dropPosition, dropToGap }，
+// 这里归一成 0=拖入内部 / -1=放前面 / 1=放后面
+const handleTreeDrop = async (info: any) => {
+  const {dragNode, node: dropNode, dropToGap} = info;
+  if (!dragNode || !dropNode) return;
+  let dropPosition: number;
+  if (!dropToGap) {
+    dropPosition = 0;
+  } else {
+    const lastIdx = Number(String(dropNode.pos ?? '0').split('-').pop());
+    dropPosition = info.dropPosition <= lastIdx ? -1 : 1;
+  }
   const dragId = Number(dragNode.id);
   const dropId = Number(dropNode.id);
 
@@ -1289,13 +1364,6 @@ const handleNodeMenuClick = (key: string, node: any) => {
   }
 };
 
-const onSplitResize = (sizes: number[]) => {
-  const total = (sizes[0] || 0) + (sizes[1] || 0);
-  if (total > 0) {
-    splitSize.value = Number(((sizes[0] || 0) / total).toFixed(4));
-  }
-};
-
 onMounted(() => {
   loadTree();
   loadTemplates();
@@ -1325,11 +1393,6 @@ watch(
     },
     {immediate: true}
 );
-
-// 持久化分隔栏大小
-watch(splitSize, (v) => {
-  localStorage.setItem('dataTemplateSplitSize', String(v));
-});
 
 // Ctrl/Cmd + S 保存
 const handleKeydown = (e: KeyboardEvent) => {
@@ -1569,6 +1632,41 @@ const handleKeydown = (e: KeyboardEvent) => {
   flex-direction: column;
 }
 
+/* 标题旁未保存标记 */
+.unsaved-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #ff7d00;
+}
+
+.unsaved-mark::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff7d00;
+}
+
+.label-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.label-tip-icon {
+  color: var(--color-text-3);
+  cursor: help;
+}
+
+.extends-hint {
+  margin-top: 4px;
+  line-height: 20px;
+}
+
 .editor-card :deep(.ant-card-body) {
   flex: 1;
   height: 100%;
@@ -1598,28 +1696,11 @@ const handleKeydown = (e: KeyboardEvent) => {
   flex-shrink: 0;
 }
 
-.editor-split {
+/* 字段规则面板：label + toolbar + list(滚动)，占满表单剩余高度 */
+.field-rule-pane {
   flex: 1;
   min-height: 0;
   margin-top: 8px;
-  border: none !important;
-  background: transparent !important;
-}
-
-/* split 的 pane 必须限制高度 + 隐藏溢出，内部各自处理滚动 */
-.editor-split :deep(.ant-splitter-panel) {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.editor-split :deep(.ant-splitter-bar) {
-  background: transparent;
-}
-
-/* 字段规则面板：label + toolbar + list(滚动) */
-.field-rule-pane {
-  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -1652,57 +1733,26 @@ const handleKeydown = (e: KeyboardEvent) => {
   flex-shrink: 0;
 }
 
+/* 包一层 span：disabled Button 在部分浏览器不触发 Tooltip 悬浮 */
+.toolbar-icon-wrap {
+  display: inline-flex;
+}
+
 .field-rule-list {
   flex: 1;
   min-height: 0;
   width: 100%;
   box-sizing: border-box;
-  overflow-y: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-4) transparent;
   border: 1px solid var(--color-border-2);
   border-radius: 0 0 4px 4px;
   padding: 0;
 }
 
-.preview-section {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-
-  .preview-section-title {
-    padding: 8px 0;
-    margin-bottom: 4px;
-    flex-shrink: 0;
-  }
-
-  :deep(.ant-tabs) {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  :deep(.ant-tabs-nav) {
-    flex-shrink: 0;
-  }
-
-  :deep(.ant-tabs-content-holder) {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  :deep(.ant-tabs-content) {
-    flex: 1;
-    min-height: 0;
-    height: 100%;
-  }
-
-  :deep(.ant-tabs-tabpane) {
-    height: 100%;
-  }
+/* 生成预览弹窗：面板固定高度，单条/批量切换时弹窗高度不跳 */
+.preview-modal-body {
 
   .preview-tab-content {
     height: 100%;
@@ -1715,7 +1765,7 @@ const handleKeydown = (e: KeyboardEvent) => {
 
   .preview-monaco {
     flex: 1;
-    min-height: 200px;
+    min-height: 0;
     border: 1px solid var(--color-border-2);
     border-radius: 4px;
     overflow: hidden;
@@ -1733,6 +1783,18 @@ const handleKeydown = (e: KeyboardEvent) => {
     background: var(--color-fill-1);
     border-radius: 4px;
     border: 1px dashed var(--color-border-2);
+  }
+
+  .preview-placeholder-empty {
+    flex: none;
+    height: 160px;
+  }
+}
+
+.preview-modal-tabs {
+  :deep(.ant-tabs-content) {
+    height: 100%;
+    overflow: hidden;
   }
 }
 </style>

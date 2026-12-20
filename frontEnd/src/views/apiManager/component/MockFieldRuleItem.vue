@@ -8,11 +8,8 @@
     }"
     :style="{ '--depth': depth }"
   >
-    <!-- 拖拽手柄（根节点不显示） -->
-    <div v-if="!isRoot" class="col-drag">
-      <icon-drag-dot-vertical />
-    </div>
-    <div v-else class="col-drag"></div>
+    <!-- 占位列：与表头 col-drag 对齐（整行可拖，不显示拖拽图标） -->
+    <div class="col-drag"></div>
 
     <!-- 字段名 -->
     <div class="col-name">
@@ -56,6 +53,7 @@
       <span
         class="bool-icon"
         :class="{ active: rule.required, disabled: disabled }"
+        :title="$t('api.mockField.requiredTitle')"
         @click="toggleRequired"
         >*</span
       >
@@ -66,6 +64,7 @@
       <span
         class="bool-icon null"
         :class="{ active: rule.nullable, disabled: disabled }"
+        :title="$t('api.mockField.nullableTitle')"
         @click="toggleNullable"
         >N</span
       >
@@ -102,7 +101,7 @@
           size="small"
           :disabled="disabled"
           show-search
-          style="width: 200px"
+          class="rule-cascader"
         />
         <RuleParams
           :rule="rule"
@@ -160,19 +159,26 @@
             </template>
           </Button>
         </Tooltip>
-        <Tooltip v-if="!isRoot" :title="$t('qa.common.delete')">
+        <Popconfirm
+            v-if="!isRoot"
+            :title="$t('api.mockField.deleteConfirm')"
+            :ok-text="$t('api.mockField.deleteOk')"
+            :cancel-text="$t('api.mockField.deleteCancel')"
+            placement="left"
+            :disabled="disabled"
+            @confirm="$emit('delete')"
+        >
           <Button
             type="text"
             danger
             size="small"
             :disabled="disabled"
-            @click="$emit('delete')"
           >
             <template #icon>
               <icon-minus-circle />
             </template>
           </Button>
-        </Tooltip>
+        </Popconfirm>
       </Space>
     </div>
   </div>
@@ -180,13 +186,12 @@
 
 <script setup lang="ts">
   import { computed } from 'vue';
-  import { Button, Cascader, Input, Select, Space, Tag, Tooltip } from 'antdv-next';
+  import { Button, Cascader, Input, Popconfirm, Select, Space, Tag, Tooltip } from 'antdv-next';
   import { useI18n } from 'vue-i18n';
   import {
     IconPlusCircle,
     IconMinusCircle,
     IconPlus,
-    IconDragDotVertical,
   } from '@/ui/icons';
   import { MockFieldRule } from '@/types/domain/api/requestModel/MockFieldRule';
   import { DataTemplate } from '@/types/domain/api/DataTemplate';
@@ -388,6 +393,13 @@
     box-sizing: border-box;
     padding: 6px 12px;
     transition: background 0.15s;
+    /* 各列固定宽合计（含内边距），与 MockFieldTreeNode 表头 854 = 830 + switcher 24 对齐 */
+    min-width: 830px;
+  }
+
+  .mock-rule-item:hover {
+    background: var(--color-fill-1);
+    border-radius: 4px;
   }
 
   .mock-rule-item.is-root {
@@ -397,6 +409,10 @@
   .mock-rule-item.is-container {
     background: var(--color-fill-1);
     border-radius: 4px;
+  }
+
+  .mock-rule-item.is-container:hover {
+    background: var(--color-fill-2);
   }
 
   .mock-rule-item.is-disabled {
@@ -411,41 +427,26 @@
   .col-drag {
     width: 20px;
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #c9cdd4;
-    cursor: grab;
-  }
-
-  .col-drag :deep(svg) {
-    width: 14px;
-    height: 14px;
   }
 
   .col-name {
-    width: 200px;
+    width: 150px;
     flex-shrink: 0;
     margin-left: 4px;
   }
 
   .col-type {
-    width: 220px;
+    width: 156px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     display: flex;
     align-items: center;
     gap: 6px;
   }
 
-  /* 类型下拉：TEMPLATE 时收窄到 80px，给模板下拉留位置；其余占满 */
   .col-type .type-select {
     flex: 1;
     min-width: 0;
-  }
-
-  .col-type:has(.template-select) .type-select {
-    flex: 0 0 80px;
   }
 
   .col-type .template-select {
@@ -453,10 +454,17 @@
     min-width: 0;
   }
 
+  /* 数据模板：类型与模板选择纵向排列，避免两个下拉挤在半宽列里 */
+  .col-type:has(.template-select) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
   .col-bool {
-    width: 28px;
+    width: 22px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -497,32 +505,37 @@
 
   .col-rule {
     flex: 1;
-    min-width: 180px;
-    margin-left: 8px;
+    min-width: 140px;
+    margin-left: 6px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
   }
 
+  .col-rule .rule-cascader {
+    flex: 0 1 200px;
+    min-width: 110px;
+  }
+
   .col-desc {
-    width: 180px;
+    width: 126px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
   }
 
   .col-advanced {
-    width: 50px;
+    width: 32px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     display: flex;
     justify-content: center;
   }
 
   .col-ops {
-    width: 110px;
+    width: 92px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     display: flex;
     justify-content: flex-end;
   }

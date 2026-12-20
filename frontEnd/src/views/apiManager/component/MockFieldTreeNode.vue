@@ -19,13 +19,14 @@
         ref="treeRef"
         v-model:expandedKeys="expandedKeys"
         :tree-data="treeData"
-        :draggable="!disabled"
+        :draggable="disabled ? false : { icon: false }"
         block-node
         :allow-drop="onAllowDrop"
         @dragstart="({ event, node }: any) => onDragStart(event, node)"
         @drop="onAntDrop"
       >
-        <template #title="node"
+        <!-- antdv-next Tree 的自定义节点插槽名是 titleRender（不是 Arco 的 title），用错会静默退化为纯文本 -->
+        <template #titleRender="node"
         >
           <MockFieldRuleItem
             :rule="node.rule"
@@ -106,7 +107,13 @@
       } else {
         // 后续重建：仅保留当前 expandedKeys 中仍存在的 key，避免已折叠的节点被重新展开
         const allKeys = new Set(collectAllKeys(treeData.value));
-        expandedKeys.value = expandedKeys.value.filter((k) => allKeys.has(k));
+        const nextKeys = expandedKeys.value.filter((k) => allKeys.has(k));
+        // 根节点始终展开：切换模板后根 key 会变化，若直接过滤会导致整棵树只剩根一行
+        const rootKey = treeData.value[0]?.key;
+        if (rootKey && !nextKeys.includes(rootKey)) {
+          nextKeys.push(rootKey);
+        }
+        expandedKeys.value = nextKeys;
       }
     },
     { immediate: true, deep: true }
@@ -330,6 +337,10 @@
       node.children = [];
     }
     node.children.push(buildTreeNode(new MockFieldRule(), false, (node.depth || 0) + 1));
+    // 新增子字段后自动展开父节点，避免新行不可见
+    if (!expandedKeys.value.includes(key)) {
+      expandedKeys.value = [...expandedKeys.value, key];
+    }
     emitUpdate();
   }
 
@@ -359,6 +370,9 @@
       root.children = [];
     }
     root.children.push(buildTreeNode(new MockFieldRule(), false, 1));
+    if (!expandedKeys.value.includes(root.key)) {
+      expandedKeys.value = [...expandedKeys.value, root.key];
+    }
     emitUpdate();
   }
 
@@ -367,15 +381,30 @@
     expandedKeys.value = collectContainerKeys(treeData.value);
   }
 
-  // 折叠全部（保留根节点展开，避免界面空白）
+  // 折叠全部（含根节点）：根是 Object 也一并收起，只留根一行
   function collapseAll() {
-    const root = treeData.value[0];
-    expandedKeys.value = root ? [root.key] : [];
+    expandedKeys.value = [];
+  }
+
+  // 是否所有容器节点都处于展开状态：决定「展开/折叠」切换键的图标与动作
+  const isFullyExpanded = computed(() => {
+    const containerKeys = collectContainerKeys(treeData.value);
+    return containerKeys.length > 0 && containerKeys.every((k) => expandedKeys.value.includes(k));
+  });
+
+  function toggleExpandAll() {
+    if (isFullyExpanded.value) {
+      collapseAll();
+    } else {
+      expandAll();
+    }
   }
 
   // 拖拽排序/移动：支持同级排序、跨父节点平移、拖入 Object/Array 容器
+  // antdv-next 的 drop 载荷：{ event, node(落点), dragNode, dragNodesKeys, dropPosition, dropToGap }
   function onAntDrop(info: any) {
-    const { event, dragNode, dropNode, dropPosition, dropToGap } = info;
+    const { event, dragNode, node: dropNode, dropPosition, dropToGap } = info;
+    if (!dragNode || !dropNode) return;
     let pos: number;
     if (!dropToGap) {
       pos = 0;
@@ -387,8 +416,9 @@
     onDrop({ e: event, dragNode, dropNode, dropPosition: pos });
   }
 
-  function onAllowDrop({ dropNode, dropToGap }: any): boolean {
-    return allowDrop({ dropNode, dropPosition: dropToGap ? -1 : 0 });
+  // antdv-next 的 allowDrop 载荷：{ dragNode, dropNode(落点), dropPosition: -1|0|1 }
+  function onAllowDrop({ dropNode, dropPosition }: any): boolean {
+    return allowDrop({ dropNode, dropPosition });
   }
 
   function onDrop({
@@ -533,6 +563,8 @@
     addTopLevelSibling,
     expandAll,
     collapseAll,
+    toggleExpandAll,
+    isFullyExpanded,
   });
 </script>
 
@@ -549,12 +581,15 @@
     width: 100%;
     box-sizing: border-box;
     padding: 8px 12px;
-    background: var(--color-fill-2);
+    /* fill-2 是半透明 token，sticky 表头需叠一层卡片底色，避免透出下方滚动内容 */
+    background: linear-gradient(var(--color-fill-2), var(--color-fill-2)), var(--color-bg-2);
     border-bottom: 1px solid var(--color-border-2);
     font-weight: 500;
     font-size: 13px;
     color: var(--color-text-1);
     flex-shrink: 0;
+    /* 与 MockFieldRuleItem 行宽保持一致：行最小宽 830 + switcher 24 */
+    min-width: 854px;
     /* 相对于外层滚动容器 .field-rule-list 固定表头 */
     position: sticky;
     top: 0;
@@ -579,7 +614,8 @@
     margin: 0;
   }
 
-  .mock-rule-body :deep(.ant-tree-treenode) {
+  /* 隐藏的测量节点也会命中 .ant-tree-treenode，width:100% 会引入横向溢出，需排除 */
+  .mock-rule-body :deep(.ant-tree-treenode:not([aria-hidden="true"])) {
     padding: 0;
     line-height: inherit;
     width: 100%;
@@ -616,6 +652,13 @@
     box-sizing: border-box;
   }
 
+  /* 表头单元格固定宽度：文案超长时截断，避免把滚动容器撑出横向滚动条 */
+  .mock-rule-header > div {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .mock-rule-header .col-drag {
     /* 宽度 = 拖拽手柄宽度(20px) + tree switcher 宽度(24px)，让表头与根节点行对齐 */
     width: 44px;
@@ -623,21 +666,21 @@
   }
 
   .mock-rule-header .col-name {
-    width: 200px;
+    width: 150px;
     flex-shrink: 0;
     margin-left: 4px;
   }
 
   .mock-rule-header .col-type {
-    width: 220px;
+    width: 156px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
   }
 
   .mock-rule-header .col-bool {
-    width: 28px;
+    width: 22px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     text-align: center;
     font-weight: bold;
   }
@@ -652,27 +695,27 @@
 
   .mock-rule-header .col-rule {
     flex: 1;
-    min-width: 180px;
-    margin-left: 8px;
+    min-width: 140px;
+    margin-left: 6px;
   }
 
   .mock-rule-header .col-desc {
-    width: 180px;
+    width: 126px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
   }
 
   .mock-rule-header .col-advanced {
-    width: 50px;
+    width: 32px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     text-align: center;
   }
 
   .mock-rule-header .col-ops {
-    width: 110px;
+    width: 92px;
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     text-align: right;
   }
 
