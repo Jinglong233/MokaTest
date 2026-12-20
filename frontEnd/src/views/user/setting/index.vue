@@ -86,7 +86,7 @@ const resetUserInfo = async () => {
   border-radius: 4px;
 }
 
-.setting-tabs :deep(.ant-tabs-content-holder) {
+.setting-tabs :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -95,8 +95,7 @@ const resetUserInfo = async () => {
   padding-right: 20px;
 }
 
-.setting-tabs :deep(.ant-tabs-content),
-.setting-tabs :deep(.ant-tabs-tabpane) {
+.setting-tabs :deep(.ant-tabs-content) {
   height: 100%;
 }
 

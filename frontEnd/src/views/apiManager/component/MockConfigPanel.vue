@@ -208,19 +208,17 @@
     flex-direction: column;
   }
 
-  .mock-inner-tabs :deep(.ant-tabs-content-holder),
   .mock-inner-tabs :deep(.ant-tabs-body-holder) {
     flex: 1;
     min-height: 0;
   }
 
-  .mock-inner-tabs :deep(.ant-tabs-content),
   .mock-inner-tabs :deep(.ant-tabs-body) {
     height: 100%;
     padding: 0;
   }
 
-  .mock-inner-tabs :deep(.ant-tabs-tabpane) {
+  .mock-inner-tabs :deep(.ant-tabs-content) {
     height: 100%;
     padding: 0;
   }

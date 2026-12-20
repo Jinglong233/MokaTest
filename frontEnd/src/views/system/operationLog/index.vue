@@ -95,7 +95,6 @@
         <div class="filter-right">
           <Button
             danger
-            ghost
             :disabled="selectedIds.length === 0"
             @click="handleBatchDelete"
           >
@@ -110,7 +109,7 @@
             cancel-text="取消"
             @confirm="handleClear"
           >
-            <Button danger ghost>
+            <Button danger>
               <template #icon>
                 <BrushOutline class="btn-icon"/>
               </template>

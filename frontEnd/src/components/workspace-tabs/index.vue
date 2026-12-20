@@ -104,7 +104,7 @@ const handleCloseTab = async (tabId: string | number) => {
     font-size: 13px;
   }
 
-  :deep(.ant-tabs-content-holder) {
+  :deep(.ant-tabs-body-holder) {
     display: none;
   }
 }

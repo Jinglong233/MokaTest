@@ -833,17 +833,13 @@ const failSceneRetry = async () => {
   flex-direction: column;
 }
 
-.detail-card :deep(.ant-tabs-content-holder) {
+.detail-card :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
 .detail-card :deep(.ant-tabs-content) {
-  height: 100%;
-}
-
-.detail-card :deep(.ant-tabs-tabpane) {
   height: 100%;
   overflow: hidden;
 }

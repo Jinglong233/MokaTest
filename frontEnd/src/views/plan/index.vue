@@ -296,7 +296,7 @@ const rules = {
   flex-direction: column;
 }
 
-.plan-tabs :deep(.ant-tabs-content-holder) {
+.plan-tabs :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;

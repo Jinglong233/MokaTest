@@ -1352,7 +1352,7 @@
     flex: 1;
     min-height: 0;
 
-    :deep(.ant-tabs-content-holder) {
+    :deep(.ant-tabs-body-holder) {
       flex: 1;
       min-height: 0;
     }
@@ -1360,10 +1360,6 @@
     :deep(.ant-tabs-content) {
       height: 100%;
       padding-top: 4px;
-    }
-
-    :deep(.ant-tabs-tabpane) {
-      height: 100%;
     }
   }
 

@@ -1394,7 +1394,7 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 
 /* Tabs */
-.project-tabs :deep(.ant-tabs-content-holder) {
+.project-tabs :deep(.ant-tabs-body-holder) {
   padding-top: 16px;
 }
 

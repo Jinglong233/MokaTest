@@ -345,7 +345,7 @@ const handleDragEnd = () => {
   min-height: 0;
 }
 
-.response-tabs :deep(.ant-tabs-content-holder) {
+.response-tabs :deep(.ant-tabs-body-holder) {
   padding: 12px 0 0 0;
 }
 
