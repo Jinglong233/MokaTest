@@ -50,67 +50,78 @@
 
       <!-- 右侧编辑区 -->
       <div class="content-col">
-        <Card class="editor-card" :title="editorTitle">
+        <Card class="editor-card">
+          <template #title>
+            <span>{{ editorTitle }}</span>
+            <span v-if="dirty" class="unsaved-mark">未保存</span>
+          </template>
           <template #extra>
             <Space v-if="editing" :size="8">
-              <Button type="primary" :loading="saving" @click="handleSave()">保存</Button>
               <Button @click="handleCancel">取消</Button>
+              <Button type="primary" :loading="saving" :disabled="!dirty" @click="handleSave()">保存</Button>
             </Space>
           </template>
 
-          <Empty v-if="!editing" description="从左侧选择函数，或点击「新建函数」"/>
+          <div v-if="!editing" class="editor-empty">
+            <Empty description="从左侧选择函数，或点击「新建函数」"/>
+          </div>
           <div v-else class="editor-body">
-            <Form :model="form" layout="vertical" size="small">
-              <Row :gutter="16">
-                <Col :xs="24" :md="12">
-                  <FormItem label="函数名称" required>
-                    <Input v-model:value="form.funcName" placeholder="如：请求签名" :maxlength="100"/>
-                  </FormItem>
-                </Col>
-                <Col :xs="24" :md="12">
-                  <FormItem label="参数定义（逗号分隔，可为空）">
-                    <Input v-model:value="form.funcParams" placeholder="如：text,key"/>
-                  </FormItem>
-                </Col>
-              </Row>
-              <FormItem label="描述">
-                <Input v-model:value="form.description" placeholder="函数用途说明（可选）" :maxlength="500"/>
-              </FormItem>
-              <FormItem label="函数体（JavaScript，用 return 返回结果）">
-                <div class="code-editor-wrap">
-                  <BodyCodeEditor v-model="form.funcCode" lang="javascript" :show-mock-actions="false"/>
-                </div>
-              </FormItem>
-            </Form>
+            <div class="editor-main">
+              <Form :model="form" layout="vertical" size="small" class="meta-form">
+                <Row :gutter="16">
+                  <Col :xs="24" :md="12">
+                    <FormItem label="函数名称" required>
+                      <Input v-model:value="form.funcName" placeholder="如：请求签名" :maxlength="100"/>
+                    </FormItem>
+                  </Col>
+                  <Col :xs="24" :md="12">
+                    <FormItem label="参数定义（逗号分隔，可为空）">
+                      <Input v-model:value="form.funcParams" placeholder="如：text,key"/>
+                    </FormItem>
+                  </Col>
+                </Row>
+                <FormItem label="描述">
+                  <Input v-model:value="form.description" placeholder="函数用途说明（可选）" :maxlength="500"/>
+                </FormItem>
+              </Form>
+              <div class="code-label">函数体（JavaScript，用 return 返回结果）</div>
+              <div class="code-editor-wrap">
+                <BodyCodeEditor v-model="form.funcCode" lang="javascript" :show-mock-actions="false"/>
+              </div>
+            </div>
 
             <!-- 试运行 -->
-            <Divider orientation="left">试运行</Divider>
             <div class="test-run-panel">
-              <div class="test-run-input-row">
-                <Input
-                    v-model:value="testArgsInput"
-                    placeholder='示例参数（JSON 数组），如 ["hello", 123]'
-                    class="test-args-input"
-                />
-                <Button :loading="testRunning" @click="handleTestRun">运行</Button>
+              <div class="test-run-title">试运行</div>
+              <TextArea
+                  v-model:value="testArgsInput"
+                  placeholder='示例参数（JSON 数组），如 ["hello", 123]'
+                  class="test-args-input"
+                  :auto-size="{minRows: 1, maxRows: 4}"
+              />
+              <div class="test-run-actions">
+                <Button type="primary" :loading="testRunning" @click="handleTestRun">运行</Button>
               </div>
               <Alert v-if="arityMismatchTip" type="warning" class="arity-tip" :title="arityMismatchTip"/>
-              <div v-if="testResult" class="test-run-result">
-                <Alert :type="testResult.success ? 'success' : 'error'" class="test-result-alert">
-                  <template #title>
-                    {{ testResult.success ? '执行成功' : '执行失败' }}
-                    <span v-if="testResult.executionTimeMs != null" class="test-cost">
-                      （{{ testResult.executionTimeMs }}ms）
-                    </span>
-                  </template>
-                  <template #description>
-                    <div v-if="testResult.success" class="test-result-value">{{ formatTestValue(testResult.value) }}</div>
-                    <div v-else class="test-result-error">{{ testResult.errorMessage }}</div>
-                  </template>
-                </Alert>
-                <pre v-if="testResult.consoleLogs?.length" class="test-logs">{{
-                    testResult.consoleLogs.join('\n')
-                  }}</pre>
+              <div class="test-run-result">
+                <template v-if="testResult">
+                  <Alert :type="testResult.success ? 'success' : 'error'" class="test-result-alert">
+                    <template #title>
+                      {{ testResult.success ? '执行成功' : '执行失败' }}
+                      <span v-if="testResult.executionTimeMs != null" class="test-cost">
+                        （{{ testResult.executionTimeMs }}ms）
+                      </span>
+                    </template>
+                    <template #description>
+                      <div v-if="testResult.success" class="test-result-value">{{ formatTestValue(testResult.value) }}</div>
+                      <div v-else class="test-result-error">{{ testResult.errorMessage }}</div>
+                    </template>
+                  </Alert>
+                  <pre v-if="testResult.consoleLogs?.length" class="test-logs">{{
+                      testResult.consoleLogs.join('\n')
+                    }}</pre>
+                </template>
+                <div v-else class="test-placeholder">运行后在此查看返回值与 console 输出</div>
               </div>
             </div>
           </div>
@@ -127,9 +138,9 @@
 </script>
 
 <script setup lang="ts">
-import {computed, reactive, ref, watch} from 'vue';
+import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {AddOutline, EllipsisHorizontalOutline} from '@vicons/ionicons5';
-import {Alert, App, Button, Card, Col, Divider, Dropdown, Empty, Form, FormItem, Input, Row, Space} from 'antdv-next';
+import {Alert, App, Button, Card, Col, Dropdown, Empty, Form, FormItem, Input, Row, Space, TextArea} from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import BodyCodeEditor from '@/views/apiManager/component/BodyCodeEditor.vue';
@@ -162,7 +173,7 @@ const emptyForm = (): CustomFunction => ({
 });
 const form = reactive<CustomFunction>(emptyForm());
 /** 已保存快照，用于未保存更改判断 */
-let savedSnapshot = '';
+const savedSnapshot = ref('');
 
 const testArgsInput = ref('');
 const testRunning = ref(false);
@@ -226,7 +237,10 @@ const snapshot = () => JSON.stringify({
   description: form.description,
 });
 
-const isDirty = () => editing.value && snapshot() !== savedSnapshot;
+// 新建函数没有可比对的快照，从建立那一刻起即为可保存的未保存状态
+const isNewFunction = computed(() => editing.value && !selectedId.value);
+// 界面用的"有修改"状态：驱动标题「未保存」标记与保存按钮可用性
+const dirty = computed(() => isNewFunction.value || (editing.value && snapshot() !== savedSnapshot.value));
 
 const loadList = async () => {
   const projectId = projectStore.getProjectId;
@@ -243,13 +257,13 @@ const resetEditor = () => {
   editing.value = false;
   selectedId.value = null;
   Object.assign(form, emptyForm());
-  savedSnapshot = '';
+  savedSnapshot.value = '';
   testResult.value = null;
   testArgsInput.value = '';
 };
 
 const confirmDiscardIfDirty = (): Promise<boolean> => {
-  if (!isDirty()) return Promise.resolve(true);
+  if (!dirty.value) return Promise.resolve(true);
   return new Promise(resolve => {
     modal.confirm({
       title: '未保存的修改',
@@ -271,7 +285,7 @@ const fillForm = (item: CustomFunction) => {
     description: item.description || '',
     sort: item.sort,
   });
-  savedSnapshot = snapshot();
+  savedSnapshot.value = snapshot();
 };
 
 const handleSelect = async (item: CustomFunction) => {
@@ -289,7 +303,7 @@ const handleAdd = async () => {
   editing.value = true;
   Object.assign(form, emptyForm());
   delete form.id;
-  savedSnapshot = snapshot();
+  savedSnapshot.value = snapshot();
   testResult.value = null;
 };
 
@@ -314,12 +328,13 @@ const handleSave = async (showTip = true): Promise<boolean> => {
       selectedId.value = saved.id;
       fillForm(saved);
     } else {
-      savedSnapshot = snapshot();
+      savedSnapshot.value = snapshot();
     }
     if (showTip) message.success('保存成功');
     await loadList();
     return true;
-  } catch (e) {
+  } catch (e: any) {
+    message.error(e?.msg || e?.response?.data?.msg || e?.message || '保存失败');
     return false;
   } finally {
     saving.value = false;
@@ -363,10 +378,7 @@ const handleCopyCall = async (item: CustomFunction) => {
 };
 
 const handleTestRun = async () => {
-  if (!selectedId.value) {
-    message.warning('请先保存函数再试运行');
-    return;
-  }
+  // 名称/函数体由保存校验兜底，新建函数也会在运行前自动落库
   let args: any[] = [];
   if (testArgsInput.value.trim()) {
     try {
@@ -384,34 +396,49 @@ const handleTestRun = async () => {
   testRunning.value = true;
   testResult.value = null;
   try {
-    // 试运行前先保存，保证跑的是当前编辑内容
-    if (isDirty()) {
+    // 试运行前先保存，保证跑的是当前编辑内容（新建函数同样先落库再运行）
+    if (!selectedId.value || dirty.value) {
       const saved = await handleSave(false);
       if (!saved) return;
     }
+    if (!selectedId.value) return;
     const res = await testRunCustomFunction(selectedId.value, args);
     testResult.value = res.data;
+  } catch (e: any) {
+    message.error(e?.msg || e?.response?.data?.msg || e?.message || '试运行失败');
   } finally {
     testRunning.value = false;
   }
 };
 
 watch(() => projectStore.getProjectId, async () => {
-  if (isDirty()) {
+  if (dirty.value) {
     // 切项目时直接放弃未保存修改（与项目数据边界一致，避免跨项目误保存）
     message.info('已放弃未保存的修改');
   }
   resetEditor();
   await loadList();
 }, {immediate: true});
+
+// Ctrl/Cmd + S 保存
+const handleKeydown = (e: KeyboardEvent) => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S') && editing.value) {
+    e.preventDefault();
+    handleSave();
+  }
+};
+
+onMounted(() => window.addEventListener('keydown', handleKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 </script>
 
 <style scoped>
 .custom-function-page {
   padding: 0 20px 20px;
-  height: 100%;
+  height: var(--page-container-height, calc(100vh - 60px));
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .main-row {
@@ -519,29 +546,74 @@ watch(() => projectStore.getProjectId, async () => {
 
 .editor-card :deep(.ant-card-body) {
   flex: 1;
-  overflow-y: auto;
-}
-
-.editor-body {
-  min-width: 0;
-}
-
-.code-editor-wrap {
-  width: 100%;
-  min-width: 0;
-  height: 320px;
-  border: 1px solid #e5e6eb;
-  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
 }
 
-.code-editor-wrap :deep(.body-code-editor) {
-  width: 100%;
+/* 标题旁未保存标记 */
+.unsaved-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #ff7d00;
+}
+
+.unsaved-mark::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff7d00;
+}
+
+.editor-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 编辑区：左表单+代码，右试运行 */
+.editor-body {
+  flex: 1;
+  min-height: 0;
   min-width: 0;
-  box-sizing: border-box;
-  height: 100%;
+  display: flex;
+  gap: 16px;
+}
+
+.editor-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  /* 极矮视口下兜底纵向滚动；横向必须裁掉（Row gutter 的负边距会撑出几像素） */
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.meta-form {
+  flex-shrink: 0;
+}
+
+.code-label {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--color-text-1);
+  flex-shrink: 0;
+}
+
+.code-editor-wrap {
+  flex: 1;
+  min-height: 160px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .code-editor-wrap :deep(.editor-container) {
@@ -549,27 +621,63 @@ watch(() => projectStore.getProjectId, async () => {
   min-height: 0;
 }
 
+/* 试运行面板：贴右侧独立滚动 */
 .test-run-panel {
+  width: 380px;
+  flex-shrink: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  padding-left: 16px;
+  border-left: 1px solid var(--color-border-2);
 }
 
-.arity-tip {
-  margin-bottom: 0;
-}
-
-.test-run-input-row {
-  display: flex;
-  gap: 8px;
+.test-run-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-1);
+  flex-shrink: 0;
 }
 
 .test-args-input {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+
+.test-run-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.arity-tip {
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.test-run-result {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.test-placeholder {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: #86909c;
+  background: var(--color-fill-1);
+  border: 1px dashed var(--color-border-2);
+  border-radius: 6px;
 }
 
 .test-result-alert {
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .test-cost {
@@ -594,9 +702,34 @@ watch(() => projectStore.getProjectId, async () => {
   background: #f7f8fa;
   border-radius: 6px;
   font-size: 12px;
-  max-height: 200px;
-  overflow-y: auto;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* 窄屏回退为上下布局：代码固定高度，整体滚动 */
+@media (max-width: 1200px) {
+  .editor-body {
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .code-editor-wrap {
+    flex: none;
+    height: 320px;
+  }
+
+  .test-run-panel {
+    width: auto;
+    padding-left: 0;
+    border-left: none;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border-2);
+  }
+
+  .test-run-result {
+    flex: none;
+    overflow-y: visible;
+  }
 }
 </style>
