@@ -26,6 +26,7 @@
 import {computed, nextTick, onMounted, ref, watch} from 'vue';
 import DynamicForm from './DynamicForm.vue';
 import {STEP_REGISTRY} from "@/schema/stepFormConfig/FormConfig";
+import {normalizeStepDetail} from "@/utils/stepDetail";
 
 interface Props {
   stepType?: string;
@@ -39,12 +40,10 @@ const emits = defineEmits<{
   (e: 'dirty', dirty: boolean): void;
 }>();
 
-// 解析外部传入的步骤详情（兼容字符串 / 对象）
+// 解析外部传入的步骤详情（兼容字符串 / 对象 / 多层 jsonb 信封）
 const parsedDetail = computed(() => {
   try {
-    return typeof props.stepDetail === 'string'
-        ? JSON.parse(props.stepDetail || '{}')
-        : (props.stepDetail || {});
+    return normalizeStepDetail(props.stepDetail) || {};
   } catch (e) {
     return {};
   }

@@ -20,7 +20,7 @@
     </template>
     <Spin :spinning="loading" :description="$t('api.swagger.importing')">
       <template v-if="!result">
-        <Tabs v-model:active-key="activeTab">
+        <Tabs v-model:active-key="activeTab" :styles="{ body: { height: '112px', overflow: 'auto' } }">
           <TabPane key="file" :tab="$t('api.swagger.tabFile')">
             <Form :model="formState" layout="vertical">
               <FormItem :label="$t('api.swagger.fileLabel')" required>

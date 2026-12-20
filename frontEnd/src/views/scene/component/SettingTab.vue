@@ -6,6 +6,7 @@
       <DynamicForm
           :layout="'horizontal'"
           :label-align="'start'"
+          :label-col="{ style: { width: '140px' } }"
           ref="settingFormRef"
           :fields="StepSetting"
           :schemas="extractSchema"

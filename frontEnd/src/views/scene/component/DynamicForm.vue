@@ -4,6 +4,7 @@
       :model="formData"
       :layout="props.layout"
       :label-align="props.labelAlign"
+      :label-col="props.labelCol"
       :validate-trigger="['change', 'input']"
   >
     <!-- 动态渲染表单字段 -->
@@ -185,6 +186,11 @@ const props = defineProps({
   labelAlign: {
     type: String,
     default: () => 'end',
+  },
+  // 横向布局的 label 列配置；不传则 antd 按文本宽度自适应，各行控件起点会不齐
+  labelCol: {
+    type: Object,
+    default: undefined,
   },
   // 表单配置
   fields: {

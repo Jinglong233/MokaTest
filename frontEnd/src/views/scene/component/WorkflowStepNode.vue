@@ -44,7 +44,7 @@
     </div>
 
     <!-- 步骤名称（仅当主表单无字段，如 API 请求步骤时展示，其余由内联表单的「步骤名称」字段承载） -->
-    <TypographyText v-if="!hasInlineFields" class="node-name" :ellipsis="{rows: 1}">
+    <TypographyText v-if="!hasInlineFields" class="node-name" ellipsis>
       {{ data.stepName || $t('scene.node.unnamedStep') }}
     </TypographyText>
 
@@ -106,6 +106,7 @@ import {TestStep} from "@/types/domain/TestStep";
 import {App, Button, Spin, Tag, Tooltip, TypographyText} from 'antdv-next';
 import InlineStepEditor from "./InlineStepEditor.vue";
 import {STEP_REGISTRY} from "@/schema/stepFormConfig/FormConfig";
+import {normalizeStepDetail} from "@/utils/stepDetail";
 import type {StepVO} from "@/types/vo/StepVO";
 
 interface StepNodeData extends StepVO {
@@ -216,9 +217,7 @@ const draftDetail = ref<Record<string, any> | null>(null);
 // 解析当前 stepDetail
 const parsedDetail = computed(() => {
   try {
-    return typeof props.data.stepDetail === 'string'
-        ? JSON.parse(props.data.stepDetail || '{}')
-        : (props.data.stepDetail || {});
+    return normalizeStepDetail(props.data.stepDetail) || {};
   } catch (e) {
     return {};
   }

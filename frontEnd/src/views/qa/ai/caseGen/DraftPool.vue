@@ -72,9 +72,9 @@
       <Button type="primary" size="small" :loading="adopting" :disabled="!selectedCount" @click="$emit('adopt-batch', false)">{{ $t('qa.ai.caseGen.adoptSelected') }}</Button>
       <Button size="small" :loading="adopting" @click="$emit('adopt-batch', true)">{{ $t('qa.ai.caseGen.adoptAll') }}</Button>
     </div>
-    <Alert v-if="adoptResult" :type="adoptResult.failed ? 'warning' : 'success'" style="margin-top: 8px">
-      {{ $t('qa.ai.caseGen.adoptResultSummary', { success: adoptResult.success, skipped: adoptResult.skipped, failed: adoptResult.failed }) }}
-    </Alert>
+    <Alert v-if="adoptResult" :type="adoptResult.failed ? 'warning' : 'success'" style="margin-top: 8px"
+           :message="$t('qa.ai.caseGen.adoptResultSummary', { success: adoptResult.success, skipped: adoptResult.skipped, failed: adoptResult.failed })"
+    />
   </div>
 </template>
 

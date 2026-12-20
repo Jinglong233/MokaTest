@@ -17,9 +17,7 @@
       style="margin-bottom: 8px"
       v-model:value="searchKey"
     />
-    <Alert type="info" style="margin-bottom: 8px">
-      {{ $t('scene.importStep.tip') }}
-    </Alert>
+    <Alert type="info" style="margin-bottom: 8px" :message="$t('scene.importStep.tip')" />
     <div style="height: calc(100vh - 260px); overflow: auto">
       <Tree
         :tree-data="displayTreeData"

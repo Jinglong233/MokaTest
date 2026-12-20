@@ -1,16 +1,17 @@
 <template>
   <div>
     <div style="padding: 10px;width: 100%">
-      <Row style="align-items: center; gap: 12px;">
-        <Checkbox v-if="hasStepUpdatePermission || hasStepDeletePermission" style="margin-left: 18px;margin-bottom: 20px" :disabled="mutationsLocked" @change="checkAllNode">{{ $t('scene.export.selectAll') }}</Checkbox>
-        <Tree
+      <Tree
             ref="treeRef"
             style="width: 100%"
+            block-node
             :tree-data="displayList"
             :draggable="hasStepUpdatePermission && !props.isDebugging"
             :checkable="hasStepUpdatePermission || hasStepDeletePermission"
             :check-strictly="false"
             v-model:checked-keys="checkTreeNodes"
+            :selected-keys="emptyTreeSelectedKeys"
+            @dragstart="onNodeDragStart"
             @drop="onDrop"
             :fieldNames="{
             key: 'id',
@@ -31,8 +32,15 @@
                         'active': currentStep && currentStep.id === el.id,
                         'step-debug-success': getStepDebugStatus(el.id) === 'SUCCESS',
                         'step-debug-failure': getStepDebugStatus(el.id) === 'FAILURE',
-                        'step-debug-skipped': getStepDebugStatus(el.id) === 'SKIPPED'
+                        'step-debug-skipped': getStepDebugStatus(el.id) === 'SKIPPED',
+                        'drop-zone-before': containerDropState?.id === el.id && containerDropState.zone === 'before',
+                        'drop-zone-inside': containerDropState?.id === el.id && containerDropState.zone === 'inside',
+                        'drop-zone-after': containerDropState?.id === el.id && containerDropState.zone === 'after'
                     }"
+                    @dragenter="onRowDragEnter(el, $event)"
+                    @dragover="onRowDragOver(el, $event)"
+                    @dragleave="onRowDragLeave(el, $event)"
+                    @drop="onRowDrop(el, $event)"
             >
               <div style="display: flex;align-items: center;gap: 8px;width: 100%;">
                 <!-- 序号 -->
@@ -179,7 +187,6 @@
             </Card>
           </template>
         </Tree>
-      </Row>
     </div>
     <!--   步骤右侧编辑抽屉-->
     <StepDetailDraw
@@ -214,7 +221,7 @@
 <script setup lang="ts">
 import {computed, nextTick, ref, toRaw, toRef, watch} from 'vue'
 import {useI18n} from 'vue-i18n';
-import {App, Avatar, Badge, Button, Card, Checkbox, Dropdown, Row, Spin, Tag, Tooltip, Tree, TypographyText} from 'antdv-next';
+import {App, Avatar, Badge, Button, Card, Dropdown, Spin, Tag, Tooltip, Tree, TypographyText} from 'antdv-next';
 import {
   addStep,
   copyStepById,
@@ -236,6 +243,7 @@ import {StepVO} from "@/types/vo/StepVO";
 import {getStepTypeChinese, isSpecifiedStepType} from "@/types/enum/StepType";
 import {useProjectStore} from "@/store";
 import usePermission from "@/hooks/permission";
+import {normalizeStepDetail} from '@/utils/stepDetail';
 import {useDebugStepLock} from "@/views/scene/component/useDebugStepLock";
 
 interface IList {
@@ -460,7 +468,7 @@ const decorateTreeLock = (nodes: any[]): any[] => {
 // 读取某步骤 API 提取规则里配置的变量名
 const getStepExtractVars = (el: any): string[] => {
   try {
-    const detail = typeof el?.stepDetail === 'string' ? JSON.parse(el.stepDetail) : el?.stepDetail;
+    const detail = normalizeStepDetail(el?.stepDetail);
     const list = detail?.apiConfig?.associationExtraction;
     if (!Array.isArray(list)) return [];
     return list
@@ -474,7 +482,7 @@ const getStepExtractVars = (el: any): string[] => {
 // ===== 步骤概览（列表同行展示的摘要信息） =====
 const parseStepDetail = (el: any): any => {
   try {
-    return typeof el?.stepDetail === 'string' ? JSON.parse(el.stepDetail) : el?.stepDetail;
+    return normalizeStepDetail(el?.stepDetail);
   } catch (e) {
     return null;
   }
@@ -645,6 +653,10 @@ const checkTreeNodes = computed({
   set: value => emits('update:checkedKeys', value)
 })
 
+// 行选中态无业务含义（点击即打开抽屉，当前行由 Card .active 标识）：
+// 受控为空，避免 Tree 选中底色在行的左右内边距处露出两条浅色竖带
+const emptyTreeSelectedKeys: number[] = []
+
 // 递归在调试结果中查找指定步骤（支持 childrenResults）
 // 注意：使用 == 比较，兼容 number/string 类型差异
 const findStepInDebugResults = (arr: any[], stepId: string | number): any | null => {
@@ -769,7 +781,7 @@ const checkCurrentDebugResult = (stepId: string | number, stepType?: string) => 
     // 需要补充步骤的stepDetail信息（用于重新发送时获取apiRequestId）
     const stepInfo = stepList.value.find((s: any) => s.id == stepId);
     if (stepInfo) {
-      result.step.stepDetail = stepInfo.stepDetail;
+      result.step.stepDetail = normalizeStepDetail(stepInfo.stepDetail);
     }
 
     // 如果该步骤是子步骤（在父步骤的 childrenResults 中），收集它的所有执行记录
@@ -861,17 +873,32 @@ const disableStep = async (id: number) => {
 const stepFormVisible = ref(false);
 
 // 编辑步骤
-const editStep = async (stepId: number[]) => {
+const editStep = async (stepId: number[], info?: { selected?: boolean }) => {
+  // 点击已选中节点会触发取消选择（selectedKeys 为空），此时不发详情请求
+  if (info?.selected === false) return;
+  const id = Number(stepId?.[0]);
+  if (!id || Number.isNaN(id)) return;
   stepFormVisible.value = true;
-  // 获取当前步骤详情
-  const result = await getStepDetail(stepId[0]);
-  currentStep.value = result.data;
-  currentStepDetail.value = {};
-  const rawDetail = result.data?.stepDetail;
-  currentStepDetail.value = typeof rawDetail === 'string' ? JSON.parse(rawDetail || '{}') : {...(rawDetail || {})};
-  // 插入一个步骤顺序数据
-  currentStepDetail.value.orderIndex = result.data.orderIndex;
-  currentOperationFormConfig.value = STEP_REGISTRY[result.data.stepType];
+  try {
+    // 获取当前步骤详情
+    const result = await getStepDetail(id);
+    currentStep.value = result.data;
+    currentStepDetail.value = {};
+    const rawDetail = result.data?.stepDetail;
+    currentStepDetail.value = {...(normalizeStepDetail(rawDetail) || {})};
+    // 详情以库中 JSON 为准，但不能缺失步骤类型：旧数据/导入步骤的 stepDetail 可能没有 stepType，
+    // 抽屉据此选择专用编辑器（API/SQL/脚本），缺失会退回空配置的动态表单
+    currentStepDetail.value.stepType = result.data.stepType;
+    if (!currentStepDetail.value.stepName) {
+      currentStepDetail.value.stepName = result.data.stepName;
+    }
+    // 插入一个步骤顺序数据
+    currentStepDetail.value.orderIndex = result.data.orderIndex;
+    currentOperationFormConfig.value = STEP_REGISTRY[result.data.stepType];
+  } catch (e) {
+    stepFormVisible.value = false;
+    message.error(t('scene.workflow.getDetailFail'));
+  }
 }
 
 // 添加/编辑步骤
@@ -926,205 +953,232 @@ const handleSubmit = async (stepDetail: any) => {
 }
 
 
+// ===== 拖拽排序 =====
+// antd Tree 对没有子节点的容器行只会判定"前/后插入"，这里在容器行（FOR/WHILE/IF）上
+// 用原生 drag 事件接管投放：行上 30% 前插、中间 40% 成为子步骤、行下 30% 后插
+const dragSourceId = ref<number | null>(null);
+const containerDropState = ref<{ id: number; zone: 'before' | 'inside' | 'after' } | null>(null);
+
+const isContainerStepRow = (stepType?: string) => isSpecifiedStepType(String(stepType || ''));
+
+const findStepTreeNode = (nodes: StepVO[] | undefined, targetId: number): StepVO | undefined => {
+  if (!nodes || nodes.length === 0) return undefined;
+  for (const item of nodes) {
+    if (item.id === targetId) return item;
+    const found = findStepTreeNode(item.children, targetId);
+    if (found) return found;
+  }
+  return undefined;
+};
+
+const containsStepNode = (node: StepVO, targetId: number): boolean => {
+  return (node.children || []).some((child) => child.id === targetId || containsStepNode(child, targetId));
+};
+
+const findStepNodeIndex = (nodes: StepVO[] | undefined, targetId: number): number | undefined => {
+  if (!nodes || nodes.length === 0) return undefined;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const item = nodes[i];
+    if (item.id === targetId) return i;
+    const found = findStepNodeIndex(item.children, targetId);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
+
+const onNodeDragStart = (info: any) => {
+  const id = Number(info?.node?.id ?? info?.node?.key);
+  dragSourceId.value = Number.isNaN(id) ? null : id;
+  // 取消拖拽（Esc/空白处释放）时 Tree 不一定发 dragend，用 window 兜底清理
+  window.addEventListener('dragend', onNodeDragEnd, {once: true});
+};
+
+const onNodeDragEnd = () => {
+  dragSourceId.value = null;
+  containerDropState.value = null;
+};
+
+const resolveRowDropZone = (event: DragEvent, el: HTMLElement): 'before' | 'inside' | 'after' => {
+  const rect = el.getBoundingClientRect();
+  const offsetY = event.clientY - rect.top;
+  if (offsetY < rect.height * 0.3) return 'before';
+  if (offsetY > rect.height * 0.7) return 'after';
+  return 'inside';
+};
+
+// 容器行投放是否有效：不能投到自己或自己的子孙里
+const isValidContainerDrop = (el: any): boolean => {
+  if (dragSourceId.value == null) return false;
+  const source = findStepTreeNode(stepList.value, dragSourceId.value);
+  if (!source) return false;
+  return source.id !== Number(el.id) && !containsStepNode(source, Number(el.id));
+};
+
+const onRowDragEnter = (el: any, event: DragEvent) => {
+  if (!isContainerStepRow(el.stepType) || dragSourceId.value == null) return;
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+const onRowDragOver = (el: any, event: DragEvent) => {
+  if (!isContainerStepRow(el.stepType) || dragSourceId.value == null) return;
+  // 容器行完全接管投放判定，阻止事件进入 antd Tree 的几何计算
+  event.preventDefault();
+  event.stopPropagation();
+  if (!isValidContainerDrop(el)) {
+    if (containerDropState.value?.id === el.id) containerDropState.value = null;
+    return;
+  }
+  const zone = resolveRowDropZone(event, event.currentTarget as HTMLElement);
+  if (containerDropState.value?.id !== el.id || containerDropState.value?.zone !== zone) {
+    containerDropState.value = {id: el.id, zone};
+  }
+};
+
+const onRowDragLeave = (el: any, event: DragEvent) => {
+  if (!isContainerStepRow(el.stepType)) return;
+  if (containerDropState.value?.id !== el.id) return;
+  const current = event.currentTarget as HTMLElement;
+  const related = event.relatedTarget as Node | null;
+  if (related && current.contains(related)) return;
+  containerDropState.value = null;
+};
+
+const onRowDrop = async (el: any, event: DragEvent) => {
+  if (!isContainerStepRow(el.stepType)) return; // 非容器行交给 antd Tree 原生处理
+  const sourceId = dragSourceId.value;
+  if (sourceId == null) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const zone = resolveRowDropZone(event, event.currentTarget as HTMLElement);
+  containerDropState.value = null;
+  const dragNode = findStepTreeNode(stepList.value, sourceId);
+  if (!dragNode || dragNode.id === Number(el.id)) return;
+  if (containsStepNode(dragNode, Number(el.id))) {
+    message.warning({content: t('scene.step.dragIntoSelf'), duration: 1});
+    return;
+  }
+  const dropNode = findStepTreeNode(stepList.value, Number(el.id));
+  if (!dropNode) return;
+  await applyStepDrop(dragNode, dropNode, zone === 'before' ? -1 : zone === 'inside' ? 0 : 1);
+};
+
 const onDrop = async (params: any) => {
   await doDrop(params);
-}
+};
 
 const doDrop = async (params: any) => {
-  // 调试期间禁止拖拽排序（模板中 draggable 已禁用，这里兜底）
+  const {dragNode, node, dropPosition} = params;
+  if (!dragNode || !node || typeof dropPosition !== 'number') {
+    console.error('拖拽参数不完整');
+    return;
+  }
+  if (dragNode.id === node.id) return;
+  // antd 发出的 dropPosition = 相对位置(-1/0/1) + 目标节点同级索引，归一化成 -1/0/1
+  const siblingIndex = Number(String(node.pos || '').split('-').pop() || 0);
+  const position = dropPosition - (Number.isNaN(siblingIndex) ? 0 : siblingIndex);
+  const drag = findStepTreeNode(stepList.value, Number(dragNode.id ?? dragNode.key));
+  const drop = findStepTreeNode(stepList.value, Number(node.id ?? node.key));
+  if (!drag || !drop) return;
+  await applyStepDrop(drag, drop, position);
+};
+
+// 移除被拖拽的节点
+const removeStepNode = (nodes: StepVO[], removeId: number) => {
+  nodes.forEach((item, index) => {
+    if (item.id === removeId) {
+      nodes.splice(index, 1);
+    } else if (item.children && item.children.length > 0) {
+      removeStepNode(item.children, removeId);
+    }
+  });
+};
+
+// 更新同级顺序
+const updateStepOrderIndex = (nodes: StepVO[]) => {
+  if (!nodes || nodes.length === 0) return;
+  nodes.forEach((item, index) => {
+    item.orderIndex = index + 1;
+    updateStepOrderIndex(item.children || []);
+  });
+};
+
+// 作为子步骤插入到容器末尾
+const insertChildStepNode = (nodes: StepVO[], targetId: number, insertNode: StepVO) => {
+  const targetNode = findStepTreeNode(nodes, targetId);
+  if (!targetNode) return;
+  const childNode = JSON.parse(JSON.stringify(insertNode)) as StepVO;
+  childNode.parentId = Number(targetNode.id);
+  targetNode.children = targetNode.children || [];
+  targetNode.children.push(childNode);
+};
+
+// 插入到目标的兄弟位置
+const insertSiblingStepNode = (nodes: StepVO[], parentId: number, dropNode: StepVO, insertNode: StepVO, dropPosition: number) => {
+  const childNode = JSON.parse(JSON.stringify(insertNode)) as StepVO;
+  const insertIndex = findStepNodeIndex(nodes, Number(dropNode.id)) ?? 0;
+  if (!parentId) {
+    if (dropPosition === 1) {
+      nodes.splice(insertIndex + 1, 0, childNode);
+    } else if (dropPosition === -1) {
+      nodes.splice(insertIndex, 0, childNode);
+    }
+    childNode.parentId = 0;
+    return;
+  }
+  const targetNode = findStepTreeNode(nodes, parentId);
+  if (!targetNode) return;
+  childNode.parentId = parentId;
+  targetNode.children = targetNode.children || [];
+  if (dropPosition === 1) {
+    targetNode.children.splice(insertIndex + 1, 0, childNode);
+  } else if (dropPosition === -1) {
+    targetNode.children.splice(insertIndex, 0, childNode);
+  }
+};
+
+// 统一投放执行：antd 原生 drop 与容器行自定义 drop 共用
+const applyStepDrop = async (dragNode: StepVO, dropNode: StepVO, dropPosition: number) => {
   if (props.isDebugging) {
-    message.warning(t('scene.debug.lockedReorder'))
+    message.warning(t('scene.debug.lockedReorder'));
     return;
   }
-  const {dragNode, node: antdDropNode, dropPosition} = params
-  const dropNode = antdDropNode
-
-  /*console.log("dropPosition", dropPosition)
-  console.log("dragNode", dragNode)
-  console.log("dropNode", dropNode)*/
-
-
-// 验证必要参数
-  if (!dragNode || !dropNode || typeof dropPosition !== "number") {
-    console.error("拖拽参数不完整")
-    return
-  }
-
-// 防止节点拖拽到自身
-  if (dragNode.id === dropNode.id) {
-    console.warn("不能将节点拖拽到自身")
-    return
-  }
-  const findNodeById = (data: StepVO[], targetId: number): StepVO | undefined => {
-    if (!data || data.length === 0) return undefined;
-
-    for (const item of data) {
-      if (item.id === targetId) {
-        return item;
-      }
-
-      if (item.children && item.children.length > 0) {
-        const found = findNodeById(item.children, targetId);
-        if (found) return found;
-      }
-    }
-    return undefined;
-  };
-
-  const findNodeIndex = (data: StepVO[], targetId: number): number | undefined => {
-    if (!data || data.length === 0) return undefined;
-
-    for (let i = 0; i < data.length; i++) {
-      const item = data[i];
-
-      if (item.id === targetId) {
-        return i;
-      }
-
-      if (item.children && item.children.length > 0) {
-        const found = findNodeIndex(item.children, targetId);
-        if (found !== undefined) return found;
-      }
-    }
-    return undefined;
-  };
-
-// 创建数据的深拷贝
-  const data = JSON.parse(JSON.stringify(stepList.value)) as StepVO[]
-  // 判断目标节点是不是允许拖拽的
-  if (dropPosition === 0 && !isSpecifiedStepType(dropNode.stepType)) {
-    message.warning({
-      content: t('scene.step.unsupportedDrag'),
-      duration: 1
-    })
+  if (dragNode.id === dropNode.id) return;
+  // 不能把步骤放进自己的子孙节点里，否则会形成环
+  if (containsStepNode(dragNode, Number(dropNode.id))) {
+    message.warning({content: t('scene.step.dragIntoSelf'), duration: 1});
     return;
-  } else {
-    const node = findNodeById(data, dropNode.parentId);
-    console.log("node", node);
-    if (dragNode.parentId === 0 && node && node?.parentId !== 0 && !isSpecifiedStepType(node?.stepType)) {
-      message.warning({
-        content: t('scene.step.unsupportedDrag'),
-        duration: 1
-      })
+  }
+  if (dropPosition === 0 && !isSpecifiedStepType(String(dropNode.stepType || ''))) {
+    message.warning({content: t('scene.step.unsupportedDrag'), duration: 1});
+    return;
+  }
+  const data = JSON.parse(JSON.stringify(stepList.value)) as StepVO[];
+  if (dropPosition !== 0) {
+    // 顶级步骤不能插进非容器步骤的嵌套层级里（antd 左拖降级场景）
+    const targetParent = findStepTreeNode(data, Number(dropNode.parentId || 0));
+    if (Number(dragNode.parentId || 0) === 0 && targetParent && Number(targetParent.parentId || 0) !== 0
+        && !isSpecifiedStepType(String(targetParent.stepType || ''))) {
+      message.warning({content: t('scene.step.unsupportedDrag'), duration: 1});
       return;
     }
   }
-
-
-  // 1. 移除被拖拽的节点
-  const removeNode = (data: StepVO[], removeId: number) => {
-    data.forEach((item: StepVO, index: number) => {
-      if (item.id === removeId) {
-        data.splice(index, 1)
-      } else {
-        if (item.children) {
-          removeNode(item.children, removeId)
-        }
-      }
-    })
-  }
-
-  // 2. 将被拖拽的节点放到目标节点的children里边
-  const insertNode = (data: StepVO[], targetId: number, insertToNode: StepVO) => {
-    const targetNode = findNodeById(data, targetId);
-    // 深拷贝即将插入的节点（被拖拽的节点）
-    const childrenNode = JSON.parse(JSON.stringify(insertToNode));
-    if (targetNode != null) {
-      // 修改父节点
-      childrenNode.parentId = targetNode.id;
-      if (targetNode.children) {
-        targetNode.children.push(childrenNode);
-      }
-    }
-  }
-
-  // 3. 更新orderIndex
-  const updateOrderIndex = (data: StepVO[]) => {
-    if (!data || data.length <= 0) return;
-    data.forEach((item: StepVO, index: number) => {
-      item.orderIndex = index + 1;
-      if (item.children) {
-        updateOrderIndex(item.children)
-      }
-    })
-  }
-
-
-  // 插入兄弟节点
-  const insertBroNode = (data: StepVO[], parentId: number, insertToNode: StepVO, dropPosition: number) => {
-    const targetNode = findNodeById(data, parentId);
-    // 深拷贝即将插入的节点（被拖拽的节点）
-    const childrenNode = JSON.parse(JSON.stringify(insertToNode));
-    const insertIndex = findNodeIndex(data, dropNode.id) as number;
-    if (parentId === 0) {
-      if (dropPosition === 1) {
-        // 向下插入
-        data.splice(insertIndex + 1, 0, childrenNode)
-      } else if (dropPosition === -1) {
-        // 向上插入
-        data.splice(insertIndex, 0, childrenNode)
-      }
-      // 更新此节点的父节点
-      childrenNode.parentId = 0;
-      return;
-    }
-    if (targetNode != null) {
-      // 修改父节点
-      childrenNode.parentId = parentId;
-      targetNode.children = targetNode.children || []
-
-      if (dropPosition === 1) {
-
-        // 向下插入
-        targetNode.children.splice(insertIndex + 1, 0, childrenNode)
-      } else if (dropPosition === -1) {
-        // 向上插入
-        targetNode.children.splice(insertIndex, 0, childrenNode)
-      }
-
-    }
-
-  }
-
-  // 如果 dropPosition 是0，那就一定是成为子节点
+  removeStepNode(data, Number(dragNode.id));
+  updateStepOrderIndex(data);
   if (dropPosition === 0) {
-    // console.log("子节点")
-    removeNode(data, dragNode.id!)
-    updateOrderIndex(data)
-
-    insertNode(data, dropNode.id!, dragNode)
-
+    insertChildStepNode(data, Number(dropNode.id), dragNode);
   } else {
-    // 插入兄弟节点
-    // console.log("插入兄弟节点")
-    // 获取父节点id（父节点就是目标节点的父节点（拥有共同的父节点））
-    const parentId = dropNode.parentId | 0;
-
-    removeNode(data, dragNode.id!)
-    updateOrderIndex(data)
-
-    insertBroNode(data, parentId, dragNode, dropPosition)
-
+    insertSiblingStepNode(data, Number(dropNode.parentId || 0), dropNode, dragNode, dropPosition);
   }
-
-  // 更新位置
-  updateOrderIndex(data)
-  // emits('update:modelValue', data);
-  // return;
-  const axiosResponse = await updateStepSort(data)
+  updateStepOrderIndex(data);
+  const axiosResponse = await updateStepSort(data);
   if (axiosResponse.data) {
-    message.success({
-      content: t('scene.common.updateSuccess'),
-      duration: 1,
-    })
+    message.success({content: t('scene.common.updateSuccess'), duration: 1});
   } else {
-    message.error({
-      content: t('scene.common.updateFailed'),
-      duration: 1,
-    })
+    message.error({content: t('scene.common.updateFailed'), duration: 1});
   }
-  emits("refreshSceneStepList")
-}
+  emits('refreshSceneStepList');
+};
 
 const copyStep = async (copyId: number) => {
   if (!copyId) return;
@@ -1180,22 +1234,6 @@ const getDebugScreenShotByStepId = (stepId: number): string | undefined => {
   return undefined;
 }
 
-// 全选节点
-const collectSelectableIds = (nodes: any[], out: (string | number)[] = []) => {
-  (nodes || []).forEach((node) => {
-    if (!isStepLocked(node.id)) out.push(node.id);
-    if (Array.isArray(node.children) && node.children.length) {
-      collectSelectableIds(node.children, out);
-    }
-  });
-  return out;
-}
-
-const checkAllNode = (e: any) => {
-  const checked = !!e?.target?.checked;
-  checkTreeNodes.value = checked ? collectSelectableIds(props.modelValue as any[]) : [];
-}
-
 
 watch(() => stepFormVisible.value, (newVal: any) => {
   // 只要newVal关闭，就清空当前步骤信息
@@ -1236,18 +1274,26 @@ watch(() => props.stepDebugList, async (newVal) => {
 }
 
 
-:deep(.ant-tree-treenode) {
-  width: 100% !important;
+/* 隐藏 antd 默认拖拽手柄；整行仍可拖动 */
+:deep(.ant-tree-draggable-icon) {
+  display: none;
 }
 
-:deep(.ant-tree-node-content-wrapper) {
-  width: 100% !important;
-  flex: 1 !important;
+/* 勾选框按整行高度垂直居中：antd 默认按单行标题高度做顶部对齐，
+   步骤行是更高的 Card，需要覆盖 */
+:deep(.ant-tree .ant-tree-checkbox) {
+  align-self: center;
+  margin-block-start: 0;
 }
 
-:deep(.ant-tree-title) {
-  width: 100% !important;
-  flex: 1 !important;
+/* 去掉 Tree 节点容器的悬停/选中底色：它只在 Card 左右 8px 内边距处露出，
+   看起来像步骤行两侧各有一段"阴影" */
+:deep(.ant-tree .ant-tree-node-content-wrapper:hover) {
+  background-color: transparent;
+}
+
+:deep(.ant-tree .ant-tree-node-content-wrapper.ant-tree-node-selected) {
+  background-color: transparent;
 }
 
 :deep(.ant-card) {
@@ -1331,6 +1377,21 @@ watch(() => props.stepDebugList, async (newVal) => {
 
 :deep(.ant-card).step-debug-skipped {
   border-color: #a9aeb8;
+}
+
+/* ===== 容器行拖拽投放反馈（FOR/WHILE/IF 行自管理投放区） ===== */
+:deep(.ant-card).drop-zone-before {
+  box-shadow: inset 0 2px 0 0 var(--ant-color-primary);
+}
+
+:deep(.ant-card).drop-zone-after {
+  box-shadow: inset 0 -2px 0 0 var(--ant-color-primary);
+}
+
+:deep(.ant-card).drop-zone-inside {
+  border-color: var(--ant-color-primary);
+  background-color: var(--ant-color-primary-bg);
+  box-shadow: inset 0 0 0 1px var(--ant-color-primary);
 }
 
 </style>

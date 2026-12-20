@@ -15,7 +15,7 @@
     <template #title> {{ $t('settings.title') }} </template>
     <Block :options="contentOpts" :title="$t('settings.content')" />
     <Block :options="othersOpts" :title="$t('settings.otherSettings')" />
-    <Alert>{{ $t('settings.alertContent') }}</Alert>
+    <Alert :message="$t('settings.alertContent')" />
     <template #footer>
       <Space style="display: flex; justify-content: flex-end;">
         <Button @click="cancel">{{ $t('settings.close') }}</Button>

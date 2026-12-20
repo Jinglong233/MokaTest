@@ -463,7 +463,7 @@
       @ok="handleServiceModalOk"
       @cancel="serviceModalVisible = false"
     >
-      <Form :model="serviceForm" layout="horizontal">
+      <Form :model="serviceForm" layout="horizontal" :label-col="{ style: { width: '90px' } }">
         <FormItem :label="$t('components.envConfig.serviceName')" required>
           <Input v-model:value="serviceForm.name" :placeholder="$t('components.envConfig.serviceNamePlaceholder')" />
         </FormItem>
@@ -491,7 +491,7 @@
           {{ testConnLoading === dbForm.name ? $t('components.envConfig.testingConnection') : $t('components.envConfig.testConnection') }}
         </Button>
       </div>
-      <Form :model="dbForm" layout="horizontal">
+      <Form :model="dbForm" layout="horizontal" :label-col="{ style: { width: '90px' } }">
         <FormItem :label="$t('components.envConfig.dbType')">
           <Select v-model:value="dbForm.dataBaseType" :placeholder="$t('components.envConfig.dbTypePlaceholder')">
             <!-- 仅保留后端已有 JDBC 驱动的类型（与 SUPPORTED_DATA_BASE_TYPES 一致） -->

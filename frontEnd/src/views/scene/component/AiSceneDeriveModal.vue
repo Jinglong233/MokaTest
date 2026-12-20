@@ -96,7 +96,9 @@
           <pre>{{ deltaText }}</pre>
         </div>
         <Alert v-if="warnings.length > 0" type="warning" style="margin-top: 8px;">
-          <div v-for="(w, i) in warnings" :key="i">{{ w }}</div>
+          <template #message>
+            <div v-for="(w, i) in warnings" :key="i">{{ w }}</div>
+          </template>
         </Alert>
       </div>
     </template>
@@ -105,7 +107,9 @@
     <template v-else>
       <Form layout="vertical" class="derive-form">
         <Alert v-if="warnings.length > 0" type="warning" style="margin-bottom: 12px;">
-          <div v-for="(w, i) in warnings" :key="i">{{ w }}</div>
+          <template #message>
+            <div v-for="(w, i) in warnings" :key="i">{{ w }}</div>
+          </template>
         </Alert>
         <Row :gutter="16">
           <Col :span="12">

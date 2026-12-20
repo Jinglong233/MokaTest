@@ -88,10 +88,9 @@
       @ok="handleDissolve"
       @cancel="dissolveVisible = false"
     >
-      <Alert type="error" style="margin-bottom: 16px">
-        此操作不可恢复。解散后，团队成员关系将被移除，团队下的项目及其需求、用例、BUG
-        等数据将无法访问。
-      </Alert>
+      <Alert type="error" style="margin-bottom: 16px"
+             message="此操作不可恢复。解散后，团队成员关系将被移除，团队下的项目及其需求、用例、BUG 等数据将无法访问。"
+      />
       <p style="margin-bottom: 8px; color: var(--color-text-2)">
         请输入团队名称
         <span style="font-weight: 600; color: var(--color-text-1)">{{ currentTeam?.teamName }}</span>

@@ -174,7 +174,7 @@
           :label-col="{ style: { width: '120px' } }"
           :wrapper-col="{ style: { flex: '1' } }"
       >
-        <Tabs default-active-key="run">
+        <Tabs default-active-key="run" :styles="{ body: { height: '300px', overflow: 'auto' } }">
           <TabPane key="run" tab="运行配置">
             <FormItem name="sceneBrowserConfig.browserType" label="浏览器类型" required>
               <Select v-model:value="updatePlanRunningConfigForm.sceneBrowserConfig.browserType" :options="browserTypeOptions"/>

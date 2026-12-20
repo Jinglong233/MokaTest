@@ -8,9 +8,7 @@
       @cancel="handleCancel"
   >
     <div class="recorder-modal">
-      <Alert type="info" :closable="false">
-        {{ $t('components.recorderGuide.tip') }}
-      </Alert>
+      <Alert type="info" :closable="false" :message="$t('components.recorderGuide.tip')" />
       <div class="recorder-steps">
         <div class="step">
           <div class="step-num">1</div>

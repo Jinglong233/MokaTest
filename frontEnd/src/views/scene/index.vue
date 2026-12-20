@@ -255,7 +255,19 @@
           <!--      核心步骤列表-->
           <div v-if="stepListShowModel==='list'" class="scene-list-card">
             <div class="scene-list-head" v-if="currentEditScene && currentEditScene.id != null">
-              <div class="scene-list-title">{{ $t('scene.step.title') }}</div>
+              <div class="scene-list-left">
+                <div class="scene-list-title">{{ $t('scene.step.title') }}</div>
+                <Checkbox
+                    v-if="hasStepUpdatePermission || hasStepDeletePermission"
+                    :checked="isAllStepsChecked"
+                    :indeterminate="isStepsIndeterminate"
+                    :disabled="mutationsLocked"
+                    @change="toggleSelectAllSteps"
+                >{{ $t('scene.export.selectAll') }}</Checkbox>
+                <span v-if="checkedStepNode.length > 0" class="scene-selected-count">
+                  {{ $t('scene.step.selectedCount', {count: checkedStepNode.length}) }}
+                </span>
+              </div>
               <div class="scene-list-extra">
                 <Button type="primary" v-if="stepDebugList && stepDebugList.length > 0 && !isApiScene"
                           @click="debugScreenShotDrawerVisible = true">{{ $t('scene.top.debugPreview') }}
@@ -264,7 +276,7 @@
                 <Dropdown :trigger="['click']"
                           :menu="{ items: batchStepMenuItems }"
                           @menu-click="handleBatchStepMenuClick">
-                  <Button :disabled="mutationsLocked">
+                  <Button :disabled="mutationsLocked || checkedStepNode.length === 0">
                     {{ $t('scene.step.batchOperation') }}&emsp;
                     <icon-down/>
                   </Button>
@@ -410,7 +422,7 @@
     <!--添加/编辑 目录对话框-->
     <Modal v-model:open="folderFormVisible" :title="$t('scene.modal.folderTitle', { mode: modalModeText })" @cancel="handleCancel"
              @ok="handleFolderOk">
-      <Form ref="addOrUpdateFolderFormRef" :model="addOrUpdateFolderForm" :rules="addFormRules">
+      <Form ref="addOrUpdateFolderFormRef" :model="addOrUpdateFolderForm" :rules="addFormRules" :label-col="{ style: { width: '90px' } }">
         <FormItem name="parentId" :label="$t('scene.modal.parentFolder')" required>
           <TreeSelect
               :tree-data="selectableTreeNode"
@@ -429,7 +441,7 @@
     <!--添加场景对话框-->
     <Modal v-model:open="sceneFormVisible" :title="$t('scene.modal.sceneTitle', { mode: modalModeText })" @cancel="handleSceneCancel"
              @ok="handleSceneOk">
-      <Form ref="addOrUpdateSceneFormRef" :model="addOrUpdateSceneForm" :rules="addSceneFormRules">
+      <Form ref="addOrUpdateSceneFormRef" :model="addOrUpdateSceneForm" :rules="addSceneFormRules" :label-col="{ style: { width: '90px' } }">
         <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
           <TreeSelect
               :tree-data="folderList"
@@ -498,7 +510,7 @@
             <Col :span="12">
               <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
                 <TreeSelect
-                    :tree-data="folderList"
+                    :tree-data="importFolderTreeData"
                     v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
@@ -559,7 +571,7 @@
             <Col :span="12">
               <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
                 <TreeSelect
-                    :tree-data="folderList"
+                    :tree-data="importFolderTreeData"
                     v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
@@ -600,7 +612,7 @@
             <Col :span="12">
               <FormItem v-if="recordSaveMode === 'new'" name="parentId" :label="$t('scene.modal.belongFolder')" required>
                 <TreeSelect
-                    :tree-data="folderList"
+                    :tree-data="importFolderTreeData"
                     v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
@@ -746,9 +758,7 @@
     <Modal v-model:open="healModalVisible" :title="$t('scene.heal.title')" width="720px"
              :ok-text="$t('scene.heal.applyAll')" :ok-button-props="{disabled: pendingLibrarySuggestions.length === 0}"
              :cancel-text="$t('scene.heal.close')" @ok="handleHealOk">
-      <Alert type="info" style="margin-bottom: 12px;">
-        {{ $t('scene.heal.alertInfo') }}
-      </Alert>
+      <Alert type="info" style="margin-bottom: 12px;" :message="$t('scene.heal.alertInfo')" />
       <div class="suggest-list">
         <template v-for="item in healSuggestions" :key="item.stepId">
           <div class="suggest-item">
@@ -788,9 +798,7 @@
     </Modal>
 
     <Modal v-model:open="triageModalVisible" :title="$t('scene.triage.title')" width="720px" :footer="false">
-      <Alert type="info" style="margin-bottom: 12px;">
-        {{ $t('scene.triage.alertInfo') }}
-      </Alert>
+      <Alert type="info" style="margin-bottom: 12px;" :message="$t('scene.triage.alertInfo')" />
       <div class="suggest-list">
         <template v-for="item in triageResults" :key="item.stepId">
           <div class="suggest-item">
@@ -820,13 +828,15 @@
     </Modal>
 
     <Modal v-model:open="sceneConfigFormVisible" :title="$t('scene.config.title')"
-             width="auto"
+             width="720px"
              @ok="handleSceneConfigOk">
       <Form
           style="width: 670px;"
           label-align="start"
+          :label-col="{ style: { width: '120px' } }"
           ref="updateSceneConfigFormRef" :model="updateSceneConfigForm" :rules="updateSceneConfigFormRules">
-        <Tabs :default-active-key="1">
+        <Tabs :default-active-key="1"
+              :styles="{ body: { height: '420px' }, content: { height: '100%' } }">
           <!-- ========== API场景 ========== -->
           <template v-if="isApiScene">
             <TabPane :key="1" :tab="$t('scene.config.tabHeader')">
@@ -1033,6 +1043,7 @@ import { saveRecord, RecordStepDraft } from "@/api/MyApi/record";
 import {getEnvList} from "@/api/MyApi/environment";
 import {getUserInfo} from "@/api/MyApi/user";
 import {getToken} from "@/utils/auth";
+import {normalizeStepDetail} from "@/utils/stepDetail";
 import {Environment} from "@/types/domain/api/Environment";
 import useTeamStore from "@/store/modules/team";
 import {RequestExecuteInfo} from "@/types/domain/api/requestModel/RequestExecuteInfo";
@@ -1444,6 +1455,14 @@ const sceneTree = ref<SceneVO[]>([]);
 // 目录树列表
 const folderList = ref<SceneVO[]>([]);
 
+// 导入场景的「所属目录」树：补一个虚拟根节点（id=0），让默认值 0（根目录）能在树中命中；
+// 否则 TreeSelect 打开时会按选中值滚动，找不到节点触发 rc-virtual-list 重试告警
+const importFolderTreeData = computed(() => [{
+  id: 0,
+  name: t('scene.modal.rootFolder'),
+  children: folderList.value
+}]);
+
 // 是否相邻步骤添加的标识
 const isAdjacentStepAdd = ref<boolean>(false);
 
@@ -1742,6 +1761,34 @@ const onDrop = async ({
 
 
 const sceneStepList = ref<StepVO[]>([])
+
+// 可勾选步骤 id（调试锁定中的步骤不可勾选），用于头部全选与已选计数
+const selectableStepIds = computed<number[]>(() => {
+  const ids: number[] = [];
+  const walk = (nodes: any[]) => {
+    (nodes || []).forEach((node: any) => {
+      if (!isStepLocked(node.id)) ids.push(node.id);
+      if (Array.isArray(node.children) && node.children.length) walk(node.children);
+    });
+  };
+  walk(sceneStepList.value as any[]);
+  return ids;
+});
+
+const isAllStepsChecked = computed(() =>
+    selectableStepIds.value.length > 0
+    && selectableStepIds.value.every((id) => checkedStepNode.value.includes(id)));
+
+const isStepsIndeterminate = computed(() => {
+  const total = selectableStepIds.value.length;
+  if (total === 0) return false;
+  const selected = selectableStepIds.value.filter((id) => checkedStepNode.value.includes(id)).length;
+  return selected > 0 && selected < total;
+});
+
+const toggleSelectAllSteps = (e: any) => {
+  checkedStepNode.value = e?.target?.checked ? [...selectableStepIds.value] : [];
+};
 
 
 // 搜索场景/目录的结果树（叠加「正式场景 / AI派生场景」分组过滤）
@@ -3025,9 +3072,7 @@ const applyCustomHealSuggestion = async (item: any) => {
     const result: any = await getStepDetail(item.stepId);
     const step = result.data;
     const rawDetail = step.stepDetail;
-    const detail = typeof rawDetail === 'string'
-        ? JSON.parse(rawDetail || '{}')
-        : {...(rawDetail || {})};
+    const detail = {...(normalizeStepDetail(rawDetail) || {})};
     if (!detail.element) {
       detail.element = {locator: {}, customLocator: {}, locatorSource: 'CUSTOM'};
     }
@@ -3910,8 +3955,8 @@ const countSqlEnvLinkedSteps = (steps: any[]): number => {
   const walk = (list: any[]) => {
     for (const s of list || []) {
       try {
-        const detail = typeof s.stepDetail === 'string' ? JSON.parse(s.stepDetail || '{}') : (s.stepDetail || {});
-        if (detail.apiConfig?.sqlConfig?.dbConnectionName) count++;
+        const detail = normalizeStepDetail(s.stepDetail);
+        if (detail?.apiConfig?.sqlConfig?.dbConnectionName) count++;
       } catch { /* 忽略解析失败的步骤 */ }
       if (s.children?.length) walk(s.children);
     }
@@ -4757,6 +4802,18 @@ watch(
   font-size: 14px;
   font-weight: 600;
   color: var(--ant-color-text-heading);
+}
+
+.scene-list-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.scene-selected-count {
+  font-size: 12px;
+  color: var(--ant-color-text-tertiary);
 }
 
 .scene-list-extra {

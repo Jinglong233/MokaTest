@@ -9,7 +9,7 @@
     @ok="handleOk"
     @cancel="handleCancel"
   >
-    <Form ref="formRef" :model="form" :rules="formRules" label-align="start">
+    <Form ref="formRef" :model="form" :rules="formRules" label-align="start" :label-col="{ style: { width: '90px' } }">
       <FormItem name="projectName" :label="$t('components.projectForm.nameLabel')" required>
         <Input v-model:value="form.projectName" :placeholder="$t('components.projectForm.namePlaceholder')"/>
       </FormItem>

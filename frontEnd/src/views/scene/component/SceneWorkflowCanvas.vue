@@ -167,6 +167,7 @@ import {getStepTypeChinese, StepType} from "@/types/enum/StepType";
 import {createStep} from "@/types/dto/StepDetailDTO";
 import {useProjectStore} from "@/store";
 import {useDebugStepLock} from "@/views/scene/component/useDebugStepLock";
+import {normalizeStepDetail} from "@/utils/stepDetail";
 import type {Node, Edge, NodeMouseEvent, NodeDragEvent, NodeTypesObject} from "@vue-flow/core";
 
 interface Props {
@@ -1036,7 +1037,7 @@ const editStep = async (step: StepVO) => {
     currentStep.value = testStepData as unknown as StepVO;
     currentStepDetail.value = {};
     const rawDetail = testStepData.stepDetail;
-    currentStepDetail.value = typeof rawDetail === 'string' ? JSON.parse(rawDetail || '{}') : (rawDetail || {});
+    currentStepDetail.value = {...(normalizeStepDetail(rawDetail) || {})};
     currentStepDetail.value.orderIndex = testStepData.orderIndex;
     currentStepDetail.value.stepType = testStepData.stepType;
     currentOperationFormConfig.value = STEP_REGISTRY[testStepData.stepType as keyof typeof STEP_REGISTRY] || [];
@@ -1119,7 +1120,7 @@ const handleViewResult = (step: StepVO) => {
 
   if (isApiOrLoop) {
     // 补充 stepDetail 用于重新发送
-    result.step.stepDetail = (step as any).stepDetail;
+    result.step.stepDetail = normalizeStepDetail((step as any).stepDetail);
 
     // 如果该步骤是子步骤，收集所有执行记录
     const isTopLevel = props.stepDebugList.some((s: any) => s.step?.id == step.id);

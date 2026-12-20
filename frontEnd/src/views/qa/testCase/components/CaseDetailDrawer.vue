@@ -378,9 +378,9 @@
                 class="reject-alert"
                 show-icon
               >
-                {{ $t('qa.testCase.reviewRejectedTip') }}
-                <template v-if="operationLogList[0]?.comment">
-                  <div class="reject-comment"
+                <template #message>
+                  {{ $t('qa.testCase.reviewRejectedTip') }}
+                  <div v-if="operationLogList[0]?.comment" class="reject-comment"
                     >{{ $t('qa.testCase.rejectComment', { comment: operationLogList[0].comment }) }}</div
                   >
                 </template>

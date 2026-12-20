@@ -28,7 +28,7 @@
         <component :is="stepIcon" :style="{ fontSize: '16px' }"/>
       </div>
       <Tag :color="stepTagColor" class="group-type-tag">{{ stepTypeChinese }}</Tag>
-      <TypographyText class="group-name" :ellipsis="{rows: 1}">
+      <TypographyText class="group-name" ellipsis>
         {{ data.stepName || $t('scene.node.unnamed') }}
       </TypographyText>
       <Tag color="default" class="group-summary">{{ summary }}</Tag>
@@ -70,6 +70,7 @@ import {Handle, Position} from '@vue-flow/core';
 import {IconDragArrow, IconRefresh, IconSwap, IconSettings, IconRight, IconDown} from '@/ui/icons';
 import {Spin, Tag, Tooltip, TypographyText} from 'antdv-next';
 import {getStepTypeChinese} from "@/types/enum/StepType";
+import {normalizeStepDetail} from "@/utils/stepDetail";
 import type {StepVO} from "@/types/vo/StepVO";
 import type {Ref} from 'vue';
 
@@ -121,9 +122,7 @@ const stepIcon = computed(() => (props.data.stepType === 'IF' ? IconSwap : IconR
 // 解析详情用于生成摘要
 const parsedDetail = computed(() => {
   try {
-    return typeof props.data.stepDetail === 'string'
-        ? JSON.parse(props.data.stepDetail || '{}')
-        : (props.data.stepDetail || {});
+    return normalizeStepDetail(props.data.stepDetail) || {};
   } catch (e) {
     return {};
   }

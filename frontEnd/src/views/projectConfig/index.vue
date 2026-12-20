@@ -18,9 +18,9 @@
           </Space>
         </div>
 
-        <Alert v-if="dirty" type="warning" class="demo-alert" closable>
-          有未保存的修改，离开或切换项目后将丢失，请及时保存。
-        </Alert>
+        <Alert v-if="dirty" type="warning" class="demo-alert" closable
+               message="有未保存的修改，离开或切换项目后将丢失，请及时保存。"
+        />
 
         <Tabs v-model:active-key="activeTab" class="config-tabs">
           <!-- ============ 通知配置 ============ -->
@@ -148,10 +148,9 @@
                   </div>
                   <div class="msg-card-body">{{ renderPreview(editContent, editingRule) || '（内容为空）' }}</div>
                 </div>
-                <Alert v-if="unknownVars.length" type="warning" class="unknown-var-alert">
-                  存在未识别变量：{{ unknownVarsText }}。
-                  仅支持上方列出的变量，未识别变量发送时将替换为空。
-                </Alert>
+                <Alert v-if="unknownVars.length" type="warning" class="unknown-var-alert"
+                       :message="`存在未识别变量：${unknownVarsText}。仅支持上方列出的变量，未识别变量发送时将替换为空。`"
+                />
               </div>
             </div>
           </template>

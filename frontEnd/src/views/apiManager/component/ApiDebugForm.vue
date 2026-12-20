@@ -205,7 +205,7 @@
       <TabPane key="auth" v-if="!isSqlMode">
         <template #tab>{{ $t('api.form.tabAuth') }}</template>
         <div class="auth-panel">
-          <Form :model="localFormData.authConfig" layout="horizontal">
+          <Form :model="localFormData.authConfig" layout="horizontal" :label-col="{ style: { width: '90px' } }">
             <FormItem :label="$t('api.form.authType')">
               <RadioGroup
                   :value="localFormData.authConfig.authType"
@@ -403,7 +403,7 @@
           <div class="sql-db-divider">
             <span>{{ $t('api.form.stepOverrideTip') }}</span>
           </div>
-          <Form layout="horizontal" :model="sqlConfig.dbConfig" class="sql-db-form">
+          <Form layout="horizontal" :model="sqlConfig.dbConfig" class="sql-db-form" :label-col="{ style: { width: '90px' } }">
             <FormItem :label="$t('api.form.dbType')">
               <Select
                 :value="sqlConfig.dbConfig.dataBaseType"
@@ -544,9 +544,7 @@
           allow-clear
           @update:value="(val: string) => (curlText = val)"
       />
-      <Alert type="info" style="margin-top: 12px;" :show-icon="false">
-        {{ $t('api.form.curlTip') }}
-      </Alert>
+      <Alert type="info" style="margin-top: 12px;" :show-icon="false" :message="$t('api.form.curlTip')" />
     </Modal>
   </div>
 </template>

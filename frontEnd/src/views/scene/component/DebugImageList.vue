@@ -1,6 +1,6 @@
 <template>
   <Modal :open="vis" @cancel="handleCancel" width="auto">
-    <Tabs style="width: 1050px" centered>
+    <Tabs style="width: 1050px" centered :styles="{ body: { height: '600px', overflow: 'auto' } }">
       <TabPane key="1" :tab="$t('scene.debugImage.tabScreenshot')">
         <ImagePreviewGroup v-if="props.imageList && props.imageList.length > 0">
           <div style="display: flex; flex-wrap: wrap; gap: 8px;">

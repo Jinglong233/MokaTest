@@ -11,7 +11,9 @@
 
     <Alert v-if="warningList.length > 0" type="warning" style="margin-bottom: 12px"
     >
-      <div v-for="(w, i) in warningList" :key="i">{{ w }}</div>
+      <template #message>
+        <div v-for="(w, i) in warningList" :key="i">{{ w }}</div>
+      </template>
     </Alert>
 
     <div class="record-step-scroll" style="height: 380px; overflow: auto">
@@ -27,7 +29,7 @@
               <Tag>{{ item.stepType }}</Tag>
               <TypographyText
                 class="record-step-name"
-                :ellipsis="{ rows: 1 }"
+                ellipsis
               >
                 {{ item.stepName }}
               </TypographyText>

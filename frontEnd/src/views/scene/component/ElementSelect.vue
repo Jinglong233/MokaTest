@@ -111,7 +111,7 @@
     <!--添加元素对话框-->
     <Modal v-model:open="addOrUpdateElementVisible" title="新建元素" @cancel="handleElementCancel"
            @ok="handleElementOk">
-      <Form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules">
+      <Form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules" :label-col="{ style: { width: '90px' } }">
         <FormItem name="parentId" label="所属目录" required>
           <TreeSelect
               :tree-data="folderTree"
