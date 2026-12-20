@@ -40,32 +40,24 @@
 
     <!-- ========== 正常请求/已发送：展示完整 tabs ========== -->
     <template v-else>
-      <!-- 响应状态条：状态码 / 耗时 / 大小 / Content-Type -->
-      <div v-if="!isSqlApi"
-           style="display: flex; align-items: center; gap: 20px; padding: 6px 12px; margin-bottom: 8px; background: var(--color-fill-2); border-radius: 4px; flex-shrink: 0; font-size: 13px;">
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-          <span style="color: var(--color-text-3);">{{ $t('api.mockConfig.statusCode') }}</span>
-          <Tag :color="statusColor">{{ statusCode != null ? statusCode : '-' }}</Tag>
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-          <span style="color: var(--color-text-3);">{{ $t('api.result.duration') }}</span>
-          <span style="font-weight: 600;">{{ responseTimeMs != null ? responseTimeMs + ' ms' : '-' }}</span>
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-          <span style="color: var(--color-text-3);">{{ $t('api.result.size') }}</span>
-          <span style="font-weight: 600;">{{ formattedSize }}</span>
-        </span>
-        <span
-            v-if="responseContentType"
-            style="display: inline-flex; align-items: center; gap: 6px; margin-left: auto;"
-        >
-          <span style="color: var(--color-text-3);">Content-Type</span>
-          <span class="content-type-tag">{{ responseContentType }}</span>
-        </span>
-      </div>
       <Tabs :defaultActiveKey="isSqlApi ? 0 : 1" style="flex: 1; min-height: 0">
+        <!-- HTTP 响应元信息：状态码 / 耗时 / 大小 / Content-Type，并入 tab 行右侧 -->
         <!-- SQL 执行元信息：tab 行最右侧 -->
         <template #rightExtra>
+          <span v-if="!isSqlApi" class="http-exec-meta">
+            <Tag :color="statusColor" style="margin-inline-end: 0;">{{ statusCode != null ? statusCode : '-' }}</Tag>
+            <span class="meta-item">
+              <span>{{ $t('api.result.duration') }}</span>
+              <b>{{ responseTimeMs != null ? responseTimeMs + ' ms' : '-' }}</b>
+            </span>
+            <span class="meta-item">
+              <span>{{ $t('api.result.size') }}</span>
+              <b>{{ formattedSize }}</b>
+            </span>
+            <span v-if="responseContentType" class="meta-item meta-ctype" :title="responseContentType">
+              <b class="content-type-tag">{{ responseContentType }}</b>
+            </span>
+          </span>
           <span v-if="isSqlApi && !isRequestError" class="sql-exec-meta">
             <Dropdown
                 v-if="sqlTableData.length > 0"
@@ -836,7 +828,7 @@ const scriptAssertData = computed(() => {
 :deep(.ant-tabs) {
   min-width: 0;
 }
-:deep(.ant-tabs-content-holder) {
+:deep(.ant-tabs-body-holder) {
   min-width: 0;
 }
 
@@ -870,29 +862,24 @@ const scriptAssertData = computed(() => {
   vertical-align: bottom;
 }
 
-/* 让 Tabs 组件充满父容器高度 */
+/* Tabs 自适应填满父容器：导航行之外的空间全部交给内容区（纯 flex，不玩百分比高度链）。
+   注意本库 TabPane 的类名是 -content（不是 antd 的 tabpane），body 是页签面板的容器 */
 :deep(.ant-tabs) {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-:deep(.ant-tabs-content-holder) {
+:deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
 }
 
-:deep(.ant-tabs-body-holder), :deep(.ant-tabs-content-list) {
+:deep(.ant-tabs-body) {
   height: 100%;
 }
 
-/* Arco 默认 content-item 是 height:0/active 时 height:auto，百分比高度链在这里断掉，
-   显式 100% 后 pane 才能填满 tabs 内容区 */
-:deep(.ant-tabs-tabpane), :deep(.ant-tabs-content-item) {
-  height: 100%;
-}
-
-:deep(.ant-tabs-tabpane), :deep(.ant-tabs-pane) {
+:deep(.ant-tabs-content) {
   height: 100%;
   overflow: auto;
 }
@@ -942,6 +929,41 @@ const scriptAssertData = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* HTTP 响应元信息：并入 tab 行右侧，替代原独立的响应状态条 */
+.http-exec-meta {
+  font-size: 12px;
+  color: var(--color-text-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 60%;
+}
+
+.http-exec-meta .meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.http-exec-meta .meta-item b {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+
+.http-exec-meta .meta-ctype {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.http-exec-meta .meta-ctype .content-type-tag {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* vxe-table 贴合 Arco 风格 */

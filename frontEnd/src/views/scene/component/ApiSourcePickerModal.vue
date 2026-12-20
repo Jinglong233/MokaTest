@@ -13,7 +13,6 @@
           :field-names="{ value: 'id', label: 'apiName', children: 'children' }"
           :allow-clear="true"
           show-search
-          :tree-check-strictly="apiType !== 'SQL'"
           :placeholder="apiType === 'SQL' ? $t('scene.picker.sqlOnly') : $t('scene.picker.selectCase')"
           style="width: 100%"
       />

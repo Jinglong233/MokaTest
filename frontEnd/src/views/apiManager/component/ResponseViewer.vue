@@ -287,6 +287,14 @@ const sanitizedContent = computed(() => {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 内容子项（Monaco/iframe/图片）自动填满内容区 */
+.response-content > * {
+  flex: 1;
+  min-height: 0;
 }
 
 .html-preview {

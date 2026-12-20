@@ -8,6 +8,7 @@
       class="api-tabs"
       v-model:activeKey="currentActiveKey"
       type="editable-card"
+      size="small"
       :hide-add="!hasApiCreatePermission"
       @edit="handleEdit"
     >

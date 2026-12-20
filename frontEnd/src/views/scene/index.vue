@@ -1,5 +1,5 @@
 <template>
-  <div class="scene-page">
+  <div class="scene-page" :class="{ 'api-compact': isApiScene }">
   <Breadcrumb :items="breadcrumbItems"/>
   <div class="scene-main-row">
       <!--    左侧目录树-->
@@ -246,7 +246,7 @@
               </div>
               <!-- 分割线在视图切换 Tab 顶部，通栏横贯卡片 -->
               <Divider class="scene-view-tabs-divider"/>
-              <Tabs v-model:active-key="stepListShowModel" class="scene-view-tabs">
+              <Tabs v-model:active-key="stepListShowModel" class="scene-view-tabs" :size="isApiScene ? 'small' : 'middle'">
                 <TabPane key="list" :tab="$t('scene.top.listView')"/>
                 <TabPane key="workflow" :tab="$t('scene.top.workflowView')"/>
               </Tabs>
@@ -4796,6 +4796,24 @@ watch(
   gap: 12px;
   min-height: 48px;
   padding: 8px 0;
+}
+
+/* ===== API 场景主区域紧凑模式 ===== */
+.scene-page.api-compact .scene-top-card {
+  padding: 12px 16px 0;
+}
+
+.scene-page.api-compact .scene-view-tabs-divider {
+  margin-top: 6px;
+}
+
+.scene-page.api-compact .scene-list-head {
+  min-height: 40px;
+  padding: 6px 0;
+}
+
+.scene-page.api-compact .scene-list-card {
+  padding-bottom: 12px;
 }
 
 .scene-list-title {

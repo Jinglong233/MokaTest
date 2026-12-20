@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-  import {ref, onMounted, onBeforeUnmount, watch, computed} from 'vue';
+  import {ref, nextTick, onMounted, onBeforeUnmount, watch, computed} from 'vue';
   import {App, Button, Spin} from 'antdv-next';
   import {useI18n} from 'vue-i18n';
   import {IconBrush} from '@/ui/icons';
@@ -119,7 +119,14 @@
       message.error({content: e?.message || t('api.editor.loadFailed'), duration: 3});
       return;
     }
-    if (!editorContainerRef.value) return;
+    // 容器可能尚未就绪（抽屉/页签首次挂载），等一帧再取，绝不把加载遮罩留在上面
+    if (!editorContainerRef.value) {
+      await nextTick();
+    }
+    if (!editorContainerRef.value) {
+      loading.value = false;
+      return;
+    }
 
     editor = monaco.editor.create(editorContainerRef.value, {
       value: props.content || '',

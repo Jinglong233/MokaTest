@@ -1,7 +1,7 @@
 <template>
   <div class="api-debug-panel">
     <!-- 外层 Tab：调试 | 用例列表（SQL 接口无用例列表，仅剩一个 Tab，隐藏 Tab 条直接展示内容） -->
-    <Tabs v-model:activeKey="outerActiveTab" class="outer-tabs" :class="{ 'sql-single-tab': isSqlMode }">
+    <Tabs v-model:activeKey="outerActiveTab" class="outer-tabs" size="small" :class="{ 'sql-single-tab': isSqlMode }">
       <TabPane key="debug" :tab="$t('api.detail.tabDebug')">
         <ApiDebugForm
             ref="apiDebugFormRef"
@@ -43,39 +43,35 @@
         @adopted="apiCaseListRef?.refreshCases?.()"
     />
 
-    <!-- 用例编辑抽屉 -->
+    <!-- 用例编辑抽屉：布局与「调试」页签一致（上表单占满剩余高度，下响应区固定 320px） -->
     <Drawer
         v-model:open="caseDrawerVisible"
         :size="1100"
         :title="$t('api.detail.editCase')"
         destroy-on-hidden
+        :styles="{ body: { padding: '8px 12px 12px', display: 'flex', flexDirection: 'column', overflow: 'hidden' } }"
     >
       <Spin
           class="case-drawer-spin"
-          style="height: 100%"
           :spinning="caseDebugLoading"
           :description="$t('api.detail.debugging')"
       >
         <div class="case-drawer-content">
-          <Splitter vertical style="height: 100%">
-            <SplitterPanel min="40%" max="80%">
-              <ApiDebugForm
-                  ref="caseDebugFormRef"
-                  v-model="editingCaseData"
-                  mode="case"
-                  :disabled="!hasApiUpdatePermission"
-                  @change="caseHasChanges = $event"
-                  @save="handleCaseSave"
-                  @send="handleCaseSend"
-              />
-            </SplitterPanel>
-            <SplitterPanel>
-              <div class="case-debug-result-wrapper">
-                <ApiDebugResult v-if="caseDebugResult" :debug-result="caseDebugResult"/>
-                <Empty v-else :description="$t('api.detail.debugResultHint')"/>
-              </div>
-            </SplitterPanel>
-          </Splitter>
+          <div class="case-form-region">
+            <ApiDebugForm
+                ref="caseDebugFormRef"
+                v-model="editingCaseData"
+                mode="case"
+                :disabled="!hasApiUpdatePermission"
+                @change="caseHasChanges = $event"
+                @save="handleCaseSave"
+                @send="handleCaseSend"
+            />
+          </div>
+          <div class="case-debug-result-wrapper">
+            <ApiDebugResult v-if="caseDebugResult" :debug-result="caseDebugResult"/>
+            <Empty v-else :description="$t('api.detail.debugResultHint')"/>
+          </div>
         </div>
       </Spin>
     </Drawer>
@@ -92,7 +88,7 @@ import {ApiRequest} from '@/types/domain/api/ApiRequest';
 import {AddApiInterfaceDTO} from '@/types/domain/api/dto/AddApiInterfaceDTO';
 import {ApiNodeType} from '@/types/domain/api/apiEnum/ApiNodeType';
 import {ApiType} from '@/types/domain/api/apiEnum/ApiType';
-import {App, Button, Drawer, Empty, Spin, Splitter, SplitterPanel, TabPane, Tabs} from 'antdv-next';
+import {App, Button, Drawer, Empty, Spin, TabPane, Tabs} from 'antdv-next';
 import {saveApi, debugByConfig} from '@/api/MyApi/apiInterface';
 import {useProjectStore} from '@/store';
 import useTeamStore from '@/store/modules/team';
@@ -119,6 +115,7 @@ const emit = defineEmits<{
   (e: 'send', value: AddApiInterfaceDTO): void;
   (e: 'saveAndDebug', value: AddApiInterfaceDTO): void;
   (e: 'saveAsCase', value: AddApiInterfaceDTO): void;
+  (e: 'outerTabChange', tab: string): void;
 }>();
 
 const localFormData = ref<AddApiInterfaceDTO>(
@@ -170,6 +167,7 @@ watch(
 watch(
     () => outerActiveTab.value,
     (tab) => {
+      emit('outerTabChange', tab);
       if (tab === 'caseList') {
         nextTick(() => {
           apiCaseListRef.value?.refreshCases();
@@ -243,6 +241,7 @@ defineExpose({
   resetChanges: () => apiDebugFormRef.value?.resetChanges(),
   saveData: () => apiDebugFormRef.value?.saveData(),
   hasUnsavedChanges: () => apiDebugFormRef.value?.hasUnsavedChanges?.() ?? false,
+  refreshCases: () => apiCaseListRef.value?.refreshCases?.(),
 });
 </script>
 
@@ -293,9 +292,10 @@ defineExpose({
   padding: 0;
 }
 
-/* 用例编辑抽屉内容 */
+/* 用例编辑抽屉内容：与「调试」页签一致的高度链，任何一层都不允许内容裁切 */
 .case-drawer-spin {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 .case-drawer-spin :deep(.ant-spin-container) {
@@ -305,17 +305,27 @@ defineExpose({
 }
 
 .case-drawer-content {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 12px;
 }
 
+.case-form-region {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 响应区：与调试页签的默认响应高度一致，固定像素保证 Monaco 等需要确定高度的内容正常渲染 */
 .case-debug-result-wrapper {
-  height: 100%;
-  overflow: auto;
+  flex: 0 0 auto;
+  height: 320px;
+  overflow: hidden;
+  margin-top: 8px;
+  padding: 8px 12px;
   background: #fff;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 </style>

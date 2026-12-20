@@ -12,13 +12,13 @@
       </Space>
     </div>
 
-    <!-- 用例表格 -->
+    <!-- 用例表格：占满容器宽高，分页 sticky 常驻右下角 -->
     <div class="case-table-wrapper">
       <Table
         :columns="columns"
         :data-source="caseList"
         :loading="loading"
-        :pagination="false"
+        :pagination="pagination"
         :bordered="false"
         size="small"
         row-key="id"
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { App, Button, Empty, Space, Table, Tag } from 'antdv-next'
 import type { TableColumnsType } from 'antdv-next'
 import { CreateOutline, RefreshOutline, TrashOutline } from '@vicons/ionicons5'
@@ -59,6 +59,13 @@ const hasApiDeletePermission = computed(() => permission.hasPermission('auto:api
 
 const caseList = ref<ApiRequest[]>([])
 const loading = ref(false)
+
+// 分页常驻右下角
+const pagination = reactive({
+  pageSize: 10,
+  showSizeChanger: false,
+  position: ['bottomRight'],
+})
 
 const loadCases = async () => {
   if (!props.sourceId) return
@@ -243,8 +250,19 @@ defineExpose({
 
 .case-table-wrapper {
   flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 8px;
+}
+
+/* 分页钉在容器右下角：不随表体滚动离开视野 */
+.case-table-wrapper :deep(.ant-table-pagination) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 8px 0 0;
+  padding: 8px 0;
+  background: #fff;
 }
 
 .case-name-cell {

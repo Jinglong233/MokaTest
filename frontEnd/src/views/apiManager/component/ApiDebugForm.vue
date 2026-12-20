@@ -52,7 +52,7 @@
         </template>
         <template v-else-if="mode !== 'scene'">
           <Button v-if="hasApiUpdatePermission && hasApiExecutePermission" type="primary" :danger="isDdlStatement" @click="saveAndDebugApi">{{ isSqlMode ? $t('api.form.saveAndExecute') : $t('api.form.saveAndDebug') }}{{ isDdlStatement ? ' (DDL)' : '' }}</Button>
-          <Button v-if="!isSqlMode" v-permission="'auto:api:create'" ghost @click="saveAsCase">{{ $t('api.form.saveAsCase') }}</Button>
+          <Button v-if="!isSqlMode" v-permission="'auto:api:create'" @click="saveAsCase">{{ $t('api.form.saveAsCase') }}</Button>
         </template>
       </div>
       <!-- 场景模式：服务地址下拉 + 单步调试入口合并为一行（紧凑布局，不保存，直接按当前表单配置发送） -->
@@ -188,7 +188,7 @@
     </div>
 
     <!-- 内层 Tab：请求参数 -->
-    <Tabs v-model:activeKey="innerActiveTab" class="inner-tabs">
+    <Tabs v-model:activeKey="innerActiveTab" class="inner-tabs" size="small">
       <TabPane key="header" v-if="!isSqlMode">
         <template #tab>Header<span v-if="headerCount > 0" class="tab-count">{{ headerCount }}</span></template>
         <ParameterTable ref="headerTableRef" context="header" :disabled="disabled" @change="onDataChange" @count="(n: number) => (headerCount = n)"/>
@@ -430,7 +430,7 @@
               <InputPassword :value="sqlConfig.dbConfig.password" :placeholder="$t('api.form.passwordPlaceholder')" :disabled="disabled" @update:value="(val: string) => { sqlConfig.dbConfig.password = val; onSqlConfigChange(); }" />
             </FormItem>
             <FormItem>
-              <Button ghost size="small" :loading="testDbLoading" :disabled="disabled || !canTestConnection" @click="testDbConnection">{{ $t('api.form.testConnection') }}</Button>
+              <Button size="small" :loading="testDbLoading" :disabled="disabled || !canTestConnection" @click="testDbConnection">{{ $t('api.form.testConnection') }}</Button>
             </FormItem>
           </Form>
         </div>
@@ -1176,8 +1176,19 @@ const enterNameEdit = () => {
   if (props.disabled) return;
   nameBeforeEdit.value = localFormData.value.apiName || '';
   nameEditing.value = true;
-  nextTick(() => (nameInputRef.value as any)?.focus?.());
+  nextTick(() => {
+    const el = nameInputRef.value as any;
+    el?.focus?.();
+    el?.select?.();
+  });
 };
+
+// 新建接口（尚无 id）首次挂载时直接进入名称编辑并全选，省去双击
+onMounted(() => {
+  if ((props.mode ?? 'interface') === 'interface' && !props.disabled && !localFormData.value?.id) {
+    nextTick(() => enterNameEdit());
+  }
+});
 
 const cancelNameEdit = () => {
   localFormData.value.apiName = nameBeforeEdit.value;
@@ -1188,7 +1199,10 @@ const handleNameBlur = () => {
   if (!nameEditing.value) return;
   const name = (localFormData.value.apiName || '').trim();
   if (!name) {
-    message.warning(t('api.form.nameRequired'));
+    // 原本就没有名称时安静退出（新建未命名接口直接点别处不再弹警告）
+    if (nameBeforeEdit.value) {
+      message.warning(t('api.form.nameRequired'));
+    }
     localFormData.value.apiName = nameBeforeEdit.value;
     nameEditing.value = false;
     return;
@@ -2191,21 +2205,24 @@ defineExpose({
   margin-bottom: 4px;
 }
 
-.inner-tabs :deep(.ant-tabs-content-holder) {
+.inner-tabs :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
   padding: 0;
 }
 
-.inner-tabs :deep(.ant-tabs-tabpane) {
+/* body-holder 与页签面板之间的 body 层同样定高，否则 Body/鉴权等页签的
+   百分比高度链断开，Monaco 编辑器拿不到高度会塌成空白。
+   注意本库 TabPane 的类名是 -content（不是 antd 的 tabpane） */
+:deep(.ant-tabs-body) {
   height: 100%;
-  padding: 0;
-  overflow: hidden;
 }
 
-:deep(.ant-tabs-body-holder) {
+.inner-tabs :deep(.ant-tabs-content) {
   height: 100%;
+  padding: 0;
+  /* 容器变矮时（如用例抽屉）页签内容可滚动，避免被裁切显示不全 */
+  overflow: auto;
 }
 
 /* Body 标签页：radio + 内容 垂直 flex */

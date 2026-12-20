@@ -1,22 +1,8 @@
 <template>
-  <div class="api-manager-page" :class="{ 'focus-mode': focusMode }">
-    <div v-if="!focusMode" class="page-header">
+  <div class="api-manager-page">
+    <div class="page-header">
       <Breadcrumb :items="['menu.interfaceTest', 'menu.interfaceTest.apiList']" />
-      <Tooltip :title="$t('api.page.enterFocus')">
-        <Button type="text" size="small" class="focus-btn" @click="focusMode = true">
-          <template #icon>
-            <icon-fullscreen />
-          </template>
-        </Button>
-      </Tooltip>
     </div>
-    <Tooltip v-else :title="$t('api.page.exitFocus')">
-      <Button type="primary" size="small" class="focus-exit-btn" @click="focusMode = false">
-        <template #icon>
-          <icon-fullscreen-exit />
-        </template>
-      </Button>
-    </Tooltip>
     <div class="api-manager-row">
       <div class="api-manager-col api-manager-side-col" :style="sideColStyle">
         <ApiListSide
@@ -57,50 +43,54 @@
                   <div class="debug-form-region">
                     <ApiDetailPanel
                         v-model="tabDataMap[tab.key]"
+                        :ref="(el: any) => setDetailPanelRef(tab.key, el)"
                         @change="(hasChange) => onChange(hasChange)"
                         @save="handleSaveTab(tab)"
                         @send="(data) => handleDebugByConfig(tab, data)"
                         @save-and-debug="(data) => saveAndDebugApi(tab, data)"
                         @save-as-case="(data) => handleSaveAsCase(tab, data)"
+                        @outer-tab-change="(outerTab) => (outerTabMap[tab.key] = outerTab)"
                     />
                   </div>
 
-                  <!-- 响应区始终显示 -->
-                  <!-- 折叠态：底部长条（本身可拖拽伸缩，也可点击展开） -->
-                  <div
-                      v-if="responseCollapsed"
-                      class="response-collapsed-bar"
-                      @mousedown="startResize"
-                  >
-                    <span class="bar-title">
-                      <icon-up />
-                      {{ $t('api.page.backToResponse') }}
-                    </span>
-                    <div class="bar-meta" v-if="currentDebugResult">
-                      <Tag :color="resultStatusColor">
-                        {{ resultStatusCode != null ? resultStatusCode : (resultIsError ? $t('api.page.errorTag') : '-') }}
-                      </Tag>
-                      <span v-if="resultTimeMs != null" class="meta-item">{{ resultTimeMs }} ms</span>
-                      <span v-if="resultSize" class="meta-item">{{ resultSize }}</span>
+                  <!-- 响应区：仅「调试」页签展示，用例列表页签让位给列表 -->
+                  <template v-if="isDebugOuterTab(tab.key)">
+                    <!-- 折叠态：底部长条（本身可拖拽伸缩，也可点击展开） -->
+                    <div
+                        v-if="responseCollapsed"
+                        class="response-collapsed-bar"
+                        @mousedown="startResize"
+                    >
+                      <span class="bar-title">
+                        <icon-up />
+                        {{ $t('api.page.backToResponse') }}
+                      </span>
+                      <div class="bar-meta" v-if="currentDebugResult">
+                        <Tag :color="resultStatusColor">
+                          {{ resultStatusCode != null ? resultStatusCode : (resultIsError ? $t('api.page.errorTag') : '-') }}
+                        </Tag>
+                        <span v-if="resultTimeMs != null" class="meta-item">{{ resultTimeMs }} ms</span>
+                        <span v-if="resultSize" class="meta-item">{{ resultSize }}</span>
+                      </div>
+                      <span v-else class="bar-meta" style="color: var(--color-text-3);">{{ $t('api.page.noResult') }}</span>
                     </div>
-                    <span v-else class="bar-meta" style="color: var(--color-text-3);">{{ $t('api.page.noResult') }}</span>
-                  </div>
 
-                  <!-- 展开态：可拖拽分隔条 + 响应面板 -->
-                  <template v-else>
-                    <div class="response-resizer" @mousedown="startResize">
-                      <span class="resizer-grip" />
-                      <Tooltip :title="$t('api.page.collapseResponse')">
-                        <icon-down
-                            class="resizer-collapse"
-                            @mousedown.stop
-                            @click.stop="collapseResponse"
-                        />
-                      </Tooltip>
-                    </div>
-                    <div class="debug-result-region" :style="{ height: responseHeight + 'px' }">
-                      <ApiDebugResult :debug-result="currentDebugResult" :api-type="tabDataMap[activeKey]?.apiType"/>
-                    </div>
+                    <!-- 展开态：可拖拽分隔条 + 响应面板 -->
+                    <template v-else>
+                      <div class="response-resizer" @mousedown="startResize">
+                        <span class="resizer-grip" />
+                        <Tooltip :title="$t('api.page.collapseResponse')">
+                          <icon-down
+                              class="resizer-collapse"
+                              @mousedown.stop
+                              @click.stop="collapseResponse"
+                          />
+                        </Tooltip>
+                      </div>
+                      <div class="debug-result-region" :style="{ height: responseHeight + 'px' }">
+                        <ApiDebugResult :debug-result="currentDebugResult" :api-type="tabDataMap[activeKey]?.apiType"/>
+                      </div>
+                    </template>
                   </template>
                 </div>
               </template>
@@ -145,7 +135,7 @@
 </script>
 
 <script setup lang="ts">
-import {computed, onMounted, reactive, ref, watch} from 'vue';
+import {computed, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch} from 'vue';
 import {App, Button, Card, Spin, Tag, Tooltip} from 'antdv-next';
 import ApiListSide from '@/views/apiManager/component/ApiListSide.vue';
 import ApiTabs from '@/views/apiManager/component/ApiTabs.vue';
@@ -183,9 +173,10 @@ const teamStore = useTeamStore();
 const permission = usePermission();
 const hasEnvViewPermission = computed(() => permission.hasPermission('auto:env:view'));
 const hasApiCreatePermission = computed(() => permission.hasPermission('auto:api:create'));
+const hasApiUpdatePermission = computed(() => permission.hasPermission('auto:api:update'));
+const hasApiExecutePermission = computed(() => permission.hasPermission('auto:api:execute'));
 const apiTabsRef = ref();
 const envList = ref<Environment[]>([]);
-const focusMode = ref(false);
 
 const tabDebugResultMap = reactive<Record<string, any>>({});
 const currentDebugResult = computed(() => tabDebugResultMap[activeKey.value]);
@@ -376,6 +367,56 @@ const apiFolderAndInterfaceRef = ref();
 const activeKey = ref<string>('');
 const tabList = ref<TabItem[]>([]);
 const tabDataMap = reactive<Record<string, AddApiInterfaceDTO>>({});
+
+// 各标签页的调试面板实例，用于保存为用例后刷新用例列表
+const detailPanelRefs = new Map<string, any>();
+const setDetailPanelRef = (key: string | number, el: any) => {
+  if (el) detailPanelRefs.set(String(key), el);
+  else detailPanelRefs.delete(String(key));
+};
+
+// 各标签页当前所在的外层页签（调试/用例列表），默认调试；用例列表页签隐藏底部响应区
+const outerTabMap = reactive<Record<string, string>>({});
+const isDebugOuterTab = (key: string) => (outerTabMap[key] ?? 'debug') === 'debug';
+
+// ===== 快捷键：Ctrl/Cmd+S 保存当前接口，Ctrl/Cmd+Enter 保存并调试 =====
+const handleShortcut = (e: KeyboardEvent) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const key = e.key.toLowerCase();
+  if (key !== 's' && e.key !== 'Enter') return;
+  // 弹窗/抽屉内不接管快捷键（如 curl 导入、用例编辑）
+  if ((e.target as HTMLElement)?.closest?.('.ant-modal, .ant-drawer')) return;
+  const tab = tabList.value.find((item) => item.key === activeKey.value);
+  if (!tab) return;
+  // 用例列表页签下不触发保存/调试快捷键
+  if (!isDebugOuterTab(tab.key)) return;
+  e.preventDefault();
+  if (key === 's') {
+    if (hasApiUpdatePermission.value) handleSaveTab(tab);
+  } else if (hasApiUpdatePermission.value && hasApiExecutePermission.value && !loading.value) {
+    // 与「保存并调试」按钮一致：优先取表单清理后的最新数据
+    const formData = detailPanelRefs.get(String(tab.key))?.getCurrentData?.();
+    saveAndDebugApi(tab, formData);
+  }
+};
+
+let shortcutBound = false;
+const bindShortcut = () => {
+  if (!shortcutBound) {
+    window.addEventListener('keydown', handleShortcut);
+    shortcutBound = true;
+  }
+};
+const unbindShortcut = () => {
+  if (shortcutBound) {
+    window.removeEventListener('keydown', handleShortcut);
+    shortcutBound = false;
+  }
+};
+onMounted(bindShortcut);
+onActivated(bindShortcut);
+onDeactivated(unbindShortcut);
+onUnmounted(unbindShortcut);
 
 // 新响应到达（或切换标签）时自动展开（放在 activeKey 之后，避免 TDZ）
 watch(currentDebugResult, (val, old) => {
@@ -608,6 +649,8 @@ const handleSaveAsCase = async (tab: TabItem, data: AddApiInterfaceDTO) => {
   const res = await saveCase(caseData);
   if (res.code == 200) {
     message.success({ content: t('api.detail.saveCaseSuccess'), duration: 2 });
+    // 用例列表 tab 若已打开过，刷新以显示刚保存的用例
+    detailPanelRefs.get(String(tab.key))?.refreshCases?.();
   } else {
     message.error({ content: res.msg || t('api.detail.saveCaseFailed'), duration: 2 });
   }
@@ -618,6 +661,7 @@ const handleCloseTab = (key: string | number) => {
   const keyStr = String(key);
   delete tabDataMap[keyStr];
   delete tabDebugResultMap[keyStr];
+  delete outerTabMap[keyStr];
   // 从tabList中删除
   tabList.value = tabList.value.filter((item) => item.key !== keyStr);
   // 判断activeKey 是不是 当前的这个key
@@ -663,26 +707,6 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-}
-
-.focus-btn {
-  flex-shrink: 0;
-}
-
-.focus-exit-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 100;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.api-manager-page.focus-mode {
-  padding: 0;
-}
-
-.api-manager-page.focus-mode .api-manager-card {
-  border-radius: 0;
 }
 
 .api-manager-row {
@@ -868,14 +892,14 @@ watch(() => tabDataMap, (newValue, oldValue) => {
 .debug-result-region {
   flex-shrink: 0;
   overflow: hidden;
-  padding: 12px 16px;
+  padding: 8px 12px;
   background: #fff;
 }
 
 /* 折叠态：底部长条 */
 .response-collapsed-bar {
   flex-shrink: 0;
-  height: 38px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
