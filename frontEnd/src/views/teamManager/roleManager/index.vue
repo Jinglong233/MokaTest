@@ -93,12 +93,15 @@
       :mask="{ enabled: true, closable: false }"
       :destroy-on-hidden="true"
       root-class="role-permission-drawer"
-      :title="`${currentRole?.name} 的${isSystemRoleReadonly ? '权限查看' : '权限配置'}`"
+      :title="`${currentRole?.name} 的${canEditPermissions ? '权限配置' : '权限查看'}`"
       @close="handleDrawerCancel"
     >
       <div class="permission-drawer-body">
-        <p v-if="!isSystemRoleReadonly" class="permission-tip">
+        <p v-if="canEditPermissions" class="permission-tip">
           按业务模块归类后勾选对应权限，保存后即时生效
+        </p>
+        <p v-else-if="!isSystemRoleReadonly" class="permission-tip">
+          仅超级管理员可修改角色权限，当前为只读查看
         </p>
 
         <!-- 系统预设角色：拥有全部权限，无需逐项配置，只展示说明 -->
@@ -130,13 +133,13 @@
                 allow-clear
                 style="width: 220px"
               />
-              <Button size="small" @click="handleSelectAll">
+              <Button v-if="canEditPermissions" size="small" @click="handleSelectAll">
                 <template #icon>
                   <CheckboxOutline class="tm-icon"/>
                 </template>
                 全选
               </Button>
-              <Button size="small" @click="handleClearAll">
+              <Button v-if="canEditPermissions" size="small" @click="handleClearAll">
                 <template #icon>
                   <BrushOutline class="tm-icon"/>
                 </template>
@@ -190,6 +193,7 @@
                         <Checkbox
                           :checked="getModuleIndeterminateState(module)"
                           :indeterminate="getModuleIndeterminate(module)"
+                          :disabled="!canEditPermissions"
                           @click.stop
                           @change="() => toggleModuleAll(module)"
                         >
@@ -199,7 +203,7 @@
                           {{ getModuleCheckedCount(module) }}/{{ module.permissions.length }}
                         </span>
                       </div>
-                      <Button type="text" size="small" @click="toggleModuleAll(module)">
+                      <Button v-if="canEditPermissions" type="text" size="small" @click="toggleModuleAll(module)">
                         {{ getModuleCheckedCount(module) === module.permissions.length ? '取消全选' : '全选' }}
                       </Button>
                     </div>
@@ -208,6 +212,7 @@
                         v-for="p in module.permissions"
                         :key="p.id"
                         :checked="checkedPermissionKeys.includes(p.id as number)"
+                        :disabled="!canEditPermissions"
                         @change="(e) => handlePermissionToggle(module, p, e.target.checked)"
                       >
                         {{ p.name }}
@@ -226,9 +231,9 @@
             已改动 {{ changeCount }} 项
           </span>
           <Space>
-            <Button @click="handleDrawerCancel">{{ isSystemRoleReadonly ? '关闭' : '取消' }}</Button>
+            <Button @click="handleDrawerCancel">{{ canEditPermissions ? '取消' : '关闭' }}</Button>
             <Button
-              v-if="!isSystemRoleReadonly"
+              v-if="canEditPermissions"
               type="primary"
               :loading="savingPermission"
               :disabled="changeCount === 0"
@@ -242,7 +247,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref, resolveDirective, watch, withDirectives } from 'vue';
+import { computed, h, reactive, ref, resolveDirective, watch, withDirectives } from 'vue';
 import type { Component, VNodeChild } from 'vue';
 import {
   App,
@@ -341,9 +346,10 @@ const domainNames: Record<string, string> = {
   qa: '质量管理',
   auto: '自动化测试',
   report: '测试报告',
+  knowledge: '知识库',
 };
 
-const domainOrder = ['team', 'project', 'qa', 'auto', 'report'];
+const domainOrder = ['team', 'project', 'qa', 'auto', 'report', 'knowledge'];
 
 const moduleMapping: Record<string, { domain: string; module: string }> = {
   'team:member': { domain: 'team', module: '团队成员' },
@@ -354,9 +360,11 @@ const moduleMapping: Record<string, { domain: string; module: string }> = {
   'qa:bug:operationlog': { domain: 'qa', module: 'BUG操作日志' },
   'qa:bug': { domain: 'qa', module: 'BUG管理' },
   'qa:testcase': { domain: 'qa', module: '用例管理' },
+  'qa:review': { domain: 'qa', module: '用例评审' },
   'qa:testplan': { domain: 'qa', module: '测试计划' },
   'qa:module': { domain: 'qa', module: '模块管理' },
   'qa:overview': { domain: 'qa', module: '质量概览' },
+  'qa:ai': { domain: 'qa', module: 'AI 功能' },
   'auto:scene': { domain: 'auto', module: 'UI场景' },
   'auto:api': { domain: 'auto', module: 'API接口' },
   'auto:plan:webhook': { domain: 'auto', module: 'Webhook' },
@@ -366,7 +374,10 @@ const moduleMapping: Record<string, { domain: string; module: string }> = {
   'auto:globalvar': { domain: 'auto', module: '全局变量' },
   'auto:step': { domain: 'auto', module: '测试步骤' },
   'auto:overview': { domain: 'auto', module: '自动化概览' },
+  'auto:template': { domain: 'auto', module: '数据模板' },
+  'auto:function': { domain: 'auto', module: '自定义函数' },
   report: { domain: 'report', module: '测试报告' },
+  knowledge: { domain: 'knowledge', module: '知识库' },
 };
 
 const findModuleMapping = (code?: string) => {
@@ -433,6 +444,11 @@ const groupedPermissions = computed(() => {
 
 // 系统预设角色权限由系统硬编码，权限抽屉只读、不可编辑保存
 const isSystemRoleReadonly = computed(() => currentRole.value?.isSystem === 1);
+
+// 角色写操作（新建/编辑/删除/分配权限）后端仅超级管理员可用，其余账号只读查看
+const canEditPermissions = computed(
+  () => isSuperAdmin.value && !isSystemRoleReadonly.value
+);
 
 // 系统预设角色的固定权限说明（拥有全部权限，只展示说明，不展示勾选网格）
 const systemRoleDescription = computed(() => {
@@ -763,7 +779,7 @@ const changeCount = computed(() => {
 
 // ========== 未保存改动关闭拦截 ==========
 const handleDrawerCancel = () => {
-  if (isSystemRoleReadonly.value || changeCount.value === 0) {
+  if (!canEditPermissions.value || changeCount.value === 0) {
     permissionModalVisible.value = false;
     return;
   }
@@ -786,8 +802,14 @@ const systemRoles = computed(() => roleList.value.filter((r) => r.isSystem === 1
 const customRoles = computed(() => roleList.value.filter((r) => r.isSystem !== 1));
 
 const loadRoles = async () => {
-  // 权限模板是平台级功能，不依赖当前团队；直接拉取全部角色（系统角色 + 模板角色）
-  const res: any = await track(getRoleList());
+  // 超管在平台级页面拉取全部角色（系统角色 + 所有团队模板）；
+  // 团队管理员只拉取本团队可见范围（系统角色 + 全局模板 + 本团队模板）
+  const scopeTeamId = isSuperAdmin.value ? undefined : teamStore.teamId ?? undefined;
+  if (!isSuperAdmin.value && !scopeTeamId) {
+    roleList.value = [];
+    return;
+  }
+  const res: any = await track(getRoleList(scopeTeamId));
   if (res?.code === 200 && res.data) {
     roleList.value = res.data;
     loadAllRolePermissions();
@@ -928,7 +950,7 @@ const systemColumns: TableColumnsType<Role> = [
     align: 'center',
     fixed: 'right',
     render(_, row) {
-      if (!isSuperAdmin.value) return '-';
+      if (!permissionStore.hasPermission('team:role:manage')) return '-';
       return withDirectives(
         h(
           Button,
@@ -985,44 +1007,40 @@ const customColumns: TableColumnsType<Role> = [
     align: 'center',
     fixed: 'right',
     render(_, row) {
-      if (!isSuperAdmin.value) return '-';
-      return h(
-        Space,
-        { size: 4 },
-        {
-          default: () => [
-            withDirectives(
-              h(
-                Button,
-                { size: 'small', type: 'text', onClick: () => openPermissionModal(row) },
-                {
-                  icon: () => iconVNode(LockClosedOutline),
-                  default: () => '配置权限',
-                }
-              ),
-              [[vPermission, 'team:role:manage']]
-            ),
+      if (!permissionStore.hasPermission('team:role:manage')) return '-';
+      const actions: VNodeChild[] = [
+        withDirectives(
+          h(
+            Button,
+            { size: 'small', type: 'text', onClick: () => openPermissionModal(row) },
+            {
+              icon: () => iconVNode(isSuperAdmin.value ? LockClosedOutline : EyeOutline),
+              default: () => (isSuperAdmin.value ? '配置权限' : '查看权限'),
+            }
+          ),
+          [[vPermission, 'team:role:manage']]
+        ),
+      ];
+      if (isSuperAdmin.value) {
+        actions.push(
+          withDirectives(
             h(
               Dropdown,
-              {
-                trigger: ['click'],
-                menu: roleDropdownMenu(row),
-              },
+              { trigger: ['click'], menu: roleDropdownMenu(row) },
               {
                 default: () =>
-                  withDirectives(
-                    h(
-                      Button,
-                      { size: 'small', type: 'text' },
-                      { icon: () => iconVNode(EllipsisHorizontalOutline) }
-                    ),
-                    [[vPermission, 'team:role:manage']]
+                  h(
+                    Button,
+                    { size: 'small', type: 'text' },
+                    { icon: () => iconVNode(EllipsisHorizontalOutline) }
                   ),
               }
             ),
-          ],
-        }
-      );
+            [[vPermission, 'team:role:manage']]
+          )
+        );
+      }
+      return h(Space, { size: 4 }, { default: () => actions });
     },
   },
 ];
@@ -1039,11 +1057,13 @@ const roleRules: Record<string, Rule[]> = {
 };
 
 const openRoleForm = (role?: Role) => {
-  if (role?.id) {
-    Object.assign(editingRole, role);
-  } else {
-    Object.assign(editingRole, { id: undefined, name: '', code: '', description: '' });
-  }
+  // 只回填可编辑字段，避免把 teamId / isSystem 等不可变字段带进请求
+  Object.assign(editingRole, {
+    id: role?.id,
+    name: role?.name || '',
+    code: role?.code || '',
+    description: role?.description || '',
+  });
   roleFormVisible.value = true;
 };
 
@@ -1055,20 +1075,26 @@ const handleRoleFormSubmit = async () => {
   }
   roleFormSubmitting.value = true;
   try {
-    editingRole.teamId = teamStore.teamId || undefined;
+    const editable = {
+      name: editingRole.name,
+      code: editingRole.code,
+      description: editingRole.description || '',
+    };
+    // 更新只提交白名单字段；teamId / scopeType / scopeId / isSystem 后端无校验，绝不能回传
     const res: any = editingRole.id
-      ? await updateRole(editingRole)
-      : await createRole(editingRole);
+      ? await updateRole({ id: editingRole.id, ...editable })
+      : await createRole({
+          ...editable,
+          teamId: teamStore.teamId ?? undefined,
+        });
     if (res.code === 200) {
       message.success(editingRole.id ? '更新成功' : '创建成功');
       roleFormVisible.value = false;
       await loadRoles();
-    } else {
-      message.error(res.msg || '操作失败');
     }
   } catch (e) {
+    // 业务失败 msg 已由响应拦截器统一提示
     console.error(e);
-    message.error('操作失败');
   } finally {
     roleFormSubmitting.value = false;
   }
@@ -1077,7 +1103,8 @@ const handleRoleFormSubmit = async () => {
 const confirmDeleteRole = (role: Role) => {
   modal.confirm({
     title: '删除角色',
-    content: '删除角色后，已分配该角色的成员将失去对应权限，确定删除吗？',
+    // 后端只拦截团队成员引用，项目成员的模板授权不检查，删除后会静默失效
+    content: '删除后该角色的权限配置会被清空，正在使用该模板的项目成员将失去对应权限（无额外提示），确定删除吗？',
     okText: '删除',
     cancelText: '取消',
     okButtonProps: { danger: true },
@@ -1092,12 +1119,10 @@ const handleDeleteRole = async (id?: number) => {
     if (res.code === 200) {
       message.success('删除成功');
       await loadRoles();
-    } else {
-      message.error(res.msg || '删除失败');
     }
   } catch (e) {
+    // 业务失败 msg 已由响应拦截器统一提示
     console.error(e);
-    message.error('删除失败');
   }
 };
 
@@ -1142,7 +1167,7 @@ const openPermissionModal = async (role: Role) => {
 };
 
 const handlePermissionSave = async () => {
-  if (!currentRole.value?.id) {
+  if (!currentRole.value?.id || !canEditPermissions.value) {
     return;
   }
   savingPermission.value = true;
@@ -1158,18 +1183,17 @@ const handlePermissionSave = async () => {
         ...rolePermissionMap.value,
         [currentRole.value.id]: [...checkedPermissionKeys.value],
       };
+      // 分配后当前用户权限实时变化，重新拉取权限编码（相当于刷新 permission store 缓存）
       permissionStore.clearPermissions();
       if (teamStore.teamId) {
         await permissionStore.loadPermissions(teamStore.teamId);
       }
       originalPermissionKeys.value = [...checkedPermissionKeys.value];
       permissionModalVisible.value = false;
-    } else {
-      message.error(res.msg || '权限分配失败');
     }
   } catch (e) {
+    // 业务失败 msg 已由响应拦截器统一提示
     console.error(e);
-    message.error('权限分配失败');
   } finally {
     savingPermission.value = false;
   }
@@ -1186,13 +1210,6 @@ watch(
   },
   { immediate: true }
 );
-
-onMounted(async () => {
-  await loadCurrentUserRole();
-  loadPermissionTree();
-  loadMembers();
-  loadRoles();
-});
 </script>
 
 <style lang="less">

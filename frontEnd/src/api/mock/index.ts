@@ -5,7 +5,6 @@ import { loginLogMockRoutes } from './loginLog';
 import { userMockRoutes } from './user';
 import { teamMockRoutes } from './team';
 import { projectMockRoutes } from './project';
-import { rbacMockRoutes } from './rbac';
 import { operationLogMockRoutes } from './operationLog';
 import { qaAutoMockRoutes } from './qaAuto';
 import { planMockRoutes, planDetailMockRoutes } from './plan';
@@ -25,7 +24,6 @@ const routes: MockRoute[] = [
   ...userMockRoutes,
   ...teamMockRoutes,
   ...projectMockRoutes,
-  ...rbacMockRoutes,
   ...operationLogMockRoutes,
   ...qaAutoMockRoutes,
   ...planMockRoutes,

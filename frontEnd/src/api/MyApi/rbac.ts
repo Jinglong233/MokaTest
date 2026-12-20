@@ -1,6 +1,25 @@
 import axios from "axios";
-import {Role} from "@/types/domain/Role";
-import {Permission} from "@/types/domain/Permission";
+
+/**
+ * 创建角色请求体：scopeType / scopeId / isSystem 由后端强制，不传
+ */
+export interface RoleCreatePayload {
+    name?: string;
+    code?: string;
+    /** 不传创建全局模板；传入时必须与 X-Team-Id 一致 */
+    teamId?: number;
+    description?: string;
+}
+
+/**
+ * 更新角色请求体：后端按非空字段更新，只提交可编辑字段
+ */
+export interface RoleUpdatePayload {
+    id: number;
+    name?: string;
+    code?: string;
+    description?: string;
+}
 
 /**
  * 获取角色列表
@@ -14,14 +33,14 @@ export function getRoleList(teamId?: number) {
 /**
  * 创建角色
  */
-export function createRole(data: Role) {
+export function createRole(data: RoleCreatePayload) {
     return axios.post('/api/rbac/role/create', data);
 }
 
 /**
  * 更新角色
  */
-export function updateRole(data: Role) {
+export function updateRole(data: RoleUpdatePayload) {
     return axios.post('/api/rbac/role/update', data);
 }
 
