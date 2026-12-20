@@ -38,6 +38,7 @@ import com.mokatest.platform.demos.domain.ui.uiEnum.condation.ConditionalRelatio
 import com.mokatest.platform.demos.result.AssertResult;
 import com.mokatest.platform.demos.service.SceneService;
 import com.mokatest.platform.demos.service.TestStepService;
+import com.mokatest.platform.demos.util.JsonbEnvelopeUtils;
 import com.mokatest.platform.demos.api.script.ScriptContext;
 import com.mokatest.platform.demos.api.script.ScriptExecutor;
 import com.mokatest.platform.demos.step.stepImpl.ScriptStep;
@@ -1209,8 +1210,7 @@ public class ApiSceneDebugService {
     private <T> T parseStepDetail(TestStep step, Class<T> clazz) {
         Object stepDetail = step.getStepDetail();
         if (stepDetail == null) return null;
-        String json = stepDetail instanceof String ? (String) stepDetail : JSON.toJSONString(stepDetail);
-        return JSON.parseObject(json, clazz);
+        return JSON.parseObject(JsonbEnvelopeUtils.toCleanJson(stepDetail), clazz);
     }
 
     private ApiStepResult createBaseResult(TestStep step) {

@@ -14,7 +14,7 @@ import java.util.Date;
  * 测试步骤主表
  * @TableName test_step
  */
-@TableName(value ="test_step")
+@TableName(value = "test_step", autoResultMap = true)
 @Data
 public class TestStep implements Serializable {
     /**

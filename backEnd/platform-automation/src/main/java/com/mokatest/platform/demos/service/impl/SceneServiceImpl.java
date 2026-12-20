@@ -24,6 +24,7 @@ import com.mokatest.platform.demos.mapper.ImportBatchRecordMapper;
 import com.mokatest.platform.demos.mapper.SceneMapper;
 import com.mokatest.platform.demos.mapper.TestStepMapper;
 import com.mokatest.platform.demos.service.SceneService;
+import com.mokatest.platform.demos.util.JsonbEnvelopeUtils;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import jakarta.annotation.Resource;
@@ -128,6 +129,9 @@ public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> impleme
         if (scene == null) {
             throw new ParamIsEmptyException("缺少场景信息");
         }
+        String loginId = StpUtil.getLoginIdAsString();
+        scene.setCreateUserId(loginId);
+        scene.setUpdateUserId(loginId);
         // 获取父id
         Integer parentId = scene.getParentId();
         QueryWrapper<Scene> queryWrapper = new QueryWrapper<>();
@@ -889,20 +893,10 @@ public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> impleme
     }
 
     /**
-     * 兼容 stepDetail 在 DB 中以 JSON 字符串存储的情况
+     * 兼容 stepDetail 以 JSON 字符串 / JsonNode 存储：统一剥壳后转成 Map 供导出清洗
      */
     private Object toJsonObject(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof String) {
-            String str = (String) value;
-            if (str.trim().isEmpty()) {
-                return null;
-            }
-            return gson.fromJson(str, Object.class);
-        }
-        return value;
+        return JsonbEnvelopeUtils.toJavaObject(value);
     }
 
     private Integer parseInteger(Object value) {
