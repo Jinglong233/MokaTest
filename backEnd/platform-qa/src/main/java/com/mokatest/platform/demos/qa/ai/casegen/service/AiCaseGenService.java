@@ -45,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -85,6 +86,8 @@ public class AiCaseGenService {
 
     private static final Duration MODEL_TIMEOUT = Duration.ofMinutes(5);
     private static final int MAX_RECORD_LIST = 50;
+    private static final int MAX_GENERATED_SUMMARY = 50;
+    private static final int MAX_UNCOVERED_TITLES = 10;
 
     private final AiCaseGenRecordMapper recordMapper;
     private final RequirementMapper requirementMapper;
@@ -261,6 +264,7 @@ public class AiCaseGenService {
             point.setTpId(tpId);
             point.setTitle(title);
             point.setDescription(point.getDescription() == null ? "" : point.getDescription().trim());
+            point.setQuotes(point.getQuotes() == null ? new ArrayList<>() : point.getQuotes());
             point.setSourceRefs(point.getSourceRefs() == null ? new ArrayList<>() : point.getSourceRefs());
             boolean included = !Boolean.FALSE.equals(point.getIncluded());
             point.setIncluded(included);
@@ -518,7 +522,9 @@ public class AiCaseGenService {
                 }
                 adopted.add(adoptedItem(draftId, draft.getAdoptedCaseId()));
             }
-            return SaResult.ok().setData(adoptResult(no, adopted));
+            List<Map<String, Object>> uncovered = uncoveredPoints(
+                    parsePoints(record.getTestPointsConfirmed()), allDrafts);
+            return SaResult.ok().setData(adoptResult(no, adopted, uncovered));
         }
         ensureStatus(record, STATUS_CASES_PENDING_REVIEW, "当前阶段不能采纳用例");
         assertRequirementCurrent(record, request.getConfirmOutdated());
@@ -535,6 +541,11 @@ public class AiCaseGenService {
             }
             validateDraftForAdopt(draft);
             selected.add(draft);
+        }
+        List<Map<String, Object>> uncovered = uncoveredPoints(parsePoints(record.getTestPointsConfirmed()), allDrafts);
+        if (!uncovered.isEmpty() && !Boolean.TRUE.equals(request.getConfirmUncovered())) {
+            throw new BusinessException("以下测试点尚无有效用例：" + joinTitles(uncovered, MAX_UNCOVERED_TITLES)
+                    + "（共 " + uncovered.size() + " 个）。请先补生成，或确认按当前内容完结后重试");
         }
         for (CaseGenCaseDraft draft : selected) {
             TestCase testCase = toTestCase(record, draft);
@@ -560,7 +571,7 @@ public class AiCaseGenService {
         if (recordMapper.update(null, wrapper) == 0) {
             throw new BusinessException("任务状态已变化，请刷新后重试");
         }
-        return SaResult.ok().setData(adoptResult(no, adopted));
+        return SaResult.ok().setData(adoptResult(no, adopted, uncovered));
     }
 
     /**
@@ -602,12 +613,13 @@ public class AiCaseGenService {
                                      String instruction) {
         List<CaseGenTestPoint> generated = null;
         String lastError = null;
+        String constraintError = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             if (state.isStopRequested()) {
                 break;
             }
             String system = promptService.testPointsSystemPrompt();
-            String user = promptService.buildTestPointsInput(snapshot, currentPoints, instruction);
+            String user = promptService.buildTestPointsInput(snapshot, currentPoints, instruction, constraintError);
             ModelCallResult call = callStreamingModel(chatClient, system, user,
                     AiUsageRecorder.SCENE_CASE_GEN_POINTS, "测试点生成", state);
             if (call.stopped || state.isStopRequested()) {
@@ -618,11 +630,14 @@ public class AiCaseGenService {
                 break;
             }
             try {
-                generated = promptService.parseTestPoints(call.content.toString());
+                List<CaseGenTestPoint> parsed = promptService.parseTestPoints(call.content.toString());
+                promptService.validateTestPoints(parsed, snapshot);
+                generated = parsed;
                 lastError = null;
                 break;
             } catch (IllegalArgumentException e) {
                 lastError = e.getMessage();
+                constraintError = lastError;
             }
         }
         if (state.isStopRequested()) {
@@ -739,14 +754,17 @@ public class AiCaseGenService {
             state.emitJson("point_start", startData);
 
             List<CaseGenCaseDraft> currentDrafts = activeDraftsForTp(allDrafts, tpId);
+            List<Map<String, Object>> generatedCases = generatedCaseSummary(allDrafts, points, tpId);
             List<CaseGenCaseDraft> newDrafts = null;
             String pointError = null;
+            String constraintError = null;
             for (int attempt = 0; attempt < 2; attempt++) {
                 if (state.isStopRequested()) {
                     break;
                 }
                 String system = promptService.casesSystemPrompt();
-                String user = promptService.buildCasesInput(snapshot, point, currentDrafts, instruction);
+                String user = promptService.buildCasesInput(snapshot, point, currentDrafts, generatedCases,
+                        instruction, constraintError);
                 ModelCallResult call = callStreamingModel(chatClient, system, user,
                         AiUsageRecorder.SCENE_CASE_GEN_CASES, "用例草稿生成", state);
                 if (call.stopped || state.isStopRequested()) {
@@ -762,6 +780,7 @@ public class AiCaseGenService {
                     break;
                 } catch (IllegalArgumentException e) {
                     pointError = e.getMessage();
+                    constraintError = pointError;
                 }
             }
             if (state.isStopRequested()) {
@@ -975,6 +994,7 @@ public class AiCaseGenService {
         view.put("testPointsDraft", draftPoints);
         view.put("testPointsConfirmed", confirmedPoints);
         view.put("caseDrafts", active);
+        view.put("coverage", buildCoverage(confirmedPoints, allDrafts));
         view.put("lastError", record.getLastError());
         view.put("pointsConfirmUserId", record.getPointsConfirmUserId());
         view.put("pointsConfirmTime", record.getPointsConfirmTime());
@@ -1007,6 +1027,7 @@ public class AiCaseGenService {
         }
         List<CaseGenCaseDraft> allDrafts = parseCaseDrafts(record.getCaseDrafts());
         List<CaseGenCaseDraft> active = activeDrafts(allDrafts);
+        summary.put("uncoveredPointCount", uncoveredPoints(confirmed, allDrafts).size());
         int adoptedCount = 0;
         for (CaseGenCaseDraft draft : allDrafts) {
             if (draft.getAdoptedCaseId() != null) {
@@ -1051,6 +1072,7 @@ public class AiCaseGenService {
             point.setTpId(tpId);
             point.setTitle(title);
             point.setDescription(item.getDescription() == null ? "" : item.getDescription().trim());
+            point.setQuotes(cleanStringList(item.getQuotes()));
             point.setSourceRefs(cleanStringList(item.getSourceRefs()));
             point.setIncluded(!Boolean.FALSE.equals(item.getIncluded()));
             point.setSort(result.size());
@@ -1371,6 +1393,94 @@ public class AiCaseGenService {
         return result;
     }
 
+    /** 批间防重摘要：其他测试点已产出的有效用例名，按测试点+名称去重，上限 50 条 */
+    private static List<Map<String, Object>> generatedCaseSummary(List<CaseGenCaseDraft> allDrafts,
+                                                                  List<CaseGenTestPoint> points, String currentTpId) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (CaseGenCaseDraft draft : allDrafts) {
+            if (draft == null || DRAFT_SUPERSEDED.equals(draft.getStatus())
+                    || Objects.equals(currentTpId, draft.getTpId())) {
+                continue;
+            }
+            if (!seen.add(draft.getTpId() + "|" + draft.getCaseName())) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("测试点", pointTitle(points, draft.getTpId()));
+            item.put("用例名称", draft.getCaseName());
+            result.add(item);
+            if (result.size() >= MAX_GENERATED_SUMMARY) {
+                break;
+            }
+        }
+        return result;
+    }
+
+    private static String pointTitle(List<CaseGenTestPoint> points, String tpId) {
+        for (CaseGenTestPoint point : points) {
+            if (point != null && Objects.equals(tpId, point.getTpId())) {
+                return point.getTitle();
+            }
+        }
+        return null;
+    }
+
+    /** 覆盖明细：纳入点是否有有效草稿，供详情视图与列表摘要展示 */
+    private List<Map<String, Object>> buildCoverage(List<CaseGenTestPoint> confirmed,
+                                                    List<CaseGenCaseDraft> allDrafts) {
+        List<Map<String, Object>> coverage = new ArrayList<>();
+        for (CaseGenTestPoint point : confirmed) {
+            if (point == null) {
+                continue;
+            }
+            boolean included = !Boolean.FALSE.equals(point.getIncluded());
+            int activeDraftCount = activeDraftsForTp(allDrafts, point.getTpId()).size();
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("tpId", point.getTpId());
+            item.put("title", point.getTitle());
+            item.put("included", included);
+            item.put("caseStatus", point.getCaseStatus());
+            item.put("activeDraftCount", activeDraftCount);
+            item.put("covered", included && activeDraftCount > 0);
+            coverage.add(item);
+        }
+        return coverage;
+    }
+
+    /** 未覆盖点：已确认且纳入、但没有有效草稿的测试点 */
+    private List<Map<String, Object>> uncoveredPoints(List<CaseGenTestPoint> confirmed,
+                                                      List<CaseGenCaseDraft> allDrafts) {
+        List<Map<String, Object>> uncovered = new ArrayList<>();
+        for (CaseGenTestPoint point : confirmed) {
+            if (point == null || Boolean.FALSE.equals(point.getIncluded())) {
+                continue;
+            }
+            if (activeDraftsForTp(allDrafts, point.getTpId()).isEmpty()) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("tpId", point.getTpId());
+                item.put("title", point.getTitle());
+                uncovered.add(item);
+            }
+        }
+        return uncovered;
+    }
+
+    private static String joinTitles(List<Map<String, Object>> points, int max) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < points.size() && i < max; i++) {
+            if (text.length() > 0) {
+                text.append('、');
+            }
+            Object title = points.get(i).get("title");
+            text.append(title == null ? points.get(i).get("tpId") : title);
+        }
+        if (points.size() > max) {
+            text.append(" 等");
+        }
+        return text.toString();
+    }
+
     private CaseGenTestPoint findPoint(List<CaseGenTestPoint> points, String tpId) {
         if (points == null || tpId == null) {
             return null;
@@ -1405,11 +1515,13 @@ public class AiCaseGenService {
         return item;
     }
 
-    private static Map<String, Object> adoptResult(String recordNo, List<Map<String, Object>> adopted) {
+    private static Map<String, Object> adoptResult(String recordNo, List<Map<String, Object>> adopted,
+                                                   List<Map<String, Object>> uncovered) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("recordNo", recordNo);
         data.put("status", STATUS_COMPLETED);
         data.put("adopted", adopted);
+        data.put("uncovered", uncovered == null ? new ArrayList<>() : uncovered);
         List<Integer> caseIds = new ArrayList<>();
         for (Map<String, Object> item : adopted) {
             Object caseId = item.get("caseId");

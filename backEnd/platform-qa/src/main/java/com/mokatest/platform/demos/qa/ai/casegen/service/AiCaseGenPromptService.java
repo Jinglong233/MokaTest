@@ -5,6 +5,7 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenCaseDraft;
 import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenTestPoint;
+import com.mokatest.platform.demos.qa.common.RichText;
 import com.mokatest.platform.demos.qa.domain.TestCase;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,9 @@ public class AiCaseGenPromptService {
 
     private static final Set<String> PRIORITIES = Set.of("P0", "P1", "P2");
     private static final int MAX_STEPS = 50;
+    private static final int MIN_QUOTE_LENGTH = 2;
+    private static final int MAX_SOURCE_REFS = 5;
+    private static final int MAX_CONSTRAINT_ERROR = 500;
 
     private static final String TEST_POINTS_PROMPT = loadResource("prompts/casegen/test-points.md");
     private static final String CASES_PROMPT = loadResource("prompts/casegen/cases.md");
@@ -42,22 +46,27 @@ public class AiCaseGenPromptService {
     }
 
     public String buildTestPointsInput(Map<String, Object> snapshot, List<CaseGenTestPoint> currentPoints,
-                                       String instruction) {
+                                       String instruction, String constraintError) {
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("需求快照", snapshot);
+        payload.put("需求快照", promptSnapshot(snapshot));
         if (currentPoints != null && !currentPoints.isEmpty()) {
             payload.put("当前测试点", currentPoints);
         }
         if (StringUtils.hasText(instruction)) {
             payload.put("调整指令", instruction.trim());
         }
+        if (StringUtils.hasText(constraintError)) {
+            payload.put("上次校验错误", truncate(constraintError, MAX_CONSTRAINT_ERROR));
+        }
         return JSON.toJSONString(payload);
     }
 
     public String buildCasesInput(Map<String, Object> snapshot, CaseGenTestPoint point,
-                                  List<CaseGenCaseDraft> currentDrafts, String instruction) {
+                                  List<CaseGenCaseDraft> currentDrafts,
+                                  List<Map<String, Object>> generatedCases,
+                                  String instruction, String constraintError) {
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("需求快照", snapshot);
+        payload.put("需求快照", promptSnapshot(snapshot));
         payload.put("测试点", point);
         if (currentDrafts != null && !currentDrafts.isEmpty()) {
             List<Map<String, Object>> drafts = new ArrayList<>();
@@ -74,10 +83,168 @@ public class AiCaseGenPromptService {
             }
             payload.put("当前草稿", drafts);
         }
+        if (generatedCases != null && !generatedCases.isEmpty()) {
+            payload.put("已生成用例", generatedCases);
+        }
         if (StringUtils.hasText(instruction)) {
             payload.put("调整指令", instruction.trim());
         }
+        if (StringUtils.hasText(constraintError)) {
+            payload.put("上次校验错误", truncate(constraintError, MAX_CONSTRAINT_ERROR));
+        }
         return JSON.toJSONString(payload);
+    }
+
+    /**
+     * 校验测试点的原文摘录并反查来源：摘录必须逐字出现在需求快照中，
+     * 命中后按来源标题回填 sourceRefs；失败抛出 IllegalArgumentException 供回炉重试。
+     */
+    public void validateTestPoints(List<CaseGenTestPoint> points, Map<String, Object> snapshot) {
+        List<SourceEntry> sources = buildSourceEntries(snapshot);
+        for (CaseGenTestPoint point : points) {
+            String title = point.getTitle() == null ? "" : point.getTitle();
+            List<String> quotes = normalizeQuotes(point.getQuotes());
+            if (quotes.isEmpty()) {
+                throw new IllegalArgumentException("测试点「" + title + "」缺少原文摘录，必须逐字摘录需求或知识原文");
+            }
+            Set<String> refs = new LinkedHashSet<>();
+            for (String quote : quotes) {
+                String normalized = RichText.normalizeForMatch(quote);
+                if (normalized.length() < MIN_QUOTE_LENGTH) {
+                    throw new IllegalArgumentException("测试点「" + title + "」的原文摘录过短：「"
+                            + truncate(quote, 30) + "」");
+                }
+                boolean matched = false;
+                for (SourceEntry source : sources) {
+                    if (source.text().contains(normalized)) {
+                        matched = true;
+                        refs.add(source.title());
+                    }
+                }
+                if (!matched) {
+                    throw new IllegalArgumentException("测试点「" + title + "」的原文摘录在需求与知识内容中不存在：「"
+                            + truncate(quote, 60) + "」，只能逐字摘录快照中的原文");
+                }
+            }
+            point.setQuotes(quotes);
+            List<String> sourceRefs = new ArrayList<>();
+            for (String ref : refs) {
+                if (sourceRefs.size() >= MAX_SOURCE_REFS) {
+                    break;
+                }
+                if (!sourceRefs.contains(ref)) {
+                    sourceRefs.add(ref);
+                }
+            }
+            point.setSourceRefs(sourceRefs);
+        }
+    }
+
+    /** 模型输入用的快照副本：正文转纯文本，保证模型复制的内容与摘录校验同一口径 */
+    static Map<String, Object> promptSnapshot(Map<String, Object> snapshot) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        if (snapshot == null) {
+            return copy;
+        }
+        copy.putAll(snapshot);
+        if (snapshot.get("requirement") instanceof Map<?, ?> requirement) {
+            copy.put("requirement", plainDescription(requirement));
+        }
+        copy.put("relatedRequirements", plainDescriptions(snapshot.get("relatedRequirements")));
+        copy.put("referenceRequirements", plainDescriptions(snapshot.get("referenceRequirements")));
+        return copy;
+    }
+
+    private static List<Map<String, Object>> plainDescriptions(Object value) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> map) {
+                    result.add(plainDescription(map));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static Map<String, Object> plainDescription(Map<?, ?> source) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : source.entrySet()) {
+            copy.put(String.valueOf(entry.getKey()), entry.getValue());
+        }
+        Object description = copy.get("description");
+        if (description != null) {
+            copy.put("description", RichText.plainText(String.valueOf(description)));
+        }
+        return copy;
+    }
+
+    private static List<String> normalizeQuotes(List<String> quotes) {
+        List<String> result = new ArrayList<>();
+        if (quotes == null) {
+            return result;
+        }
+        for (String quote : quotes) {
+            String value = RichText.stripQuoteWrappers(quote);
+            if (!value.isEmpty()) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    private static List<SourceEntry> buildSourceEntries(Map<String, Object> snapshot) {
+        List<SourceEntry> sources = new ArrayList<>();
+        if (snapshot == null) {
+            return sources;
+        }
+        addSourceFromMap(sources, snapshot.get("requirement"));
+        addSourceList(sources, snapshot.get("relatedRequirements"));
+        addSourceList(sources, snapshot.get("referenceRequirements"));
+        if (snapshot.get("knowledge") instanceof List<?> knowledge) {
+            for (Object item : knowledge) {
+                if (item instanceof Map<?, ?> map) {
+                    addSource(sources, map.get("title"), map.get("chunkText"));
+                }
+            }
+        }
+        return sources;
+    }
+
+    private static void addSourceList(List<SourceEntry> sources, Object value) {
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                addSourceFromMap(sources, item);
+            }
+        }
+    }
+
+    private static void addSourceFromMap(List<SourceEntry> sources, Object value) {
+        if (value instanceof Map<?, ?> map) {
+            addSource(sources, map.get("title"), map.get("description"));
+        }
+    }
+
+    private static void addSource(List<SourceEntry> sources, Object title, Object text) {
+        String sourceTitle = title == null ? "" : String.valueOf(title);
+        String plainText = RichText.normalizeForMatch(text == null ? null : String.valueOf(text));
+        if (!plainText.isEmpty()) {
+            sources.add(new SourceEntry(sourceTitle, plainText));
+        }
+        String plainTitle = RichText.normalizeForMatch(sourceTitle);
+        if (!plainTitle.isEmpty()) {
+            sources.add(new SourceEntry(sourceTitle, plainTitle));
+        }
+    }
+
+    private static String truncate(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max) + "…";
+    }
+
+    private record SourceEntry(String title, String text) {
     }
 
     /**
@@ -120,7 +287,8 @@ public class AiCaseGenPromptService {
             point.setTitle(title);
             String description = item.getString("description");
             point.setDescription(description == null ? "" : description.trim());
-            point.setSourceRefs(toStringList(item.getJSONArray("sourceRefs")));
+            point.setQuotes(toStringList(item.getJSONArray("quotes")));
+            point.setSourceRefs(new ArrayList<>());
             point.setIncluded(true);
             point.setSort(points.size());
             points.add(point);

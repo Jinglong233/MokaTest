@@ -10,6 +10,7 @@ import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.qa.ai.casegen.domain.AiCaseGenRecord;
 import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenAdoptRequest;
+import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenCasesRequest;
 import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenConfirmRequest;
 import com.mokatest.platform.demos.qa.ai.casegen.dto.CaseGenPointsRequest;
 import com.mokatest.platform.demos.qa.ai.casegen.mapper.AiCaseGenRecordMapper;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -55,6 +57,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -105,7 +108,7 @@ class AiCaseGenServiceTest {
         when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().model("test-model").build());
         when(chatClientProvider.getChatClient(1)).thenReturn(org.springframework.ai.chat.client.ChatClient.create(chatModel));
         String modelJson = "{\"testPoints\":[{\"title\":\"正常登录\",\"description\":\"验证登录\","
-                + "\"sourceRefs\":[\"登录需求\"]}]}";
+                + "\"quotes\":[\"支持账号密码登录\"]}]}";
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(chunk(modelJson), finishChunk()));
         when(recordMapper.insert(any(AiCaseGenRecord.class))).thenAnswer(invocation -> {
             AiCaseGenRecord record = invocation.getArgument(0);
@@ -149,6 +152,128 @@ class AiCaseGenServiceTest {
                 .anyMatch(value -> String.valueOf(value).contains("正常登录"));
         verify(usageRecorder).record(any(), any(), any(), eq(AiUsageRecorder.SCENE_CASE_GEN_POINTS),
                 any(), any(), any(), any(), anyLong(), eq(true), any(), any());
+    }
+
+    @Test
+    void pointsStreamFeedsValidationErrorIntoSecondAttempt() {
+        Requirement requirement = requirement(8, 1, "登录需求", "支持账号密码登录", "P1");
+        when(requirementMapper.selectById(8)).thenReturn(requirement);
+        when(requirementMapper.selectList(any())).thenReturn(List.of());
+        OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
+        when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().model("test-model").build());
+        when(chatClientProvider.getChatClient(1)).thenReturn(org.springframework.ai.chat.client.ChatClient.create(chatModel));
+        String badJson = "{\"testPoints\":[{\"title\":\"编造场景\",\"description\":\"\","
+                + "\"quotes\":[\"需求里没有这句话\"]}]}";
+        String goodJson = "{\"testPoints\":[{\"title\":\"正常登录\",\"description\":\"验证登录\","
+                + "\"quotes\":[\"支持账号密码登录\"]}]}";
+        when(chatModel.stream(any(Prompt.class)))
+                .thenReturn(Flux.just(chunk(badJson), finishChunk()), Flux.just(chunk(goodJson), finishChunk()));
+        when(recordMapper.insert(any(AiCaseGenRecord.class))).thenAnswer(invocation -> {
+            AiCaseGenRecord record = invocation.getArgument(0);
+            record.setId(101L);
+            insertedRecord = record;
+            return 1;
+        });
+        when(recordMapper.update(isNull(), any(UpdateWrapper.class))).thenReturn(1);
+        when(recordMapper.selectOne(any())).thenAnswer(invocation -> insertedRecord);
+
+        CaseGenPointsRequest request = new CaseGenPointsRequest();
+        request.setRequirementId(8);
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsInt).thenReturn(7);
+            service.pointsStream(request).collectList().block();
+        }
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).stream(promptCaptor.capture());
+        assertThat(userText(promptCaptor.getAllValues().get(0))).doesNotContain("上次校验错误");
+        assertThat(userText(promptCaptor.getAllValues().get(1)))
+                .contains("上次校验错误", "原文摘录在需求与知识内容中不存在");
+    }
+
+    @Test
+    void casesStreamPassesGeneratedCaseSummaryToNextPoint() {
+        AiCaseGenRecord record = newRecord("cg_cases");
+        record.setStatus(AiCaseGenService.STATUS_POINTS_CONFIRMED);
+        record.setRequirementId(9);
+        record.setInputSnapshot(snapshotWithCurrentFingerprint(9));
+        record.setTestPointsConfirmed("[{\"tpId\":\"tp1\",\"title\":\"正常登录\",\"included\":true,"
+                + "\"sort\":0,\"caseStatus\":\"READY\"},{\"tpId\":\"tp2\",\"title\":\"密码错误\","
+                + "\"included\":true,\"sort\":1,\"caseStatus\":\"PENDING\"}]");
+        record.setCaseDrafts("[{\"draftId\":\"draft1\",\"tpId\":\"tp1\",\"caseName\":\"账号密码登录通过\","
+                + "\"testSteps\":[{\"step\":\"输入账号密码\",\"expected\":\"登录成功\"}],"
+                + "\"caseType\":\"FUNCTION\",\"priority\":\"P1\",\"status\":\"ACTIVE\"}]");
+        when(recordMapper.selectOne(any())).thenReturn(record);
+        when(requirementMapper.selectById(9)).thenReturn(requirement(9, 1, "登录需求", "支持登录", "P1"));
+        when(recordMapper.update(isNull(), any(UpdateWrapper.class))).thenReturn(1);
+        OpenAiChatModel chatModel = mock(OpenAiChatModel.class);
+        when(chatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().model("test-model").build());
+        when(chatClientProvider.getChatClient(1)).thenReturn(org.springframework.ai.chat.client.ChatClient.create(chatModel));
+        String modelJson = "{\"cases\":[{\"caseName\":\"密码错误提示\",\"testSteps\":"
+                + "[{\"step\":\"输入错误密码\",\"expected\":\"提示密码错误\"}],\"priority\":\"P1\"}]}";
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(chunk(modelJson), finishChunk()));
+
+        CaseGenCasesRequest request = new CaseGenCasesRequest();
+        request.setRecordNo("cg_cases");
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsInt).thenReturn(7);
+            service.casesStream(request).collectList().block();
+        }
+
+        ArgumentCaptor<Prompt> promptCaptor = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(promptCaptor.capture());
+        assertThat(userText(promptCaptor.getValue())).contains("已生成用例", "账号密码登录通过");
+    }
+
+    @Test
+    void adoptRejectsUncoveredIncludedPointsWithoutConfirm() {
+        AiCaseGenRecord record = uncoveredRecord("cg_uncovered");
+        record.setStatus(AiCaseGenService.STATUS_CASES_PENDING_REVIEW);
+        record.setRequirementId(9);
+        record.setInputSnapshot(snapshotWithCurrentFingerprint(9));
+        when(recordMapper.selectOne(any())).thenReturn(record);
+        when(requirementMapper.selectById(9)).thenReturn(requirement(9, 1, "登录需求", "支持登录", "P1"));
+
+        CaseGenAdoptRequest request = new CaseGenAdoptRequest();
+        request.setRecordNo("cg_uncovered");
+        request.setDraftIds(List.of("draft1"));
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsInt).thenReturn(7);
+            assertThatThrownBy(() -> service.adopt(request))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("尚无有效用例");
+        }
+        verify(testCaseService, never()).saveOrUpdateCase(any(TestCase.class));
+    }
+
+    @Test
+    void adoptWithConfirmUncoveredCompletesAndReturnsUncoveredPoints() {
+        AiCaseGenRecord record = uncoveredRecord("cg_uncovered_ok");
+        record.setStatus(AiCaseGenService.STATUS_CASES_PENDING_REVIEW);
+        record.setRequirementId(9);
+        record.setInputSnapshot(snapshotWithCurrentFingerprint(9));
+        when(recordMapper.selectOne(any())).thenReturn(record);
+        when(requirementMapper.selectById(9)).thenReturn(requirement(9, 1, "登录需求", "支持登录", "P1"));
+        when(testCaseService.saveOrUpdateCase(any(TestCase.class))).thenReturn(SaResult.ok().setData(1002));
+        when(recordMapper.update(isNull(), any(UpdateWrapper.class))).thenReturn(1);
+
+        CaseGenAdoptRequest request = new CaseGenAdoptRequest();
+        request.setRecordNo("cg_uncovered_ok");
+        request.setDraftIds(List.of("draft1"));
+        request.setConfirmUncovered(true);
+        SaResult result;
+        try (MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
+            stp.when(StpUtil::getLoginIdAsInt).thenReturn(7);
+            result = service.adopt(request);
+        }
+
+        assertThat(result.getCode()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) result.getData();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> uncovered = (List<Map<String, Object>>) data.get("uncovered");
+        assertThat(uncovered).hasSize(1);
+        assertThat(uncovered.get(0).get("title")).isEqualTo("密码错误");
     }
 
     @Test
@@ -320,6 +445,25 @@ class AiCaseGenServiceTest {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static AiCaseGenRecord uncoveredRecord(String recordNo) {
+        AiCaseGenRecord record = newRecord(recordNo);
+        record.setTestPointsConfirmed("[{\"tpId\":\"tp1\",\"title\":\"正常登录\",\"included\":true,"
+                + "\"sort\":0,\"caseStatus\":\"READY\"},{\"tpId\":\"tp2\",\"title\":\"密码错误\","
+                + "\"included\":true,\"sort\":1,\"caseStatus\":\"FAILED\"}]");
+        record.setCaseDrafts("[{\"draftId\":\"draft1\",\"tpId\":\"tp1\",\"caseName\":\"正常登录\","
+                + "\"preCondition\":\"已注册账号\",\"testSteps\":[{\"step\":\"输入账号密码并登录\","
+                + "\"expected\":\"登录成功\"}],\"caseType\":\"FUNCTION\",\"priority\":\"P1\",\"status\":\"ACTIVE\"}]");
+        return record;
+    }
+
+    private static String userText(Prompt prompt) {
+        return prompt.getInstructions().stream()
+                .filter(message -> message instanceof UserMessage)
+                .map(message -> ((UserMessage) message).getText())
+                .findFirst()
+                .orElse("");
     }
 
     private static ChatResponse chunk(String text) {

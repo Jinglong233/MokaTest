@@ -16,4 +16,7 @@ public class CaseGenAdoptRequest {
 
     /** 需求已修改时是否确认仍按任务快照继续 */
     private Boolean confirmOutdated;
+
+    /** 存在未覆盖测试点时是否确认按当前内容完结 */
+    private Boolean confirmUncovered;
 }
