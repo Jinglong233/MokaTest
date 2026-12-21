@@ -3,6 +3,7 @@ package com.mokatest.platform.demos.qa.knowledge.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.mokatest.platform.demos.ai.config.ModelManager;
+import com.mokatest.platform.demos.qa.common.KeywordTerms;
 import com.mokatest.platform.demos.qa.knowledge.domain.KnowledgeChunk;
 import com.mokatest.platform.demos.qa.knowledge.domain.KnowledgeDoc;
 import com.mokatest.platform.demos.qa.knowledge.enums.KnowledgeDocTypeEnum;
@@ -12,6 +13,7 @@ import com.mokatest.platform.demos.qa.knowledge.mapper.KnowledgeDocMapper;
 import com.pgvector.PGvector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -19,11 +21,8 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 知识库切片索引与向量检索。
@@ -35,9 +34,10 @@ public class KnowledgeIndexService {
 
     private static final int CHUNK_SIZE = 800;
     private static final int CHUNK_OVERLAP = 100;
+    /** 向量接口单次批量上限因厂商而异（如百炼 20 条），按 10 分批留余量 */
+    private static final int EMBED_BATCH_SIZE = 10;
     private static final int DEFAULT_TOP_K = 5;
     private static final double MIN_SIMILARITY = 0.2;
-    private static final int MAX_KEYWORD_TERMS = 32;
 
     private final KnowledgeDocMapper docMapper;
     private final KnowledgeChunkMapper chunkMapper;
@@ -59,18 +59,15 @@ public class KnowledgeIndexService {
             List<String> chunks = split(doc.getContent());
             String modelName = null;
             List<float[]> vectors = null;
+            String embeddingError = null;
             if (!chunks.isEmpty()) {
                 try {
                     String resolvedName = modelManager.getEmbeddingModelName(projectId);
-                    List<float[]> embedded = modelManager.getEmbeddingModel(projectId).embed(chunks);
-                    if (embedded != null && embedded.size() == chunks.size()) {
-                        modelName = resolvedName;
-                        vectors = embedded;
-                    } else {
-                        log.warn("知识库向量数量与切片数不一致，降级关键词索引 docId={}", docId);
-                    }
+                    vectors = embedInBatches(modelManager.getEmbeddingModel(projectId), chunks);
+                    modelName = resolvedName;
                 } catch (Exception e) {
-                    log.warn("知识库向量化不可用，降级关键词索引 docId={}: {}", docId, e.getMessage());
+                    embeddingError = e.getMessage();
+                    log.warn("知识库向量化不可用，降级关键词索引 docId={}: {}", docId, embeddingError);
                 }
             }
             deleteChunks(docId);
@@ -100,7 +97,7 @@ public class KnowledgeIndexService {
                 deleteChunks(docId);
                 return;
             }
-            updateStatus(docId, KnowledgeIndexStatusEnum.READY, null);
+            updateStatus(docId, KnowledgeIndexStatusEnum.READY, embeddingWarning(embeddingError));
         } catch (Exception e) {
             log.warn("知识库索引失败 docId={}: {}", docId, e.getMessage());
             deleteChunks(docId);
@@ -236,54 +233,7 @@ public class KnowledgeIndexService {
 
     /** 中文按相邻两字切词、英文和数字按连续串切词，用于关键词降级检索 */
     static List<String> keywordTerms(String query) {
-        if (!StringUtils.hasText(query)) {
-            return List.of();
-        }
-        Set<String> terms = new LinkedHashSet<>();
-        StringBuilder han = new StringBuilder();
-        StringBuilder word = new StringBuilder();
-        String text = query.trim().toLowerCase(Locale.ROOT);
-        int i = 0;
-        while (i < text.length()) {
-            int codePoint = text.codePointAt(i);
-            i += Character.charCount(codePoint);
-            if (Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) {
-                flushWord(word, terms);
-                han.appendCodePoint(codePoint);
-            } else if (Character.isLetterOrDigit(codePoint)) {
-                flushHan(han, terms);
-                word.appendCodePoint(codePoint);
-            } else {
-                flushWord(word, terms);
-                flushHan(han, terms);
-            }
-        }
-        flushWord(word, terms);
-        flushHan(han, terms);
-        return terms.size() > MAX_KEYWORD_TERMS
-                ? new ArrayList<>(terms).subList(0, MAX_KEYWORD_TERMS)
-                : new ArrayList<>(terms);
-    }
-
-    private static void flushHan(StringBuilder han, Set<String> terms) {
-        if (han.length() == 0) {
-            return;
-        }
-        if (han.length() == 1) {
-            terms.add(han.toString());
-        } else {
-            for (int i = 0; i + 1 < han.length(); i++) {
-                terms.add(han.substring(i, i + 2));
-            }
-        }
-        han.setLength(0);
-    }
-
-    private static void flushWord(StringBuilder word, Set<String> terms) {
-        if (word.length() >= 2) {
-            terms.add(word.toString());
-        }
-        word.setLength(0);
+        return KeywordTerms.of(query);
     }
 
     /** 按固定长度与重叠字符切分文本 */
@@ -312,6 +262,30 @@ public class KnowledgeIndexService {
                 .eq("id", docId)
                 .set("index_status", status.getCode())
                 .set("index_error", error));
+    }
+
+    /** 向量化失败但保留关键词索引时，把原因写进 index_error 便于排查 */
+    private static String embeddingWarning(String embeddingError) {
+        if (!StringUtils.hasText(embeddingError)) {
+            return null;
+        }
+        String message = "向量化失败，已降级关键词索引：" + embeddingError;
+        return message.length() > 1000 ? message.substring(0, 1000) : message;
+    }
+
+    /** 按厂商批量上限分批向量化，保持切片顺序与数量一致 */
+    private static List<float[]> embedInBatches(EmbeddingModel model, List<String> chunks) {
+        List<float[]> vectors = new ArrayList<>(chunks.size());
+        for (int start = 0; start < chunks.size(); start += EMBED_BATCH_SIZE) {
+            int end = Math.min(start + EMBED_BATCH_SIZE, chunks.size());
+            List<String> batch = chunks.subList(start, end);
+            List<float[]> embedded = model.embed(batch);
+            if (embedded == null || embedded.size() != batch.size()) {
+                throw new IllegalStateException("向量数量与切片数不一致");
+            }
+            vectors.addAll(embedded);
+        }
+        return vectors;
     }
 
     private void deleteChunks(Long docId) {

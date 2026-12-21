@@ -9,10 +9,12 @@ import com.mokatest.platform.demos.qa.knowledge.mapper.KnowledgeChunkMapper;
 import com.mokatest.platform.demos.qa.knowledge.mapper.KnowledgeDocMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
 import org.springframework.jdbc.core.RowMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -23,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -72,6 +75,42 @@ class KnowledgeIndexServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void indexEmbedsChunksInBatches() {
+        KnowledgeDocMapper docMapper = mock(KnowledgeDocMapper.class);
+        KnowledgeChunkMapper chunkMapper = mock(KnowledgeChunkMapper.class);
+        ModelManager modelManager = mock(ModelManager.class);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
+        KnowledgeDoc doc = new KnowledgeDoc();
+        doc.setId(2L);
+        doc.setContent("a".repeat(14_800));
+        when(docMapper.selectOne(any())).thenReturn(doc);
+        when(docMapper.selectCount(any())).thenReturn(1L);
+        when(modelManager.getEmbeddingModelName(1)).thenReturn("test-model");
+        when(modelManager.getEmbeddingModel(1)).thenReturn(embeddingModel);
+        when(embeddingModel.embed(anyList())).thenAnswer(invocation -> {
+            List<String> input = invocation.getArgument(0);
+            List<float[]> vectors = new ArrayList<>();
+            for (int i = 0; i < input.size(); i++) {
+                vectors.add(new float[]{0.1f});
+            }
+            return vectors;
+        });
+        KnowledgeIndexService service = new KnowledgeIndexService(docMapper, chunkMapper, modelManager, jdbcTemplate);
+
+        service.indexDoc(2L, 1);
+
+        ArgumentCaptor<List<String>> batchCaptor = ArgumentCaptor.forClass(List.class);
+        verify(embeddingModel, times(3)).embed(batchCaptor.capture());
+        assertThat(batchCaptor.getAllValues()).extracting(List::size).containsExactly(10, 10, 1);
+        ArgumentCaptor<List<Object[]>> argsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(jdbcTemplate).batchUpdate(anyString(), argsCaptor.capture());
+        assertThat(argsCaptor.getValue()).hasSize(21);
+        assertThat(argsCaptor.getValue().get(0)[6]).isEqualTo("test-model");
+    }
+
+    @Test
     void indexFallsBackToKeywordChunksWhenEmbeddingUnavailable() {
         KnowledgeDocMapper docMapper = mock(KnowledgeDocMapper.class);
         KnowledgeChunkMapper chunkMapper = mock(KnowledgeChunkMapper.class);
@@ -94,6 +133,10 @@ class KnowledgeIndexServiceTest {
         assertThat(argsCaptor.getValue()).hasSize(1);
         assertThat(argsCaptor.getValue().get(0)[3]).isEqualTo("支付回调规则");
         verify(modelManager, never()).getEmbeddingModel(7);
+        ArgumentCaptor<UpdateWrapper<KnowledgeDoc>> statusCaptor = ArgumentCaptor.forClass(UpdateWrapper.class);
+        verify(docMapper, times(2)).update(isNull(), statusCaptor.capture());
+        assertThat(statusCaptor.getAllValues().get(1).getParamNameValuePairs().values())
+                .anyMatch(value -> String.valueOf(value).contains("向量化失败，已降级关键词索引"));
     }
 
     @Test
