@@ -1,65 +1,72 @@
 <template>
   <div class="project-member-panel">
-    <div class="panel-header">
-      <div class="panel-title">
-        项目成员
-        <span class="panel-sub">管理本项目的成员与项目管理员</span>
-      </div>
-      <Button v-if="canManage" type="primary" @click="openInvite()">
-        <template #icon>
-          <PersonAddOutline/>
-        </template>
-        邀请项目成员
-      </Button>
-    </div>
-
-    <LoadError v-if="loadError" @retry="loadMembers"/>
-    <Table
-      v-else
-      :columns="columns"
-      :data-source="sortedMembers"
-      :loading="loading"
-      :pagination="false"
-      row-key="userId"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'user'">
-          <Space :size="4">
-            <span>{{ record.nickname || record.username }}</span>
-            <span v-if="record.username" class="pm-username">({{ record.username }})</span>
-            <Tag v-if="String(record.userId) === String(loginUserId)">我</Tag>
-          </Space>
-        </template>
-        <template v-else-if="column.key === 'role'">
-          <div style="display: inline-flex; align-items: center; gap: 4px">
-            <Tag :color="record.roleCode === 'project_admin' ? 'red' : 'blue'">{{ record.roleName || record.roleCode || '-' }}</Tag>
-            <Tag v-if="record.projectCreator" color="orange">项目创建者</Tag>
-            <Tag v-else-if="record.teamAdmin">团队管理员</Tag>
-          </div>
-        </template>
-        <template v-else-if="column.key === 'operations'">
-          <template v-if="canManage">
-            <Space :size="4">
-              <Button v-if="canAssignRow(record)" size="small" type="text" @click="openAssign(record)">
-                <template #icon>
-                  <PersonOutline/>
-                </template>
-                分配角色
-              </Button>
-              <Popconfirm v-if="canRemove(record)"
-                          :title="`确定将成员「${record.nickname || record.username}」从本项目移除吗？移除后其将无法访问本项目。`"
-                          @confirm="handleRemove(record)">
-                <Button size="small" type="text" danger>移除</Button>
-              </Popconfirm>
-              <Tooltip v-else title="项目管理员/团队管理员不可移除">
-                <Button size="small" type="text" danger disabled>移除</Button>
-              </Tooltip>
-            </Space>
-          </template>
-          <span v-else>-</span>
-        </template>
+    <Card class="member-card" variant="borderless">
+      <template #title>
+        <div class="panel-title">
+          项目成员
+          <span class="panel-sub">管理本项目的成员与项目管理员</span>
+        </div>
       </template>
-    </Table>
+      <template #extra>
+        <Button v-if="canManage" type="primary" @click="openInvite()">
+          <template #icon>
+            <PersonAddOutline/>
+          </template>
+          邀请项目成员
+        </Button>
+      </template>
+
+      <div class="table-fill">
+        <LoadError v-if="loadError" @retry="loadMembers"/>
+        <Table
+          v-else
+          size="middle"
+          :columns="columns"
+          :data-source="sortedMembers"
+          :loading="loading"
+          :pagination="false"
+          row-key="userId"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'user'">
+              <Space :size="4">
+                <span>{{ record.nickname || record.username }}</span>
+                <span v-if="record.username" class="pm-username">({{ record.username }})</span>
+                <Tag v-if="String(record.userId) === String(loginUserId)">我</Tag>
+              </Space>
+            </template>
+            <template v-else-if="column.key === 'role'">
+              <div style="display: inline-flex; align-items: center; gap: 4px">
+                <Tag :color="record.roleCode === 'project_admin' ? 'red' : 'blue'">{{ record.roleName || record.roleCode || '-' }}</Tag>
+                <Tag v-if="record.projectCreator" color="orange">项目创建者</Tag>
+                <Tag v-else-if="record.teamAdmin">团队管理员</Tag>
+              </div>
+            </template>
+            <template v-else-if="column.key === 'operations'">
+              <template v-if="canManage">
+                <Space :size="4">
+                  <Button v-if="canAssignRow(record)" size="small" type="text" @click="openAssign(record)">
+                    <template #icon>
+                      <PersonOutline/>
+                    </template>
+                    分配角色
+                  </Button>
+                  <Popconfirm v-if="canRemove(record)"
+                              :title="`确定将成员「${record.nickname || record.username}」从本项目移除吗？移除后其将无法访问本项目。`"
+                              @confirm="handleRemove(record)">
+                    <Button size="small" type="text" danger>移除</Button>
+                  </Popconfirm>
+                  <Tooltip v-else title="项目管理员/团队管理员不可移除">
+                    <Button size="small" type="text" danger disabled>移除</Button>
+                  </Tooltip>
+                </Space>
+              </template>
+              <span v-else>-</span>
+            </template>
+          </template>
+        </Table>
+      </div>
+    </Card>
 
     <!-- 分配项目角色弹窗 -->
     <Modal
@@ -128,7 +135,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { App, Button, Form, FormItem, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antdv-next';
+import { App, Button, Card, Form, FormItem, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antdv-next';
 import { PersonAddOutline, PersonOutline } from '@vicons/ionicons5';
 import { useUserStore } from '@/store';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -146,7 +153,7 @@ import LoadError from '@/components/load-error/index.vue';
 
 const props = defineProps<{
   projectId: number;
-  teamId: string | number;
+  teamId?: string | number;
 }>();
 
 const userStore = useUserStore();
@@ -422,14 +429,32 @@ watch(
 
 <style scoped lang="less">
 .project-member-panel {
-  padding: 4px 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.panel-header {
+.member-card {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: none !important;
+
+  :deep(.ant-card-head) {
+    padding: 0 20px;
+  }
+
+  :deep(.ant-card-body) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0 20px 20px;
+  }
 }
 
 .panel-title {

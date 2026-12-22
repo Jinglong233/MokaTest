@@ -60,5 +60,9 @@ watch(
 <style scoped lang="less">
 .project-member-page {
   padding: 8px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  height: var(--page-container-height, calc(100vh - 60px));
+  min-height: 0;
 }
 </style>
