@@ -40,9 +40,9 @@ public interface PlanWebhookService extends IRepository<PlanWebhook> {
      * 不影响任何计划执行，仅做连通性测试。
      *
      * @param planWebhook 配置对象（通常从前端传入，可能尚未保存到数据库）
-     * @return 是否发送成功
+     * @return null = 发送成功；否则为失败原因
      */
-    Boolean testSend(PlanWebhook planWebhook);
+    String testSend(PlanWebhook planWebhook);
 
     /**
      * 删除 Webhook 配置

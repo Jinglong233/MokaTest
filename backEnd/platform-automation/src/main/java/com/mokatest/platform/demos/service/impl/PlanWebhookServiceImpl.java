@@ -101,7 +101,7 @@ public class PlanWebhookServiceImpl extends CrudRepository<PlanWebhookMapper, Pl
      * @return true = HTTP 200；false = 发送失败
      */
     @Override
-    public Boolean testSend(PlanWebhook planWebhook) {
+    public String testSend(PlanWebhook planWebhook) {
         return webhookNotifyService.testSend(planWebhook);
     }
 

@@ -115,7 +115,7 @@ public class PlanWebhookController {
      * 向指定的 Webhook 配置发送一条测试消息，验证 URL 和密钥是否正确。不影响任何任务执行。
      *
      * @param planWebhook 配置对象（需包含 type、url）
-     * @return true = 发送成功（HTTP 200）；false = 发送失败
+     * @return data 为 true 表示发送成功；失败时 msg 携带平台返回的原因
      * 权限：auto:plan:webhook:update
      */
     @SaCheckPermission("auto:plan:webhook:update")
@@ -129,12 +129,11 @@ public class PlanWebhookController {
         if (checkResult != null) {
             return ResponseVO.failure(400, checkResult);
         }
-        Boolean result = planWebhookService.testSend(planWebhook);
-        if (Boolean.TRUE.equals(result)) {
+        String error = planWebhookService.testSend(planWebhook);
+        if (error == null) {
             return ResponseVO.success(true);
-        } else {
-            return ResponseVO.failure(400, "测试消息发送失败，请检查 URL 和密钥");
         }
+        return ResponseVO.failure(400, "测试消息发送失败：" + error);
     }
 
     /**
