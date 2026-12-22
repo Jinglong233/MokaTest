@@ -52,22 +52,6 @@ class KnowledgeIndexServiceTest {
     }
 
     @Test
-    void splitChunksWithOverlap() {
-        String content = "a".repeat(1000);
-
-        List<String> chunks = KnowledgeIndexService.split(content);
-
-        assertThat(chunks).hasSize(2);
-        assertThat(chunks.get(0)).hasSize(800);
-        assertThat(chunks.get(1)).hasSize(300);
-    }
-
-    @Test
-    void splitSkipsBlankContent() {
-        assertThat(KnowledgeIndexService.split(" \r\n ")).isEmpty();
-    }
-
-    @Test
     void keywordTermsSplitsChineseBigramsAndLatinWords() {
         assertThat(KnowledgeIndexService.keywordTerms("支付系统 API 回调"))
                 .containsExactly("支付", "付系", "系统", "api", "回调");
@@ -103,10 +87,10 @@ class KnowledgeIndexServiceTest {
 
         ArgumentCaptor<List<String>> batchCaptor = ArgumentCaptor.forClass(List.class);
         verify(embeddingModel, times(3)).embed(batchCaptor.capture());
-        assertThat(batchCaptor.getAllValues()).extracting(List::size).containsExactly(10, 10, 1);
+        assertThat(batchCaptor.getAllValues()).extracting(List::size).containsExactly(10, 10, 2);
         ArgumentCaptor<List<Object[]>> argsCaptor = ArgumentCaptor.forClass(List.class);
         verify(jdbcTemplate).batchUpdate(anyString(), argsCaptor.capture());
-        assertThat(argsCaptor.getValue()).hasSize(21);
+        assertThat(argsCaptor.getValue()).hasSize(22);
         assertThat(argsCaptor.getValue().get(0)[6]).isEqualTo("test-model");
     }
 

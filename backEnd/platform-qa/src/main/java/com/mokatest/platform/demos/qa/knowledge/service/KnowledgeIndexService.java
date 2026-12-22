@@ -32,8 +32,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class KnowledgeIndexService {
 
-    private static final int CHUNK_SIZE = 800;
-    private static final int CHUNK_OVERLAP = 100;
     /** 向量接口单次批量上限因厂商而异（如百炼 20 条），按 10 分批留余量 */
     private static final int EMBED_BATCH_SIZE = 10;
     private static final int DEFAULT_TOP_K = 5;
@@ -56,7 +54,7 @@ public class KnowledgeIndexService {
         }
         updateStatus(docId, KnowledgeIndexStatusEnum.INDEXING, null);
         try {
-            List<String> chunks = split(doc.getContent());
+            List<String> chunks = KnowledgeChunker.toChunks(RichDocumentParser.parse(doc.getContent()));
             String modelName = null;
             List<float[]> vectors = null;
             String embeddingError = null;
@@ -97,7 +95,7 @@ public class KnowledgeIndexService {
                 deleteChunks(docId);
                 return;
             }
-            updateStatus(docId, KnowledgeIndexStatusEnum.READY, embeddingWarning(embeddingError));
+            updateStatus(docId, KnowledgeIndexStatusEnum.READY, indexWarning(chunks.isEmpty(), embeddingError));
         } catch (Exception e) {
             log.warn("知识库索引失败 docId={}: {}", docId, e.getMessage());
             deleteChunks(docId);
@@ -236,27 +234,6 @@ public class KnowledgeIndexService {
         return KeywordTerms.of(query);
     }
 
-    /** 按固定长度与重叠字符切分文本 */
-    static List<String> split(String content) {
-        List<String> chunks = new ArrayList<>();
-        if (!StringUtils.hasText(content)) {
-            return chunks;
-        }
-        String text = content.replace("\r\n", "\n").trim();
-        int step = CHUNK_SIZE - CHUNK_OVERLAP;
-        for (int start = 0; start < text.length(); start += step) {
-            int end = Math.min(start + CHUNK_SIZE, text.length());
-            String part = text.substring(start, end).trim();
-            if (!part.isEmpty()) {
-                chunks.add(part);
-            }
-            if (end == text.length()) {
-                break;
-            }
-        }
-        return chunks;
-    }
-
     private void updateStatus(Long docId, KnowledgeIndexStatusEnum status, String error) {
         docMapper.update(null, new UpdateWrapper<KnowledgeDoc>()
                 .eq("id", docId)
@@ -264,12 +241,17 @@ public class KnowledgeIndexService {
                 .set("index_error", error));
     }
 
-    /** 向量化失败但保留关键词索引时，把原因写进 index_error 便于排查 */
-    private static String embeddingWarning(String embeddingError) {
-        if (!StringUtils.hasText(embeddingError)) {
+    /** 索引降级原因写入 index_error：无可索引文本或向量化失败 */
+    private static String indexWarning(boolean noContent, String embeddingError) {
+        String message = null;
+        if (noContent) {
+            message = "文档未解析出可索引文本（可能为空或仅含图片/样式）";
+        } else if (StringUtils.hasText(embeddingError)) {
+            message = "向量化失败，已降级关键词索引：" + embeddingError;
+        }
+        if (message == null) {
             return null;
         }
-        String message = "向量化失败，已降级关键词索引：" + embeddingError;
         return message.length() > 1000 ? message.substring(0, 1000) : message;
     }
 

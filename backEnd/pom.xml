@@ -37,6 +37,7 @@
         <hutool.version>5.8.7</hutool.version>
         <okhttp.version>4.12.0</okhttp.version>
         <json-path.version>2.9.0</json-path.version>
+        <jsoup.version>1.18.3</jsoup.version>
         <playwright.version>1.52.0</playwright.version>
         <graaljs.version>22.3.5</graaljs.version>
         <spring-ai.version>2.1.0</spring-ai.version>
@@ -92,6 +93,12 @@
                 <groupId>com.jayway.jsonpath</groupId>
                 <artifactId>json-path</artifactId>
                 <version>${json-path.version}</version>
+            </dependency>
+            <!-- HTML 解析（知识库入库前的结构化转换） -->
+            <dependency>
+                <groupId>org.jsoup</groupId>
+                <artifactId>jsoup</artifactId>
+                <version>${jsoup.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.microsoft.playwright</groupId>
