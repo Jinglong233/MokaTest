@@ -12,6 +12,7 @@ import com.mokatest.platform.demos.ai.service.AiConfigService;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
@@ -28,14 +29,10 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
 
     @Override
     public SaResult listConfigs() {
-        Integer projectId = ProjectContextHolder.getProjectId();
+        Integer projectId = requireCurrentProjectId();
         LambdaQueryWrapper<AiConfig> qw = new LambdaQueryWrapper<>();
-        if (projectId != null) {
-            qw.and(w -> w.isNull(AiConfig::getProjectId).or().eq(AiConfig::getProjectId, projectId));
-        } else {
-            qw.isNull(AiConfig::getProjectId);
-        }
-        qw.orderByAsc(AiConfig::getConfigType)
+        qw.eq(AiConfig::getProjectId, projectId)
+                .orderByAsc(AiConfig::getConfigType)
                 .orderByDesc(AiConfig::getIsDefault)
                 .orderByAsc(AiConfig::getId);
         java.util.List<AiConfig> rows = list(qw);
@@ -48,23 +45,28 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
     @Override
     public SaResult saveConfig(AiConfig config) {
         validate(config);
+        Integer projectId = requireCurrentProjectId();
+        if (config.getProjectId() != null && !projectId.equals(config.getProjectId())) {
+            throw new BusinessException("无权操作该项目数据");
+        }
+        AiConfig exist = config.getId() == null
+                ? null
+                : requireInCurrentProject(getById(config.getId()), projectId);
+        verifyBeforeSave(config, exist);
         int loginId = StpUtil.getLoginIdAsInt();
         if (config.getId() == null) {
+            config.setProjectId(projectId);
             config.setCreateUserId(loginId);
             config.setCreateTime(new Date());
             if (config.getIsDefault() == null) {
                 config.setIsDefault(0);
             }
-            // 范围内尚无默认配置时，新增自动成为默认
-            if (config.getIsDefault() == 1 || noDefaultInScope(config.getProjectId(), config.getConfigType())) {
+            // 当前项目该类型尚无默认配置时，新增自动成为默认
+            if (config.getIsDefault() == 1 || noDefaultInScope(projectId, config.getConfigType())) {
                 config.setIsDefault(1);
             }
             save(config);
         } else {
-            AiConfig exist = getById(config.getId());
-            if (exist == null) {
-                throw new BusinessException("配置不存在");
-            }
             exist.setConfigName(config.getConfigName());
             exist.setBaseUrl(config.getBaseUrl());
             exist.setModelName(config.getModelName());
@@ -83,9 +85,9 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
 
     @Override
     public SaResult delete(Long id) {
-        if (id == null || getById(id) == null) {
-            throw new BusinessException("配置不存在");
-        }
+        Integer projectId = requireCurrentProjectId();
+        AiConfig config = id == null ? null : getById(id);
+        requireInCurrentProject(config, projectId);
         removeById(id);
         modelManager.invalidate();
         return SaResult.ok("删除成功");
@@ -93,25 +95,107 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
 
     @Override
     public SaResult setDefault(Long id) {
+        Integer projectId = requireCurrentProjectId();
         AiConfig config = id == null ? null : getById(id);
-        if (config == null) {
-            throw new BusinessException("配置不存在");
-        }
-        // 同范围互斥：清掉其他默认后置位
+        requireInCurrentProject(config, projectId);
+        // 同项目同类型互斥：清掉其他默认后置位
         LambdaUpdateWrapper<AiConfig> clear = new LambdaUpdateWrapper<>();
         clear.ne(AiConfig::getId, config.getId())
+                .eq(AiConfig::getProjectId, projectId)
                 .eq(AiConfig::getConfigType, config.getConfigType())
                 .set(AiConfig::getIsDefault, 0);
-        if (config.getProjectId() == null) {
-            clear.isNull(AiConfig::getProjectId);
-        } else {
-            clear.eq(AiConfig::getProjectId, config.getProjectId());
-        }
         update(clear);
         config.setIsDefault(1);
         updateById(config);
         modelManager.invalidate();
         return SaResult.ok("设置成功");
+    }
+
+    @Override
+    public String testConnection(AiConfig config) {
+        if (config != null && (config.getApiKey() == null || config.getApiKey().isBlank()) && config.getId() != null) {
+            config.setApiKey(getCurrentProjectApiKey(config.getId()));
+        }
+        validateForTest(config);
+        return doTestConnection(config);
+    }
+
+    @Override
+    public String getCurrentProjectApiKey(Long id) {
+        Integer projectId = requireCurrentProjectId();
+        AiConfig config = id == null ? null : getById(id);
+        return requireInCurrentProject(config, projectId).getApiKey();
+    }
+
+    private void verifyBeforeSave(AiConfig config, AiConfig exist) {
+        AiConfig probe = new AiConfig();
+        probe.setConfigType(config.getConfigType());
+        probe.setBaseUrl(config.getBaseUrl());
+        probe.setModelName(config.getModelName());
+        probe.setThinkingMode(config.getThinkingMode());
+        probe.setApiKey(config.getApiKey() != null && !config.getApiKey().isBlank()
+                ? config.getApiKey()
+                : (exist != null ? exist.getApiKey() : null));
+        try {
+            doTestConnection(probe);
+        } catch (BusinessException e) {
+            throw new BusinessException("保存前验证未通过，未保存：" + e.getMessage());
+        }
+    }
+
+    private String doTestConnection(AiConfig config) {
+        try {
+            if ("EMBEDDING".equals(config.getConfigType())) {
+                float[] vector = modelManager.buildEmbeddingModel(config).embed("连通测试");
+                return "向量维度：" + vector.length;
+            }
+            String reply = ChatClient.create(modelManager.buildChatModel(config))
+                    .prompt("请回复：连通")
+                    .call()
+                    .content();
+            return reply == null || reply.isEmpty() ? "连接成功" : reply;
+        } catch (Exception e) {
+            String detail = e.getMessage() != null && !e.getMessage().isBlank()
+                    ? e.getMessage()
+                    : e.getClass().getSimpleName();
+            throw new BusinessException("模型调用失败：" + detail);
+        }
+    }
+
+    private void validateForTest(AiConfig config) {
+        if (config == null) {
+            throw new BusinessException("配置不能为空");
+        }
+        if (config.getBaseUrl() == null || config.getBaseUrl().isBlank()) {
+            throw new BusinessException("模型端点不能为空");
+        }
+        if (config.getModelName() == null || config.getModelName().isBlank()) {
+            throw new BusinessException("模型名不能为空");
+        }
+        if (!"CHAT".equals(config.getConfigType()) && !"EMBEDDING".equals(config.getConfigType())) {
+            throw new BusinessException("配置类型只支持 CHAT / EMBEDDING");
+        }
+        if (config.getApiKey() == null || config.getApiKey().isBlank()) {
+            throw new BusinessException("API Key 不能为空");
+        }
+    }
+
+    private Integer requireCurrentProjectId() {
+        Integer projectId = ProjectContextHolder.getProjectId();
+        if (projectId == null) {
+            throw new BusinessException("缺少项目上下文（X-Project-Id）");
+        }
+        return projectId;
+    }
+
+    private AiConfig requireInCurrentProject(AiConfig config, Integer projectId) {
+        if (config == null) {
+            throw new BusinessException("配置不存在");
+        }
+        if (!projectId.equals(config.getProjectId())) {
+            throw new BusinessException("无权操作该项目数据");
+        }
+        return config;
     }
 
     private void validate(AiConfig config) {
@@ -145,13 +229,9 @@ public class AiConfigServiceImpl extends CrudRepository<AiConfigMapper, AiConfig
 
     private boolean noDefaultInScope(Integer projectId, String configType) {
         LambdaQueryWrapper<AiConfig> qw = new LambdaQueryWrapper<>();
-        qw.eq(AiConfig::getConfigType, configType)
+        qw.eq(AiConfig::getProjectId, projectId)
+                .eq(AiConfig::getConfigType, configType)
                 .eq(AiConfig::getIsDefault, 1);
-        if (projectId == null) {
-            qw.isNull(AiConfig::getProjectId);
-        } else {
-            qw.eq(AiConfig::getProjectId, projectId);
-        }
         return count(qw) == 0;
     }
 }

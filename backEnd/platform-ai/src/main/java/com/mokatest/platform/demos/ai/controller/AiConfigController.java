@@ -1,14 +1,16 @@
 package com.mokatest.platform.demos.ai.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.mokatest.platform.demos.ai.config.ModelManager;
 import com.mokatest.platform.demos.ai.domain.AiConfig;
-import com.mokatest.platform.demos.ai.service.AiChatClientProvider;
 import com.mokatest.platform.demos.ai.service.AiConfigService;
-import com.mokatest.platform.demos.exception.BusinessException;
+import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import lombok.RequiredArgsConstructor;
-import org.springframework.util.StringUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,8 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * AI 模型配置管理：平台级+项目级两级回落，CHAT/EMBEDDING 分型配置。
+ * AI 模型配置管理：仅当前项目级配置，CHAT/EMBEDDING 分型配置。
  */
+@Slf4j
 @RestController
 @RequestMapping("/ai/config")
 @RequiredArgsConstructor
@@ -26,11 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class AiConfigController {
 
     private final AiConfigService aiConfigService;
-    private final ModelManager modelManager;
-    private final AiChatClientProvider chatClientProvider;
 
     /**
-     * 配置列表（当前项目级 + 平台级，密钥脱敏）
+     * 配置列表（仅当前项目配置，密钥脱敏）
      */
     @GetMapping("/list")
     public SaResult list() {
@@ -38,7 +39,7 @@ public class AiConfigController {
     }
 
     /**
-     * 新增或编辑配置（apiKey 明文传入，编辑留空表示不修改）
+     * 新增或编辑配置（保存前验证模型连通性；apiKey 明文传入，编辑留空表示不修改）
      */
     @PostMapping("/save")
     public SaResult save(@RequestBody AiConfig config) {
@@ -63,43 +64,24 @@ public class AiConfigController {
 
     /**
      * 连通性测试：用请求体里的表单配置临时构造模型发一次真实调用，不落库。
+     * apiKey 为空且 id 有值时回退使用当前项目该配置在库中的 Key，其余字段仍取表单值。
      * CHAT 返回模型回复原文；EMBEDDING 返回向量维度。
      */
     @PostMapping("/test")
     public SaResult test(@RequestBody AiConfig config) {
-        validateForTest(config);
-        try {
-            if ("EMBEDDING".equals(config.getConfigType())) {
-                float[] vector = modelManager.buildEmbeddingModel(config).embed("连通测试");
-                return SaResult.ok().setData("向量维度：" + vector.length);
-            }
-            String reply = chatClientProvider.getChatClient(config)
-                    .prompt("请回复：连通")
-                    .call()
-                    .content();
-            return SaResult.ok().setData(reply);
-        } catch (BusinessException e) {
-            throw e;
-        } catch (Exception e) {
-            return SaResult.error("模型调用失败：" + e.getMessage());
-        }
+        return SaResult.ok().setData(aiConfigService.testConnection(config));
     }
 
-    private void validateForTest(AiConfig config) {
-        if (config == null) {
-            throw new BusinessException("配置不能为空");
-        }
-        if (!StringUtils.hasText(config.getBaseUrl())) {
-            throw new BusinessException("模型端点不能为空");
-        }
-        if (!StringUtils.hasText(config.getModelName())) {
-            throw new BusinessException("模型名不能为空");
-        }
-        if (!"CHAT".equals(config.getConfigType()) && !"EMBEDDING".equals(config.getConfigType())) {
-            throw new BusinessException("配置类型只支持 CHAT / EMBEDDING");
-        }
-        if (!StringUtils.hasText(config.getApiKey())) {
-            throw new BusinessException("API Key 不能为空");
-        }
+    /**
+     * 查看完整 API Key（需项目配置管理权限，记录审计日志并禁止响应缓存）
+     */
+    @GetMapping("/key")
+    public ResponseEntity<SaResult> viewKey(@RequestParam Long id) {
+        String plainKey = aiConfigService.getCurrentProjectApiKey(id);
+        log.info("查看 AI 配置明文密钥：operatorId={}, projectId={}, configId={}",
+                StpUtil.getLoginIdAsInt(), ProjectContextHolder.getProjectId(), id);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setCacheControl("no-store");
+        return new ResponseEntity<>(SaResult.ok().setData(plainKey), headers, HttpStatus.OK);
     }
 }

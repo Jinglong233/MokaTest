@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 /**
  * 对话调用统一入口：调用方只面向 ChatClient，不感知模型如何按配置构造。
  *
- * 不传项目 ID 时取当前线程项目上下文；传项目 ID 按项目级→平台级默认配置回落；
+ * 不传项目 ID 时取当前线程项目上下文；传项目 ID 仅取该项目默认配置（不回落平台级）；
  * 传配置对象时临时使用该配置（连通性测试等场景）。
  */
 @Component

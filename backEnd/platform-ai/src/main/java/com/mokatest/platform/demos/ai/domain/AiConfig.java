@@ -8,7 +8,7 @@ import lombok.Data;
 import java.util.Date;
 
 /**
- * AI 模型接入配置（平台级+项目级两级回落）
+ * AI 模型接入配置（仅项目级，不做平台级回落）
  *
  * config_type=CHAT 提供对话模型，config_type=EMBEDDING 提供向量模型；
  * 同一 project_id + config_type 范围内至多一条默认配置，由服务层保证。
@@ -21,7 +21,7 @@ public class AiConfig {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 所属项目（NULL=平台级配置，作为两级回落的兜底层） */
+    /** 所属项目（历史平台级数据为 NULL，接口与运行时均不使用） */
     private Integer projectId;
 
     /** 展示名（如：生产-DeepSeek / 测试-Qwen） */

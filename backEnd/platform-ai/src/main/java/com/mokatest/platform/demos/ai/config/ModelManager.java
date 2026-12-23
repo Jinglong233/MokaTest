@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Spring AI 模型管理器：按配置动态构造 OpenAI 兼容模型并按 configId 缓存。
  *
- * 配置解析两级回落：项目级默认配置优先，平台级默认配置兜底。
+ * 配置解析仅使用指定项目（或当前线程项目上下文）的默认配置，不回落平台级配置。
  * 配置变更时由 AiConfigServiceImpl 调用 invalidate() 清空缓存。
  * 温度/超时/重试等场景策略在调用方按需通过请求级 options 注入，此处不下发。
  */
@@ -37,12 +37,12 @@ public class ModelManager {
     private final Map<Long, OpenAiChatModel> chatModelCache = new ConcurrentHashMap<>();
     private final Map<Long, OpenAiEmbeddingModel> embeddingModelCache = new ConcurrentHashMap<>();
 
-    /** 对话模型（当前线程项目上下文解析，两级回落） */
+    /** 对话模型（当前线程项目上下文解析） */
     public OpenAiChatModel getChatModel() {
         return getChatModel(ProjectContextHolder.getProjectId());
     }
 
-    /** 对话模型（显式项目ID，两级回落） */
+    /** 对话模型（显式项目ID，仅查该项目默认配置） */
     public OpenAiChatModel getChatModel(Integer projectId) {
         AiConfig config = resolveConfig("CHAT", projectId);
         if (config == null) {
@@ -51,12 +51,12 @@ public class ModelManager {
         return chatModelCache.computeIfAbsent(config.getId(), id -> buildChatModel(config));
     }
 
-    /** 向量模型（当前线程项目上下文解析，两级回落） */
+    /** 向量模型（当前线程项目上下文解析） */
     public EmbeddingModel getEmbeddingModel() {
         return getEmbeddingModel(ProjectContextHolder.getProjectId());
     }
 
-    /** 向量模型（显式项目ID，两级回落） */
+    /** 向量模型（显式项目ID，仅查该项目默认配置） */
     public EmbeddingModel getEmbeddingModel(Integer projectId) {
         AiConfig config = resolveConfig("EMBEDDING", projectId);
         if (config == null) {
@@ -65,7 +65,7 @@ public class ModelManager {
         return embeddingModelCache.computeIfAbsent(config.getId(), id -> buildEmbeddingModel(config));
     }
 
-    /** 向量模型名（用于向量表按模型过滤，两级回落） */
+    /** 向量模型名（用于向量表按模型过滤，仅查该项目默认配置） */
     public String getEmbeddingModelName(Integer projectId) {
         AiConfig config = resolveConfig("EMBEDDING", projectId);
         if (config == null) {
@@ -106,26 +106,14 @@ public class ModelManager {
     // ==================== 内部工具 ====================
 
     private AiConfig resolveConfig(String configType, Integer projectId) {
-        AiConfig projectLevel = selectDefault(configType, projectId);
-        if (projectLevel != null) {
-            return projectLevel;
-        }
-        if (projectId != null) {
-            return selectDefault(configType, null);
-        }
-        return null;
-    }
-
-    private AiConfig selectDefault(String configType, Integer projectId) {
-        LambdaQueryWrapper<AiConfig> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(AiConfig::getConfigType, configType)
-                .eq(AiConfig::getIsDefault, 1);
         if (projectId == null) {
-            wrapper.isNull(AiConfig::getProjectId);
-        } else {
-            wrapper.eq(AiConfig::getProjectId, projectId);
+            return null;
         }
-        wrapper.orderByAsc(AiConfig::getId).last("LIMIT 1");
+        LambdaQueryWrapper<AiConfig> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(AiConfig::getProjectId, projectId)
+                .eq(AiConfig::getConfigType, configType)
+                .eq(AiConfig::getIsDefault, 1)
+                .orderByAsc(AiConfig::getId).last("LIMIT 1");
         return aiConfigMapper.selectOne(wrapper);
     }
 
