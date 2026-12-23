@@ -2,6 +2,13 @@
   box-sizing: border-box;
 }
 
+// 裸 svg（如 @vicons 图标）不带 width/height 时，浏览器会按替换元素默认尺寸撑到 300×150。
+// 用零特异性选择器兜底为 1em（随所在文字大小缩放），显式尺寸属性或类样式不受影响。
+svg:where(:not([width]):not([height])) {
+  width: 1em;
+  height: 1em;
+}
+
 html,
 body {
   width: 100%;
@@ -134,10 +141,16 @@ body {
         min-height: 0;
         overflow-y: auto !important;
 
+        // 粘性表头需不透明底色：主题表头色是半透明灰，行内容会从表头下透出
         > table > thead > tr > th {
           position: sticky;
           top: 0;
           z-index: 100;
+          background-color: var(--ant-color-bg-container);
+          background-image: linear-gradient(
+            var(--ant-color-fill-secondary),
+            var(--ant-color-fill-secondary)
+          );
         }
 
         > table > thead > tr > th.ant-table-cell-fix-start,

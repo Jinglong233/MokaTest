@@ -65,8 +65,6 @@ export default {
     'menu.qa.testPlanDetail': '计划详情',
     'menu.qa.traceability': '血缘追踪',
     'menu.qa.aiWorkbench': 'AI 工作台',
-    'menu.qa.aiSkills': 'AI Skills',
-    'menu.qa.aiSkillsMgmt': '快捷指令管理',
     'menu.qa.aiMcp': 'MCP 工具管理',
     'menu.qa.aiReview': '需求评审',
     'menu.qa.aiCaseGen': 'AI用例生成',

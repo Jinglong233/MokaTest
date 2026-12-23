@@ -120,7 +120,7 @@
               </Button>
               <Dropdown
                 v-if="overflowOps(record).length"
-                trigger="click"
+                :trigger="['click']"
                 :menu="overflowMenu(record)"
               >
                 <Button type="text" size="small">

@@ -2,142 +2,48 @@
   <div class="project-page-root">
   <div class="project-page-scroll" style="height: var(--page-container-height, calc(100vh - 60px)); overflow-y: auto;">
     <!-- 空状态 -->
-    <div v-if="!currentProject?.id" class="empty-state">
-      <!-- Hero 分割区域 -->
-      <section class="hero-section">
-        <div class="hero-content">
-          <div class="hero-eyebrow">Mokatest 项目中心</div>
-          <h1 class="hero-title">从这里开始你的<br />质量管理工作流</h1>
-          <p class="hero-tagline">
-            创建项目后，即可统一管理需求、用例、BUG、自动化测试与测试计划，
-            让测试工作从分散走向体系化。
-          </p>
-          <div class="hero-actions">
-            <Button
-              type="primary"
-              shape="round"
-              size="large"
-              @click="handleCreateOrUpdateProject(null)"
-            >
-              <template #icon>
-                <AddOutline style="width: 16px; height: 16px;"/>
-              </template>
-              创建项目
-            </Button>
-            <Button
-              type="text"
-              size="large"
-              @click="goBackToList"
-            >
-              <template #icon>
-                <ArrowBackOutline style="width: 16px; height: 16px;"/>
-              </template>
-              {{ backLabel }}
-            </Button>
-          </div>
-        </div>
-
-        <div class="hero-visual">
-          <div class="preview-window">
-            <div class="preview-header">
-              <div class="preview-dots">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-              <div class="preview-title">项目总览</div>
-            </div>
-            <div class="preview-body">
-              <div class="preview-stats">
-                <div class="preview-stat">
-                  <div class="preview-stat-value">128</div>
-                  <div class="preview-stat-label">需求</div>
-                </div>
-                <div class="preview-stat">
-                  <div class="preview-stat-value">56</div>
-                  <div class="preview-stat-label">用例</div>
-                </div>
-                <div class="preview-stat">
-                  <div class="preview-stat-value">12</div>
-                  <div class="preview-stat-label">BUG</div>
-                </div>
-              </div>
-              <div class="preview-chart">
-                <div class="preview-chart-bar" style="height: 40%;"></div>
-                <div class="preview-chart-bar" style="height: 70%;"></div>
-                <div class="preview-chart-bar" style="height: 55%;"></div>
-                <div class="preview-chart-bar" style="height: 85%;"></div>
-                <div class="preview-chart-bar" style="height: 60%;"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Features 区域 -->
-      <section class="features-section">
-        <div class="features-grid">
-          <Card
-            v-for="feature in featureCards"
-            :key="feature.key"
-            class="feature-card"
-            variant="borderless"
-          >
-            <div class="feature-card-body">
-              <div
-                class="feature-icon"
-                :style="{ background: feature.iconBg, color: feature.iconColor }"
-              >
-                <component :is="feature.icon" style="width: 24px; height: 24px;"/>
-              </div>
-              <div class="feature-title">{{ feature.title }}</div>
-              <ul class="feature-list">
-                <li v-for="item in feature.items" :key="item">{{ item }}</li>
-              </ul>
-            </div>
-          </Card>
-        </div>
-      </section>
-    </div>
+    <ProjectWelcome
+      v-if="!currentProject?.id"
+      :back-label="backLabel"
+      @create="handleCreateOrUpdateProject(null)"
+      @back="goBackToList"
+    />
 
   <!-- 有项目状态 -->
   <div v-else class="project-overview">
-    <header class="project-header">
-      <div class="header-inner">
-        <div class="header-left">
-          <div class="header-title-row">
-            <h1 class="header-title">{{ currentProject.projectName }}</h1>
-            <Tag :color="statusTagType(currentProject.status as string)">
-              {{ statusText(currentProject.status as string) }}
-            </Tag>
-          </div>
-          <p class="header-subtitle">自动化测试平台 · 项目总览与管理中心</p>
-        </div>
-        <Space>
-          <Button class="back-workbench-btn" shape="round" @click="goBackToList">
-            <template #icon>
-              <ArrowBackOutline style="width: 16px; height: 16px;"/>
-            </template>
-            {{ backLabel }}
-          </Button>
-        </Space>
-      </div>
-    </header>
+    <Breadcrumb :items="['menu.project']"/>
 
-    <main class="project-main">
-      <Card class="project-content" variant="borderless">
-        <Tabs v-model:active-key="activeTab" class="project-tabs">
+    <ProjectWelcome variant="banner" :user-name="displayUserName"/>
+
+    <Card class="project-content" variant="borderless">
+      <template #title>
+        <div class="project-title-row">
+          <span>{{ currentProject.projectName }}</span>
+          <Tag :color="statusTagType(currentProject.status as string)">
+            {{ statusText(currentProject.status as string) }}
+          </Tag>
+        </div>
+      </template>
+      <template #extra>
+        <Button type="text" @click="goBackToList">
+          <template #icon>
+            <ArrowBackOutline style="width: 16px; height: 16px;"/>
+          </template>
+          {{ backLabel }}
+        </Button>
+      </template>
+      <Tabs v-model:active-key="activeTab" class="project-tabs">
         <!-- Tab 1: 质量管理 -->
         <TabPane key="qa" tab="质量管理">
           <Spin v-if="qaLoading" size="large" style="display: block; padding: 60px 0;"/>
           <LoadError v-else-if="qaLoadError" @retry="loadQaOverview"/>
-          <div v-else>
+          <div v-else class="qa-tab-body">
             <!-- QA 核心指标卡片 -->
             <Row :gutter="[12, 12]">
               <Col :xs="12" :lg="6">
                 <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('Requirement')" @keydown.enter="goToQa('Requirement')">
                   <div class="qa-stat-icon" style="background: #e8f3fd; color: #2080f0;">
-                    <ListOutline style="width: 20px; height: 20px;"/>
+                    <ListOutline style="width: 16px; height: 16px;"/>
                   </div>
                   <div class="qa-stat-num">{{ qaOverview.reqTotal || 0 }}</div>
                   <div class="qa-stat-label">需求总数</div>
@@ -146,7 +52,7 @@
               <Col :xs="12" :lg="6">
                 <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('TestCase')" @keydown.enter="goToQa('TestCase')">
                   <div class="qa-stat-icon" style="background: #e8f7ef; color: #18a058;">
-                    <CheckmarkCircleOutline style="width: 20px; height: 20px;"/>
+                    <CheckmarkCircleOutline style="width: 16px; height: 16px;"/>
                   </div>
                   <div class="qa-stat-num">{{ qaOverview.caseTotal || 0 }}</div>
                   <div class="qa-stat-label">用例总数</div>
@@ -155,7 +61,7 @@
               <Col :xs="12" :lg="6">
                 <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('Bug')" @keydown.enter="goToQa('Bug')">
                   <div class="qa-stat-icon" style="background: #fce8ec; color: #d03050;">
-                    <BugOutline style="width: 20px; height: 20px;"/>
+                    <BugOutline style="width: 16px; height: 16px;"/>
                   </div>
                   <div class="qa-stat-num">
                     {{ qaOverview.bugTotal || 0 }}
@@ -167,7 +73,7 @@
               <Col :xs="12" :lg="6">
                 <Card class="qa-stat-card" hoverable role="button" tabindex="0" @click="goToQa('TestPlan')" @keydown.enter="goToQa('TestPlan')">
                   <div class="qa-stat-icon" style="background: #fdf3e3; color: #f0a020;">
-                    <CalendarOutline style="width: 20px; height: 20px;"/>
+                    <CalendarOutline style="width: 16px; height: 16px;"/>
                   </div>
                   <div class="qa-stat-num">{{ qaOverview.planTotal || 0 }}</div>
                   <div class="qa-stat-label">测试计划</div>
@@ -176,23 +82,26 @@
             </Row>
 
             <!-- BUG 图表 -->
-            <Row :gutter="[16, 16]" style="margin-top: 16px;">
+            <Row :gutter="[12, 12]" style="margin-top: 12px;">
               <Col :xs="24" :lg="12">
                 <Card class="chart-card" title="BUG 严重程度分布">
-                  <Chart :options="qaBugSeverityOption" height="260px"/>
+                  <Chart :options="qaBugSeverityOption" height="220px"/>
                 </Card>
               </Col>
               <Col :xs="24" :lg="12">
                 <Card class="chart-card" title="BUG 状态分布">
-                  <Chart :options="qaBugStatusOption" height="260px"/>
+                  <Chart :options="qaBugStatusOption" height="220px"/>
                 </Card>
               </Col>
             </Row>
 
             <!-- 最近动态 -->
-            <Row :gutter="[16, 16]" style="margin-top: 16px;">
+            <Row :gutter="[12, 12]" style="margin-top: 12px;">
               <Col :xs="24" :lg="12">
                 <Card class="qa-recent-card" title="最近 BUG">
+                  <template #extra>
+                    <Button type="link" size="small" @click="goToQa('Bug')">查看全部</Button>
+                  </template>
                   <Empty v-if="!qaOverview.recentBugs?.length" :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无 BUG"/>
                   <div v-else class="qa-recent-list">
                     <div
@@ -217,6 +126,9 @@
               </Col>
               <Col :xs="24" :lg="12">
                 <Card class="qa-recent-card" title="最近需求">
+                  <template #extra>
+                    <Button type="link" size="small" @click="goToQa('Requirement')">查看全部</Button>
+                  </template>
                   <Empty v-if="!qaOverview.recentRequirements?.length" :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无需求"/>
                   <div v-else class="qa-recent-list">
                     <div
@@ -242,8 +154,12 @@
             </Row>
 
             <!-- 最近测试计划 -->
-            <Card v-if="qaOverview.recentPlans?.length" class="qa-plan-card" title="最近测试计划" style="margin-top: 16px;">
-              <div class="qa-plan-list">
+            <Card class="qa-plan-card" title="最近测试计划" style="margin-top: 12px;">
+              <template #extra>
+                <Button type="link" size="small" @click="goToQa('TestPlan')">查看全部</Button>
+              </template>
+              <Empty v-if="!qaOverview.recentPlans?.length" :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无测试计划"/>
+              <div v-else class="qa-plan-list">
                 <div
                     v-for="plan in qaOverview.recentPlans"
                     :key="plan.id"
@@ -257,7 +173,7 @@
                     <div class="qa-plan-name">{{ plan.planName }}</div>
                     <div class="qa-plan-meta">
                       <Tag :color="planStatusTagType(plan.status)">{{ planStatusLabel(plan.status) }}</Tag>
-                      <span style="margin-left: 8px; color: #86909c;">{{ plan.caseTotal }} 条用例 · 执行率 {{ plan.executeRate }}%</span>
+                      <span style="margin-left: 8px; color: var(--ant-color-text-tertiary);">{{ plan.caseTotal }} 条用例 · 执行率 {{ plan.executeRate }}%</span>
                     </div>
                   </div>
                   <div class="qa-plan-progress">
@@ -286,7 +202,7 @@
 
         <!-- Tab 2: 自动化测试 -->
         <TabPane key="auto" tab="自动化测试">
-          <Spin v-if="autoLoading" size="large" style="display: block; padding: 60px 0;"/>
+          <Spin v-if="autoLoading || (!autoLoaded && !autoLoadError)" size="large" style="display: block; padding: 60px 0;"/>
           <LoadError v-else-if="autoLoadError" @retry="loadAutoOverview"/>
           <div v-else class="auto-tab-body">
             <!-- 核心自动化指标栏：6 列 -->
@@ -304,7 +220,7 @@
               >
                 <div class="metric-card-inner">
                   <div class="metric-icon" :style="{ background: stat.iconBg, color: stat.iconColor }">
-                    <component :is="stat.icon" style="width: 22px; height: 22px;"/>
+                    <component :is="stat.icon" style="width: 18px; height: 18px;"/>
                   </div>
                   <div class="metric-content">
                     <div class="metric-title">{{ stat.title }}</div>
@@ -325,7 +241,9 @@
             <div class="auto-middle-grid">
               <!-- 左侧：7 天执行趋势 -->
               <Card class="chart-card trend-card" title="运行执行趋势（近 7 天）">
-                <Chart :options="sevenDayTrendOption" height="340px"/>
+                <div class="trend-chart">
+                  <Chart :options="sevenDayTrendOption" height="100%"/>
+                </div>
               </Card>
 
               <!-- 右侧：实时运行队列 -->
@@ -335,7 +253,7 @@
                     v-if="!runningQueue.length"
                     :image="Empty.PRESENTED_IMAGE_SIMPLE"
                     description="暂无运行中任务"
-                    style="padding: 40px 0;"
+                    style="padding: 24px 0;"
                   />
                   <div v-else class="queue-list">
                     <div
@@ -361,7 +279,7 @@
                           :percent="Math.min(100, Math.max(0, item.progress))"
                           stroke-color="#18a058"
                           rail-color="#e8f7ef"
-                          :size="{ height: 8 }"
+                          :size="{ height: 6 }"
                           :show-info="false"
                         />
                         <span class="queue-progress-text breathing">{{ item.progress }}% 执行中</span>
@@ -395,13 +313,13 @@
             </div>
 
             <!-- 底部面板：5 : 5 -->
-            <Row :gutter="[16, 16]" class="auto-bottom-grid">
+            <Row :gutter="[12, 12]" align="stretch" class="auto-bottom-grid">
               <!-- 左侧：自动化资产及类型分布 -->
               <Col :xs="24" :lg="12">
                 <Card class="chart-card asset-card" title="自动化资产及类型分布">
                   <div class="asset-card-body">
                     <div class="asset-donut">
-                      <Chart :options="assetDonutOption" height="260px"/>
+                      <Chart :options="assetDonutOption" height="200px"/>
                       <div class="asset-donut-center">
                         <div class="asset-donut-total">
                           {{ assetHoverIndex === 0 ? (autoOverview.uiSceneCount || 0) : assetHoverIndex === 1 ? (autoOverview.apiSceneCount || 0) : assetTotal }}
@@ -455,34 +373,34 @@
                   <div class="quick-access-grid">
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('UiSceneList')" @keydown.enter="goToAuto('UiSceneList')">
                       <div class="quick-access-icon" style="background: #e8f3fd; color: #2080f0;">
-                        <DesktopOutline style="width: 24px; height: 24px;"/>
+                        <DesktopOutline style="width: 20px; height: 20px;"/>
                       </div>
                       <div class="quick-access-text">
-                        <div class="quick-access-title">新建 UI 场景</div>
+                        <div class="quick-access-title">UI 场景管理</div>
                         <div class="quick-access-desc">免代码编排自动化</div>
                       </div>
                     </div>
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('ApiList')" @keydown.enter="goToAuto('ApiList')">
                       <div class="quick-access-icon" style="background: #e8f7ef; color: #18a058;">
-                        <CodeSlashOutline style="width: 24px; height: 24px;"/>
+                        <CodeSlashOutline style="width: 20px; height: 20px;"/>
                       </div>
                       <div class="quick-access-text">
-                        <div class="quick-access-title">新建接口用例</div>
-                        <div class="quick-access-desc">API 快速设计器</div>
+                        <div class="quick-access-title">接口用例管理</div>
+                        <div class="quick-access-desc">API 用例设计与调试</div>
                       </div>
                     </div>
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('PlanList')" @keydown.enter="goToAuto('PlanList')">
                       <div class="quick-access-icon" style="background: #fdf3e3; color: #f0a020;">
-                        <CalendarOutline style="width: 24px; height: 24px;"/>
+                        <CalendarOutline style="width: 20px; height: 20px;"/>
                       </div>
                       <div class="quick-access-text">
-                        <div class="quick-access-title">配置定时任务</div>
-                        <div class="quick-access-desc">Cron / CI 触发绑定</div>
+                        <div class="quick-access-title">自动化任务</div>
+                        <div class="quick-access-desc">定时触发与计划管理</div>
                       </div>
                     </div>
                     <div class="quick-access-item" role="button" tabindex="0" @click="goToAuto('ReportList')" @keydown.enter="goToAuto('ReportList')">
                       <div class="quick-access-icon" style="background: #f5e8ff; color: #722ed1;">
-                        <DocumentOutline style="width: 24px; height: 24px;"/>
+                        <DocumentOutline style="width: 20px; height: 20px;"/>
                       </div>
                       <div class="quick-access-text">
                         <div class="quick-access-title">测试执行报告</div>
@@ -496,8 +414,7 @@
           </div>
         </TabPane>
       </Tabs>
-      </Card>
-    </main>
+    </Card>
   </div>
 
   <!-- 新建/编辑项目弹窗 -->
@@ -517,9 +434,8 @@
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import {
-  AddOutline,
   ArrowBackOutline,
   BugOutline,
   CalendarOutline,
@@ -530,7 +446,7 @@ import {
   ListOutline,
   StopOutline,
 } from '@vicons/ionicons5';
-import { Project, normalizeTagClassify } from "@/types/domain/Project";
+import { Project } from "@/types/domain/Project";
 import { getProjectById } from "@/api/MyApi/project";
 import { getProjectOverview, getAutoOverview } from "@/api/MyApi/qa";
 import { cancelTask } from "@/api/MyApi/task";
@@ -543,15 +459,16 @@ import {
   Popconfirm,
   Progress,
   Row,
-  Space,
   Spin,
   TabPane,
   Tabs,
   Tag,
 } from 'antdv-next';
 import useLoadState from '@/hooks/useLoadState';
+import Breadcrumb from '@/components/breadcrumb/index.vue';
 import LoadError from '@/components/load-error/index.vue';
 import ProjectForm from "@/components/project-form/index.vue";
+import ProjectWelcome from "./components/ProjectWelcome.vue";
 import { useProjectStore, useUserStore, usePermissionStore } from "@/store";
 import useDataStore from "@/store/modules/nav";
 import { TEAM_MEMBER_MANAGE } from "@/constants/permissions";
@@ -565,42 +482,6 @@ const { message } = App.useApp();
 const editingProject = ref<Project | null>(null);
 const projectFormVisible = ref(false);
 
-// 空状态能力卡片
-const featureCards = [
-  {
-    key: 'qa',
-    title: '质量管理',
-    icon: ListOutline,
-    iconBg: '#e8f3fd',
-    iconColor: '#2080f0',
-    items: ['需求管理', '用例管理', 'BUG 跟踪'],
-  },
-  {
-    key: 'auto',
-    title: '自动化测试',
-    icon: CodeSlashOutline,
-    iconBg: '#e8f7ef',
-    iconColor: '#18a058',
-    items: ['UI 场景', 'API 接口', '定时任务'],
-  },
-  {
-    key: 'plan',
-    title: '测试计划',
-    icon: CalendarOutline,
-    iconBg: '#fdf3e3',
-    iconColor: '#f0a020',
-    items: ['计划执行', '进度追踪', '用例分配'],
-  },
-  {
-    key: 'report',
-    title: '测试报告',
-    icon: DocumentOutline,
-    iconBg: '#f5e8ff',
-    iconColor: '#722ed1',
-    items: ['执行统计', '趋势分析', '多维报表'],
-  },
-];
-
 // ========== 当前项目数据 ==========
 const currentProject = ref<Project>(new Project());
 const projectStore = useProjectStore();
@@ -612,6 +493,8 @@ const canManageProjectOwner = computed(() => {
   return isSuperAdmin || permissionStore.hasPermission(TEAM_MEMBER_MANAGE);
 });
 
+const displayUserName = computed(() => userStore.nickname || userStore.username || '');
+
 // 返回入口统一回到团队工作台
 const backTarget = { name: 'TeamWorkspace' };
 const backLabel = '返回工作台';
@@ -619,27 +502,19 @@ const goBackToList = () => {
   router.replace(backTarget);
 };
 
-// 监听 projectId 变化，自动加载对应项目详情
-watch(
-  () => projectStore.projectId,
-  async (newProjectId) => {
-    if (newProjectId) {
-      try {
-        const { data } = await getProjectById(String(newProjectId));
-        currentProject.value = data;
-      } catch {
-        currentProject.value = new Project();
-      }
-    } else {
-      currentProject.value = new Project();
-    }
-  },
-  { immediate: true }
-);
+const loadProjectDetail = async (projectId: string | number) => {
+  try {
+    const { data } = await getProjectById(String(projectId));
+    currentProject.value = data;
+  } catch {
+    currentProject.value = new Project();
+  }
+};
 
 // ========== 处理从依赖项目页面被重定向回来的提示 ==========
 const route = useRoute();
 onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange);
   if (route.query.noProject === '1' && !projectStore.hasProjectSelected) {
     message.warning('请先创建项目，再使用自动化测试功能');
     // 清理 query，避免刷新重复提示
@@ -650,10 +525,7 @@ onMounted(() => {
   }
 });
 
-// ========== 项目标签解析 ==========
-const projectTags = computed(() => normalizeTagClassify(currentProject.value.tagClassify));
-
-// ========== 状态映射（naive tag type） ==========
+// ========== 状态映射 ==========
 const statusMap: Record<string, { text: string; type: string }> = {
   ACTIVE: { text: '运行中', type: 'success' },
   normal: { text: '运行中', type: 'success' },
@@ -772,7 +644,7 @@ const killRunningTask = async (item: any) => {
     const res: any = await cancelTask(item.planId);
     if (res?.data || res?.code === 200) {
       message.success(`已中断「${item.reportName || item.planName}」`);
-      loadAutoOverview();
+      loadAutoOverview(true);
     } else {
       message.warning('任务可能已结束，未执行中断');
     }
@@ -792,36 +664,141 @@ const activeTab = ref('qa');
 const qaOverview = ref<any>({});
 const { loading: qaLoading, loadError: qaLoadError, track: trackQa } = useLoadState();
 
-const loadQaOverview = async () => {
+const loadQaOverview = async (silent = false) => {
   if (!projectStore.projectId) return;
-  const res: any = await trackQa(getProjectOverview(projectStore.projectId));
-  if (res && res.code !== 200) qaLoadError.value = true;
-  if (res?.code === 200 && res.data) {
-    qaOverview.value = res.data;
+  let res: any;
+  if (silent) {
+    try {
+      res = await getProjectOverview(projectStore.projectId);
+    } catch {
+      return;
+    }
+  } else {
+    res = await trackQa(getProjectOverview(projectStore.projectId));
   }
+  if (!res) return;
+  if (res.code !== 200) {
+    if (!silent) qaLoadError.value = true;
+    return;
+  }
+  if (res.data) qaOverview.value = res.data;
 };
 
-// ========== 自动化概览数据 ==========
+// ========== 自动化概览数据（首次切到自动化页签时加载） ==========
 const autoOverview = ref<any>({});
+const autoLoaded = ref(false);
 const { loading: autoLoading, loadError: autoLoadError, track: trackAuto } = useLoadState();
 
-const loadAutoOverview = async () => {
+const loadAutoOverview = async (silent = false) => {
   if (!projectStore.projectId) return;
-  const res: any = await trackAuto(getAutoOverview(projectStore.projectId));
-  if (res && res.code !== 200) autoLoadError.value = true;
-  if (res?.code === 200 && res.data) {
+  let res: any;
+  if (silent) {
+    try {
+      res = await getAutoOverview(projectStore.projectId);
+    } catch {
+      return;
+    }
+  } else {
+    res = await trackAuto(getAutoOverview(projectStore.projectId));
+  }
+  if (!res) return;
+  if (res.code !== 200) {
+    if (!silent) autoLoadError.value = true;
+    return;
+  }
+  if (res.data) {
     autoOverview.value = res.data;
+    autoLoaded.value = true;
   }
 };
 
-// 监听项目变化时加载 QA 概览 + 自动化概览
+watch(activeTab, (tab) => {
+  if (tab === 'auto' && projectStore.projectId && !autoLoaded.value && !autoLoading.value) {
+    loadAutoOverview();
+  }
+});
+
+// 运行队列存在时轮询进度；静默刷新，避免整页 loading 闪烁
+const QUEUE_POLL_INTERVAL = 5000;
+let queueTimer: ReturnType<typeof setInterval> | null = null;
+
+const shouldPollQueue = () =>
+  activeTab.value === 'auto' && autoLoaded.value && runningQueue.value.length > 0;
+
+const stopQueuePolling = () => {
+  if (queueTimer) {
+    clearInterval(queueTimer);
+    queueTimer = null;
+  }
+};
+
+const startQueuePolling = () => {
+  if (queueTimer || !shouldPollQueue() || document.hidden) return;
+  queueTimer = setInterval(() => {
+    if (!shouldPollQueue() || document.hidden) {
+      stopQueuePolling();
+      return;
+    }
+    loadAutoOverview(true);
+  }, QUEUE_POLL_INTERVAL);
+};
+
+watch(
+  () => shouldPollQueue(),
+  (needPoll) => {
+    if (needPoll) startQueuePolling();
+    else stopQueuePolling();
+  }
+);
+
+const handleVisibilityChange = () => {
+  if (document.hidden) {
+    stopQueuePolling();
+  } else if (shouldPollQueue()) {
+    startQueuePolling();
+    loadAutoOverview(true);
+  }
+};
+
+onDeactivated(stopQueuePolling);
+onBeforeUnmount(() => {
+  stopQueuePolling();
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+});
+
+const refreshOverview = () => {
+  if (!projectStore.projectId) return;
+  const tasks: Promise<unknown>[] = [loadProjectDetail(projectStore.projectId), loadQaOverview(true)];
+  if (autoLoaded.value) tasks.push(loadAutoOverview(true));
+  return Promise.all(tasks);
+};
+
+// 首次进入由下方 projectId watch 初始化；从其他页签切回时静默刷新，避免展示旧数据
+let activatedBefore = false;
+onActivated(() => {
+  if (!activatedBefore) {
+    activatedBefore = true;
+    return;
+  }
+  refreshOverview();
+  startQueuePolling();
+});
+
+// 项目变化时并行加载项目详情与概览；自动化概览按需加载
 watch(
   () => projectStore.projectId,
   async (newProjectId) => {
+    autoLoaded.value = false;
+    qaLoadError.value = false;
+    autoLoadError.value = false;
     if (newProjectId) {
-      await loadQaOverview();
-      await loadAutoOverview();
+      await Promise.all([
+        loadProjectDetail(newProjectId),
+        loadQaOverview(),
+        activeTab.value === 'auto' ? loadAutoOverview() : Promise.resolve(),
+      ]);
     } else {
+      currentProject.value = new Project();
       qaOverview.value = {};
       autoOverview.value = {};
     }
@@ -1087,12 +1064,7 @@ const handleProjectSuccess = async (project?: Project) => {
   if (project?.id) {
     // 编辑成功：刷新当前展示的项目详情
     if (project.id === projectStore.projectId) {
-      try {
-        const { data } = await getProjectById(String(project.id));
-        currentProject.value = data;
-      } catch {
-        currentProject.value = new Project();
-      }
+      await loadProjectDetail(project.id);
     }
   } else {
     // 新建成功：自动切换到最新的项目（列表通常按创建时间倒序）
@@ -1100,12 +1072,7 @@ const handleProjectSuccess = async (project?: Project) => {
       const latestProject = dataStore.data[0] as Project;
       if (latestProject.id) {
         projectStore.setProject(latestProject.id, latestProject.projectName);
-        try {
-          const { data } = await getProjectById(String(latestProject.id));
-          currentProject.value = data;
-        } catch {
-          currentProject.value = new Project();
-        }
+        await loadProjectDetail(latestProject.id);
       }
     }
   }
@@ -1113,326 +1080,78 @@ const handleProjectSuccess = async (project?: Project) => {
 </script>
 
 <style scoped>
-/* 空状态 */
-.empty-state {
-  min-height: var(--page-container-height, calc(100vh - 60px));
-  padding: 0;
-  background-color: #f5f6f7;
-  overflow-y: auto;
-}
-
-/* Hero 分割布局 */
-.hero-section {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 4rem 2rem 3rem;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4rem;
-  align-items: center;
-}
-.hero-content {
-  max-width: 520px;
-}
-.hero-eyebrow {
-  display: inline-block;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #18a058;
-  background: #e8f7ef;
-  padding: 0.35rem 0.85rem;
-  border-radius: 2rem;
-  margin-bottom: 1.25rem;
-}
-.hero-title {
-  font-size: 2.75rem;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--color-text-1);
-  margin: 0 0 1.25rem;
-  letter-spacing: -0.02em;
-}
-.hero-tagline {
-  font-size: 1.05rem;
-  line-height: 1.7;
-  color: var(--color-text-3);
-  margin: 0 0 2rem;
-}
-.hero-actions {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-/* 右侧视觉预览 */
-.hero-visual {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-.preview-window {
-  width: 100%;
-  max-width: 480px;
-  background: white;
-  border-radius: 1rem;
-  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.1);
-  border: 1px solid #e5e7eb;
-  overflow: hidden;
-}
-.preview-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  background: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
-}
-.preview-dots {
-  display: flex;
-  gap: 0.4rem;
-}
-.preview-dots span {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #e5e7eb;
-}
-.preview-dots span:nth-child(1) { background: #f87171; }
-.preview-dots span:nth-child(2) { background: #fbbf24; }
-.preview-dots span:nth-child(3) { background: #34d399; }
-.preview-title {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--color-text-2);
-}
-.preview-body {
-  padding: 1.5rem;
-}
-.preview-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-.preview-stat {
-  text-align: center;
-  padding: 1rem;
-  background: #f9fafb;
-  border-radius: 0.75rem;
-}
-.preview-stat-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-text-1);
-}
-.preview-stat-label {
-  font-size: 0.75rem;
-  color: var(--color-text-3);
-  margin-top: 0.25rem;
-}
-.preview-chart {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  height: 120px;
-  padding: 1rem;
-  background: #f9fafb;
-  border-radius: 0.75rem;
-}
-.preview-chart-bar {
-  flex: 1;
-  background: linear-gradient(180deg, #18a058 0%, #36ad6a 100%);
-  border-radius: 0.25rem 0.25rem 0 0;
-  opacity: 0.8;
-}
-
-/* Features 区域 */
-.features-section {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem 2rem 4rem;
-  border-top: 1px solid #e5e7eb;
-}
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-}
-.feature-card {
-  border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  border: 1px solid #e5e7eb;
-  background: white;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
-.feature-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transform: translateY(-2px);
-}
-.feature-card :deep(.ant-card-body) {
-  padding: 1.25rem;
-}
-.feature-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.feature-icon {
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.75rem;
-}
-.feature-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-text-1);
-}
-.feature-list {
-  margin: 0;
-  padding-left: 1rem;
-  font-size: 0.8rem;
-  color: var(--color-text-3);
-  line-height: 1.8;
-}
-
-/* 响应式 */
-@media (max-width: 991px) {
-  .hero-section {
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-    padding: 2.5rem 1.5rem 2rem;
-    text-align: center;
-  }
-  .hero-content {
-    max-width: 600px;
-    margin: 0 auto;
-  }
-  .hero-title {
-    font-size: 2.25rem;
-  }
-  .hero-actions {
-    justify-content: center;
-  }
-  .features-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (max-width: 576px) {
-  .empty-state {
-    padding: 0;
-  }
-  .hero-section {
-    padding: 2rem 1rem 1.5rem;
-  }
-  .hero-title {
-    font-size: 1.75rem;
-  }
-  .features-section {
-    padding: 1.5rem 1rem 2rem;
-  }
-  .features-grid {
-    grid-template-columns: 1fr;
-  }
-  .preview-stats {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* 项目概览 */
 .project-overview {
-  background-color: #f5f6f7;
-}
-.project-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  border-bottom: 1px solid #e5e7eb;
-  background-color: white;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
-}
-.header-inner {
-  margin: 0 auto;
-  padding: 1rem 1.5rem;
+  height: 100%;
+  padding: 0 20px 20px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
 }
-.header-left { min-width: 0; }
-.header-title-row {
+.project-title-row {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
-.header-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 2rem;
-  margin: 0;
-}
-.header-subtitle {
-  font-size: 0.875rem;
-  color: #6b7280;
-  margin-top: 0.25rem;
-  margin-bottom: 0;
-}
-
-.project-main {
-  padding: 1.5rem;
-}
 .project-content {
   border-radius: 12px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.project-content :deep(.ant-card-head) {
+  flex-shrink: 0;
 }
 .project-content :deep(.ant-card-body) {
-  padding: 8px 20px 20px;
+  padding: 8px 16px 16px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-/* Tabs */
+/* Tabs：逐层 flex 撑满卡片，内容区内部滚动 */
+.project-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .project-tabs :deep(.ant-tabs-body-holder) {
-  padding-top: 16px;
-}
-
-/* 统计卡片 */
-.stat-card {
-  transition: all 0.3s ease;
-  border-radius: 12px;
-}
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.12);
-}
-.stat-header {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  flex-direction: column;
+  padding-top: 8px;
 }
-.stat-title {
+.project-tabs :deep(.ant-tabs-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.project-tabs :deep(.ant-tabs-content:not(.ant-tabs-content-hidden)) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.project-tabs :deep(.ant-card-head) {
+  min-height: 40px;
+  padding: 0 12px;
+}
+.project-tabs :deep(.ant-card-head-title) {
+  padding: 8px 0;
   font-size: 14px;
-  color: var(--color-text-2);
-  font-weight: 500;
 }
-.stat-body {
+.qa-tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60px;
-}
-.stat-circle {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.stat-circle-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--color-text-1);
+  flex-direction: column;
 }
 
 /* 图表卡片 */
@@ -1440,47 +1159,7 @@ const handleProjectSuccess = async (project?: Project) => {
   border-radius: 12px;
 }
 .chart-card :deep(.ant-card-body) {
-  padding: 8px 16px 16px;
-}
-
-/* 快捷入口 */
-.auto-entry-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  padding: 4px 0;
-}
-
-/* 质量指标进度条 */
-.quality-progress-list {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 8px 0;
-}
-.quality-progress-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.quality-progress-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-text-1);
-}
-
-/* 响应式 */
-@media (max-width: 768px) {
-  .header-inner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .header-title { font-size: 1.25rem; }
-  .project-main { padding: 1rem; }
+  padding: 4px 12px 12px;
 }
 
 /* QA 统计卡片 */
@@ -1491,7 +1170,7 @@ const handleProjectSuccess = async (project?: Project) => {
   border-radius: 10px;
 }
 .qa-stat-card :deep(.ant-card-body) {
-  padding: 16px 8px;
+  padding: 10px 8px;
 }
 .qa-stat-card:hover {
   transform: translateY(-3px);
@@ -1504,65 +1183,65 @@ const handleProjectSuccess = async (project?: Project) => {
 .qa-plan-item:focus-visible,
 .auto-metric-card:focus-visible,
 .quick-access-item:focus-visible {
-  outline: 2px solid rgb(var(--primary-6));
+  outline: 2px solid var(--ant-color-primary);
   outline-offset: -2px;
 }
 .qa-stat-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  margin-bottom: 8px;
+  font-size: 16px;
+  margin-bottom: 4px;
 }
 .qa-stat-num {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
-  color: #1d2129;
+  color: var(--ant-color-text);
   line-height: 1.2;
 }
 .qa-stat-label {
   font-size: 12px;
-  color: #86909c;
-  margin-top: 4px;
+  color: var(--ant-color-text-tertiary);
+  margin-top: 2px;
 }
 
 /* 最近动态 */
 .qa-recent-card :deep(.ant-card-body) {
-  padding: 8px 16px 16px;
+  padding: 4px 12px 12px;
 }
 .qa-recent-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .qa-recent-item {
-  padding: 10px 12px;
-  background: #f7f8fa;
+  padding: 8px 10px;
+  background: var(--ant-color-fill-quaternary);
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.2s;
 }
 .qa-recent-item:hover {
-  background: #f2f3f5;
+  background: var(--ant-color-fill-tertiary);
 }
 .qa-recent-line {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 .qa-recent-code {
   font-size: 12px;
-  color: rgb(var(--primary-6));
+  color: var(--ant-color-primary);
   font-weight: 600;
   margin-left: 4px;
 }
 .qa-recent-title {
   font-size: 13px;
-  color: #1d2129;
+  color: var(--ant-color-text);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1570,58 +1249,58 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 .qa-recent-meta {
   font-size: 12px;
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
   margin-top: 2px;
 }
 
 /* 最近测试计划 */
 .qa-plan-card :deep(.ant-card-body) {
-  padding: 8px 16px 16px;
+  padding: 4px 12px 12px;
 }
 .qa-plan-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .qa-plan-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  background: #f7f8fa;
+  padding: 8px 12px;
+  background: var(--ant-color-fill-quaternary);
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.2s;
-  gap: 16px;
+  gap: 12px;
 }
 .qa-plan-item:hover {
-  background: #f2f3f5;
+  background: var(--ant-color-fill-tertiary);
 }
 .qa-plan-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--ant-color-text);
 }
 .qa-plan-meta {
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 12px;
 }
 .qa-plan-progress {
   flex-shrink: 0;
-  width: 200px;
+  width: 180px;
 }
 .qa-plan-bar-bg {
   position: relative;
-  height: 8px;
-  background: #e5e6eb;
-  border-radius: 4px;
+  height: 6px;
+  background: var(--ant-color-border-secondary);
+  border-radius: 3px;
   overflow: hidden;
   display: flex;
 }
 .qa-plan-bar-pass {
   height: 100%;
   background: #18a058;
-  border-radius: 4px 0 0 4px;
+  border-radius: 3px 0 0 3px;
 }
 .qa-plan-bar-fail {
   height: 100%;
@@ -1629,10 +1308,10 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 .qa-plan-legend {
   display: flex;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 4px;
   font-size: 11px;
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
   justify-content: center;
 }
 .qa-plan-legend .dot {
@@ -1659,23 +1338,14 @@ const handleProjectSuccess = async (project?: Project) => {
 
 /* ==================== 自动化测试 Tab 新布局 ==================== */
 
-/* 返回工作台按钮 */
-.back-workbench-btn {
-  color: #18a058;
-  background: transparent;
-  border-color: #18a058;
-  transition: all 0.2s ease;
-}
-.back-workbench-btn:hover {
-  background: rgba(24, 160, 88, 0.05);
-  border-color: #18a058;
-  color: #18a058;
-}
-
 .auto-tab-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 /* 6 列指标卡片 */
@@ -1683,7 +1353,7 @@ const handleProjectSuccess = async (project?: Project) => {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 @media (max-width: 1919px) {
   .auto-metrics-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1710,17 +1380,17 @@ const handleProjectSuccess = async (project?: Project) => {
   box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.12);
 }
 .auto-metric-card :deep(.ant-card-body) {
-  padding: 16px;
+  padding: 10px 12px;
 }
 .metric-card-inner {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 .metric-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1731,20 +1401,20 @@ const handleProjectSuccess = async (project?: Project) => {
   min-width: 0;
 }
 .metric-title {
-  font-size: 13px;
-  color: var(--color-text-2);
-  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+  margin-bottom: 2px;
 }
 .metric-value {
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.1;
 }
 .metric-number {
-  font-size: 28px;
+  font-size: 22px;
 }
 .metric-unit {
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 500;
   margin-left: 2px;
 }
@@ -1753,39 +1423,74 @@ const handleProjectSuccess = async (project?: Project) => {
 .auto-middle-grid {
   width: 100%;
   display: grid;
+  flex: 1 1 auto;
   grid-template-columns: 7fr 3fr;
-  gap: 16px;
+  gap: 12px;
+  min-height: 280px;
+}
+@media (min-width: 1280px) {
+  .auto-middle-grid { grid-template-rows: minmax(0, 1fr); }
 }
 @media (max-width: 1279px) {
   .auto-middle-grid { grid-template-columns: 1fr; }
 }
+.trend-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .trend-card :deep(.ant-card-body) {
-  padding: 8px 16px 16px;
+  padding: 4px 12px 12px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.trend-chart {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+}
+.trend-chart :deep(.chart-container) {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 /* 实时运行队列 */
+.queue-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .queue-card :deep(.ant-card-body) {
-  padding: 8px 16px 16px;
+  padding: 4px 12px 12px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .queue-body {
-  max-height: 340px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 .queue-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 .queue-item {
   position: relative;
-  padding: 14px;
-  background: #f7f8fa;
-  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--ant-color-fill-quaternary);
+  border-radius: 8px;
   transition: background 0.2s ease;
   overflow: hidden;
 }
 .queue-item:hover {
-  background: #f2f3f5;
+  background: var(--ant-color-fill-tertiary);
 }
 .queue-item:hover .queue-kill-btn,
 .queue-item:focus-within .queue-kill-btn,
@@ -1798,21 +1503,21 @@ const handleProjectSuccess = async (project?: Project) => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .queue-item-title {
   flex: 1;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--ant-color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .queue-item-plan {
   font-size: 12px;
-  color: #86909c;
-  margin-bottom: 10px;
+  color: var(--ant-color-text-tertiary);
+  margin-bottom: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1833,8 +1538,8 @@ const handleProjectSuccess = async (project?: Project) => {
 }
 .queue-actions {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 10px;
+  right: 12px;
 }
 .queue-kill-btn {
   opacity: 0;
@@ -1854,18 +1559,25 @@ const handleProjectSuccess = async (project?: Project) => {
 /* 底部面板 */
 .auto-bottom-grid {
   width: 100%;
+  flex-shrink: 0;
+}
+.auto-bottom-grid :deep(.ant-col) {
+  display: flex;
+}
+.auto-bottom-grid :deep(.ant-col > .ant-card) {
+  flex: 1;
 }
 .asset-card :deep(.ant-card-body) {
-  padding: 8px 16px 16px;
+  padding: 4px 12px 12px;
 }
 .asset-card-body {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
 }
 .asset-donut {
   position: relative;
-  width: 200px;
+  width: 160px;
   height: 200px;
   flex-shrink: 0;
 }
@@ -1878,21 +1590,21 @@ const handleProjectSuccess = async (project?: Project) => {
   pointer-events: none;
 }
 .asset-donut-total {
-  font-size: 32px;
+  font-size: 24px;
   font-weight: 700;
-  color: #1d2129;
+  color: var(--ant-color-text);
   line-height: 1.1;
 }
 .asset-donut-label {
   font-size: 12px;
-  color: #86909c;
-  margin-top: 4px;
+  color: var(--ant-color-text-tertiary);
+  margin-top: 2px;
 }
 .asset-legend {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
   min-width: 0;
 }
 .asset-legend-item {
@@ -1907,11 +1619,11 @@ const handleProjectSuccess = async (project?: Project) => {
   opacity: 0.75;
 }
 .asset-legend-bar {
-  height: 8px;
-  background: #e5e6eb;
-  border-radius: 4px;
+  height: 6px;
+  background: var(--ant-color-border-secondary);
+  border-radius: 3px;
   overflow: hidden;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .asset-legend-fill {
   width: 100%;
@@ -1923,56 +1635,56 @@ const handleProjectSuccess = async (project?: Project) => {
 .asset-legend-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 12px;
 }
 .asset-legend-dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 .asset-legend-name {
   flex: 1;
-  color: #1d2129;
+  color: var(--ant-color-text);
   font-weight: 500;
 }
 .asset-legend-count {
-  color: #1d2129;
+  color: var(--ant-color-text);
   font-weight: 600;
 }
 .asset-legend-percent {
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
   font-size: 12px;
 }
 
 /* 快速配置通道 */
 .quick-access-card :deep(.ant-card-body) {
-  padding: 16px;
+  padding: 12px;
 }
 .quick-access-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 12px;
 }
 .quick-access-item {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 18px 16px;
-  border: 1px solid #e5e6eb;
-  border-radius: 12px;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 10px;
   cursor: pointer;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .quick-access-item:hover {
   transform: scale(1.01);
-  border-color: #18a058;
-  box-shadow: 0 4px 14px -4px rgba(24, 160, 88, 0.15);
+  border-color: var(--ant-color-primary);
+  box-shadow: 0 4px 14px -4px rgba(47, 107, 255, 0.15);
 }
 .quick-access-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1983,20 +1695,20 @@ const handleProjectSuccess = async (project?: Project) => {
   min-width: 0;
 }
 .quick-access-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  color: #1d2129;
-  margin-bottom: 4px;
+  color: var(--ant-color-text);
+  margin-bottom: 2px;
 }
 .quick-access-desc {
   font-size: 12px;
-  color: #86909c;
+  color: var(--ant-color-text-tertiary);
 }
 
 /* 响应式适配 */
 @media (max-width: 1200px) {
   .auto-tab-body {
-    gap: 14px;
+    gap: 10px;
   }
 }
 
@@ -2012,21 +1724,17 @@ const handleProjectSuccess = async (project?: Project) => {
 
 @media (max-width: 576px) {
   .metric-card-inner {
-    gap: 10px;
+    gap: 8px;
   }
   .metric-icon {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
   }
   .metric-number {
-    font-size: 24px;
+    font-size: 18px;
   }
   .quick-access-grid {
     grid-template-columns: 1fr;
-  }
-  .asset-donut {
-    width: 160px;
-    height: 160px;
   }
 }
 </style>

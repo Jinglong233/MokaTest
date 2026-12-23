@@ -206,7 +206,7 @@
 
     <!--    步骤右侧调试结果抽屉-->
     <StepDebugResultDraw :visible="debugResultDrawerVisible" :step-result="currentStepDebugResult"
-                         @cancel="debugResultDrawerVisible = false"/>
+                         @update:visible="debugResultDrawerVisible = $event"/>
 
     <!--    API步骤调试结果抽屉-->
     <ApiStepDebugResult

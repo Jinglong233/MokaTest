@@ -47,8 +47,6 @@ export interface AgentChatBody {
     messages?: { id?: string; role: string; parts: { type: string; text?: string }[] }[];
     /** 客户端预分配的助手消息 ID（可缺省） */
     messageId?: string;
-    /** 场景标识，写入用户事件元数据 */
-    skillScene?: string;
     /** 兼容字段，不参与生成逻辑 */
     partialContent?: string;
 }

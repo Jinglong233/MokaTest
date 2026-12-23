@@ -1,52 +1,32 @@
 <template>
-  <Card
-      class="scene-progress-card"
-      :class="{ active }"
-      style="cursor: pointer; margin-bottom: 10px;"
-      @click="emits('select')"
-  >
-    <template #title>
-      <span style="font-size: 13px;">场景名称：{{ sceneKey.split('_')[1] }}</span>
-    </template>
-    <template #extra>
-      <Button type="text" size="small" @click.stop="emits('detail')">
-        详情
-      </Button>
-    </template>
-    <Space :size="12" align="center">
-      <Progress
-          type="circle"
-          :percent="calcPercent(summary.SUCCESS)"
-          stroke-color="#18a058"
-          :stroke-width="8"
-          :width="100"
-      >
-        <span class="progress-label">{{ summary.SUCCESS }} 成</span>
-      </Progress>
-      <Progress
-          type="circle"
-          :percent="calcPercent(summary.FAILURE)"
-          stroke-color="#d03050"
-          :stroke-width="8"
-          :width="100"
-      >
-        <span class="progress-label">{{ summary.FAILURE }} 败</span>
-      </Progress>
-      <Progress
-          type="circle"
-          :percent="calcPercent(summary.SKIPPED)"
-          stroke-color="#86909c"
-          :stroke-width="8"
-          :width="100"
-      >
-        <span class="progress-label">{{ summary.SKIPPED }} 跳</span>
-      </Progress>
-    </Space>
-  </Card>
+  <div class="scene-row" :class="{ active }" @click="emits('select')">
+    <span class="scene-status" :class="statusClass">
+      <CheckmarkCircleOutline v-if="status === 'success'"/>
+      <CloseCircleOutline v-else-if="status === 'failure'"/>
+      <RemoveCircleOutline v-else-if="status === 'skipped'"/>
+      <TimeOutline v-else/>
+    </span>
+    <div class="scene-main">
+      <div class="scene-name" :title="sceneName">{{ sceneName }}</div>
+      <div class="scene-counts">
+        <span class="ok">成功 {{ summary.SUCCESS }}</span>
+        <span class="err">失败 {{ summary.FAILURE }}</span>
+        <span class="skip">跳过 {{ summary.SKIPPED }}</span>
+      </div>
+    </div>
+    <Button type="link" size="small" class="scene-detail-btn" @click.stop="emits('detail')">场景详情</Button>
+  </div>
 </template>
 
 <script lang="ts" setup>
-import {Button, Card, Progress, Space} from 'antdv-next';
+import {computed} from 'vue';
+import {
+  CheckmarkCircleOutline,
+  CloseCircleOutline,
+  RemoveCircleOutline,
+  TimeOutline,
+} from '@vicons/ionicons5';
+import {Button} from 'antdv-next';
 
 const props = defineProps<{
   sceneKey: string;
@@ -59,21 +39,97 @@ const emits = defineEmits<{
   (e: 'detail'): void;
 }>();
 
-const calcPercent = (count: number) => {
-  const total = props.summary.SUCCESS + props.summary.FAILURE + props.summary.SKIPPED;
-  if (!total) return 0;
-  return Math.round((count / total) * 100);
-};
+// key 形如 "{sceneId}_{sceneName}"，场景名本身可能含下划线
+const sceneName = computed(() => props.sceneKey.split('_').slice(1).join('_'));
+
+const status = computed(() => {
+  const {SUCCESS, FAILURE, SKIPPED} = props.summary;
+  if (FAILURE > 0) return 'failure';
+  if (SUCCESS + FAILURE + SKIPPED === 0) return 'pending';
+  if (SKIPPED > 0) return 'skipped';
+  return 'success';
+});
+
+const statusClass = computed(() => status.value);
 </script>
 
-<style scoped>
-.scene-progress-card.active {
-  border-color: #2080f0;
-  background-color: #e8f3ff;
+<style scoped lang="less">
+.scene-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+
+  &:hover {
+    border-color: #c9cdd4;
+  }
+
+  &.active {
+    border-color: #1677ff;
+    background: #f0f6ff;
+  }
 }
 
-.progress-label {
-  font-size: 11px;
+.scene-status {
+  display: inline-flex;
+  align-items: center;
+  font-size: 18px;
+
+  &.success {
+    color: #18a058;
+  }
+
+  &.failure {
+    color: #d03050;
+  }
+
+  &.skipped {
+    color: #86909c;
+  }
+
+  &.pending {
+    color: #c9cdd4;
+  }
+}
+
+.scene-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.scene-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1d2129;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-counts {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 12px;
   color: #86909c;
+
+  .ok {
+    color: #18a058;
+  }
+
+  .err {
+    color: #d03050;
+  }
+}
+
+.scene-detail-btn {
+  flex-shrink: 0;
+  padding: 0;
 }
 </style>

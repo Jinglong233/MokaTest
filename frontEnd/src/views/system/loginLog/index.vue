@@ -85,25 +85,26 @@
 
       <!-- 表格 -->
       <LoadError v-if="loadError" @retry="loadList"/>
-      <Table
-        v-else
-        class="log-table"
-        :columns="columns"
-        :data-source="logList"
-        :loading="loading"
-        :row-key="rowKey"
-        :row-selection="{ selectedRowKeys: selectedIds, onChange: handleSelectionChange, fixed: true }"
-        :scroll="{ x: 1130, y: tableHeight }"
-        :pagination="pagination"
-        :row-class-name="rowClassName"
-        @change="handleTableChange"
-      />
+      <div v-else class="table-fill">
+        <Table
+          class="log-table"
+          :columns="columns"
+          :data-source="logList"
+          :loading="loading"
+          :row-key="rowKey"
+          :row-selection="{ selectedRowKeys: selectedIds, onChange: handleSelectionChange, fixed: true }"
+          :scroll="{ x: 1130 }"
+          :pagination="pagination"
+          :row-class-name="rowClassName"
+          @change="handleTableChange"
+        />
+      </div>
     </Card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { h, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { h, onMounted, reactive, ref } from 'vue';
 import type { Component } from 'vue';
 import type { Dayjs } from 'dayjs';
 import {
@@ -140,12 +141,6 @@ const iconVNode = (icon: Component, style: Record<string, string> = {}) =>
 const { loading, loadError, track } = useLoadState();
 const logList = ref<any[]>([]);
 const selectedIds = ref<number[]>([]);
-
-// 表格体高度 = 视口高 - 顶栏/卡片头/筛选栏/分页器等固定占位，窗口变化时重算
-const tableHeight = ref(500);
-const calcTableHeight = () => {
-  tableHeight.value = Math.max(300, window.innerHeight - 330);
-};
 
 const searchStatus = ref<string | null>(null);
 const searchKeyword = ref('');
@@ -393,13 +388,7 @@ const handleExport = async () => {
 };
 
 onMounted(() => {
-  calcTableHeight();
-  window.addEventListener('resize', calcTableHeight);
   loadList();
-});
-
-onUnmounted(() => {
-  window.removeEventListener('resize', calcTableHeight);
 });
 </script>
 
@@ -436,10 +425,31 @@ onUnmounted(() => {
 <style scoped>
 .login-log-page {
   padding: 8px 20px 20px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .log-card {
   border-radius: 8px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.log-card :deep(.ant-card-head) {
+  flex-shrink: 0;
+}
+
+.log-card :deep(.ant-card-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .filter-bar {
@@ -449,6 +459,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 12px 16px;
   margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .filter-left {

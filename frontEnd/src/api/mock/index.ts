@@ -1,14 +1,9 @@
 import axios from 'axios';
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { loginMockRoutes } from './login';
-import { loginLogMockRoutes } from './loginLog';
-import { userMockRoutes } from './user';
 import { teamMockRoutes } from './team';
 import { projectMockRoutes } from './project';
-import { operationLogMockRoutes } from './operationLog';
 import { qaAutoMockRoutes } from './qaAuto';
-import { planMockRoutes, planDetailMockRoutes } from './plan';
-import { aiWorkbenchMockRoutes } from './aiWorkbench';
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'delete';
@@ -20,15 +15,9 @@ export interface MockRoute {
 
 const routes: MockRoute[] = [
   ...loginMockRoutes,
-  ...loginLogMockRoutes,
-  ...userMockRoutes,
   ...teamMockRoutes,
   ...projectMockRoutes,
-  ...operationLogMockRoutes,
   ...qaAutoMockRoutes,
-  ...planMockRoutes,
-  ...planDetailMockRoutes,
-  ...aiWorkbenchMockRoutes,
 ];
 
 export function isMockEnabled(): boolean {

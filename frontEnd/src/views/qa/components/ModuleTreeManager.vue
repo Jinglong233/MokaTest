@@ -80,7 +80,7 @@
               </div>
             </Tooltip>
             <span class="node-extra-actions">
-              <Dropdown trigger="hover" placement="bottom" :menu="nodeMenu(nodeData)">
+              <Dropdown :trigger="['hover']" placement="bottom" :menu="nodeMenu(nodeData)">
                 <Button type="text" size="small" class="node-extra-btn" @click.stop>
                   <template #icon>
                     <IconMore class="node-extra-icon" />

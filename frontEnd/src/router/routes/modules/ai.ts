@@ -30,16 +30,6 @@ const AI: AppRouteRecordRaw = {
             },
         },
         {
-            path: 'skills',
-            name: 'AiSkills',
-            component: () => import('@/views/qa/ai/skills.vue'),
-            meta: {
-                locale: 'menu.qa.aiSkills',
-                requiresAuth: false,
-                permission: 'qa:ai:use',
-            },
-        },
-        {
             path: 'review',
             name: 'AiReview',
             component: () => import('@/views/qa/ai/review.vue'),

@@ -68,7 +68,7 @@
                     </div>
                   </Tooltip>
                   <span class="node-extra-actions" v-if="node.id !== '0'">
-                    <Dropdown trigger="click" placement="bottomLeft" :menu="{ items: folderMenuItems(node) }" @menu-click="(info) => handleFolderMenuClick(info.key, node)">
+                    <Dropdown :trigger="['click']" placement="bottomLeft" :menu="{ items: folderMenuItems(node) }" @menu-click="(info) => handleFolderMenuClick(info.key, node)">
                       <Button type="text" size="small" class="node-extra-btn" @click.stop>
                         <template #icon>
                           <icon-more class="node-extra-icon"/>
@@ -124,7 +124,7 @@
                   </template>
                   新建元素
                 </Button>
-                <Dropdown trigger="click" :menu="{ items: batchMenuItems }" @menu-click="(info) => info.key === 'batchDelete' && handleBatchDelete()">
+                <Dropdown :trigger="['click']" :menu="{ items: batchMenuItems }" @menu-click="(info) => info.key === 'batchDelete' && handleBatchDelete()">
                   <Button type="primary"> 批量操作</Button>
                 </Dropdown>
               </div>

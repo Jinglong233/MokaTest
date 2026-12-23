@@ -112,7 +112,7 @@
     <StepDebugResultDraw
         :visible="debugResultDrawerVisible"
         :step-result="currentStepDebugResult"
-        @cancel="debugResultDrawerVisible = false"
+        @update:visible="debugResultDrawerVisible = $event"
     />
 
     <!-- API/循环/条件 步骤调试结果抽屉 -->

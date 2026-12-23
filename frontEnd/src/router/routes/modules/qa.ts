@@ -200,11 +200,6 @@ const QA: AppRouteRecordRaw = {
             meta: {requiresAuth: false, hideInMenu: true},
         },
         {
-            path: 'aiSkills',
-            redirect: to => ({path: '/ai/skills', query: to.query}),
-            meta: {requiresAuth: false, hideInMenu: true},
-        },
-        {
             path: 'aiReview',
             redirect: to => ({path: '/ai/review', query: to.query}),
             meta: {requiresAuth: false, hideInMenu: true},

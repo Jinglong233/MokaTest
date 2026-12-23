@@ -1,4 +1,5 @@
 <template>
+  <div class="team-shell">
   <div class="navbar">
     <div class="left-side">
       <Space align="center">
@@ -152,11 +153,12 @@
       </Menu>
     </LayoutSider>
     <LayoutContent>
-      <div style="padding-top: 20px">
+      <div class="layout-page">
         <router-view/>
       </div>
     </LayoutContent>
   </Layout>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -308,9 +310,10 @@ watch(() => route.path, (newPath) => {
 .navbar {
   display: flex;
   justify-content: space-between;
-  height: 100%;
-  background-color: var(--color-bg-2);
-  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+  height: 48px;
+  background-color: var(--ant-color-bg-container);
+  border-bottom: 1px solid var(--ant-color-border-secondary);
 }
 
 .left-side {
@@ -364,10 +367,48 @@ watch(() => route.path, (newPath) => {
   }
 }
 
+.team-shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ant-color-bg-layout);
+}
+
 .layout-demo {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  gap: 16px;
+  background: transparent;
+
   :deep(.ant-menu-item a) {
     color: inherit;
     text-decoration: none;
   }
+
+  :deep(.ant-layout-sider),
+  :deep(.ant-layout-content) {
+    background: var(--ant-color-bg-container);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 16px rgba(0, 0, 0, 0.06);
+  }
+
+  :deep(.ant-layout-sider) {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  :deep(.ant-layout-content) {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
+.layout-page {
+  padding-top: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 </style>

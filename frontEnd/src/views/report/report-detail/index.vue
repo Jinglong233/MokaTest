@@ -1,49 +1,55 @@
 <template>
-  <div class="container" style="width: 100%;">
-    <div class="report-detail-header">
-      <Breadcrumb
-          :items="['menu.list.reportList', 'menu.report.reportDetail']"
-      />
-      <Space direction="vertical" :size="16" style="width: 100%">
-        <Card>
-          <template #title>
-            <Space align="center" :size="8">
-              <Button type="text" @click="router.back()">
-                <template #icon>
-                  <ArrowUndoOutline/>
-                </template>
-                返回
-              </Button>
-              <PersonOutline style="color: #3cc071"/>
-              执行者：
-              <Avatar
-                  :size="32"
-                  src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
-              />
-              「{{ reportInfo.executionUserName }}」
-              任务名称：[{{ reportInfo.planName }}]
-              <CalendarClearOutline style="color: #0960bd"/>
-              开始时间：【{{ reportInfo.createTime }}】
-              结束时间：【{{ reportInfo.endTime }}】
-            </Space>
-          </template>
-          <template #extra>
-            <Button v-if="sceneListOverview['failed'] && Object.values(sceneListOverview['failed']).length > 0 "
-                    type="primary" @click="failSceneRetry()">失败场景执行
-            </Button>
-          </template>
-          <DataOverview :report-detail="reportInfo"/>
-        </Card>
-      </Space>
-    </div>
+  <div class="report-page">
+    <Breadcrumb
+        :items="['menu.list.reportList', 'menu.report.reportDetail']"
+    />
+    <Card class="report-header-card" variant="borderless">
+      <template #title>
+        <div class="header-title">
+          <Button @click="router.back()">
+            <template #icon>
+              <IconLeft/>
+            </template>
+            返回
+          </Button>
+          <span class="report-name" :title="reportInfo.reportName">{{ reportInfo.reportName || '报告详情' }}</span>
+          <Tag v-if="reportInfo.status === 0" color="processing" class="status-tag">
+            <Spin size="small"/>
+            进行中
+          </Tag>
+          <Tag v-else-if="reportInfo.status === 1" color="success" class="status-tag">已完成</Tag>
+        </div>
+      </template>
+      <template #extra>
+        <Space :size="12" align="center">
+          <span v-if="reportInfo.status === 0" class="polling-hint">每 3 秒自动刷新</span>
+          <Button
+              type="primary"
+              :disabled="reportInfo.status !== 1 || !hasFailedScenes"
+              @click="failSceneRetry()"
+          >失败场景执行</Button>
+        </Space>
+      </template>
+
+      <div class="report-meta">
+        <span><span class="meta-label">任务</span>{{ reportInfo.planName || '-' }}</span>
+        <span v-if="reportInfo.executionUserName"><span class="meta-label">执行者</span>{{ reportInfo.executionUserName }}</span>
+        <span><span class="meta-label">开始</span>{{ reportInfo.createTime || '-' }}</span>
+        <span><span class="meta-label">结束</span>{{ reportInfo.endTime || '-' }}</span>
+      </div>
+
+      <DataOverview :report-detail="reportInfo"/>
+    </Card>
+
     <Row :gutter="12" class="report-detail-body">
-      <Col :xs="24" :lg="5" style="height: 100%; min-height: 0; margin-bottom: 12px;">
-        <Card class="detail-card" title="场景结果" style="height: 100%;">
+      <Col :xs="24" :lg="8" class="panel-col">
+        <Card class="detail-card" title="场景结果">
           <Tabs default-active-key="all" class="detail-tabs">
-            <TabPane key="all" tab="全部">
+            <TabPane key="all">
+              <template #tab>全部 {{ sceneTabs.all.length }}</template>
               <div class="scroll-pane">
                 <SceneProgressCard
-                    v-for="(value, key) in sceneListOverview['all']"
+                    v-for="([key, value]) in sceneTabs.all"
                     :key="key"
                     :scene-key="String(key)"
                     :summary="value.statusSummary"
@@ -51,12 +57,14 @@
                     @select="selectScene(key as string)"
                     @detail="goSceneDetail(String(key).split('_')[0])"
                 />
+                <Empty v-if="sceneTabs.all.length === 0" :description="sceneEmptyText"/>
               </div>
             </TabPane>
-            <TabPane key="success" tab="成功">
+            <TabPane key="success">
+              <template #tab>成功 {{ sceneTabs.success.length }}</template>
               <div class="scroll-pane">
                 <SceneProgressCard
-                    v-for="(value, key) in sceneListOverview['success']"
+                    v-for="([key, value]) in sceneTabs.success"
                     :key="key"
                     :scene-key="String(key)"
                     :summary="value.statusSummary"
@@ -64,12 +72,14 @@
                     @select="selectScene(key as string)"
                     @detail="goSceneDetail(String(key).split('_')[0])"
                 />
+                <Empty v-if="sceneTabs.success.length === 0" description="暂无成功场景"/>
               </div>
             </TabPane>
-            <TabPane key="failed" tab="失败">
+            <TabPane key="failed">
+              <template #tab>失败 {{ sceneTabs.failed.length }}</template>
               <div class="scroll-pane">
                 <SceneProgressCard
-                    v-for="(value, key) in sceneListOverview['failed']"
+                    v-for="([key, value]) in sceneTabs.failed"
                     :key="key"
                     :scene-key="String(key)"
                     :summary="value.statusSummary"
@@ -77,65 +87,81 @@
                     @select="selectScene(key as string)"
                     @detail="goSceneDetail(String(key).split('_')[0])"
                 />
+                <Empty v-if="sceneTabs.failed.length === 0" description="暂无失败场景"/>
               </div>
             </TabPane>
           </Tabs>
         </Card>
       </Col>
-      <Col :xs="24" :lg="19" style="height: 100%; min-height: 0;">
-        <Card class="detail-card" style="height: 100%; width: 100%;" title="场景步骤">
+      <Col :xs="24" :lg="16" class="panel-col">
+        <Card class="detail-card">
+          <template #title>
+            <span>场景步骤</span>
+            <span v-if="currentSceneName" class="current-scene" :title="currentSceneName">· {{ currentSceneName }}</span>
+          </template>
           <Tabs v-model:active-key="activeStepTab" class="detail-tabs">
-            <TabPane key="all" tab="全部">
+            <TabPane key="all">
+              <template #tab>全部 {{ stepTabCounts.all }}</template>
               <div class="scroll-pane">
                 <Tree
-                    style="width: 100%"
                     v-if="currentSelectSceneReport['all'] && currentSelectSceneReport['all'].length > 0"
+                    style="width: 100%"
                     :tree-data="currentSelectSceneReport['all']"
                     :field-names="{ key: 'id', title: 'title', children: 'children' }"
                     block-node
                     :title-render="renderStepLabel"
                     @select="onStepNodeSelect"
                 />
+                <Empty v-else :description="stepEmptyText"/>
               </div>
             </TabPane>
-            <TabPane key="success" tab="成功">
+            <TabPane key="success">
+              <template #tab>成功 {{ stepTabCounts.success }}</template>
               <div class="scroll-pane">
                 <Tree
                     v-if="currentSelectSceneReport['success'] && currentSelectSceneReport['success'].length > 0"
+                    style="width: 100%"
                     :tree-data="currentSelectSceneReport['success']"
                     :field-names="{ key: 'id', title: 'title', children: 'children' }"
                     block-node
                     :title-render="renderStepLabel"
                     @select="onStepNodeSelect"
                 />
+                <Empty v-else description="暂无成功步骤"/>
               </div>
             </TabPane>
-            <TabPane key="failure" tab="失败">
+            <TabPane key="failure">
+              <template #tab>失败 {{ stepTabCounts.failure }}</template>
               <div class="scroll-pane">
                 <Tree
                     v-if="currentSelectSceneReport['failure'] && currentSelectSceneReport['failure'].length > 0"
+                    style="width: 100%"
                     :tree-data="currentSelectSceneReport['failure']"
                     :field-names="{ key: 'id', title: 'title', children: 'children' }"
                     block-node
                     :title-render="renderStepLabel"
                     @select="onStepNodeSelect"
                 />
+                <Empty v-else description="暂无失败步骤"/>
               </div>
             </TabPane>
-            <TabPane key="skipped" tab="跳过">
+            <TabPane key="skipped">
+              <template #tab>跳过 {{ stepTabCounts.skipped }}</template>
               <div class="scroll-pane">
                 <Tree
                     v-if="currentSelectSceneReport['skipped'] && currentSelectSceneReport['skipped'].length > 0"
+                    style="width: 100%"
                     :tree-data="currentSelectSceneReport['skipped']"
                     :field-names="{ key: 'id', title: 'title', children: 'children' }"
                     block-node
                     :title-render="renderStepLabel"
                     @select="onStepNodeSelect"
                 />
+                <Empty v-else description="暂无跳过步骤"/>
               </div>
             </TabPane>
           </Tabs>
-          <StepDebugResultDraw :step-result="currentSelectStep" :visible="drawerVisible" @cancel="closeDraw"/>
+          <StepDebugResultDraw :step-result="currentSelectStep" :visible="drawerVisible" @update:visible="handleDebugDrawerVisible"/>
           <ApiStepDebugResult
               :visible="apiDrawerVisible"
               :step-result="currentApiStepResult"
@@ -158,15 +184,24 @@ import SceneProgressCard from '@/views/report/report-detail/components/scene-pro
 import {useI18n} from 'vue-i18n';
 import {computed, h, onMounted, onUnmounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
+import {App, Button, Card, Col, Empty, Row, Space, Spin, TabPane, Tabs, Tag, Tree} from 'antdv-next';
 import {
-  ArrowUndoOutline,
-  CalendarClearOutline,
-  CheckmarkCircleOutline,
-  CloseCircleOutline,
-  PersonOutline,
-  RemoveCircleOutline,
-} from '@vicons/ionicons5';
-import {App, Avatar, Badge, Button, Card, Col, Row, Space, TabPane, Tabs, Tag, Tree} from 'antdv-next';
+  IconCheckCircleFill,
+  IconCloseCircleFill,
+  IconCode,
+  IconCodeSandbox,
+  IconDelete,
+  IconDesktop,
+  IconExport,
+  IconEye,
+  IconMinusCircle,
+  IconPause,
+  IconRefresh,
+  IconSafe,
+  IconStorage,
+  IconSwap,
+  IconTool,
+} from '@/ui/icons';
 import {Report} from "@/types/domain/Report";
 import {getReportDetail, reRunFailScene} from "@/api/MyApi/report";
 import {getStepTypeChinese} from "@/types/enum/StepType";
@@ -174,6 +209,7 @@ import StepDebugResultDraw from "@/views/scene/component/StepDebugResultDraw.vue
 import ApiStepDebugResult from "@/views/scene/component/ApiStepDebugResult.vue";
 import {StepExecutionType} from "@/types/enum/StepExecutionType";
 import {PlanCategory} from "@/types/enum/plan/PlanCategory";
+import {IconLeft} from "@/ui/icons";
 
 const {t} = useI18n();
 const {message, modal} = App.useApp();
@@ -202,6 +238,37 @@ const router = useRouter();
 
 // 轮询定时器
 let pollingTimer: ReturnType<typeof setInterval> | null = null;
+
+// ===== 布局辅助 computed =====
+const sceneTabs = computed(() => ({
+  all: Object.entries(sceneListOverview.value?.all || {}) as [string, any][],
+  success: Object.entries(sceneListOverview.value?.success || {}) as [string, any][],
+  failed: Object.entries(sceneListOverview.value?.failed || {}) as [string, any][],
+}));
+
+const hasFailedScenes = computed(() => sceneTabs.value.failed.length > 0);
+
+const currentSceneName = computed(() =>
+    selectKey.value ? selectKey.value.split('_').slice(1).join('_') : ''
+);
+
+const stepTabCounts = computed(() => {
+  const reports = currentSelectSceneReport.value || {};
+  return {
+    all: (reports.all || []).length,
+    success: (reports.success || []).length,
+    failure: (reports.failure || []).length,
+    skipped: (reports.skipped || []).length,
+  };
+});
+
+const sceneEmptyText = computed(() => reportInfo.value.status === 0 ? '等待场景开始执行…' : '暂无场景结果');
+
+const stepEmptyText = computed(() => {
+  if (!selectKey.value) return '请在左侧选择一个场景';
+  if (reportInfo.value.status === 0) return '等待执行结果…';
+  return '暂无步骤结果';
+});
 
 // 加载报告详情
 const loadReportDetail = async () => {
@@ -274,22 +341,67 @@ const onStepNodeSelect = (_selectedKeys: any[], info: any) => {
   }
 };
 
-// 步骤树节点自定义渲染（badge 序号+步骤类型标签+名称+状态图标）
+// ===== 步骤节点渲染：与 UI 场景页 WorkflowStepNode / WorkflowGroupNode 口径一致 =====
+const STEP_TAG_COLOR: Record<string, string> = {
+  API_REQUEST: 'green',
+  SQL: 'blue',
+  SCRIPT: 'volcano',
+  IF: 'orange',
+  FOR: 'purple',
+  WHILE: 'purple',
+  ASSERT: 'red',
+  EXTRACT: 'blue',
+};
+
+const STEP_TYPE_ICON: Record<string, any> = {
+  API_REQUEST: IconCode,
+  SQL: IconStorage,
+  SCRIPT: IconCodeSandbox,
+  OPEN_PAGE: IconDesktop,
+  CLOSE_PAGE: IconDelete,
+  CLICK: IconTool,
+  HOVER: IconEye,
+  ASSERT: IconSafe,
+  EXTRACT: IconExport,
+  IF: IconSwap,
+  FOR: IconRefresh,
+  WHILE: IconRefresh,
+  WAIT: IconPause,
+};
+
+const isContainerStep = (stepType: string) => stepType === 'IF' || stepType === 'FOR' || stepType === 'WHILE';
+
+// 步骤树节点自定义渲染（类型图标+类型标签+序号+名称+禁用/状态）
 const renderStepLabel = (el: any) => {
+  const step = el.step || {};
+  const stepType = step.stepType || el.stepType || '';
   const status = getStepStatus(el);
+  const isDisabled = step.isDisable === 1;
+
   const statusIcon = () => {
-    if (status === StepExecutionType.SUCCESS) return h(CheckmarkCircleOutline, { style: 'color: #18a058; font-size: 20px;' });
-    if (status === StepExecutionType.SKIPPED) return h(RemoveCircleOutline, { style: 'color: #c2c8d5; font-size: 20px;' });
-    if (status === StepExecutionType.FAILURE) return h(CloseCircleOutline, { style: 'color: #d03050; font-size: 20px;' });
+    if (status === StepExecutionType.SUCCESS) return h(IconCheckCircleFill, {style: 'color: #3cc071; font-size: 16px;'});
+    if (status === StepExecutionType.FAILURE) return h(IconCloseCircleFill, {style: 'color: #f53f3f; font-size: 16px;'});
+    if (status === StepExecutionType.SKIPPED) return h(IconMinusCircle, {style: 'color: #86909c; font-size: 16px;'});
     return null;
   };
-  return h('div', { class: 'step-node-card', style: { backgroundColor: el.step?.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : '' } }, [
-    h('div', { class: 'step-node-inner' }, [
-      h(Badge, { count: el.step?.orderIndex, showZero: true, color: '#1677ff' }),
-      h(Tag, { bordered: false }, { default: () => getStepTypeChinese(el.step?.stepType || el.stepType) }),
-      h('span', { class: 'step-node-name' }, el.step?.stepName || ''),
-      h('div', { class: 'step-node-status' }, [statusIcon()]),
-    ]),
+
+  const TypeIcon = STEP_TYPE_ICON[stepType] || IconCodeSandbox;
+
+  return h('div', {
+    class: ['step-node-card', {
+      'is-disabled': isDisabled,
+      'is-container': isContainerStep(stepType),
+      'status-success': status === StepExecutionType.SUCCESS,
+      'status-failure': status === StepExecutionType.FAILURE,
+      'status-skipped': status === StepExecutionType.SKIPPED,
+    }],
+  }, [
+    h('div', {class: 'step-node-icon'}, [h(TypeIcon, {style: 'font-size: 16px;'})]),
+    h(Tag, {color: STEP_TAG_COLOR[stepType] || 'cyan', class: 'step-node-type'}, {default: () => getStepTypeChinese(stepType as any)}),
+    h('span', {class: 'step-node-order'}, step.orderIndex != null ? `#${step.orderIndex}` : ''),
+    h('span', {class: 'step-node-name'}, step.stepName || '未命名步骤'),
+    isDisabled ? h(Tag, {color: 'default', class: 'step-node-disabled'}, {default: () => '禁用'}) : null,
+    h('div', {class: 'step-node-status'}, [statusIcon()]),
   ]);
 };
 
@@ -338,6 +450,15 @@ const closeDraw = () => {
   currentSelectStep.value = {};
   currentApiStepResult.value = {};
 }
+
+// StepDebugResultDraw 通过 update:visible 关闭
+const handleDebugDrawerVisible = (visible: boolean) => {
+  if (!visible) {
+    closeDraw();
+  } else {
+    drawerVisible.value = true;
+  }
+};
 
 /**
  * 将报告结果做进一步处理
@@ -389,7 +510,16 @@ const transformToTreeData = (stepResults: any) => {
     return treeNode;
   };
 
-  return stepResults.map(processStepResult);
+  // 同级按步骤序号排序，保证与场景页展示的步骤顺序一致
+  const sortByOrder = (nodes: any[]) => {
+    nodes.sort((a, b) => (a.step?.orderIndex ?? 0) - (b.step?.orderIndex ?? 0));
+    nodes.forEach((node) => {
+      if (node.children?.length > 0) sortByOrder(node.children);
+    });
+    return nodes;
+  };
+
+  return sortByOrder(stepResults.map(processStepResult));
 };
 
 /**
@@ -719,13 +849,29 @@ const goSceneDetail = (sceneId: any) => {
 }
 
 /**
- * 获取步骤状态，仅判断当前步骤，不考虑子步骤
+ * 获取步骤状态：与场景页调试状态口径一致
+ * 容器步骤以子步骤结果为准 → 循环步骤按轮次聚合 → 其余取自身结果
  */
 const getStepStatus = (stepData: any) => {
+  if (stepData.children && stepData.children.length > 0) {
+    // 仅当存在真实子结果时才按子步骤推导（定义兜底出来的子节点不含结果）
+    const hasExecutedChild = stepData.children.some((child: any) =>
+        child.result != null
+        || (child.children && child.children.length > 0)
+        || (child.iterations != null && Object.keys(child.iterations).length > 0)
+    );
+    if (hasExecutedChild) {
+      const childStatuses = stepData.children.map((child: any) => getStepStatus(child));
+      if (childStatuses.some((s: string) => s === StepExecutionType.FAILURE)) return StepExecutionType.FAILURE;
+      if (childStatuses.every((s: string) => s === StepExecutionType.SKIPPED)) return StepExecutionType.SKIPPED;
+      if (childStatuses.some((s: string) => s === StepExecutionType.SUCCESS)) return StepExecutionType.SUCCESS;
+    }
+  }
+
   // 判断是否有 iterations 且不为空
   if (stepData.iterations != null && Object.keys(stepData.iterations).length > 0) {
     // 遍历 stepData.iterations
-    for (const [key, value] of Object.entries(stepData.iterations)) {
+    for (const [, value] of Object.entries(stepData.iterations as Record<string, any>)) {
       // 如果步骤本身失败，返回失败
       if (value.status === 'FAILURE') {
         return StepExecutionType.FAILURE;
@@ -739,16 +885,15 @@ const getStepStatus = (stepData: any) => {
 
     // 如果所有 iteration 都是成功
     return StepExecutionType.SUCCESS;
-  } else {
-    // 处理普通步骤（无 iterations）
-    if (!stepData.result) {
-      // 没有 result，算作跳过
-      return StepExecutionType.SKIPPED;
-    }
-
-    // 直接返回步骤的结果状态
-    return stepData.result.status;
   }
+
+  // 普通步骤（无 children/iterations）：没有 result 视为跳过
+  if (!stepData.result) {
+    return StepExecutionType.SKIPPED;
+  }
+
+  // 直接返回步骤的结果状态
+  return stepData.result.status;
 }
 
 
@@ -796,26 +941,80 @@ const failSceneRetry = async () => {
 </script>
 
 <style scoped>
-.container {
+.report-page {
+  padding: 0 20px 20px;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  width: 100%;
-  margin-bottom: 0;
+  height: var(--page-container-height, calc(100vh - 60px));
 }
 
-.report-detail-header {
+.report-header-card {
   flex-shrink: 0;
+  box-shadow: none !important;
+
+  :deep(.ant-card-body) {
+    padding: 16px 20px 20px;
+  }
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1d2129;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40vw;
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.polling-hint {
+  font-size: 12px;
+  color: #86909c;
+}
+
+.report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.meta-label {
+  margin-right: 4px;
+  color: #86909c;
 }
 
 .report-detail-body {
   flex: 1;
   min-height: 0;
+  margin-top: 12px;
+}
+
+.panel-col {
+  height: 100%;
+  min-height: 0;
+  margin-bottom: 12px;
 }
 
 .detail-card {
   display: flex;
   flex-direction: column;
+  height: 100%;
 }
 
 .detail-card :deep(.ant-card-body) {
@@ -833,20 +1032,51 @@ const failSceneRetry = async () => {
   flex-direction: column;
 }
 
+.detail-card :deep(.ant-tabs-nav) {
+  flex: none;
+}
+
 .detail-card :deep(.ant-tabs-body-holder) {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
-.detail-card :deep(.ant-tabs-content) {
-  height: 100%;
+.detail-card :deep(.ant-tabs-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-card :deep(.ant-tabs-content-active) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+
+.current-scene {
+  margin-left: 4px;
+  font-weight: 400;
+  color: #86909c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40vw;
 }
 
 .scroll-pane {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+}
+
+.scroll-pane :deep(.ant-empty) {
+  margin-top: 48px;
 }
 
 :deep(.ant-tree-treenode) {
@@ -857,36 +1087,93 @@ const failSceneRetry = async () => {
   width: 100% !important;
 }
 
-.step-node-card {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  box-sizing: border-box;
-  background: #f7f8fa;
-}
+</style>
 
-.step-node-inner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
+<!-- titleRender 里 h() 创建的节点由 Tree 子组件渲染，不带本页 scoped 属性，步骤节点样式必须放在全局块（以 .report-page 收敛作用域） -->
+<style lang="less">
+.report-page {
+  .ant-tree-title {
+    display: block;
+    width: 100%;
+  }
 
-.step-node-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #1d2129;
-}
+  .step-node-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #e5e6eb;
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: #fff;
 
-.step-node-status {
-  flex-shrink: 0;
-  width: 24px;
-  display: flex;
-  justify-content: center;
-}
+    &.status-success {
+      border-color: #b8e8cb;
+      background: #f5fcf8;
+    }
 
+    &.status-failure {
+      border-color: #ffc9c9;
+      background: #fff6f6;
+    }
+
+    &.status-skipped {
+      background: #f7f8fa;
+    }
+
+    &.is-disabled {
+      opacity: 0.6;
+    }
+
+    &.is-container {
+      border-style: dashed;
+      background: #f8f9fb;
+    }
+  }
+
+  .step-node-icon {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: #f2f3f5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #165dff;
+  }
+
+  .step-node-type {
+    flex-shrink: 0;
+  }
+
+  .step-node-order {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #86909c;
+  }
+
+  .step-node-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1d2129;
+  }
+
+  .step-node-disabled {
+    flex-shrink: 0;
+  }
+
+  .step-node-status {
+    flex-shrink: 0;
+    width: 20px;
+    display: flex;
+    justify-content: center;
+  }
+}
 </style>

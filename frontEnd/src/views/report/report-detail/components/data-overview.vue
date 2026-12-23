@@ -1,36 +1,26 @@
 <template>
-  <div>
-    <Spin :spinning="false" style="width: 100%">
-      <Card class="general-card">
-        <Row :gutter="16">
-          <Col v-for="(item, idx) in renderData" :key="idx" :xs="12" :md="6">
-            <div class="stat-item">
-              <span class="statistic-prefix" :style="{ background: item.prefix.background }">
-                <component :is="item.prefix.icon" :style="{ color: item.prefix.iconColor }"/>
-              </span>
-              <div class="statistic-main">
-                <div class="statistic-title">{{ item.title }}</div>
-                <div class="statistic-value">
-                  {{ item.value }} <span class="statistic-suffix">{{ item.suffix }}</span>
-                </div>
-                <div v-if="item.hasItem" class="boxes-container">
-                  <Tooltip title="成功数量">
-                    <div class="box box-1">{{ item.hasItem.success }}</div>
-                  </Tooltip>
-                  <Tooltip title="失败数量">
-                    <div class="box box-2">{{ item.hasItem.error }}</div>
-                  </Tooltip>
-                  <Tooltip title="跳过数量">
-                    <div class="box box-3">{{ item.hasItem.skip }}</div>
-                  </Tooltip>
-                </div>
-              </div>
-            </div>
-          </Col>
-        </Row>
-      </Card>
-    </Spin>
-  </div>
+  <Row :gutter="[12, 12]" class="report-stats" align="stretch">
+    <Col v-for="(item, idx) in renderData" :key="idx" :xs="12" :md="6">
+      <div class="stat-item">
+        <span class="stat-icon" :style="{ background: item.background, color: item.iconColor }">
+          <component :is="item.icon"/>
+        </span>
+        <div class="stat-main">
+          <div class="stat-title">{{ item.title }}</div>
+          <div class="stat-value">
+            {{ item.value }}<span class="stat-unit">{{ item.unit }}</span>
+          </div>
+          <div class="stat-sub">
+            <template v-if="item.sub">
+              <span class="sub-ok">成功 {{ item.sub.success }}</span>
+              <span class="sub-err">失败 {{ item.sub.error }}</span>
+              <span class="sub-skip">跳过 {{ item.sub.skip }}</span>
+            </template>
+          </div>
+        </div>
+      </div>
+    </Col>
+  </Row>
 </template>
 
 <script lang="ts" setup>
@@ -38,148 +28,145 @@ import {computed} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {
   CheckmarkCircleOutline,
-  TimeOutline,
   GitNetworkOutline,
   ListOutline,
+  TimeOutline,
 } from '@vicons/ionicons5';
-import {Card, Col, Row, Spin, Tooltip} from 'antdv-next';
-import useThemes from '@/hooks/themes';
-
+import {Col, Row} from 'antdv-next';
 
 const props = defineProps({
   reportDetail: Object,
 });
 
 const {t} = useI18n();
-const {isDark} = useThemes();
-type StatusTriple = { success: any; error: any; skip: any };
+
+const duration = computed(() => {
+  const ms = Number((props.reportDetail as any)?.executionDuration || 0);
+  if (ms <= 0) return {value: '0', unit: '秒'};
+  if (ms < 1000) return {value: String(Math.round(ms)), unit: '毫秒'};
+  const seconds = ms / 1000;
+  return {value: seconds >= 100 ? String(Math.round(seconds)) : seconds.toFixed(1), unit: '秒'};
+});
+
 const renderData = computed<Array<{
   title: string;
   value: any;
-  prefix: { icon: any; background: string; iconColor: string };
-  suffix: string;
-  hasItem: StatusTriple | null;
-}>>(() => [
-  {
-    title: t('report.reportOverview.executionDuration'),
-    value: (props.reportDetail?.executionDuration || 0) / 1000,
-    prefix: {
+  unit: string;
+  icon: any;
+  background: string;
+  iconColor: string;
+  sub: { success: any; error: any; skip: any } | null;
+}>>(() => {
+  const detail = props.reportDetail as any;
+  return [
+    {
+      title: t('report.reportOverview.executionDuration'),
+      value: duration.value.value,
+      unit: duration.value.unit,
       icon: TimeOutline,
-      background: isDark.value ? '#593E2F' : '#FFE4BA',
-      iconColor: isDark.value ? '#F29A43' : '#F77234',
+      background: '#fdf3e3',
+      iconColor: '#f0a020',
+      sub: null,
     },
-    suffix: '秒',
-    hasItem: null,
-  },
-  {
-    title: t('report.reportOverview.sceneNumber'),
-    value: props.reportDetail?.sceneNumber ?? 0,
-    prefix: {
+    {
+      title: t('report.reportOverview.sceneNumber'),
+      value: detail?.sceneNumber ?? 0,
+      unit: '个',
       icon: GitNetworkOutline,
-      background: isDark.value ? '#3D5A62' : '#E8FFFB',
-      iconColor: isDark.value ? '#6ED1CE' : '#33D1C9',
+      background: '#e8f3fd',
+      iconColor: '#2080f0',
+      sub: null,
     },
-    suffix: '个',
-    hasItem: null,
-  },
-  {
-    title: t('report.reportOverview.stepNumber'),
-    value: props.reportDetail?.stepNumber ?? 0,
-    prefix: {
+    {
+      title: t('report.reportOverview.stepNumber'),
+      value: detail?.stepNumber ?? 0,
+      unit: '个',
       icon: ListOutline,
-      background: isDark.value ? '#354276' : '#E8F3FF',
-      iconColor: isDark.value ? '#4A7FF7' : '#2080f0',
+      background: '#e8f7ef',
+      iconColor: '#18a058',
+      sub: {
+        success: detail?.stepSuccessNumber ?? 0,
+        error: detail?.stepErrorNumber ?? 0,
+        skip: detail?.stepSkipNumber ?? 0,
+      },
     },
-    suffix: '个',
-    hasItem: {
-      success: props.reportDetail?.stepSuccessNumber ?? 0,
-      error: props.reportDetail?.stepErrorNumber ?? 0,
-      skip: props.reportDetail?.stepSkipNumber ?? 0,
-    },
-  },
-  {
-    title: t('report.reportOverview.assertNumber'),
-    value: props.reportDetail?.assertNumber ?? 0,
-    prefix: {
+    {
+      title: t('report.reportOverview.assertNumber'),
+      value: detail?.assertNumber ?? 0,
+      unit: '个',
       icon: CheckmarkCircleOutline,
-      background: isDark.value ? '#3F385E' : '#F5E8FF',
-      iconColor: isDark.value ? '#8558D3' : '#722ed1',
+      background: '#f5e8ff',
+      iconColor: '#722ed1',
+      sub: {
+        success: detail?.assertSuccessNumber ?? 0,
+        error: detail?.assertErrorNumber ?? 0,
+        skip: detail?.assertSkipNumber ?? 0,
+      },
     },
-    suffix: '个',
-    hasItem: {
-      success: props.reportDetail?.assertSuccessNumber ?? 0,
-      error: props.reportDetail?.assertErrorNumber ?? 0,
-      skip: props.reportDetail?.assertSkipNumber ?? 0,
-    },
-  },
-]);
+  ];
+});
 </script>
 
 <style scoped lang="less">
 .stat-item {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  height: 100%;
+  border-radius: 8px;
+  background: #f7f8fa;
 }
 
-.statistic-title {
-  color: #4e5969;
-  font-weight: bold;
-  font-size: 13px;
-}
-
-.statistic-value {
-  display: flex;
-  align-items: baseline;
-  font-size: 24px;
-  font-weight: 700;
-  color: #1d2129;
-}
-
-.statistic-suffix {
-  font-size: 13px;
-  font-weight: 400;
-  color: #86909c;
-}
-
-.statistic-prefix {
+.stat-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  color: #fff;
-  font-size: 16px;
   border-radius: 6px;
+  font-size: 16px;
 }
 
-.boxes-container {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
+.stat-main {
+  min-width: 0;
 }
 
-.box {
-  width: 25px;
-  height: 25px;
+.stat-title {
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.stat-value {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 0.9rem;
+  align-items: baseline;
+  font-size: 24px;
+  font-weight: 700;
   color: #1d2129;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  line-height: 1.3;
 }
 
-.box-1 {
-  background-color: #a8e6cf;
+.stat-unit {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #86909c;
 }
 
-.box-2 {
-  background-color: #ffaaa5;
+.stat-sub {
+  display: flex;
+  gap: 10px;
+  min-height: 18px;
+  font-size: 12px;
+  color: #86909c;
 }
 
-.box-3 {
-  background-color: #d9d9d9;
+.sub-ok {
+  color: #18a058;
+}
+
+.sub-err {
+  color: #d03050;
 }
 </style>

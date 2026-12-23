@@ -45,7 +45,6 @@
           :messages="messages"
           :generating="generating"
           :suggestions="suggestions"
-          :skills="allSkills"
           @suggestion="useSuggestion"
           @cardEvent="onCardEvent"
           @focus-input="senderRef?.focus?.()"
@@ -483,14 +482,6 @@ function restoreToolSteps(rawSteps: any[]): any[] {
   });
 }
 
-// 快捷指令：选择器 UI 暂时移除，保留全量列表用于消息上的指令归因展示
-const allSkills = ref<any[]>([]);           // 全量（含禁用，名称 fallback 用）
-const selectedSkillScene = ref<string>('');
-
-// §7.2 会话级绑定：已绑定的 skillScene（从 session 恢复）
-const boundSkillScene = ref<string>('');
-const skillBound = computed(() => !!boundSkillScene.value);
-
 const suggestions = computed(() => [
   { label: t('qa.ai.workbench.suggestion1'), description: t('qa.ai.workbench.suggestion1Desc') },
   { label: t('qa.ai.workbench.suggestion2'), description: t('qa.ai.workbench.suggestion2Desc') },
@@ -676,7 +667,6 @@ async function loadMessages(sessionId: string) {
       role: m.role,
       content: m.content || '',
       thinking: m.thinking || '',
-      skillScene: m.skillScene,
       toolName: m.toolName,
       toolResult: m.toolResult,
       _messageId: m.id,
@@ -723,13 +713,6 @@ async function selectSession(s: any) {
   messages.value = [];
   closePreview();
   anchor.value = null;
-  boundSkillScene.value = '';
-  selectedSkillScene.value = '';
-  // 会话能力快照：优先从 session 恢复绑定状态
-  if (s.skillScene) {
-    boundSkillScene.value = s.skillScene;
-    selectedSkillScene.value = s.skillScene;
-  }
   // 推荐顺序：先探测生成状态，再拉历史消息；active 时接回恢复流
   let active = false;
   let activeMessageId: string | undefined;
@@ -784,7 +767,6 @@ async function sendMessage(value?: string) {
       sessions.value.unshift(res.data);
       currentSessionId.value = res.data.id;
       messages.value = [];
-      boundSkillScene.value = '';
     } catch {
       generating.value = false;
       message.error(t('qa.ai.workbench.createSessionFailed'));
@@ -792,17 +774,8 @@ async function sendMessage(value?: string) {
     }
   }
   inputText.value = '';
-  // §3.5 首次发送带 skill → 绑定会话；已绑定 → 后端校验一致性
-  let scene = selectedSkillScene.value || undefined;
-  if (scene && !skillBound.value) {
-    boundSkillScene.value = scene; // 首次绑定
-  }
-  if (skillBound.value) {
-    scene = boundSkillScene.value || undefined; // 已绑定：用绑定的值
-  }
-  pushMsg({ role: 'user', content: text, skillScene: scene });
-  // 统一走 Agent 通道（快捷指令通过 skillScene 参数后端注入 system prompt）
-  startStream(text, scene);
+  pushMsg({ role: 'user', content: text });
+  startStream(text);
 }
 
 // ==================== 思考链 Mock ====================
@@ -979,13 +952,13 @@ function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
   );
 }
 
-function startStream(text: string, skillScene?: string) {
+function startStream(text: string) {
   if (!currentSessionId.value) return;
   const streamSessionId = currentSessionId.value;
   generating.value = true;
   const userMsg = messages.value[messages.value.length - 1];
   runAgentStream(
-    { sessionId: streamSessionId, message: text, skillScene },
+    { sessionId: streamSessionId, message: text },
     {
       sessionId: streamSessionId,
       rollbackUserMsg: userMsg?.role === 'user' ? userMsg : undefined,
@@ -994,17 +967,13 @@ function startStream(text: string, skillScene?: string) {
   );
 }
 
-// ==================== 快捷指令（chip 模式，后端注入） ====================
-
-// selectedSkillScene 选中后持续生效，用户可 allow-clear 移除
-
 // ==================== 停止/继续 ====================
 
 function stopGenerating() {
   stopMockTimers();
   // 先 flush 未刷新的 delta 到 content，再清理 rAF，确保已生成内容完整
   flushPendingDelta();
-  // Agent/Skill 对话：先通知后端协作式取消（前端 abort 只断连接，后端 LLM 还在跑会烧 token）
+  // Agent 对话：先通知后端协作式取消（前端 abort 只断连接，后端 LLM 还在跑会烧 token）
   if (currentSessionId.value) stopAgentChat(currentSessionId.value).catch(() => {});
   if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; }
   generating.value = false;

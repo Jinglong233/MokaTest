@@ -127,19 +127,20 @@
 
       <!-- 表格 -->
       <LoadError v-if="loadError" @retry="loadList"/>
-      <Table
-        v-else
-        class="log-table"
-        :columns="columns"
-        :data-source="logList"
-        :loading="loading"
-        :row-key="rowKey"
-        :row-selection="{ selectedRowKeys: selectedIds, onChange: handleSelectionChange, fixed: true }"
-        :scroll="{ x: 1250, y: tableHeight }"
-        :pagination="pagination"
-        :row-class-name="rowClassName"
-        @change="handleTableChange"
-      />
+      <div v-else class="table-fill">
+        <Table
+          class="log-table"
+          :columns="columns"
+          :data-source="logList"
+          :loading="loading"
+          :row-key="rowKey"
+          :row-selection="{ selectedRowKeys: selectedIds, onChange: handleSelectionChange, fixed: true }"
+          :scroll="{ x: 1250 }"
+          :pagination="pagination"
+          :row-class-name="rowClassName"
+          @change="handleTableChange"
+        />
+      </div>
     </Card>
 
     <!-- 详情弹窗：宽度随视口自适应，内容区限高内部滚动 -->
@@ -444,13 +445,10 @@ const userLoading = ref(false);
 const logList = ref<any[]>([]);
 const selectedIds = ref<number[]>([]);
 
-// 表格体高度随视口自适应（表头固定、表体内滚动）
-const tableHeight = ref(500);
 // 详情弹窗宽度/内容区高度随视口自适应
 const detailModalWidth = ref(960);
 const detailBodyMaxHeight = ref(600);
 const calcAdaptiveLayout = () => {
-  tableHeight.value = Math.max(300, window.innerHeight - 330);
   detailModalWidth.value = Math.min(1100, Math.max(680, Math.round(window.innerWidth * 0.6)));
   detailBodyMaxHeight.value = Math.max(320, window.innerHeight - 220);
 };
@@ -1185,10 +1183,31 @@ onUnmounted(() => {
 <style scoped>
 .operation-log-page {
   padding: 0 20px 20px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .log-card {
   border-radius: 8px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.log-card :deep(.ant-card-head) {
+  flex-shrink: 0;
+}
+
+.log-card :deep(.ant-card-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .filter-bar {
@@ -1198,6 +1217,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 12px 16px;
   margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .filter-left {

@@ -1,58 +1,70 @@
 <template>
-  <div class="container" style="height: 100%">
+  <div class="container">
     <Breadcrumb
         :items="['menu.plan', 'menu.plan.planDetail']"
     />
-    <Space direction="vertical" :size="16" style="width: 100%">
-      <Card>
-        <template #title>
-          <Space align="center" :size="8">
-            <Button type="text" @click="router.back()">
-              <template #icon>
-                <ArrowUndoOutline/>
-              </template>
-              返回
-            </Button>
-            <PersonOutline style="color: #3cc071"/>
-            创建者：
-            <Avatar
-                :size="32"
-                src="https://p1-arco.byteimg.com/tos-cn-i-uwbnlip3yd/3ee5f13fb09879ecb5185e440cef6eb9.png~tplv-uwbnlip3yd-webp.webp"
-            />
-            「{{ plan.createUserId }}」
-            任务名称：[{{ plan.planName }}]
-            <Tag :color="plan.planCategory === PlanCategory.API ? 'blue' : 'green'">{{ PlanCategoryDesc[plan.planCategory || PlanCategory.UI] }}</Tag>
-            <CalendarClearOutline style="color: #0960bd"/>
-            创建时间：【{{ plan.createdAt }}】
-            更新时间：【{{ plan.updatedAt }}】
-          </Space>
-        </template>
-        <template #extra>
-          <Space align="center" :size="8">
-            <Button v-permission="'auto:plan:update'" v-if="plan.planCategory !== PlanCategory.API" type="primary" @click="editPlanConfig()">
-              <template #icon>
-                <SettingsOutline/>
-              </template>
-              任务配置
-            </Button>
-            <Button type="primary" @click="refresh()">
-              <template #icon>
-                <RefreshOutline/>
-              </template>
-              刷新
-            </Button>
-            <Button v-permission="'auto:plan:execute'" type="primary" @click="execution()">
-              执行
-            </Button>
-          </Space>
-        </template>
-      </Card>
-    </Space>
-    <Row :gutter="12" style="margin-top: 12px; height: calc(100% - 120px); min-height: 0;">
+    <Card class="plan-header-card">
+      <template #title>
+        <div class="plan-header-title">
+          <Button @click="router.back()">
+            <template #icon>
+              <IconLeft/>
+            </template>
+            返回
+          </Button>
+          <span class="plan-name" :title="plan.planName">{{ plan.planName || '计划详情' }}</span>
+          <Tag :color="plan.planCategory === PlanCategory.API ? 'blue' : 'green'">
+            {{ PlanCategoryDesc[plan.planCategory || PlanCategory.UI] }}
+          </Tag>
+          <Tag :color="plan.taskType === TaskType.TIMING ? 'blue' : 'orange'">
+            {{ plan.taskType === TaskType.TIMING ? '定时任务' : '普通任务' }}
+          </Tag>
+          <Tag :color="plan.status === 'IN_PROGRESS' ? 'processing' : 'default'">
+            {{ getTaskExecuteStatusDescription(plan.status || '') }}
+          </Tag>
+        </div>
+      </template>
+      <template #extra>
+        <Space align="center" :size="8">
+          <Button v-permission="'auto:plan:update'" v-if="plan.planCategory !== PlanCategory.API" @click="editPlanConfig()">
+            <template #icon>
+              <SettingsOutline/>
+            </template>
+            运行配置
+          </Button>
+          <Button @click="refresh()">
+            <template #icon>
+              <RefreshOutline/>
+            </template>
+            刷新
+          </Button>
+          <Button v-permission="'auto:plan:execute'" type="primary" :loading="executing" @click="execution()">
+            执行
+          </Button>
+        </Space>
+      </template>
+      <div class="plan-header-meta">
+        <span><span class="meta-label">创建时间</span>{{ plan.createdAt || '-' }}</span>
+        <span><span class="meta-label">更新时间</span>{{ plan.updatedAt || '-' }}</span>
+      </div>
+    </Card>
+    <Row :gutter="12" class="plan-body">
       <Col :xs="24" :lg="8" style="height: 100%; min-height: 0; margin-bottom: 12px;">
-        <Card title="任务配置" class="plan-detail-config-card">
+        <Card class="plan-detail-config-card">
+          <template #title>
+            <Space :size="8">
+              基本信息
+              <Tag v-if="isFormDirty" color="orange">未保存</Tag>
+            </Space>
+          </template>
           <template #extra>
-            <Button v-permission="'auto:plan:update'" type="primary" @click="update()">保存</Button>
+            <Button
+                v-permission="'auto:plan:update'"
+                type="primary"
+                :disabled="!isFormDirty"
+                :loading="saving"
+                @click="update()"
+            >保存</Button>
           </template>
           <Form ref="planFormRef" :model="planForm" layout="vertical" :rules="rules" style="flex: 1; min-height: 0; overflow-y: auto;">
             <FormItem name="planName" label="任务名称">
@@ -67,7 +79,7 @@
                 <Radio value="TIMING">定时任务</Radio>
               </RadioGroup>
             </FormItem>
-            <FormItem v-if="planForm.taskType === TaskType.TIMING" name="cronExpression" label="参数">
+            <FormItem v-if="planForm.taskType === TaskType.TIMING" name="cronExpression" label="Cron 表达式">
               <CronConfig v-model="planForm.cronExpression"/>
             </FormItem>
             <FormItem name="executionType" label="执行类型">
@@ -93,6 +105,7 @@
                   :un-checked-value="0"
                   checked-children="开启"
                   un-checked-children="关闭"
+                  @change="handleWebhookEnabledChange"
               />
             </FormItem>
             <FormItem
@@ -114,27 +127,29 @@
       </Col>
       <Col :xs="24" :lg="16" style="height: 100%; min-height: 0;">
         <Card class="plan-detail-scene-card">
-          <template #title>
+          <template #title>关联场景（{{ selectedSceneList.length }}）</template>
+          <template #extra>
             <Button v-permission="'auto:plan:update'" type="primary" @click="openAddScene()">
-              添加场景
               <template #icon>
                 <AddOutline/>
               </template>
+              添加场景
             </Button>
           </template>
-          <div ref="sceneTableWrap" class="scene-table-wrap">
+          <div ref="sceneTableWrap" class="scene-table-wrap table-fill">
             <Table
                 row-key="id"
                 :columns="sceneColumns"
                 :data-source="selectedSceneList"
                 :pagination="false"
-                :scroll="{ y: 'calc(100vh - 460px)' }"
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'options'">
                   <Space :size="8">
                     <Button size="small" type="primary" @click="handleEditScene(record)">编辑</Button>
-                    <Button size="small" danger @click="handleRemoveScene(record)">移除</Button>
+                    <Popconfirm title="确认从计划中移除该场景吗？" @confirm="handleRemoveScene(record)">
+                      <Button size="small" danger>移除</Button>
+                    </Popconfirm>
                   </Space>
                 </template>
               </template>
@@ -309,21 +324,18 @@ import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
 import {
   AddOutline,
-  ArrowUndoOutline,
-  CalendarClearOutline,
   CheckmarkCircleOutline,
   CloseCircleOutline,
   CodeSlashOutline,
-  PersonOutline,
   RefreshOutline,
   RemoveCircleOutline,
   SettingsOutline,
   SyncOutline,
   TimeOutline,
 } from '@vicons/ionicons5';
+import { IconLeft } from '@/ui/icons';
 import {
   App,
-  Avatar,
   Button,
   Card,
   Col,
@@ -333,6 +345,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Radio,
   RadioGroup,
   Result,
@@ -359,11 +372,13 @@ import {getReportDetail} from "@/api/MyApi/report";
 import CronConfig from "@/views/plan/components/CronConfig.vue";
 import {StepExecutionType} from "@/types/enum/StepExecutionType";
 import {TaskType} from "@/types/enum/task/TaskType";
+import {getTaskExecuteStatusDescription} from "@/types/enum/task/TaskExecuteStatus";
 import {PlanCategory, PlanCategoryDesc} from "@/types/enum/plan/PlanCategory";
 import {useProjectStore} from "@/store";
 import {SceneSetting} from "@/types/domain/SceneSetting";
+import {confirmIfDirty, useDirtyGuard} from "@/hooks/useDirtyGuard";
 
-const {message} = App.useApp();
+const {message, modal} = App.useApp();
 
 const planRunningConfigVisible = ref(false);
 const updatePlanRunningConfigForm = ref<any>({setting: {}, sceneBrowserConfig: {}});
@@ -609,19 +624,47 @@ watch(() => selectedSceneList.value.length, () => {
 });
 
 const reloadSceneTree = async () => {
-  const projectId = projectStore.getProjectId;
-  const category = plan.value.planCategory || PlanCategory.UI;
-  const result = await getAllSceneList(projectId, category);
-  sceneTreeData.value = result.data;
-}
+  try {
+    const projectId = projectStore.getProjectId;
+    const category = plan.value.planCategory || PlanCategory.UI;
+    const result = await getAllSceneList(projectId, category);
+    sceneTreeData.value = result.data;
+  } catch (e) {
+    console.error('加载场景树失败', e);
+  }
+};
+/**
+ * plan.params 列是 PG jsonb：接口可能返回 jsonb 包装对象（{type, value: "[...]"}）或数组，
+ * 统一还原成 JSON 字符串，供执行、回显与回传使用
+ */
+const normalizeParams = (params: any): string | null => {
+  if (params == null) return null;
+  if (typeof params === 'string') return params;
+  if (Array.isArray(params)) return params.length ? JSON.stringify(params) : null;
+  if (typeof params === 'object' && 'value' in params) {
+    const raw = (params as any).value;
+    if (raw == null) return null;
+    if (typeof raw === 'string') return raw;
+    if (Array.isArray(raw)) return raw.length ? JSON.stringify(raw) : null;
+  }
+  return null;
+};
+
 const reloadPlan = async () => {
   // 获取计划id
   if (!route.params.planId) {
     router.back();
+    return;
   }
-  // 获取计划详情
+  // 获取计划详情；计划不存在时后端返回 data=null 不报错，需判空
   const result = await getPlanById(route.params.planId);
+  if (!result.data) {
+    message.warning({ content: '计划不存在或已删除', duration: 2 });
+    router.replace({ name: 'PlanList' });
+    return;
+  }
   plan.value = result.data;
+  plan.value.params = normalizeParams(plan.value.params);
   // 解析 webhookIds
   parseWebhookIds(plan.value.webhookIds);
 }
@@ -676,9 +719,18 @@ const loadWebhookOptions = async () => {
 };
 
 /**
+ * 打开「执行后通知」时若选项为空（首屏加载失败等），补拉一次 Webhook 配置
+ */
+const handleWebhookEnabledChange = (val: any) => {
+  if (val === 1 && webhookOptions.value.length === 0) {
+    loadWebhookOptions();
+  }
+};
+
+/**
  * 解析计划的 webhookIds 字符串为数组
  */
-const parseWebhookIds = (webhookIds?: string) => {
+const parseWebhookIds = (webhookIds?: string | null) => {
   if (!webhookIds || webhookIds.trim() === '') {
     webhookIdsArray.value = [];
     return;
@@ -691,19 +743,56 @@ const parseWebhookIds = (webhookIds?: string) => {
 
 /**
  * 将 webhookIdsArray 转为逗号分隔字符串
+ * 清空选择必须提交空字符串：省略字段后端按「不修改」处理，不会清除关联
  */
 const buildWebhookIds = () => {
   if (!webhookIdsArray.value || webhookIdsArray.value.length === 0) {
-    return undefined;
+    return '';
   }
   return webhookIdsArray.value.join(',');
 };
+
+// ===== 未保存状态（脏检查）：表单可编辑字段的轻量快照 =====
+const saving = ref(false);
+const executing = ref(false);
+const savedFormSnapshot = ref('');
+
+const pickEditable = () => JSON.stringify({
+  planName: planForm.value.planName || '',
+  description: planForm.value.description || '',
+  taskType: planForm.value.taskType || '',
+  cronExpression: planForm.value.cronExpression || '',
+  executionType: planForm.value.executionType || '',
+  sceneStatusExtract: planForm.value.sceneStatusExtract ?? null,
+  webhookEnabled: planForm.value.webhookEnabled ?? 0,
+  webhookIds: buildWebhookIds(),
+});
+
+const takeFormSnapshot = () => {
+  savedFormSnapshot.value = pickEditable();
+};
+
+const isFormDirty = computed(() =>
+    savedFormSnapshot.value !== '' && savedFormSnapshot.value !== pickEditable()
+);
+
+/**
+ * 用最新 plan 重置表单并重建快照（加载/保存/刷新后调用）
+ */
+const resetFormFromPlan = () => {
+  planForm.value = {...plan.value};
+  takeFormSnapshot();
+};
+
+// 路由离开 / 浏览器关闭时拦截未保存修改
+useDirtyGuard(() => isFormDirty.value);
+
 onMounted(async () => {
   await reloadPlan();
-  await reloadSceneTree();
-  await loadWebhookOptions();
-  // 拷贝一份计划数据
-  planForm.value = {...plan.value};
+  // 场景树与 Webhook 选项互不依赖：并行加载，单个失败不阻塞另一个（串行时前一个抛错会导致后者不发请求）
+  await Promise.allSettled([reloadSceneTree(), loadWebhookOptions()]);
+  // 拷贝一份计划数据并建立未保存检查的基线
+  resetFormFromPlan();
 
   // 判断计划是否有已选择的场景
   if (plan.value.params) {
@@ -756,8 +845,8 @@ const openAddScene = async () => {
   const result = await getAllSceneList(projectStore.getProjectId, category);
   const temp = result.data;
   sceneList.value = extractScenesWithParentFolder(temp)
-  // 清空所有的selectedKeys,重新根据plan的parms赋值
-  selectedKeys.value = JSON.parse(plan.value.params);
+  // 清空所有的selectedKeys,重新根据plan的parms赋值（未添加场景时 params 为 null）
+  selectedKeys.value = plan.value.params ? JSON.parse(plan.value.params as string) : [];
 }
 
 // 组合场景目录结构
@@ -828,12 +917,19 @@ const handleAddSceneOkWrapper = async () => {
 }
 
 const handleEditScene = (record: SceneVO) => {
-  router.push({
-    name: record.sceneCategory === 'API' ? 'ApiSceneList' : 'UiSceneList',
-    query: {
-      selectSceneId: record.id
-    }
-  })
+  const sceneId = Number(record?.id);
+  if (!Number.isFinite(sceneId) || sceneId <= 0) {
+    message.warning({content: '未获取到场景信息，无法跳转编辑', duration: 1});
+    return;
+  }
+  confirmIfDirty(isFormDirty.value, () => {
+    router.push({
+      name: record.sceneCategory === 'API' ? 'ApiSceneList' : 'UiSceneList',
+      query: {
+        selectSceneId: sceneId
+      }
+    })
+  }, modal, '进入场景编辑将丢失当前未保存的修改，确定继续吗？');
 }
 
 const handleRemoveScene = async (record: SceneVO) => {
@@ -894,44 +990,68 @@ const rules = {
 }
 
 
-// 更新计划信息
+// 保存基本信息；返回是否保存成功（执行前自动保存依赖返回值）
 const update = async () => {
+  if (!isFormDirty.value) {
+    return true;
+  }
   try {
     await planFormRef.value?.validate();
   } catch {
-    return;
+    return false;
   }
-  planForm.value.params = plan.value.params;
-  planForm.value.webhookIds = buildWebhookIds();
-  const result = await updatePlan(planForm.value);
-  if (result.data) {
-    message.success({
-      content: '更新成功',
-      duration: 1
-    })
-    await reloadPlan();
-    // 更新一遍计划表单的数据
-    planForm.value = {...plan.value};
-    await reloadSelectScenes();
-  } else {
+  saving.value = true;
+  try {
+    planForm.value.params = plan.value.params;
+    planForm.value.webhookIds = buildWebhookIds();
+    const result = await updatePlan(planForm.value);
+    if (result.data) {
+      message.success({
+        content: '保存成功',
+        duration: 1
+      })
+      await reloadPlan();
+      resetFormFromPlan();
+      await reloadSelectScenes();
+      return true;
+    }
     message.error({
-      content: result.msg,
+      content: result.msg || '保存失败',
       duration: 1
     })
+    return false;
+  } finally {
+    saving.value = false;
   }
 }
 
-// 刷新
+// 刷新：有未保存修改时先确认
 const refresh = async () => {
-  await reloadPlan();
-  planForm.value = {...plan.value};
-  await reloadSelectScenes();
+  confirmIfDirty(isFormDirty.value, async () => {
+    await reloadPlan();
+    resetFormFromPlan();
+    await reloadSelectScenes();
+  }, modal, '刷新将丢弃当前未保存的修改，确定继续吗？');
 }
 
 // 执行
 const execution = async () => {
+  if (executing.value) return;
+
+  // 有未保存修改时先保存，确保按页面当前配置执行
+  if (isFormDirty.value) {
+    const saved = await update();
+    if (!saved) {
+      message.warning({
+        content: '有未保存的修改且校验未通过，请修正后再执行',
+        duration: 2
+      })
+      return;
+    }
+  }
+
   // 判断场景是否为空，为空的时候，不允许执行
-  if (!JSON.parse(plan.value.params) || JSON.parse(plan.value.params).length <= 0) {
+  if (!plan.value.params || JSON.parse(plan.value.params).length <= 0) {
     message.warning({
       content: '请先添加场景',
       duration: 1
@@ -960,17 +1080,22 @@ const execution = async () => {
     }
   }
 
-  const result = await executionTask(plan.value.id);
-  if (result.data) {
-    const reportId = result.data;
-    // 写入 sessionStorage，刷新后可恢复
-    sessionStorage.setItem('planExecution_' + plan.value.id, String(reportId));
-    // 页面内打开执行面板，实时查看执行进度
-    openExecutionPanel(reportId);
-    message.success({
-      content: '已开始执行',
-      duration: 2
-    })
+  executing.value = true;
+  try {
+    const result = await executionTask(plan.value.id);
+    if (result.data) {
+      const reportId = result.data;
+      // 写入 sessionStorage，刷新后可恢复
+      sessionStorage.setItem('planExecution_' + plan.value.id, String(reportId));
+      // 页面内打开执行面板，实时查看执行进度
+      openExecutionPanel(reportId);
+      message.success({
+        content: '已开始执行',
+        duration: 2
+      })
+    }
+  } finally {
+    executing.value = false;
   }
 }
 
@@ -992,8 +1117,8 @@ const handlePlanConfigBeforeOk = async () => {
   const result = await updatePlanRunningConfig(plan.value.id, JSON.stringify(updatePlanRunningConfigForm.value));
   if (result.data === true) {
     message.success({ content: '保存成功', duration: 1 });
-    // 重置当前计划
-    await reloadPlan();
+    // 只同步本地运行配置字符串，避免整页 reload 冲掉未保存的表单修改
+    plan.value.planRunningSetting = JSON.stringify(updatePlanRunningConfigForm.value);
     return true;
   }
   message.error({ content: '保存失败', duration: 1 });
@@ -1023,17 +1148,17 @@ const updatePlanRunningConfigFormRules = {
     windowSize: [
       {
         required: true,
-        validator: (_rule: any, value: string) => {
+        // antdv-next 要求自定义校验返回 Promise，不能用 Error/true 返回值风格
+        validator: async (_rule: any, value: string) => {
           if (updatePlanRunningConfigForm.value.sceneBrowserConfig?.windowMode === 'MAXIMIZE') {
-            return true;
+            return;
           }
           if (!value || value.trim() === '') {
-            return new Error('请输入尺寸');
+            throw new Error('请输入尺寸');
           }
           if (!/^(?!0)\d{1,4}x(?!0)\d{1,4}$/.test(value)) {
-            return new Error('请输入合法的屏幕尺寸');
+            throw new Error('请输入合法的屏幕尺寸');
           }
-          return true;
         },
         trigger: ['input', 'blur'],
       }
@@ -1061,6 +1186,52 @@ const updatePlanRunningConfigFormRules = {
 </script>
 
 <style scoped>
+
+.container {
+  display: flex;
+  flex-direction: column;
+  height: var(--page-container-height, calc(100vh - 60px));
+}
+
+.plan-header-card {
+  flex-shrink: 0;
+}
+
+.plan-header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.plan-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1d2129;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40vw;
+}
+
+.plan-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 13px;
+  color: #4e5969;
+}
+
+.meta-label {
+  margin-right: 4px;
+  color: #86909c;
+}
+
+.plan-body {
+  flex: 1;
+  min-height: 0;
+  margin-top: 12px;
+}
 
 .plan-detail-config-card,
 .plan-detail-scene-card {

@@ -1,105 +1,110 @@
 <template>
-  <Space direction="vertical" :size="24" style="width: 100%">
-    <!-- 频率选择 -->
-    <RadioGroup v-model:value="frequency">
-      <RadioButton value="second">每秒</RadioButton>
-      <RadioButton value="minute">每分钟</RadioButton>
-      <RadioButton value="hourly">每小时</RadioButton>
-      <RadioButton value="daily">每天</RadioButton>
-      <RadioButton value="weekly">每周</RadioButton>
-      <RadioButton value="monthly">每月</RadioButton>
-    </RadioGroup>
-
-    <!-- 每分钟配置 -->
-    <div v-if="frequency === 'minute'" class="form-row">
-      <span class="form-row-label">秒</span>
-      <InputNumber v-model:value="config.second" :min="0" :max="59" placeholder="选择秒" addon-after="秒" style="width: 200px"/>
+  <div class="cron-config">
+    <!-- 执行频率 -->
+    <div class="cron-field">
+      <div class="field-label">
+        执行频率
+        <Tooltip placement="top">
+          <template #title>
+            <div style="max-width: 360px; line-height: 1.7;">
+              <div><strong>标准格式：</strong>秒 分 时 日 月 星期</div>
+              <div style="margin-top: 6px;">
+                「*」任意值；「?」不指定（仅日/星期）；「-」范围（如 1-5）；「,」列表（如 1,3,5）；「/」增量（如 */2 每 2 个单位）
+              </div>
+              <div style="margin-top: 6px;">
+                示例：每秒「* * * * * *」；每天 00:00「0 0 0 * * *」；每 2 小时「0 0 */2 * * *」；周一到周五 09:00「0 0 9 ? * 1-5」
+              </div>
+            </div>
+          </template>
+          <IconExclamationCircle class="cron-format-icon"/>
+        </Tooltip>
+      </div>
+      <div class="field-controls">
+        <RadioGroup v-model:value="frequency">
+          <RadioButton value="second">每秒</RadioButton>
+          <RadioButton value="minute">每分钟</RadioButton>
+          <RadioButton value="hourly">每小时</RadioButton>
+          <RadioButton value="daily">每天</RadioButton>
+          <RadioButton value="weekly">每周</RadioButton>
+          <RadioButton value="monthly">每月</RadioButton>
+        </RadioGroup>
+      </div>
     </div>
 
-    <!-- 每小时配置 -->
-    <div v-if="frequency === 'hourly'" class="form-row">
-      <span class="form-row-label">分钟</span>
-      <InputNumber v-model:value="config.minute" :min="0" :max="59" placeholder="选择分钟" addon-after="分" style="width: 200px"/>
+    <!-- 每分钟 -->
+    <div v-if="frequency === 'minute'" class="cron-field">
+      <div class="field-label">执行时间</div>
+      <div class="field-controls">
+        <span class="control-text">每分钟的第</span>
+        <InputNumber v-model:value="config.second" :min="0" :max="59" addon-after="秒" style="width: 150px"/>
+        <span class="control-text">执行</span>
+      </div>
     </div>
 
-    <!-- 每天配置 -->
-    <div v-if="frequency === 'daily'" class="form-row">
-      <span class="form-row-label">时间</span>
-      <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 200px"/>
+    <!-- 每小时 -->
+    <div v-else-if="frequency === 'hourly'" class="cron-field">
+      <div class="field-label">执行时间</div>
+      <div class="field-controls">
+        <span class="control-text">每小时的第</span>
+        <InputNumber v-model:value="config.minute" :min="0" :max="59" addon-after="分" style="width: 150px"/>
+        <span class="control-text">执行</span>
+      </div>
     </div>
 
-    <!-- 每周配置 -->
-    <template v-if="frequency === 'weekly'">
-      <div class="form-row">
-        <span class="form-row-label">星期</span>
-        <CheckboxGroup v-model:value="config.daysOfWeek">
-          <Space>
-            <Checkbox value="1">周一</Checkbox>
-            <Checkbox value="2">周二</Checkbox>
-            <Checkbox value="3">周三</Checkbox>
-            <Checkbox value="4">周四</Checkbox>
-            <Checkbox value="5">周五</Checkbox>
-            <Checkbox value="6">周六</Checkbox>
-            <Checkbox value="0">周日</Checkbox>
-          </Space>
-        </CheckboxGroup>
+    <!-- 每天 -->
+    <div v-else-if="frequency === 'daily'" class="cron-field">
+      <div class="field-label">执行时间</div>
+      <div class="field-controls">
+        <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 160px"/>
       </div>
-      <div class="form-row">
-        <span class="form-row-label">时间</span>
-        <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 200px"/>
-      </div>
-    </template>
-
-    <!-- 每月配置 -->
-    <template v-if="frequency === 'monthly'">
-      <div class="form-row">
-        <span class="form-row-label">日期</span>
-        <Select v-model:value="config.dayOfMonth" :options="dayOptions" placeholder="选择日期" style="width: 200px"/>
-      </div>
-      <div class="form-row">
-        <span class="form-row-label">时间</span>
-        <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 200px"/>
-      </div>
-    </template>
-
-    <div class="result-section">
-      <div class="form-row">
-        <span class="form-row-label">Cron 表达式</span>
-        <Input :value="cronExpression" readonly style="width: 100%"/>
-      </div>
-
-      <Alert type="info" show-icon :title="cronDescription"/>
     </div>
 
-    <!-- 格式说明 -->
-    <Collapse>
-      <CollapsePanel header="Cron 表达式格式说明" key="format">
-        <div class="format-info">
-          <p><strong>标准格式：</strong>秒 分 时 日 月 星期</p>
-          <ul>
-            <li><code>*</code> - 表示任意值</li>
-            <li><code>?</code> - 用于日和星期字段，表示不指定值</li>
-            <li><code>-</code> - 表示范围，如 1-5</li>
-            <li><code>,</code> - 表示列表，如 1,3,5</li>
-            <li><code>/</code> - 表示增量，如 */5 表示每5个单位</li>
-          </ul>
-          <p><strong>示例：</strong></p>
-          <ul>
-            <li><code>* * * * * *</code> - 每秒执行一次</li>
-            <li><code>0 0 0 * * *</code> - 每天 00:00:00 执行</li>
-            <li><code>0 0 */2 * * *</code> - 每2小时执行一次</li>
-            <li><code>0 0 9 * * 1,3,5</code> - 周一到周五 09:00:00 执行</li>
-          </ul>
+    <!-- 每周 -->
+    <template v-else-if="frequency === 'weekly'">
+      <div class="cron-field">
+        <div class="field-label">星期</div>
+        <div class="field-controls">
+          <CheckboxGroup v-model:value="config.daysOfWeek">
+            <div class="weekday-group">
+              <Checkbox v-for="day in weekdayOptions" :key="day.value" :value="day.value"
+                        :disabled="config.daysOfWeek.length === 1 && config.daysOfWeek.includes(day.value)">
+                {{ day.label }}
+              </Checkbox>
+            </div>
+          </CheckboxGroup>
         </div>
-      </CollapsePanel>
-    </Collapse>
-  </Space>
+      </div>
+      <div class="cron-field">
+        <div class="field-label">执行时间</div>
+        <div class="field-controls">
+          <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 160px"/>
+        </div>
+      </div>
+    </template>
+
+    <!-- 每月 -->
+    <template v-else-if="frequency === 'monthly'">
+      <div class="cron-field">
+        <div class="field-label">日期</div>
+        <div class="field-controls">
+          <Select v-model:value="config.dayOfMonth" :options="dayOptions" placeholder="选择日期" style="width: 160px"/>
+        </div>
+      </div>
+      <div class="cron-field">
+        <div class="field-label">执行时间</div>
+        <div class="field-controls">
+          <TimePicker v-model:value="timeValue" format="HH:mm" placeholder="选择时间" :allow-clear="false" style="width: 160px"/>
+        </div>
+      </div>
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
 import dayjs, {type Dayjs} from 'dayjs'
-import {Alert, Checkbox, CheckboxGroup, Collapse, CollapsePanel, Input, InputNumber, RadioButton, RadioGroup, Select, Space, TimePicker} from 'antdv-next'
+import {Checkbox, CheckboxGroup, InputNumber, RadioButton, RadioGroup, Select, TimePicker, Tooltip} from 'antdv-next'
+import {IconExclamationCircle} from '@/ui/icons'
 
 // 类型定义
 type Frequency = 'second' | 'minute' | 'hourly' | 'daily' | 'weekly' | 'monthly'
@@ -149,6 +154,17 @@ const dayOptions = Array.from({ length: 31 }, (_, i) => ({
   value: i + 1,
 }))
 
+// 星期选项按周一到周日展示；保持「至少选一天」：仅剩一天时该项不可取消
+const weekdayOptions = [
+  {label: '周一', value: '1'},
+  {label: '周二', value: '2'},
+  {label: '周三', value: '3'},
+  {label: '周四', value: '4'},
+  {label: '周五', value: '5'},
+  {label: '周六', value: '6'},
+  {label: '周日', value: '0'},
+]
+
 // 生成 Cron 表达式
 const cronExpression = computed<string>(() => {
   switch (frequency.value) {
@@ -167,7 +183,7 @@ const cronExpression = computed<string>(() => {
     }
 
     case 'weekly': {
-      if (config.value.daysOfWeek.length === 0) return '0 0 0 * * *'
+      if (config.value.daysOfWeek.length === 0) return ''
       const [hour, minute] = config.value.time.split(':')
       const days = [...config.value.daysOfWeek].sort().join(',')
       return `0 ${minute} ${hour} * * ${days}`
@@ -180,47 +196,6 @@ const cronExpression = computed<string>(() => {
 
     default:
       return '* * * * * *'
-  }
-})
-
-// 生成人类可读描述
-const cronDescription = computed<string>(() => {
-  switch (frequency.value) {
-    case 'second':
-      return '每秒执行一次'
-
-    case 'minute':
-      return `每分钟的第 ${config.value.second} 秒执行`
-
-    case 'hourly':
-      return `每小时的第 ${config.value.minute} 分钟执行`
-
-    case 'daily':
-      return `每天 ${config.value.time} 执行`
-
-    case 'weekly': {
-      if (config.value.daysOfWeek.length === 0) return '请选择至少一天'
-      const dayNames: Record<string, string> = {
-        '0': '周日',
-        '1': '周一',
-        '2': '周二',
-        '3': '周三',
-        '4': '周四',
-        '5': '周五',
-        '6': '周六'
-      }
-      const days = [...config.value.daysOfWeek]
-          .sort()
-          .map(d => dayNames[d])
-          .join('、')
-      return `每周 ${days} 的 ${config.value.time} 执行`
-    }
-
-    case 'monthly':
-      return `每月 ${config.value.dayOfMonth} 号 ${config.value.time} 执行`
-
-    default:
-      return ''
   }
 })
 
@@ -300,57 +275,52 @@ watch(cronExpression, (newValue) => {
 </script>
 
 <style scoped>
-.result-section {
-  background: linear-gradient(135deg, #f5f7fa 0%, #f0f2f5 100%);
-  padding: 24px;
-  border-radius: 8px;
-  margin-top: 8px;
+.cron-config {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
 }
 
-.result-section :deep(.ant-alert) {
-  background: white;
-  border: 1px solid #e5e7eb;
+.cron-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
 }
 
-.form-row {
+.field-label {
+  flex-shrink: 0;
+  width: 84px;
+  line-height: 32px;
+  color: #4e5969;
+  display: inline-flex;
+  align-items: center;
+}
+
+.field-controls {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  min-height: 32px;
 }
 
-.form-row-label {
+.control-text {
+  color: #86909c;
+}
+
+.weekday-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  line-height: 32px;
+}
+
+.cron-format-icon {
+  margin-left: 4px;
+  color: #86909c;
+  cursor: help;
+  font-size: 14px;
   flex-shrink: 0;
-  color: #4e5969;
-}
-
-.format-info {
-  line-height: 1.8;
-}
-
-.format-info p {
-  margin-bottom: 12px;
-}
-
-.format-info ul {
-  margin: 8px 0;
-  padding-left: 24px;
-}
-
-.format-info li {
-  margin: 4px 0;
-}
-
-.format-info code {
-  background: #f1f3f5;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-family: 'Monaco', 'Menlo', monospace;
-  font-size: 13px;
-  color: #e03e2d;
-}
-
-:deep(.ant-radio-button-wrapper) {
-  min-width: 80px;
-  text-align: center;
 }
 </style>

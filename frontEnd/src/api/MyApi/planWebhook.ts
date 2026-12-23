@@ -8,7 +8,7 @@ import { PlanWebhook } from '@/types/domain/PlanWebhook';
 /**
  * 查询项目下的 Webhook 配置列表
  */
-export function listPlanWebhooks(projectId: number) {
+export function listPlanWebhooks(projectId: number | null) {
     return axios.get<any>('/api/planWebhook/list', {
         params: { projectId }
     });

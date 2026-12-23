@@ -13,18 +13,19 @@
           <div class="avatar-upload-hint">点击上传，图片不超过 1MB</div>
         </div>
       </Upload>
-      <Descriptions :column="2" layout="horizontal" class="panel-descriptions">
-        <DescriptionsItem v-for="item in renderData" :key="item.label" :label="`${item.label} :`">
-          {{ item.value || '-' }}
-        </DescriptionsItem>
-      </Descriptions>
+      <div class="info-grid">
+        <div v-for="item in renderData" :key="item.label" class="info-item">
+          <span class="info-label">{{ item.label }}</span>
+          <span class="info-value" :title="item.value || ''">{{ item.value || '-' }}</span>
+        </div>
+      </div>
     </div>
   </Card>
 </template>
 
 <script lang="ts" setup>
 import {computed} from 'vue';
-import {App, Avatar, Card, Descriptions, DescriptionsItem, Upload} from 'antdv-next';
+import {App, Avatar, Card, Upload} from 'antdv-next';
 import type {UploadProps} from 'antdv-next';
 import {useUserStore} from '@/store';
 import {uploadAvatar} from '@/api/MyApi/user';
@@ -90,7 +91,8 @@ const customRequest: NonNullable<UploadProps['customRequest']> = ({ file, onErro
 .panel-row {
   display: flex;
   align-items: center;
-  gap: 54px;
+  gap: 48px;
+  padding: 4px 0;
 }
 
 .avatar-trigger {
@@ -112,13 +114,36 @@ const customRequest: NonNullable<UploadProps['customRequest']> = ({ file, onErro
   margin-top: 8px;
 }
 
-.panel-descriptions :deep(.ant-descriptions-item-label) {
-  width: 140px;
-  font-weight: normal;
-  color: var(--color-text-2);
+.info-grid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 48px;
 }
 
-.panel-descriptions :deep(.ant-descriptions-item-content) {
-  padding-left: 8px;
+.info-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.info-label {
+  flex-shrink: 0;
+  width: 60px;
+  font-size: 13px;
+  color: #86909c;
+}
+
+.info-value {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1d2129;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

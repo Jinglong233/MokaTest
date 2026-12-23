@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import type { AxiosRequestConfig } from 'axios';
 import type { MockRoute } from './index';
 
 // ===== 自动化概览 =====
@@ -25,22 +24,11 @@ const autoOverview = {
   ],
 };
 
-// 中断任务后移除队列条目，页面有真实反馈
-let runningQueue = [...autoOverview.runningQueue];
-
+// 计划中断（/api/task/stop）已对接后端，不再 mock
 export const qaAutoMockRoutes: MockRoute[] = [
   {
     method: 'get',
     url: /^\/api\/auto\/overview\/\d+$/,
-    response: () => ({ ...autoOverview, runningQueue }),
-  },
-  {
-    method: 'post',
-    url: /^\/api\/task\/stop\/\d+$/,
-    response: (_config: AxiosRequestConfig, path: string) => {
-      const planId = Number(path.split('/').pop());
-      runningQueue = runningQueue.filter((q) => q.planId !== planId);
-      return true;
-    },
+    response: () => ({ ...autoOverview }),
   },
 ];

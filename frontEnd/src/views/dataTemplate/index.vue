@@ -84,7 +84,7 @@
                     </Tooltip>
                   </div>
                   <span class="node-extra-actions" v-if="nodeData.id !== 0">
-                    <Dropdown trigger="click" placement="bottomLeft" :menu="{ items: nodeMenuItems(nodeData) }" @menu-click="(info) => handleNodeMenuClick(info.key, nodeData)">
+                    <Dropdown :trigger="['click']" placement="bottomLeft" :menu="{ items: nodeMenuItems(nodeData) }" @menu-click="(info) => handleNodeMenuClick(info.key, nodeData)">
                       <Button type="text" size="small" class="node-extra-btn" @click.stop>
                         <template #icon>
                           <icon-more class="node-extra-icon"/>

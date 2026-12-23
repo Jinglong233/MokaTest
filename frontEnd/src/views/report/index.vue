@@ -107,7 +107,7 @@
 </script>
 
 <script lang="ts" setup>
-import {computed, reactive, ref, watch} from 'vue';
+import {computed, onActivated, reactive, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {RefreshOutline, SearchOutline, ThumbsUpOutline, TimeOutline, HelpCircleOutline} from '@vicons/ionicons5';
 import {
@@ -144,8 +144,8 @@ const taskTypeOptions = [
   { label: '普通任务', value: TaskType.NORMAL },
 ];
 const statusOptions = [
-  { label: '已完成', value: '1' },
-  { label: '进行中', value: '0' },
+  { label: '已完成', value: 1 },
+  { label: '进行中', value: 0 },
 ];
 
 const basePagination: BasePageQueryDTO = {
@@ -198,7 +198,8 @@ const fetchData = async () => {
 };
 
 const search = async () => {
-  pagination.pageNum = 1;
+  // 重新搜索必须回到第一页，避免停留在上次翻页的页码
+  reportSearchForm.value.pageNum = 1;
   await fetchData();
 };
 const onPageChange = async (current: number) => {
@@ -207,6 +208,16 @@ const onPageChange = async (current: number) => {
 };
 
 fetchData();
+
+// 首页由 setup 时 fetchData 初始化；从报告详情返回或页签切回时重新拉取，避免看到旧状态
+let activatedBefore = false;
+onActivated(async () => {
+  if (!activatedBefore) {
+    activatedBefore = true;
+    return;
+  }
+  await fetchData();
+});
 const reset = async () => {
   reportSearchForm.value = new ReportQueryDTO();
   await fetchData();

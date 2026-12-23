@@ -1525,12 +1525,14 @@ const reloadFolderLIst = async () => {
 
 
 const reloadSelectedScene = async () => {
-  if (selectedScene.value === 0) {
+  // 锁定本次加载的场景 id：避免加载过程中 selectedScene 被外部清空，后续 getStepList 用错 id
+  const sceneId = Number(selectedScene.value);
+  if (!sceneId) {
     // 如果selectedScene.value是0，就说明他是根目录
     return;
   }
   // 切换场景时清空调试结果，同一场景重新加载（保存/新增/排序）则保留
-  const isSwitchingScene = currentEditScene.value?.id != null && currentEditScene.value.id !== selectedScene.value;
+  const isSwitchingScene = currentEditScene.value?.id != null && Number(currentEditScene.value.id) !== sceneId;
   if (isSwitchingScene) {
     stepDebugList.value = [];
   }
@@ -1546,9 +1548,9 @@ const reloadSelectedScene = async () => {
     pausedFailureStepId.value = null;
   }
 
-  const {data} = await getSceneById(selectedScene.value);
+  const {data} = await getSceneById(sceneId);
   if (!data) {
-    message.warning(t('scene.message.sceneNotFound', { id: selectedScene.value }));
+    message.warning(t('scene.message.sceneNotFound', { id: sceneId }));
     currentEditScene.value = {};
     sceneStepList.value = [];
     topSceneInfo.value = {};
@@ -1556,7 +1558,7 @@ const reloadSelectedScene = async () => {
   }
   currentEditScene.value = data;
   // 获取步骤列表
-  const result = await getStepList(selectedScene.value);
+  const result = await getStepList(sceneId);
 
   sceneStepList.value = result.data;
   topSceneInfo.value = data;
@@ -1580,19 +1582,18 @@ const initSceneEnvironment = async () => {
 const router = useRouter();
 const route = useRoute();
 onMounted(async () => {
-  // 获取场景列表
-  await reloadSceneTree();
-
-  // 获取目录列表
-  await reloadFolderLIst();
-
+  // 场景树与目录互不依赖：并行加载，单个失败不阻塞后续的 query 选中（串行时前一个抛错会导致选中逻辑不执行）
+  await Promise.allSettled([reloadSceneTree(), reloadFolderLIst()]);
 
   if (route.query.selectSceneId) {
-    selectedScene.value = Number(route.query.selectSceneId);
-    // 如果跳转携带有参数，就展开
-    isExpandAll.value = true;
-    expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
-    await reloadSelectedScene();
+    const sceneId = Number(route.query.selectSceneId);
+    if (Number.isFinite(sceneId) && sceneId > 0) {
+      selectedScene.value = sceneId;
+      // 如果跳转携带有参数，就展开
+      isExpandAll.value = true;
+      expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
+      await reloadSelectedScene();
+    }
   }
 
   // 初始化的时候，默认展开场景树
@@ -2023,22 +2024,20 @@ const updateSceneConfigFormRules = computed(() => ({
   'sceneBrowserConfig.windowSize': [
     {
       required: true,
-      validator: (value: any, callback: any) => {
+      // antdv-next 要求自定义校验返回 Promise（async），不再支持 callback 风格
+      validator: async (_rule: any, value: any) => {
         // 如果设置了跳过验证，则直接通过
         if (updateSceneConfigForm.value.sceneBrowserConfig?.windowMode === 'MAXIMIZE') {
-          return callback();
+          return;
         }
         // 否则检查是否为空
-        if (!value || value.trim() === '') {
-          return callback(t('scene.rules.windowSize'));
+        if (!value || String(value).trim() === '') {
+          throw new Error(t('scene.rules.windowSize'));
         }
-
 
         if (!/^(?!0)\d{1,4}x(?!0)\d{1,4}$/.test(value)) {
-          return callback(t('scene.rules.windowSizeInvalid'));
+          throw new Error(t('scene.rules.windowSizeInvalid'));
         }
-        callback();
-        callback();
       }
     }
   ],
@@ -2048,15 +2047,14 @@ const updateSceneConfigFormRules = computed(() => ({
       message: t('scene.rules.timeout'),
     },
     {
-      validator: (value: any, callback: any) => {
+      validator: async (_rule: any, value: any) => {
         if (value === undefined || value === null || value === '') {
-          return callback();
+          return;
         }
         const num = Number(value);
         if (Number.isNaN(num) || num < 0) {
-          return callback(t('scene.rules.timeoutMin'));
+          throw new Error(t('scene.rules.timeoutMin'));
         }
-        callback();
       }
     }
   ],
@@ -2066,15 +2064,14 @@ const updateSceneConfigFormRules = computed(() => ({
       message: t('scene.rules.preWait'),
     },
     {
-      validator: (value: any, callback: any) => {
+      validator: async (_rule: any, value: any) => {
         if (value === undefined || value === null || value === '') {
-          return callback();
+          return;
         }
         const num = Number(value);
         if (Number.isNaN(num) || num < 0) {
-          return callback(t('scene.rules.preWaitMin'));
+          throw new Error(t('scene.rules.preWaitMin'));
         }
-        callback();
       }
     }
   ],
@@ -2084,15 +2081,14 @@ const updateSceneConfigFormRules = computed(() => ({
       message: t('scene.rules.postWait'),
     },
     {
-      validator: (value: any, callback: any) => {
+      validator: async (_rule: any, value: any) => {
         if (value === undefined || value === null || value === '') {
-          return callback();
+          return;
         }
         const num = Number(value);
         if (Number.isNaN(num) || num < 0) {
-          return callback(t('scene.rules.postWaitMin'));
+          throw new Error(t('scene.rules.postWaitMin'));
         }
-        callback();
       }
     }
   ],
@@ -4367,21 +4363,14 @@ watch(
     () => projectStore.getProjectId,
     async (newProjectId, oldProjectId) => {
       if (newProjectId) {
-        // 获取场景列表
-        await reloadSceneTree();
-
-        // 获取目录列表
-        await reloadFolderLIst();
+        // 场景树与目录并行加载；切换项目后清空已选场景
+        await Promise.allSettled([reloadSceneTree(), reloadFolderLIst()]);
         // 初始化的时候，默认展开场景树
         handleSceneTreeExpand();
-
-
         clearAllSelectSceneInfo();
-
-
       }
-    },
-    {immediate: true} // 立即执行一次
+    }
+    // 不在注册时立即执行：首次进入由 onMounted 统一加载，避免与 query 选中场景的执行链竞争导致选中被清空
 );
 
 

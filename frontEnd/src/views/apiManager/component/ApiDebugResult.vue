@@ -61,7 +61,7 @@
           <span v-if="isSqlApi && !isRequestError" class="sql-exec-meta">
             <Dropdown
                 v-if="sqlTableData.length > 0"
-                trigger="hover"
+                :trigger="['hover']"
                 :menu="{
                   items: [
                     { key: 'json', label: $t('api.result.copyJson') },

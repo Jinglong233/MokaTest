@@ -85,11 +85,6 @@
                 :streaming="!msgOf(item)._done"
               />
             </div>
-            <div v-if="msgOf(item).skillScene && props.skills?.length" class="skill-chip" :class="{ 'skill-chip-disabled': skillDisabled(msgOf(item).skillScene) }">
-              <Tooltip :title="skillDisabled(msgOf(item).skillScene) ? $t('qa.ai.chat.skillDisabled') : $t('qa.ai.chat.skillDriven', { name: skillName(msgOf(item).skillScene) })">
-                <span>⚡ {{ skillName(msgOf(item).skillScene) }}</span>
-              </Tooltip>
-            </div>
             <Sources
               v-if="sourceItems(msgOf(item)).length"
               class="msg-sources"
@@ -193,7 +188,7 @@ export default { name: 'AiChatPanel' };
 import { computed, defineComponent, h } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { Avatar, Button, Tooltip } from 'antdv-next';
+import { Avatar, Button } from 'antdv-next';
 import { Actions, ActionsCopy, ActionsFeedback, BubbleList, FileCardList, Prompts, Sources, Think, ThoughtChain, Welcome } from '@antdv-next/x';
 import type { FileCardProps } from '@antdv-next/x';
 import { ThinkingOrb } from '@antdv-next/x-pro';
@@ -216,7 +211,6 @@ const props = withDefaults(defineProps<{
   messages: any[];
   generating: boolean;
   suggestions?: Array<string | { label: string; description?: string }>;
-  skills?: any[];
   toolLabels?: Record<string, string>;
 }>(), {
   // 默认值即 qa 工作台工具名映射；编译器要求默认值内联，不能引用局部常量
@@ -233,17 +227,6 @@ const props = withDefaults(defineProps<{
     start_api_case_generation: 'qa.ai.tool.startApiCaseGeneration',
   }),
 });
-
-/** 从 skills prop 查找指令名 */
-function skillName(scene: string): string {
-  return props.skills?.find((s: any) => s.scene === scene)?.name || scene;
-}
-
-/** 指令是否已停用/删除（归因胶囊变灰） */
-function skillDisabled(scene: string): boolean {
-  const s = props.skills?.find((sk: any) => sk.scene === scene);
-  return !s || s.enabled !== 1;
-}
 
 /** 判断最后一条消息是否是 AI 侧消息（assistant/tool/card），用于决定是否显示等待loading */
 const hasActiveAiMessage = computed(() => {
@@ -560,13 +543,6 @@ function onFollowupClick({ data }: { data: any }) {
 .msg-followups { flex-basis: 100%; }
 .msg-followups :deep(.antd-prompts-list) { padding: 0; }
 .msg-followups :deep(.antd-prompts-item) { padding: 4px 10px; font-size: 12px; }
-.skill-chip { margin-top: 4px; }
-.skill-chip span {
-  display: inline-flex; align-items: center; gap: 3px;
-  font-size: 12px; padding: 1px 10px; border-radius: 10px;
-  background: var(--ant-color-primary-bg); color: var(--ant-color-primary); cursor: default;
-}
-.skill-chip-disabled span { background: var(--ant-color-fill-secondary); color: var(--ant-color-text-tertiary); }
 .msg-error { margin-top: 4px; font-size: 12px; color: var(--ant-color-error); display: flex; align-items: center; gap: 4px; }
 
 .md-body { text-align: left; word-break: break-word; }

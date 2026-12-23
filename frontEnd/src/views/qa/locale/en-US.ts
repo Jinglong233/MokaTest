@@ -65,8 +65,6 @@ export default {
     'menu.qa.testPlanDetail': 'Plan Detail',
     'menu.qa.traceability': 'Traceability',
     'menu.qa.aiWorkbench': 'AI Workbench',
-    'menu.qa.aiSkills': 'AI Skills',
-    'menu.qa.aiSkillsMgmt': 'Quick Commands',
     'menu.qa.aiMcp': 'MCP Tools',
     'menu.qa.aiReview': 'Requirement Review',
     'menu.qa.aiCaseGen': 'AI Case Generation',

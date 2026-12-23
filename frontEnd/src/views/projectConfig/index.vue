@@ -56,7 +56,16 @@
                       </div>
                     </template>
                     <template v-else-if="column.key === 'specificUsers'">
-                      <Select v-model:value="record.specificUserIds" :options="memberSelectOptions" mode="multiple" allow-clear placeholder="可选" :max-tag-count="2" :disabled="!record.enabled" />
+                      <Select
+                          v-model:value="record.specificUserIds"
+                          :options="memberSelectOptions"
+                          mode="multiple"
+                          allow-clear
+                          placeholder="可选"
+                          :max-tag-count="2"
+                          :disabled="!record.enabled"
+                          style="width: 100%"
+                      />
                     </template>
                     <template v-else-if="column.key === 'template'">
                       <Space :size="4">
