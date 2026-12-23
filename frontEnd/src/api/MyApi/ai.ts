@@ -2,17 +2,22 @@ import axios from "axios";
 import { streamPost } from './aiStream';
 
 /**
- * AI 模型配置（平台级 + 项目级两级配置，CHAT / EMBEDDING 分型）
+ * AI 模型配置（仅当前项目级配置，CHAT / EMBEDDING 分型）
  */
 
-/** 配置列表：携带 X-Project-Id 时返回本项目 + 平台级配置；apiKey 为脱敏值 */
+/** 配置列表：返回当前项目配置，apiKey 为脱敏值 */
 export function listAiConfigs() {
     return axios.get('/api/ai/config/list');
 }
 
-/** 新增 / 编辑配置（无 id 为新增，有 id 为编辑；编辑时 apiKey 留空表示保留原密钥） */
+/** 新增 / 编辑配置（保存前自动验证连通性；编辑时 apiKey 留空表示保留原密钥） */
 export function saveAiConfig(data: any) {
-    return axios.post('/api/ai/config/save', data);
+    return axios.post('/api/ai/config/save', data, { timeout: 120000 });
+}
+
+/** 查看当前项目指定配置的完整 API Key（后端记录审计日志） */
+export function getAiConfigKey(id: number) {
+    return axios.get('/api/ai/config/key', { params: { id } });
 }
 
 /** 删除配置（物理删除） */
@@ -25,7 +30,7 @@ export function setDefaultAiConfig(id: number) {
     return axios.post('/api/ai/config/setDefault', null, { params: { id } });
 }
 
-/** 连通性测试（同步真实调用，使用表单当前值，不落库） */
+/** 连通性测试（使用表单当前值，不落库；编辑态 apiKey 留空时传 id，由后端取已保存密钥测试） */
 export function testAiConfig(data: any) {
     return axios.post('/api/ai/config/test', data, { timeout: 120000 });
 }

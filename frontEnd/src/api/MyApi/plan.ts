@@ -5,10 +5,10 @@ import {Plan} from "@/types/domain/Plan";
 /**
  * 获取所有计划
  */
-export function getAllPlan(projetcId: string) {
+export function getAllPlan(projectId: number | null) {
     return axios.get<Plan[]>('/api/plan/allPlan', {
         params: {
-            projectId: projetcId
+            projectId: projectId
         }
     })
 }

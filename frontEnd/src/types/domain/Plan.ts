@@ -8,7 +8,12 @@ export class Plan {
     id?: number;
 
     /**
-     * 关联计划配置信息
+     * 所属项目 ID
+     */
+    projectId?: number;
+
+    /**
+     * 关联计划配置信息（SceneSetting 序列化后的 JSON 字符串）
      */
     planRunningSetting?: string;
 
@@ -30,22 +35,22 @@ export class Plan {
     /**
      * 场景执行类型（顺序、并发）
      */
-    executionType: Object = SceneExecuteType.ORDER;
+    executionType: SceneExecuteType = SceneExecuteType.ORDER;
 
     /**
      * 场景状态提取
      */
-    sceneStatusExtract?: number;
+    sceneStatusExtract?: number | null;
 
     /**
-     * 参数
+     * 场景 ID 列表的 JSON 字符串，顺序即执行顺序
      */
-    params?: Object;
+    params?: string | null;
 
     /**
      * 任务类型
      */
-    taskType: Object = TaskType.NORMAL;
+    taskType: TaskType = TaskType.NORMAL;
 
     /**
      * 计划分类：UI / API / MIXED
@@ -53,19 +58,24 @@ export class Plan {
     planCategory?: string;
 
     /**
-     * 状态
+     * 状态：NOT_STARTED / IN_PROGRESS
      */
-    status?: Object;
+    status?: string;
 
     /**
-     * 执行后是否发送 Webhook 通知
+     * 定时调度开关：0 / 1
+     */
+    isActive?: number;
+
+    /**
+     * 执行后是否发送 Webhook 通知：0 / 1
      */
     webhookEnabled?: number;
 
     /**
      * 关联的 Webhook 配置ID，逗号分隔（如 "1,2"）
      */
-    webhookIds?: string;
+    webhookIds?: string | null;
 
     /**
      * 创建人id
@@ -78,13 +88,13 @@ export class Plan {
     updateUserId?: number;
 
     /**
-     * 创建时间
+     * 创建时间：yyyy-MM-dd HH:mm:ss
      */
-    createdAt?: Date;
+    createdAt?: string;
 
     /**
-     * 更新时间
+     * 更新时间：yyyy-MM-dd HH:mm:ss
      */
-    updatedAt?: Date;
+    updatedAt?: string;
 
 }

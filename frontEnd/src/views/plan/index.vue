@@ -3,15 +3,7 @@
     <Breadcrumb :items="['menu.testRun', 'menu.testRun.planList']"/>
     <Card class="plan-card" variant="borderless">
       <template #title>
-        <div class="plan-card-header">
-          <span class="plan-card-title">{{ $t('menu.plan.planList') }}</span>
-          <Input
-              v-model:value="searchKeyword"
-              placeholder="输入任务名称搜索"
-              allow-clear
-              style="width: 240px"
-          />
-        </div>
+        <span class="plan-card-title">{{ $t('menu.plan.planList') }}</span>
       </template>
       <template #extra>
         <Button type="primary" @click="openAddPlan">
@@ -22,39 +14,107 @@
         </Button>
       </template>
 
-      <!-- 统计卡片 -->
-      <Row :gutter="[16, 16]" class="stat-row">
-        <Col :xs="12" :md="6">
-          <Card class="stat-card" variant="borderless">
-            <div class="stat-value">{{ planList.length }}</div>
-            <div class="stat-label">总任务</div>
-          </Card>
-        </Col>
-        <Col :xs="12" :md="6">
-          <Card class="stat-card stat-normal" variant="borderless">
-            <div class="stat-value">{{ normalCount }}</div>
-            <div class="stat-label">普通任务</div>
-          </Card>
-        </Col>
-        <Col :xs="12" :md="6">
-          <Card class="stat-card stat-timing" variant="borderless">
-            <div class="stat-value">{{ timingCount }}</div>
-            <div class="stat-label">定时任务</div>
-          </Card>
-        </Col>
-        <Col :xs="12" :md="6">
-          <Card class="stat-card stat-active" variant="borderless">
-            <div class="stat-value">{{ activeCount }}</div>
-            <div class="stat-label">启用中</div>
-          </Card>
-        </Col>
-      </Row>
+      <div class="plan-filter-bar">
+        <Space :size="12" wrap>
+          <Input
+              v-model:value="searchKeyword"
+              placeholder="输入任务名称搜索"
+              allow-clear
+              style="width: 220px"
+          >
+            <template #prefix>
+              <SearchOutline/>
+            </template>
+          </Input>
+          <Select
+              v-model:value="filterTaskType"
+              :options="taskTypeOptions"
+              placeholder="任务类型"
+              allow-clear
+              style="width: 150px"
+          />
+          <Select
+              v-model:value="filterPlanCategory"
+              :options="planCategoryOptions"
+              placeholder="计划分类"
+              allow-clear
+              style="width: 150px"
+          />
+          <Select
+              v-model:value="filterIsActive"
+              :options="isActiveOptions"
+              placeholder="启用状态"
+              allow-clear
+              style="width: 150px"
+          />
+          <Button @click="resetFilters">
+            <template #icon>
+              <RefreshOutline/>
+            </template>
+            重置
+          </Button>
+        </Space>
+      </div>
 
-      <Tabs class="plan-tabs" default-active-key="1">
-        <TabPane key="1" :tab="$t('menu.plan.planList.all')">
-          <PlanCard :plan-list="filteredPlanList" @reloadPlanList="reloadPlanList"/>
-        </TabPane>
-      </Tabs>
+      <div class="table-fill">
+        <Table
+            row-key="id"
+            :columns="columns"
+            :data-source="filteredPlanList"
+            :pagination="paginationConfig"
+            :loading="loading"
+            :scroll="{ x: 'max-content' }"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'planName'">
+              <div class="plan-name-cell">
+                <span class="plan-name" @click="editPlan(record)">{{ record.planName }}</span>
+                <span v-if="record.description" class="plan-desc">{{ record.description }}</span>
+              </div>
+            </template>
+            <template v-else-if="column.key === 'taskType'">
+              <Tag :color="record.taskType === TaskType.TIMING ? 'blue' : 'orange'">
+                {{ getTaskTypeDescription(record.taskType) }}
+              </Tag>
+            </template>
+            <template v-else-if="column.key === 'planCategory'">
+              <Tag :color="record.planCategory === PlanCategory.API ? 'blue' : 'green'">
+                {{ record.planCategory === PlanCategory.API ? 'API 自动化' : 'UI 自动化' }}
+              </Tag>
+            </template>
+            <template v-else-if="column.key === 'executionType'">
+              {{ getSceneExecuteTypeDescription(record.executionType) }}
+            </template>
+            <template v-else-if="column.key === 'frequency'">
+              <span v-if="record.taskType === TaskType.TIMING">
+                {{ record.cronExpression ? parseCronToChinese(record.cronExpression) : '未配置' }}
+              </span>
+              <span v-else class="cell-empty">-</span>
+            </template>
+            <template v-else-if="column.key === 'status'">
+              {{ getTaskExecuteStatusDescription(record.status || '') }}
+            </template>
+            <template v-else-if="column.key === 'isActive'">
+              <Switch
+                  v-if="record.taskType === TaskType.TIMING"
+                  :checked="record.isActive === 1"
+                  :loading="record.id != null && !!activeLoading[record.id]"
+                  size="small"
+                  @change="(checked: boolean) => handleActivePlan(record, checked)"
+              />
+              <span v-else class="cell-empty">-</span>
+            </template>
+            <template v-else-if="column.key === 'options'">
+              <Space :size="0">
+                <Button size="small" type="text" @click="editPlan(record)">编辑</Button>
+                <Popconfirm title="确认删除该任务吗？" @confirm="handleDeletePlan(record)">
+                  <Button size="small" type="text" danger>删除</Button>
+                </Popconfirm>
+              </Space>
+            </template>
+          </template>
+        </Table>
+      </div>
     </Card>
 
     <!-- 新建任务弹窗 -->
@@ -105,42 +165,138 @@
 </script>
 
 <script lang="ts" setup>
-import {computed, onMounted, ref, watch} from "vue";
-import {AddOutline} from '@vicons/ionicons5';
-import {App, Button, Card, Col, Form, FormItem, Input, Modal, Radio, RadioGroup, Row, TabPane, Tabs, TextArea} from 'antdv-next';
-import {getAllPlan} from "@/api/MyApi/plan";
-import PlanCard from "@/views/plan/components/plan-card.vue";
+import {computed, onActivated, ref, watch} from "vue";
+import {useRouter} from "vue-router";
+import {AddOutline, RefreshOutline, SearchOutline} from '@vicons/ionicons5';
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  FormItem,
+  Input,
+  Modal,
+  Popconfirm,
+  Radio,
+  RadioGroup,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  TextArea
+} from 'antdv-next';
+import {add, deletePlan, getAllPlan} from "@/api/MyApi/plan";
+import {activeTask, cancelTask} from "@/api/MyApi/task";
 import {useProjectStore} from "@/store";
-import {add} from "@/api/MyApi/plan";
 import {Plan} from "@/types/domain/Plan";
 import CronConfig from "@/views/plan/components/CronConfig.vue";
-import {TaskType} from "@/types/enum/task/TaskType";
+import {getTaskTypeDescription, TaskType} from "@/types/enum/task/TaskType";
+import {getSceneExecuteTypeDescription} from "@/types/enum/task/SceneExecuteType";
+import {getTaskExecuteStatusDescription} from "@/types/enum/task/TaskExecuteStatus";
 import {PlanCategory} from "@/types/enum/plan/PlanCategory";
+import {parseCronToChinese} from "@/utils/cronParser";
+
+const router = useRouter();
+const {message} = App.useApp();
+const projectStore = useProjectStore();
 
 const planList = ref<Plan[]>([]);
+const loading = ref(false);
 const searchKeyword = ref('');
-const {message} = App.useApp();
+const filterTaskType = ref<TaskType>();
+const filterPlanCategory = ref<string>();
+const filterIsActive = ref<number>();
+const currentPage = ref(1);
+const pageSize = ref(10);
+const activeLoading = ref<Record<number, boolean>>({});
+
+const reloadPlanList = async () => {
+  loading.value = true;
+  try {
+    const result = await getAllPlan(projectStore.getProjectId);
+    planList.value = result.data || [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+const taskTypeOptions = [
+  {label: '普通任务', value: TaskType.NORMAL},
+  {label: '定时任务', value: TaskType.TIMING},
+];
+
+const planCategoryOptions = [
+  {label: 'UI 自动化', value: PlanCategory.UI},
+  {label: 'API 自动化', value: PlanCategory.API},
+];
+
+const isActiveOptions = [
+  {label: '启用中', value: 1},
+  {label: '未启用', value: 0},
+];
 
 const filteredPlanList = computed(() => {
   const kw = searchKeyword.value.trim().toLowerCase();
-  if (!kw) return planList.value;
-  return planList.value.filter((p) => (p.planName || '').toLowerCase().includes(kw));
+  return planList.value.filter((p) => {
+    if (kw && !(p.planName || '').toLowerCase().includes(kw)) return false;
+    if (filterTaskType.value && p.taskType !== filterTaskType.value) return false;
+    if (filterPlanCategory.value && p.planCategory !== filterPlanCategory.value) return false;
+    if (filterIsActive.value !== undefined && p.isActive !== filterIsActive.value) return false;
+    return true;
+  });
 });
 
-const projectStore = useProjectStore();
+const resetFilters = () => {
+  searchKeyword.value = '';
+  filterTaskType.value = undefined;
+  filterPlanCategory.value = undefined;
+  filterIsActive.value = undefined;
+};
 
-const reloadPlanList = async () => {
-  const result = await getAllPlan(projectStore.getProjectId);
-  planList.value = result.data || [];
-}
+const columns = [
+  {title: '任务名称', dataIndex: 'planName', key: 'planName', width: 240, ellipsis: true},
+  {title: '任务类型', dataIndex: 'taskType', key: 'taskType', width: 110},
+  {title: '计划分类', dataIndex: 'planCategory', key: 'planCategory', width: 110},
+  {title: '执行方式', dataIndex: 'executionType', key: 'executionType', width: 100},
+  {title: '执行频率', dataIndex: 'cronExpression', key: 'frequency', width: 180, ellipsis: true},
+  {title: '状态', dataIndex: 'status', key: 'status', width: 100},
+  {title: '启用', dataIndex: 'isActive', key: 'isActive', width: 80},
+  {title: '更新时间', dataIndex: 'updatedAt', key: 'updatedAt', width: 180, ellipsis: true},
+  {title: '操作', key: 'options', width: 140, fixed: 'right' as const},
+];
 
-const normalCount = computed(() => planList.value.filter((p) => p.taskType === TaskType.NORMAL).length);
-const timingCount = computed(() => planList.value.filter((p) => p.taskType === TaskType.TIMING).length);
-const activeCount = computed(() => planList.value.filter((p) => p.isActive === 1).length);
+const paginationConfig = computed(() => ({
+  current: currentPage.value,
+  pageSize: pageSize.value,
+  total: filteredPlanList.value.length,
+  showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '50', '100'],
+  showTotal: (total: number) => `共 ${total} 条`,
+  onChange: (page: number, size: number) => {
+    if (size !== pageSize.value) {
+      pageSize.value = size;
+      currentPage.value = 1;
+    } else {
+      currentPage.value = page;
+    }
+  },
+}));
 
-onMounted(async () => {
+// 筛选或搜索变化时回到第一页
+watch([searchKeyword, filterTaskType, filterPlanCategory, filterIsActive], () => {
+  currentPage.value = 1;
+});
+
+// 首次进入由下方 projectId watch 初始化；从详情返回或页签切回时重新拉取，避免展示旧数据
+let activatedBefore = false;
+onActivated(async () => {
+  if (!activatedBefore) {
+    activatedBefore = true;
+    return;
+  }
   await reloadPlanList();
-})
+});
 
 watch(
     () => projectStore.getProjectId,
@@ -151,6 +307,50 @@ watch(
     },
     {immediate: true}
 );
+
+const editPlan = (record: Plan) => {
+  if (record.id == null) return;
+  router.push({
+    name: 'PlanDetail',
+    params: {planId: record.id},
+  });
+};
+
+const handleDeletePlan = async (record: Plan) => {
+  if (record.id == null) return;
+  try {
+    const res = await deletePlan(record.id);
+    if (res.data === true) {
+      message.success('删除成功');
+      await reloadPlanList();
+    } else {
+      message.error('删除失败');
+    }
+  } catch (e) {
+    // 拦截器已统一提示错误信息
+  }
+};
+
+const handleActivePlan = async (record: Plan, checked: boolean) => {
+  if (record.id == null) return;
+  const planId = record.id;
+  activeLoading.value[planId] = true;
+  try {
+    const api = checked ? activeTask : cancelTask;
+    const result = await api(planId);
+    if (result.data) {
+      message.success({content: checked ? '任务已激活' : '任务已停止', duration: 1});
+    } else {
+      // 停止时 data=false 只代表没有可取消的调度，最终以刷新后的状态为准
+      message.warning({content: '操作未生效，已刷新最新状态', duration: 2});
+    }
+  } catch (e) {
+    // 拦截器已统一提示错误信息
+  } finally {
+    activeLoading.value[planId] = false;
+    await reloadPlanList();
+  }
+};
 
 // 新建任务
 const addPlanVisible = ref(false);
@@ -172,7 +372,7 @@ const handleSubmitPlan = async () => {
     return false;
   }
 
-  addPlanForm.value.projectId = projectStore.getProjectId;
+  addPlanForm.value.projectId = projectStore.getProjectId ?? undefined;
   try {
     const result = await add(addPlanForm.value);
     if (result.data) {
@@ -214,26 +414,20 @@ const rules = {
 
 .plan-card {
   flex: 1;
-  height: 100%;
   min-height: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  box-shadow: none !important;
 
   :deep(.ant-card-body) {
     flex: 1;
-    height: 100%;
     min-height: 0;
-    overflow: hidden;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    padding: 16px 20px 20px;
   }
-}
-
-.plan-card-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
 }
 
 .plan-card-title {
@@ -241,76 +435,37 @@ const rules = {
   font-weight: 600;
 }
 
-.stat-row {
+.plan-filter-bar {
+  flex-shrink: 0;
   margin-bottom: 16px;
 }
 
-.stat-card {
-  text-align: center;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #e4e7ed 100%);
-
-  .stat-value {
-    font-size: 28px;
-    font-weight: 700;
-    color: #1d2129;
-    line-height: 1.2;
-  }
-
-  .stat-label {
-    margin-top: 4px;
-    font-size: 13px;
-    color: #4e5969;
-  }
-
-  &.stat-normal {
-    background: linear-gradient(135deg, #e8f7ef 0%, #c9f7d6 100%);
-
-    .stat-value {
-      color: #18a058;
-    }
-  }
-
-  &.stat-timing {
-    background: linear-gradient(135deg, #fdf3e3 0%, #ffe4ba 100%);
-
-    .stat-value {
-      color: #f0a020;
-    }
-  }
-
-  &.stat-active {
-    background: linear-gradient(135deg, #e8f3fd 0%, #cbe3ff 100%);
-
-    .stat-value {
-      color: #2080f0;
-    }
-  }
-}
-
-.plan-tabs {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
+.plan-name-cell {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.plan-tabs :deep(.ant-tabs-body-holder) {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #c9cdd4 transparent;
-}
+.plan-name {
+  color: #1d2129;
+  font-weight: 500;
+  cursor: pointer;
 
-:deep(.list-wrap) {
-  .list-row {
-    align-items: stretch;
-
-    .list-col {
-      margin-bottom: 16px;
-    }
+  &:hover {
+    color: #1677ff;
   }
+}
+
+.plan-desc {
+  font-size: 12px;
+  color: #86909c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-empty {
+  color: #c9cdd4;
 }
 </style>

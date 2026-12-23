@@ -29,11 +29,11 @@
         <Tooltip :title="$t('components.navbar.envManagement')">
           <Button
               class="nav-btn"
-              shape="circle"
+              type="text"
               @click="envConfigVisible = true"
           >
             <template #icon>
-              <icon-cloud/>
+              <ServerOutline/>
             </template>
           </Button>
         </Tooltip>
@@ -41,9 +41,9 @@
       <li>
         <Dropdown :trigger="['click']" :menu="localeMenu" @menu-click="onLocaleMenuClick">
           <Tooltip :title="$t('settings.language')">
-            <Button class="nav-btn" shape="circle">
+            <Button class="nav-btn" type="text">
               <template #icon>
-                <icon-language/>
+                <LanguageOutline/>
               </template>
             </Button>
           </Tooltip>
@@ -59,12 +59,12 @@
         >
           <Button
               class="nav-btn"
-              shape="circle"
+              type="text"
               @click="handleToggleTheme"
           >
             <template #icon>
-              <icon-moon-fill v-if="theme === 'dark'"/>
-              <icon-sun-fill v-else/>
+              <MoonOutline v-if="theme === 'dark'"/>
+              <SunnyOutline v-else/>
             </template>
           </Button>
         </Tooltip>
@@ -78,16 +78,17 @@
             :styles="{ content: { padding: 0, width: '480px' } }"
             @open-change="messagePopoverVisible = $event"
         >
-          <Tooltip :title="$t('settings.navbar.alerts')">
-            <div class="message-box-trigger">
-              <Badge :count="unreadCount" :dot="unreadCount > 0">
-                <Button class="nav-btn" shape="circle">
-                  <template #icon>
-                    <icon-notification/>
-                  </template>
-                </Button>
-              </Badge>
-            </div>
+          <Tooltip
+              :title="unreadCount > 0
+                ? `${$t('settings.navbar.alerts')}（${unreadCount} 条未读）`
+                : $t('settings.navbar.alerts')"
+          >
+            <Button class="nav-btn message-btn" type="text">
+              <template #icon>
+                <NotificationsOutline/>
+              </template>
+              <span v-if="unreadCount > 0" class="unread-dot"/>
+            </Button>
           </Tooltip>
           <template #content>
             <message-box/>
@@ -98,11 +99,11 @@
         <Tooltip :title="$t('components.navbar.recorderPlugin')">
           <Button
               class="nav-btn"
-              shape="circle"
+              type="text"
               @click="recorderModalVisible = true"
           >
             <template #icon>
-              <icon-video-camera/>
+              <VideocamOutline/>
             </template>
           </Button>
         </Tooltip>
@@ -129,8 +130,16 @@
 
 <script lang="ts" setup>
 import {computed, h, inject, onMounted, onUnmounted, ref, watch} from 'vue';
-import {App, Avatar, Badge, Button, Dropdown, Popover, Space, Tooltip, TypographyTitle} from 'antdv-next';
+import {App, Avatar, Button, Dropdown, Popover, Space, Tooltip, TypographyTitle} from 'antdv-next';
 import {IconCheck, IconExport, IconUser} from '@/ui/icons';
+import {
+  LanguageOutline,
+  MoonOutline,
+  NotificationsOutline,
+  ServerOutline,
+  SunnyOutline,
+  VideocamOutline,
+} from '@vicons/ionicons5';
 import {useDark, useToggle} from '@vueuse/core';
 import {useAppStore, usePermissionStore, useProjectStore, useUserStore, useWorkspaceStore} from '@/store';
 import {LOCALE_OPTIONS} from '@/locale';
@@ -357,13 +366,19 @@ watch(
 
 .right-side {
   display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
   padding-right: 16px;
   list-style: none;
 
   li {
     display: flex;
     align-items: center;
-    padding: 0 10px;
+  }
+
+  li:last-child {
+    margin-left: 8px;
   }
 
   a {
@@ -372,9 +387,38 @@ watch(
   }
 
   .nav-btn {
-    border-color: rgb(var(--gray-2));
-    color: rgb(var(--gray-8));
-    font-size: 16px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 6px;
+    color: var(--color-text-2);
+    font-size: 18px;
+
+    &:hover,
+    &:focus {
+      color: var(--color-text-1);
+      background-color: var(--color-fill-2);
+    }
+  }
+
+  .message-btn {
+    position: relative;
+  }
+
+  .unread-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #f53f3f;
+    box-shadow: 0 0 0 1.5px var(--color-bg-2);
+    pointer-events: none;
   }
 
   .user-trigger {
