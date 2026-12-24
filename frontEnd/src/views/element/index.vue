@@ -64,6 +64,7 @@
                 <template #titleRender="node">
                   <Tooltip :title="node.elementName" placement="top">
                     <div class="element-node-title-wrap">
+                      <icon-folder v-if="!node.children?.length" class="element-node-leaf-icon"/>
                       <span class="element-node-title">{{ node.elementName }}</span>
                     </div>
                   </Tooltip>
@@ -187,14 +188,18 @@
       </Form>
     </Modal>
 
-    <!--添加元素对话框-->
-    <Modal v-model:open="addOrUpdateElementVisible" title="新建元素" @cancel="handleElementCancel"
-             @ok="handleElementBeforeOk">
-      <Form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules" :label-col="{ style: { width: '90px' } }">
+        <!--添加元素对话框-->
+    <Modal v-model:open="addOrUpdateElementVisible" :title="`${modalMode}元素`" @cancel="handleElementCancel"
+           :width="680" :style="{ maxWidth: 'calc(100vw - 32px)' }"
+           :styles="{ body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto', overflowX: 'hidden' } }"
+           @ok="handleElementBeforeOk">
+      <Form ref="addElementFormRef" :model="addOrUpdateElementForm" :rules="addElementFormRules"
+            :label-col="{ style: { width: '84px' } }" class="element-edit-form">
         <FormItem name="parentId" label="所属目录" required>
           <TreeSelect
               :tree-data="folderTree"
               placeholder="元素所属目录"
+              style="width: 100%"
               :fieldNames="{
                 value: 'id',
                 label: 'elementName',
@@ -208,38 +213,44 @@
           </TreeSelect>
         </FormItem>
         <FormItem name="elementName" label="元素名称" required>
-          <Input v-model:value="addOrUpdateElementForm.elementName"/>
+          <Input v-model:value="addOrUpdateElementForm.elementName" style="width: 100%"/>
         </FormItem>
-        <FormItem :label="$t('element.form.locatorChain')">
+        <FormItem :label="$t('element.form.locatorChain')" required>
           <div class="locator-chain-editor">
-            <div class="locator-chain-tip">{{ $t('element.form.chainTip') }}</div>
-            <div v-for="(item, idx) in locatorChainDraft" :key="idx" class="locator-chain-item">
-              <span class="locator-chain-index">{{ idx + 1 }}</span>
-              <Select v-model:value="item.type" class="locator-chain-type"
-                        :placeholder="$t('element.form.locatorTypePlaceholder')"
-                        :options="locatorTypeSelectOptions">
-              </Select>
-              <Input v-model:value="item.value" class="locator-chain-value"
-                       :placeholder="item.type === 'ROLE' ? $t('element.form.roleValuePlaceholder') : $t('element.form.locatorValuePlaceholder')"/>
-              <Button type="text" size="small" :disabled="idx === 0" @click="moveChainItem(idx, -1)">
-                <template #icon>
-                  <icon-up/>
-                </template>
-              </Button>
-              <Button type="text" size="small" :disabled="idx === locatorChainDraft.length - 1"
-                        @click="moveChainItem(idx, 1)">
-                <template #icon>
-                  <icon-down/>
-                </template>
-              </Button>
-              <Button type="text" size="small" danger :disabled="locatorChainDraft.length <= 1"
-                        @click="removeChainItem(idx)">
-                <template #icon>
-                  <icon-delete/>
-                </template>
-              </Button>
+            <div class="locator-chain-tip">
+              <icon-info-circle-fill class="locator-chain-tip-icon"/>
+              <span>{{ $t('element.form.chainTip') }}</span>
             </div>
-            <Button block type="dashed" @click="addChainItem">
+            <div class="locator-chain-list">
+              <div v-for="(item, idx) in locatorChainDraft" :key="idx" class="locator-chain-item">
+                <span class="locator-chain-index" :class="{'is-primary': idx === 0}">{{ idx + 1 }}</span>
+                <Select v-model:value="item.type" class="locator-chain-type"
+                        :placeholder="$t('element.form.locatorTypePlaceholder')"
+                        :options="locatorTypeSelectOptions"/>
+                <Input v-model:value="item.value" class="locator-chain-value"
+                       :placeholder="item.type === 'ROLE' ? $t('element.form.roleValuePlaceholder') : $t('element.form.locatorValuePlaceholder')"/>
+                <div class="locator-chain-actions">
+                  <Button type="text" size="small" title="上移" :disabled="idx === 0" @click="moveChainItem(idx, -1)">
+                    <template #icon>
+                      <icon-up/>
+                    </template>
+                  </Button>
+                  <Button type="text" size="small" title="下移" :disabled="idx === locatorChainDraft.length - 1"
+                          @click="moveChainItem(idx, 1)">
+                    <template #icon>
+                      <icon-down/>
+                    </template>
+                  </Button>
+                  <Button type="text" size="small" danger title="删除" :disabled="locatorChainDraft.length <= 1"
+                          @click="removeChainItem(idx)">
+                    <template #icon>
+                      <icon-delete/>
+                    </template>
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <Button block type="dashed" class="locator-chain-add-btn" @click="addChainItem">
               <template #icon>
                 <icon-plus/>
               </template>
@@ -247,9 +258,9 @@
             </Button>
           </div>
         </FormItem>
-        <FormItem name="description" label="元素描述">
+        <FormItem name="description" label="元素描述" class="element-desc-item">
           <TextArea v-model:value="addOrUpdateElementForm.description" allow-clear :maxlength="50" show-count
-                      :auto-size="true"/>
+                    style="width: 100%" :auto-size="{ minRows: 2, maxRows: 4 }"/>
         </FormItem>
       </Form>
     </Modal>
@@ -1095,14 +1106,23 @@ watch(
 }
 
 .element-node-title-wrap {
+  position: relative;
   display: flex;
   align-items: center;
   flex: 1;
   max-width: 100%;
   min-width: 0;
-  overflow: hidden;
   padding-right: 24px;
 }
+.element-node-leaf-icon {
+  position: absolute;
+  right: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
 
 .element-node-title {
   flex: 1;
@@ -1241,34 +1261,97 @@ watch(
   justify-content: center;
 }
 
-/* 定位链编辑器 */
+/* 新建/编辑元素弹窗与定位链编辑器 */
+.element-edit-form {
+  width: 100%;
+  min-width: 0;
+}
+
+.element-edit-form :deep(.ant-form-item) {
+  margin-bottom: 16px;
+}
+
+.element-edit-form :deep(.ant-form-item-control),
+.element-edit-form :deep(.ant-form-item-control-input),
+.element-edit-form :deep(.ant-form-item-control-input-content) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.element-desc-item {
+  margin-bottom: 4px !important;
+}
+
 .locator-chain-editor {
   width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary, #fafafa);
 }
 
 .locator-chain-tip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
   font-size: 12px;
-  color: var(--color-text-3);
-  margin-bottom: 8px;
+  line-height: 1.5;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.locator-chain-tip-icon {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--ant-color-primary, #1677ff);
+}
+
+.locator-chain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .locator-chain-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 8px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  background: var(--ant-color-bg-container, #fff);
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 6px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.locator-chain-item:hover {
+  border-color: var(--ant-color-border, #d9d9d9);
 }
 
 .locator-chain-index {
   flex-shrink: 0;
-  width: 16px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   font-size: 12px;
-  color: var(--color-text-3);
+  font-weight: 600;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
+}
+
+.locator-chain-index.is-primary {
+  color: var(--ant-color-primary, #1677ff);
+  background: var(--ant-color-primary-bg, #e6f4ff);
 }
 
 .locator-chain-type {
-  width: 130px;
+  width: 144px;
   flex-shrink: 0;
 }
 
@@ -1276,4 +1359,24 @@ watch(
   flex: 1;
   min-width: 0;
 }
-</style>
+
+.locator-chain-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.locator-chain-actions :deep(.ant-btn) {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.locator-chain-add-btn {
+  margin-top: 10px;
+  background: var(--ant-color-bg-container, #fff);
+}</style>
