@@ -6,7 +6,7 @@
 # ============================================
 
 # ---- 阶段 1：构建 ----
-FROM maven:3.9-eclipse-temurin-17 AS builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 
 WORKDIR /build
 
@@ -38,8 +38,8 @@ COPY . .
 RUN mvn -s /root/.m2/settings.xml -B -ntp clean package -pl platform-starter -am -DskipTests
 
 # ---- 阶段 2：运行 ----
-# Playwright 官方 Java 镜像，已包含 Chrome + 依赖
-FROM mcr.azure.cn/playwright/java:v1.52.0
+# noble 版本内置 OpenJDK 21 + Chrome，与后端 release 21 匹配
+FROM mcr.azure.cn/playwright/java:v1.52.0-noble
 
 WORKDIR /app
 
