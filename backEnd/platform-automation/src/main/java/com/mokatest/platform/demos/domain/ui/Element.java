@@ -42,8 +42,9 @@ public class Element implements Serializable {
     private Object elementType;
 
     /**
-     * 定位类型
+     * 定位类型（数据库存小写值如 placeholder，Java 侧可传枚举或大写字符串，由 TypeHandler 归一化）
      */
+    @TableField(typeHandler = com.mokatest.platform.demos.config.ElementLocatorTypeHandler.class)
     private Object locatorType;
 
     /**

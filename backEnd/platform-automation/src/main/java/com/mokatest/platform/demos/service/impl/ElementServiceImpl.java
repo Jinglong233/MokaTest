@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.repository.CrudRepository;
-import com.mokatest.platform.demos.domain.ui.uiEnum.element.ElementLocatorType;
 import com.mokatest.platform.demos.domain.ui.uiEnum.element.ElementType;
 import com.mokatest.platform.demos.domain.ui.Element;
 import com.mokatest.platform.demos.domain.ui.dto.queryDto.ElementQueryDTO;
@@ -278,7 +277,8 @@ public class ElementServiceImpl extends CrudRepository<ElementMapper, Element> i
         }
 
         if (StringUtils.isNotBlank(queryDTO.getLocatorType())) {
-            queryWrapper.eq(Element::getLocatorType, ElementLocatorType.valueOf(queryDTO.getLocatorType().toString()));
+            queryWrapper.eq(Element::getLocatorType,
+                    queryDTO.getLocatorType().toString().trim().toLowerCase(java.util.Locale.ROOT));
         }
 
         if (StringUtils.isNotBlank(queryDTO.getProjectId())) {
@@ -317,7 +317,8 @@ public class ElementServiceImpl extends CrudRepository<ElementMapper, Element> i
         }
 
         if (StringUtils.isNotBlank(queryDTO.getLocatorType())) {
-            queryWrapper.eq(Element::getLocatorType, ElementLocatorType.valueOf(queryDTO.getLocatorType().toString()));
+            queryWrapper.eq(Element::getLocatorType,
+                    queryDTO.getLocatorType().toString().trim().toLowerCase(java.util.Locale.ROOT));
         }
 
         if (StringUtils.isNotBlank(queryDTO.getProjectId())) {
