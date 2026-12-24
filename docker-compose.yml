@@ -75,6 +75,7 @@ services:
       minio-init:
         condition: service_completed_successfully
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       # 覆盖数据库连接（Docker 内部网络通过服务名访问）
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/mokatest?stringtype=unspecified}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-mokatest}
@@ -93,6 +94,9 @@ services:
       STORAGE_MINIO_USE_PROXY: "true"
     ports:
       - "${BACKEND_PORT:-7529}:7529"
+    volumes:
+      # 本地存储模式下持久化上传文件（STORAGE_TYPE=minio 时不占用）
+      - ./uploads:/app/uploads
     # 资源限制：2C4G 服务器专用
     deploy:
       resources:
