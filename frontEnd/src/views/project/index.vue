@@ -15,6 +15,10 @@
 
     <ProjectWelcome variant="banner" :user-name="displayUserName"/>
 
+    <Card class="recorder-guide-inline-card" size="small" variant="borderless">
+      <RecorderGuideContent horizontal />
+    </Card>
+
     <Card class="project-content" variant="borderless">
       <template #title>
         <div class="project-title-row">
@@ -468,6 +472,7 @@ import useLoadState from '@/hooks/useLoadState';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import LoadError from '@/components/load-error/index.vue';
 import ProjectForm from "@/components/project-form/index.vue";
+import RecorderGuideContent from "@/components/recorder-guide/RecorderGuideContent.vue";
 import ProjectWelcome from "./components/ProjectWelcome.vue";
 import { useProjectStore, useUserStore, usePermissionStore } from "@/store";
 import useDataStore from "@/store/modules/nav";
@@ -1093,6 +1098,16 @@ const handleProjectSuccess = async (project?: Project) => {
   gap: 10px;
   flex-wrap: wrap;
 }
+.recorder-guide-inline-card {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.recorder-guide-inline-card :deep(.ant-card-body) {
+  padding: 12px 20px;
+}
+
 .project-content {
   border-radius: 12px;
   flex: 1;

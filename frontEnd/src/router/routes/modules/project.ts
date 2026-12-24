@@ -10,7 +10,7 @@ const Project = {
         locale: 'menu.project',
         requiresAuth: false,
         icon: 'icon-list',
-        order: 0,
+        order: -3,
         hideChildrenInMenu: true,
         permission: 'project:view',
     },
