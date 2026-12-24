@@ -1,0 +1,9 @@
+package com.mokatest.platform.demos.qa.knowledge.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.mokatest.platform.demos.qa.knowledge.domain.KnowledgeDoc;
+import org.apache.ibatis.annotations.Mapper;
+
+@Mapper
+public interface KnowledgeDocMapper extends BaseMapper<KnowledgeDoc> {
+}

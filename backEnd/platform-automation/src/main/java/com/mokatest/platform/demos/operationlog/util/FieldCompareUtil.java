@@ -168,7 +168,6 @@ public class FieldCompareUtil {
         COMMON_LABEL_MAP.put("caseType", "用例类型");
         COMMON_LABEL_MAP.put("lastResult", "最近执行结果");
         COMMON_LABEL_MAP.put("lastExecuteTime", "最近执行时间");
-        COMMON_LABEL_MAP.put("expectDuration", "预期执行时长");
         COMMON_LABEL_MAP.put("content", "内容");
         COMMON_LABEL_MAP.put("source", "来源");
         COMMON_LABEL_MAP.put("reqType", "需求类型");

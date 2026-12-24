@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.TestCase;
 
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 文字用例 Service
  */
-public interface TestCaseService extends IService<TestCase> {
+public interface TestCaseService extends IRepository<TestCase> {
 
     SaResult listByProject(Integer projectId, Integer moduleId, Integer setId, Integer requirementId, String keyword, String lastResult, Integer page, Integer pageSize, Integer excludePlanId, String status);
 

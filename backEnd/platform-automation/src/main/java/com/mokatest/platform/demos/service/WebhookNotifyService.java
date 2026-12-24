@@ -41,7 +41,7 @@ public interface WebhookNotifyService {
      * 用于前端「测试发送」按钮，验证 URL 和密钥是否正确。
      *
      * @param planWebhook Webhook 配置
-     * @return true = 发送成功（HTTP 200）；false = 发送失败
+     * @return null = 发送成功；否则为失败原因（HTTP 非 2xx 或平台业务错误）
      */
-    Boolean testSend(PlanWebhook planWebhook);
+    String testSend(PlanWebhook planWebhook);
 }

@@ -1,10 +1,10 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.BugComment;
 
-public interface BugCommentService extends IService<BugComment> {
+public interface BugCommentService extends IRepository<BugComment> {
 
     SaResult listByBug(Integer bugId);
 

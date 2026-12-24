@@ -42,7 +42,7 @@ public class TeamContextInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        // SSE（SseEmitter）完成时容器会以 ASYNC 类型二次分发请求，直接放行
+        // SSE 流式响应完成时容器会以 ASYNC 类型二次分发请求，直接放行
         if (request.getDispatcherType() == jakarta.servlet.DispatcherType.ASYNC) {
             return true;
         }

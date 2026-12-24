@@ -4,7 +4,7 @@ import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.mapper.SysOperationLogMapper;
 import com.mokatest.platform.demos.operationlog.domain.SysOperationLog;
 import com.mokatest.platform.demos.operationlog.dto.OperationLogQueryDTO;
@@ -22,7 +22,7 @@ import java.util.Map;
  */
 @Slf4j
 @Service
-public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMapper, SysOperationLog> implements SysOperationLogService {
+public class SysOperationLogServiceImpl extends CrudRepository<SysOperationLogMapper, SysOperationLog> implements SysOperationLogService {
 
     @Override
     @Async("operationLogExecutor")
@@ -68,7 +68,7 @@ public class SysOperationLogServiceImpl extends ServiceImpl<SysOperationLogMappe
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        baseMapper.deleteBatchIds(ids);
+        baseMapper.deleteByIds(ids);
     }
 
     @Override

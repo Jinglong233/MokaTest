@@ -149,10 +149,10 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
      * 用于前端「测试发送」按钮。
      */
     @Override
-    public Boolean testSend(PlanWebhook planWebhook) {
+    public String testSend(PlanWebhook planWebhook) {
         if (planWebhook == null || planWebhook.getUrl() == null || planWebhook.getUrl().trim().isEmpty()) {
             log.warn("测试发送失败：Webhook 配置或 URL 为空");
-            return false;
+            return "Webhook 配置或 URL 为空";
         }
 
         try {
@@ -162,11 +162,10 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
                     + "配置名称：" + (planWebhook.getName() != null ? planWebhook.getName() : "未命名") + "\n"
                     + "平台类型：" + planWebhook.getType();
 
-            // 根据平台类型构造请求体
-            String requestBody = buildRequestBody(planWebhook, "测试计划", messageText, true);
-
-            // 计算签名并构造完整 URL
-            String finalUrl = buildSignedUrl(planWebhook);
+            // 飞书签名进请求体，钉钉/企微签名拼 URL
+            Signature signature = buildSignature(planWebhook);
+            String requestBody = buildRequestBody(planWebhook, "测试计划", messageText, true, signature);
+            String finalUrl = buildFinalUrl(planWebhook, signature);
 
             // 发送 HTTP POST 请求
             Request request = new Request.Builder()
@@ -177,15 +176,20 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
             try (Response response = HTTP_CLIENT.newCall(request).execute()) {
                 String body = response.body() != null ? response.body().string() : "empty";
                 log.info("Webhook 测试发送 [{}] 响应：HTTP {}，body={}", planWebhook.getType(), response.code(), body);
-                boolean success = response.isSuccessful();
-                if (!success) {
+                if (!response.isSuccessful()) {
                     log.warn("测试发送响应异常，code={}，body={}", response.code(), body);
+                    return "HTTP " + response.code() + "：" + abbreviate(body);
                 }
-                return success;
+                String platformError = platformError(body);
+                if (platformError != null) {
+                    log.warn("测试发送被平台拒绝：{}", platformError);
+                    return platformError;
+                }
+                return null;
             }
         } catch (Exception e) {
             log.error("测试发送异常", e);
-            return false;
+            return "发送异常：" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
         }
     }
 
@@ -201,11 +205,10 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
         String title = buildMessageTitle(plan, report);
         String content = buildMessageContent(plan, report);
 
-        // 根据平台类型构造 JSON 请求体
-        String requestBody = buildRequestBody(hook, title, content, false);
-
-        // 计算签名（如配置了 secret）并构造完整 URL
-        String finalUrl = buildSignedUrl(hook);
+        // 飞书签名进请求体，钉钉/企微签名拼 URL
+        Signature signature = buildSignature(hook);
+        String requestBody = buildRequestBody(hook, title, content, false, signature);
+        String finalUrl = buildFinalUrl(hook, signature);
 
         // 发送 HTTP POST
         log.info("Webhook 请求 [{}] URL={}，Body={}", hook.getType(), finalUrl, requestBody);
@@ -219,6 +222,10 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
             log.info("Webhook 平台 [{}] 响应：HTTP {}，body={}", hook.getType(), response.code(), body);
             if (!response.isSuccessful()) {
                 throw new RuntimeException("HTTP " + response.code() + ", body=" + body);
+            }
+            String platformError = platformError(body);
+            if (platformError != null) {
+                throw new RuntimeException(platformError);
             }
         }
     }
@@ -278,7 +285,8 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
      * @param isTest    是否为测试消息
      * @return JSON 字符串
      */
-    private String buildRequestBody(PlanWebhook hook, String title, String content, boolean isTest) {
+    private String buildRequestBody(PlanWebhook hook, String title, String content, boolean isTest,
+                                   Signature signature) {
         WebhookType type = WebhookType.valueOf(hook.getType());
 
         switch (type) {
@@ -287,7 +295,7 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
             case WECHAT:
                 return buildWechatBody(hook, title, content, isTest);
             case FEISHU:
-                return buildFeishuBody(hook, title, content, isTest);
+                return buildFeishuBody(hook, title, content, signature);
             case CUSTOM:
                 return buildCustomBody(hook, title, content, isTest);
             default:
@@ -368,13 +376,18 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
      * 
      * 使用 text 类型（最通用，无需卡片模板），如后续需要卡片样式可升级。
      */
-    private String buildFeishuBody(PlanWebhook hook, String title, String content, boolean isTest) {
+    private String buildFeishuBody(PlanWebhook hook, String title, String content, Signature signature) {
         JsonObject text = new JsonObject();
         // 飞书 text 消息不需要 Markdown 解析，将 ** 去掉
         String plainText = (title + "\n" + content).replace("**", "").replace("❌", "[失败]").replace("✅", "[成功]");
         text.addProperty("text", plainText);
 
         JsonObject body = new JsonObject();
+        // 飞书加签要求在请求体中携带 timestamp 与 sign
+        if (signature != null) {
+            body.addProperty("timestamp", signature.timestamp());
+            body.addProperty("sign", signature.sign());
+        }
         body.addProperty("msg_type", "text");
         body.add("content", text);
 
@@ -405,69 +418,100 @@ public class WebhookNotifyServiceImpl implements WebhookNotifyService {
     }
 
     /**
-     * 计算签名并构造完整 URL
+     * 计算签名：钉钉/企微用毫秒时间戳，飞书用秒级时间戳
      * 
-     * 钉钉/企微/飞书均使用 HmacSHA256 加签算法，但时间戳单位不同：
-     *   钉钉/企微：毫秒级时间戳（13位）
-     *   飞书：秒级时间戳（10位）
      * <pre>
-     *   stringToSign = timestamp + "\n" + secret
-     *   sign = Base64(HmacSHA256(stringToSign, secret))
-     *   url 追加 &timestamp={timestamp}&sign={sign}
+     *   钉钉/企微：key = secret，message = timestamp + "\n" + secret
+     *   飞书：    key = timestamp + "\n" + secret，message = ""（空消息）
      * </pre>
      * 
-     * 若未配置 secret（空字符串或 null），直接返回原始 URL，不追加签名参数。
+     * 若未配置 secret（空字符串或 null）返回 null，不附加签名。
      *
      * @param hook Webhook 配置
-     * @return 带签名参数的完整 URL
+     * @return 签名信息；未配置密钥时为 null
      */
-    private String buildSignedUrl(PlanWebhook hook) throws Exception {
-        String url = hook.getUrl();
-        if (url == null || url.trim().isEmpty()) {
-            throw new IllegalArgumentException("Webhook URL 不能为空");
+    private Signature buildSignature(PlanWebhook hook) throws Exception {
+        String secret = hook.getSecret();
+        if (secret == null || secret.trim().isEmpty()) {
+            return null;
         }
-
-        // 未配置密钥时直接返回原始 URL
-        if (hook.getSecret() == null || hook.getSecret().trim().isEmpty()) {
-            return url;
-        }
-
-        // 不同平台时间戳单位不同：飞书用秒级，钉钉/企微用毫秒级
-        long timestamp;
-        if (WebhookType.FEISHU.name().equals(hook.getType())) {
-            timestamp = System.currentTimeMillis() / 1000;
-        } else {
-            timestamp = System.currentTimeMillis();
-        }
+        boolean feishu = WebhookType.FEISHU.name().equals(hook.getType());
+        long timestamp = feishu ? System.currentTimeMillis() / 1000 : System.currentTimeMillis();
         log.info("Webhook 签名计算，平台=[{}]，timestamp=[{}]，secret长度=[{}]",
-                hook.getType(), timestamp, hook.getSecret() != null ? hook.getSecret().length() : 0);
+                hook.getType(), timestamp, secret.length());
 
-        // HmacSHA256 签名 —— 不同平台签名算法不同：
-        // 钉钉/企微：key = secret，message = timestamp + "\n" + secret
-        // 飞书：    key = timestamp + "\n" + secret，message = ""（空消息）
         Mac mac = Mac.getInstance("HmacSHA256");
         byte[] signData;
-        if (WebhookType.FEISHU.name().equals(hook.getType())) {
-            String stringToSign = timestamp + "\n" + hook.getSecret();
+        if (feishu) {
+            String stringToSign = timestamp + "\n" + secret;
             mac.init(new SecretKeySpec(stringToSign.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            signData = mac.doFinal(new byte[0]); // message 为空
+            signData = mac.doFinal(new byte[0]);
         } else {
-            String stringToSign = timestamp + "\n" + hook.getSecret();
-            mac.init(new SecretKeySpec(hook.getSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String stringToSign = timestamp + "\n" + secret;
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             signData = mac.doFinal(stringToSign.getBytes(StandardCharsets.UTF_8));
         }
+        return new Signature(String.valueOf(timestamp), Base64.getEncoder().encodeToString(signData));
+    }
 
-        // Base64 编码
-        String sign = Base64.getEncoder().encodeToString(signData);
-
-        // 钉钉/企微需要对 sign 做 URL 编码（官方文档要求）
-        // 飞书不需要 URL 编码，直接拼接原始 Base64 字符串
-        if (!WebhookType.FEISHU.name().equals(hook.getType())) {
-            sign = URLEncoder.encode(sign, StandardCharsets.UTF_8.name());
+    /**
+     * 构造最终请求地址：飞书签名已在请求体中，URL 不变；钉钉/企微把签名拼到 URL 查询参数
+     */
+    private String buildFinalUrl(PlanWebhook hook, Signature signature) {
+        String url = hook.getUrl();
+        if (signature == null || WebhookType.FEISHU.name().equals(hook.getType())) {
+            return url;
         }
-
-        // 拼接参数（判断 URL 是否已有查询参数，决定用 ? 还是 &）
+        String encodedSign = URLEncoder.encode(signature.sign(), StandardCharsets.UTF_8);
         String separator = url.contains("?") ? "&" : "?";
-        return url + separator + "timestamp=" + timestamp + "&sign=" + sign;
+        return url + separator + "timestamp=" + signature.timestamp() + "&sign=" + encodedSign;
+    }
+
+    /**
+     * 解析平台响应体：按 errcode / code / StatusCode 判断，非 0 视为发送失败。
+     * 不按配置的类型限定字段，类型配错时也能把平台的真实报错透出来。
+     *
+     * @return null 表示业务成功；否则返回失败原因
+     */
+    private String platformError(String body) {
+        if (body == null || body.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            JsonObject json = GSON.fromJson(body, JsonObject.class);
+            if (json == null) {
+                return null;
+            }
+            if (json.has("errcode")) {
+                int errcode = json.get("errcode").getAsInt();
+                return errcode == 0 ? null : "平台返回 errcode=" + errcode + "：" + jsonString(json, "errmsg");
+            }
+            if (json.has("code")) {
+                int code = json.get("code").getAsInt();
+                return code == 0 ? null : "平台返回 code=" + code + "：" + jsonString(json, "msg");
+            }
+            if (json.has("StatusCode")) {
+                int code = json.get("StatusCode").getAsInt();
+                return code == 0 ? null : "平台返回 StatusCode=" + code + "：" + jsonString(json, "StatusMessage");
+            }
+            return null;
+        } catch (Exception e) {
+            // 非 JSON 响应（如自定义接收方返回纯文本）不判业务错误
+            return null;
+        }
+    }
+
+    private static String jsonString(JsonObject json, String field) {
+        return json.has(field) && !json.get(field).isJsonNull() ? json.get(field).getAsString() : "";
+    }
+
+    private static String abbreviate(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= 300 ? value : value.substring(0, 300) + "...";
+    }
+
+    private record Signature(String timestamp, String sign) {
     }
 }

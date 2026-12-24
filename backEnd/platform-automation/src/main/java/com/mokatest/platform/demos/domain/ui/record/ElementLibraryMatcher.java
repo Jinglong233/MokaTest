@@ -34,9 +34,10 @@ public class ElementLibraryMatcher {
             return null;
         }
         QueryWrapper<Element> wrapper = new QueryWrapper<>();
-        wrapper.eq("project_id", projectId);
+        // element.project_id 为 varchar 列，PG 不做隐式类型转换
+        wrapper.eq("project_id", String.valueOf(projectId));
         wrapper.eq("element_type", "ELEMENT");
-        wrapper.eq("locator_type", candidate.getLocatorType());
+        wrapper.eq("locator_type", candidate.getLocatorType().trim().toLowerCase(java.util.Locale.ROOT));
         wrapper.eq("locator_value", candidate.getLocatorValue());
         wrapper.eq("is_deleted", 0);
         // 确定性排序，避免同值多命中时结果不稳定

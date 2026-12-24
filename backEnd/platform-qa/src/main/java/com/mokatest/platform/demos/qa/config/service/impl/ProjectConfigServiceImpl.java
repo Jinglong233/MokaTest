@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.qa.config.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.config.domain.ProjectConfig;
 import com.mokatest.platform.demos.qa.config.mapper.ProjectConfigMapper;
 import com.mokatest.platform.demos.qa.config.service.ProjectConfigService;
@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Slf4j
 @Service
-public class ProjectConfigServiceImpl extends ServiceImpl<ProjectConfigMapper, ProjectConfig> implements ProjectConfigService {
+public class ProjectConfigServiceImpl extends CrudRepository<ProjectConfigMapper, ProjectConfig> implements ProjectConfigService {
 
     /**
      * 缓存：projectId:configType → (configKey → configValue)

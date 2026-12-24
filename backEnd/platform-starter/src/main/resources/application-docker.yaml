@@ -18,10 +18,11 @@ server:
 spring:
   datasource:
     # 数据库连接由 docker-compose 环境变量注入，此处保留兜底配置
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://mysql:3306/mokatest?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
-    username: ${SPRING_DATASOURCE_USERNAME:root}
+    # stringtype=unspecified：让 setString 直写 jsonb 列（JSON TypeHandler 兼容）
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/mokatest?stringtype=unspecified}
+    username: ${SPRING_DATASOURCE_USERNAME:mokatest}
     password: ${SPRING_DATASOURCE_PASSWORD:mokatest123}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: org.postgresql.Driver
     # === Hikari 连接池：严格限制 ===
     hikari:
       pool-name: MokaTestHikariPool

@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.domain.ui.dto.queryDto.UserQueryDTO;
 import com.mokatest.platform.demos.domain.ui.dto.user.AdminCreateUserDTO;
@@ -14,7 +14,7 @@ import com.mokatest.platform.demos.domain.ui.dto.user.UserInfoDTO;
  * @description 针对表【user(用户表)】的数据库操作Service
  * @createDate 2026-03-19 17:00:25
  */
-public interface UserService extends IService<User> {
+public interface UserService extends IRepository<User> {
 
     SaResult register(UserInfoDTO userInfoDTO);
 

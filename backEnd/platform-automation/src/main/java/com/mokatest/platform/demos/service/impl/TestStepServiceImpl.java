@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.Scene;
 import com.mokatest.platform.demos.domain.ui.TestStep;
 import com.mokatest.platform.demos.domain.ui.dto.other.AddAdjacentStepDTO;
@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
  * @createDate 2025-07-26 11:10:33
  */
 @Service
-public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> implements TestStepService {
+public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep> implements TestStepService {
 
     @Resource
     private TestStepMapper testStepMapper;
@@ -82,7 +82,8 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
 
         // 获取场景列表
         QueryWrapper<TestStep> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("scenario_id", sceneId);
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("scenario_id", String.valueOf(sceneId));
         List<TestStep> testSteps = testStepMapper.selectList(queryWrapper);
         if (testSteps.isEmpty()) return new ArrayList<>();
         // 获取所有的父节点
@@ -163,7 +164,8 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
             throw new RuntimeException("缺少场景id");
         }
         QueryWrapper<TestStep> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("scenario_id", sceneId);
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("scenario_id", String.valueOf(sceneId));
         List<TestStep> testSteps = testStepMapper.selectList(queryWrapper);
         if (testSteps.isEmpty()) {
             return new ArrayList<>();
@@ -390,7 +392,7 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
             return true;
         }
         // 批量查询
-        List<TestStep> testSteps = testStepMapper.selectBatchIds(stepIds);
+        List<TestStep> testSteps = testStepMapper.selectByIds(stepIds);
         if (testSteps.isEmpty()) {
             return true;
         }
@@ -414,7 +416,7 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
             return true;
         }
         // 批量查询
-        List<TestStep> testSteps = testStepMapper.selectBatchIds(stepIds);
+        List<TestStep> testSteps = testStepMapper.selectByIds(stepIds);
         if (testSteps.isEmpty()) {
             return true;
         }
@@ -439,7 +441,7 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
             return true;
         }
         // 批量查询
-        List<TestStep> testSteps = testStepMapper.selectBatchIds(stepIds);
+        List<TestStep> testSteps = testStepMapper.selectByIds(stepIds);
         if (testSteps.isEmpty()) {
             return true;
         }
@@ -531,7 +533,7 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
         if (targetScene == null) throw new ParamIsEmptyException("目标场景不存在");
         String targetProjectId = targetScene.getProjectId();
 
-        List<TestStep> steps = testStepMapper.selectBatchIds(sourceStepIds);
+        List<TestStep> steps = testStepMapper.selectByIds(sourceStepIds);
         if (steps.isEmpty()) return true;
 
         // 安全校验：只能导入同一项目下的步骤
@@ -550,12 +552,12 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
             }
         }
 
-        List<TestStep> allSteps = testStepMapper.selectBatchIds(new ArrayList<>(allImportIds));
+        List<TestStep> allSteps = testStepMapper.selectByIds(new ArrayList<>(allImportIds));
         if (allSteps.isEmpty()) return true;
 
         // 获取目标场景当前步骤数量，用于给顶层步骤分配 orderIndex
         int currentSceneStepCount = testStepMapper.selectCount(
-                new QueryWrapper<TestStep>().eq("scenario_id", targetSceneId)).intValue();
+                new QueryWrapper<TestStep>().eq("scenario_id", String.valueOf(targetSceneId))).intValue();
 
         // 构建旧ID -> 新实体的映射
         Map<Integer, TestStep> idMapping = new HashMap<>();
@@ -610,7 +612,7 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
         if (targetScene == null) throw new ParamIsEmptyException("目标场景不存在");
         String targetProjectId = targetScene.getProjectId();
 
-        List<Scene> sourceScenes = sceneMapper.selectBatchIds(sourceSceneIds);
+        List<Scene> sourceScenes = sceneMapper.selectByIds(sourceSceneIds);
         if (sourceScenes.isEmpty()) return true;
 
         // 安全校验：只能导入同一项目下的场景
@@ -622,12 +624,13 @@ public class TestStepServiceImpl extends ServiceImpl<TestStepMapper, TestStep> i
 
         // 获取当前场景的步骤数量
         int currentSceneStepCount = testStepMapper.selectCount(new QueryWrapper<TestStep>().eq("scenario_id",
-                targetSceneId)).intValue();
+                String.valueOf(targetSceneId))).intValue();
         // 2. 第一遍：创建所有新对象（无parentId）
         for (Scene scene : sourceScenes) {
             QueryWrapper<TestStep> queryWrapper
                     = new QueryWrapper<>();
-            queryWrapper.eq("scenario_id", scene.getId());
+            // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+            queryWrapper.eq("scenario_id", String.valueOf(scene.getId()));
             queryWrapper.eq("project_id", scene.getProjectId());
             // 获取scene下的所有步骤
             List<TestStep> steps = testStepMapper

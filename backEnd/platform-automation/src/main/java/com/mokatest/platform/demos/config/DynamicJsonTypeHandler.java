@@ -1,7 +1,6 @@
 package com.mokatest.platform.demos.config;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mokatest.platform.demos.util.JsonbEnvelopeUtils;
 import org.apache.ibatis.type.BaseTypeHandler;
 import org.apache.ibatis.type.JdbcType;
 
@@ -11,54 +10,30 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class DynamicJsonTypeHandler extends BaseTypeHandler<Object> {
-    private static final ObjectMapper objectMapper = new ObjectMapper();
-    
+
     @Override
     public void setNonNullParameter(PreparedStatement ps, int i, Object parameter, JdbcType jdbcType) throws SQLException {
-        // 如果已经是字符串，直接使用；否则序列化为 JSON
-        if (parameter instanceof String) {
-            ps.setString(i, (String) parameter);
-        } else {
-            ps.setString(i, toJson(parameter));
-        }
+        // 写前统一归一化，避免历史 PG jsonb 信封被原样回存、每保存一次多包一层
+        ps.setString(i, JsonbEnvelopeUtils.toCleanJson(parameter));
     }
 
     @Override
     public Object getNullableResult(ResultSet rs, String columnName) throws SQLException {
-        String json = rs.getString(columnName);
-        return fromJson(json);
+        return fromJson(rs.getString(columnName));
     }
 
     @Override
     public Object getNullableResult(ResultSet rs, int columnIndex) throws SQLException {
-        String json = rs.getString(columnIndex);
-        return fromJson(json);
+        return fromJson(rs.getString(columnIndex));
     }
 
     @Override
     public Object getNullableResult(CallableStatement cs, int columnIndex) throws SQLException {
-        String json = cs.getString(columnIndex);
-        return fromJson(json);
-    }
-
-    private String toJson(Object obj) {
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("JSON serialization failed", e);
-        }
+        return fromJson(cs.getString(columnIndex));
     }
 
     private Object fromJson(String json) {
-        try {
-            if (json == null || json.trim().isEmpty()) {
-                return null;
-            }
-            // 解析为 Map 或 List，保持动态结构
-            return objectMapper.readValue(json, Object.class);
-        } catch (JsonProcessingException e) {
-            // 如果解析失败，返回原始字符串
-            return json;
-        }
+        // 返回 JsonNode：toString() 即合法 JSON，兼容既有 stepDetail.toString() 解析链路
+        return JsonbEnvelopeUtils.fromDatabaseJson(json);
     }
 }

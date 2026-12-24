@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.TestCaseReview;
 import com.mokatest.platform.demos.qa.dto.TestCaseReviewSaveDTO;
 import com.mokatest.platform.demos.qa.dto.TestCaseReviewSubmitDTO;
@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 用例评审 Service
  */
-public interface TestCaseReviewService extends IService<TestCaseReview> {
+public interface TestCaseReviewService extends IRepository<TestCaseReview> {
 
     /**
      * 评审单列表（分页+筛选），返回评审单及进度

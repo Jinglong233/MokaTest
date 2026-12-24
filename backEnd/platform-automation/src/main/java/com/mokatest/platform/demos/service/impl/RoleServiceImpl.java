@@ -169,7 +169,7 @@ public class RoleServiceImpl implements RoleService {
         // 排除 platform 平台级、team 团队级，以及项目管理类(项目创建/编辑/删除、成员管理)，仅保留 project:view 等执行权限
         if ("TEMPLATE".equals(role.getScopeType())) {
             if (permissionIds != null && !permissionIds.isEmpty()) {
-                List<Permission> permissions = permissionMapper.selectBatchIds(permissionIds);
+                List<Permission> permissions = permissionMapper.selectByIds(permissionIds);
                 for (Permission p : permissions) {
                     if (p == null || p.getCode() == null) continue;
                     String code = p.getCode();
@@ -185,7 +185,7 @@ public class RoleServiceImpl implements RoleService {
         } else if (role.getTeamId() != null) {
             // 兼容旧的团队自定义角色：不能分配平台级权限（platform: 前缀）
             if (permissionIds != null && !permissionIds.isEmpty()) {
-                List<Permission> permissions = permissionMapper.selectBatchIds(permissionIds);
+                List<Permission> permissions = permissionMapper.selectByIds(permissionIds);
                 for (Permission p : permissions) {
                     if (p != null && p.getCode() != null && p.getCode().startsWith("platform:")) {
                         return SaResult.error("团队角色不能分配平台级权限：" + p.getCode());

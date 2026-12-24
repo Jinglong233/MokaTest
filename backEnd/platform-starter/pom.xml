@@ -23,6 +23,13 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- AI 模块（Spring AI） -->
+        <dependency>
+            <groupId>com.mokaTest</groupId>
+            <artifactId>platform-ai</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- QA 模块（可插拔） -->
         <dependency>
             <groupId>com.mokaTest</groupId>
@@ -40,6 +47,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- MCP Server（把查询工具通过 /mcp 对外暴露） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
 
         <!-- MinIO 对象存储 SDK（由自动化模块使用，但 optional 不传递，启动模块显式引入） -->

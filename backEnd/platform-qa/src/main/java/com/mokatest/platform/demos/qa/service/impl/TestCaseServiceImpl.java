@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.config.saTokenConfig.ProjectContextHolder;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.mapper.ProjectMapper;
@@ -33,7 +33,7 @@ import java.util.Objects;
  */
 @Service
 @RequiredArgsConstructor
-public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> implements TestCaseService {
+public class TestCaseServiceImpl extends CrudRepository<TestCaseMapper, TestCase> implements TestCaseService {
 
     private final UserMapper userMapper;
     private final com.mokatest.platform.demos.qa.mapper.QaModuleMapper qaModuleMapper;
@@ -50,10 +50,6 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
     private final ProjectMapper projectMapper;
     private final MessageService messageService;
     private final NotifyDispatchService notifyDispatchService;
-    // §9.1 覆盖度联动：@Lazy 避免与 AiCaseService 的循环依赖
-    @org.springframework.context.annotation.Lazy
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.mokatest.platform.demos.qa.ai.service.AiCaseService aiCaseService;
 
     @Override
     public SaResult listByProject(Integer projectId, Integer moduleId, Integer setId, Integer requirementId, String keyword, String lastResult, Integer page, Integer pageSize, Integer excludePlanId, String status) {
@@ -83,9 +79,9 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
             wrapper.in("id", caseIds);
         }
         if (requirementId != null) {
-            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 FIND_IN_SET 匹配
+            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 requirement_ids 逗号串精确匹配
             wrapper.and(w -> w.eq("requirement_id", requirementId)
-                    .or().apply("FIND_IN_SET({0}, requirement_ids)", requirementId));
+                    .or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", requirementId));
         }
         if (keyword != null && !keyword.isEmpty()) {
             wrapper.and(w -> w.like("case_name", keyword).or().like("case_code", keyword));
@@ -124,7 +120,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                     .collect(Collectors.toSet());
             Map<Integer, String> userMap = new HashMap<>();
             if (!userIds.isEmpty()) {
-                List<User> users = userMapper.selectBatchIds(userIds);
+                List<User> users = userMapper.selectByIds(userIds);
                 userMap = users.stream()
                         .collect(Collectors.toMap(u -> u.getId().intValue(), User::getUsername, (a, b) -> a));
             }
@@ -135,7 +131,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                     .collect(Collectors.toSet());
             Map<Integer, String> moduleMap = new HashMap<>();
             if (!moduleIds.isEmpty()) {
-                List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectBatchIds(moduleIds);
+                List<com.mokatest.platform.demos.qa.domain.QaModule> modules = qaModuleMapper.selectByIds(moduleIds);
                 moduleMap = modules.stream()
                         .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.QaModule::getId, com.mokatest.platform.demos.qa.domain.QaModule::getModuleName, (a, b) -> a));
             }
@@ -150,7 +146,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
             }
             final Map<Integer, String> reqMap;
             if (!reqIds.isEmpty()) {
-                List<com.mokatest.platform.demos.qa.domain.Requirement> reqs = requirementMapper.selectBatchIds(reqIds);
+                List<com.mokatest.platform.demos.qa.domain.Requirement> reqs = requirementMapper.selectByIds(reqIds);
                 reqMap = reqs.stream()
                         .collect(Collectors.toMap(com.mokatest.platform.demos.qa.domain.Requirement::getId, com.mokatest.platform.demos.qa.domain.Requirement::getTitle, (a, b) -> a));
             } else {
@@ -237,7 +233,6 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                 vo.setLastResult(tc.getLastResult());
                 vo.setLastExecuteTime(tc.getLastExecuteTime());
                 vo.setTags(tc.getTags());
-                vo.setExpectDuration(tc.getExpectDuration());
                 vo.setCreateTime(tc.getCreateTime());
                 vo.setUpdateTime(tc.getUpdateTime());
                 voList.add(vo);
@@ -274,9 +269,9 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
             wrapper.in("id", caseIds);
         }
         if (requirementId != null) {
-            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 FIND_IN_SET 匹配
+            // 多需求关联：旧字段（首需求）精确匹配 + 新字段 requirement_ids 逗号串精确匹配
             wrapper.and(w -> w.eq("requirement_id", requirementId)
-                    .or().apply("FIND_IN_SET({0}, requirement_ids)", requirementId));
+                    .or().apply("CAST({0} AS text) = ANY(string_to_array(requirement_ids, ','))", requirementId));
         }
         if (keyword != null && !keyword.isEmpty()) {
             wrapper.and(w -> w.like("case_name", keyword).or().like("case_code", keyword));
@@ -483,8 +478,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                 || (newCase.getModuleId() != null && !Objects.equals(oldCase.getModuleId(), newCase.getModuleId()))
                 || (newCase.getRequirementIds() != null && !Objects.equals(
                         oldCase.getRequirementIds() != null ? oldCase.getRequirementIds() : "",
-                        newCase.getRequirementIds()))
-                || (newCase.getExpectDuration() != null && !Objects.equals(oldCase.getExpectDuration(), newCase.getExpectDuration()));
+                        newCase.getRequirementIds()));
     }
 
     @Override
@@ -527,10 +521,6 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
         // 6. 逻辑删除用例本身
         testCase.setDeletedAt(new Date());
         boolean success = baseMapper.deleteById(testCase) > 0;
-        // §9.1 覆盖度联动：入库用例删除 → 标记 AI 会话审查结论 stale
-        if (success && testCase.getRequirementId() != null) {
-            try { aiCaseService.markAuditStale(testCase.getRequirementId().longValue(), testCase.getProjectId()); } catch (Exception ignored) {}
-        }
         return success ? SaResult.ok("删除成功") : SaResult.error("删除失败");
     }
 
@@ -541,7 +531,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
             return SaResult.error("未选择要删除的用例");
         }
         // 数据边界：逐条校验归属项目（IDOR），全部通过后再执行后续清理
-        List<TestCase> cases = baseMapper.selectBatchIds(ids);
+        List<TestCase> cases = baseMapper.selectByIds(ids);
         for (TestCase tc : cases) {
             ProjectEntityGuard.requireInProject(tc);
         }
@@ -582,20 +572,6 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
                 sendCaseDeletedMessage(testCase, loginId);
                 testCase.setDeletedAt(now);
                 baseMapper.deleteById(testCase);
-            }
-        }
-        // §9.1 覆盖度联动：批量删除 → 标记关联需求的 AI 会话审查结论 stale
-        java.util.Set<Long> affectedReqs = new java.util.HashSet<>();
-        Integer affectedProjectId = null;
-        for (TestCase tc : cases) {
-            if (tc != null && tc.getRequirementId() != null) {
-                affectedReqs.add(tc.getRequirementId().longValue());
-                affectedProjectId = tc.getProjectId();
-            }
-        }
-        if (affectedProjectId != null) {
-            for (Long reqId : affectedReqs) {
-                try { aiCaseService.markAuditStale(reqId, affectedProjectId); } catch (Exception ignored) {}
             }
         }
         return SaResult.ok("批量删除成功");
@@ -663,7 +639,7 @@ public class TestCaseServiceImpl extends ServiceImpl<TestCaseMapper, TestCase> i
         if (testCase.getCreateUserId() != null) userIds.add(testCase.getCreateUserId());
         if (testCase.getUpdateUserId() != null) userIds.add(testCase.getUpdateUserId());
         if (!userIds.isEmpty()) {
-            Map<Integer, String> userMap = userMapper.selectBatchIds(userIds).stream()
+            Map<Integer, String> userMap = userMapper.selectByIds(userIds).stream()
                     .collect(Collectors.toMap(u -> u.getId().intValue(), User::getUsername, (a, b) -> a));
             testCase.setCreateUserName(userMap.getOrDefault(testCase.getCreateUserId(), ""));
             testCase.setUpdateUserName(userMap.getOrDefault(testCase.getUpdateUserId(), ""));

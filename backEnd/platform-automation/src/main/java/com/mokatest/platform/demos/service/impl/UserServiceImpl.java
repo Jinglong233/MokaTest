@@ -10,7 +10,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.User;
 import com.mokatest.platform.demos.domain.ui.dto.queryDto.UserQueryDTO;
 import com.mokatest.platform.demos.domain.ui.dto.user.AdminCreateUserDTO;
@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
  * @createDate 2026-03-19 17:00:25
  */
 @Service
-public class UserServiceImpl extends ServiceImpl<UserMapper, User>
+public class UserServiceImpl extends CrudRepository<UserMapper, User>
         implements UserService {
 
     @Resource
@@ -374,7 +374,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         if (teammateIds.isEmpty()) {
             return SaResult.ok().setData(List.of());
         }
-        List<User> userList = userMapper.selectBatchIds(teammateIds);
+        List<User> userList = userMapper.selectByIds(teammateIds);
         List<UserVO> list = userList.stream()
                 .filter(user -> !"super_admin".equals(user.getRole()))
                 .map(user -> {
@@ -575,9 +575,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         // Team.id 为 Integer，TeamMember.teamId 为 Long，需要转换后查询与映射
         Set<Integer> teamIdInts = teamIds.stream().map(Long::intValue).collect(Collectors.toSet());
         Map<Integer, Team> teamMap = teamIdInts.isEmpty() ? Map.of() :
-                teamMapper.selectBatchIds(teamIdInts).stream().collect(Collectors.toMap(Team::getId, t -> t));
+                teamMapper.selectByIds(teamIdInts).stream().collect(Collectors.toMap(Team::getId, t -> t));
         Map<Long, Role> roleMap = roleIds.isEmpty() ? Map.of() :
-                roleMapper.selectBatchIds(roleIds).stream().collect(Collectors.toMap(Role::getId, r -> r));
+                roleMapper.selectByIds(roleIds).stream().collect(Collectors.toMap(Role::getId, r -> r));
 
         for (TeamMember member : members) {
             UserTeamVO vo = new UserTeamVO();

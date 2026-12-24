@@ -236,7 +236,7 @@ public class ElementLibrarySyncService {
         queryWrapper.eq("parent_id", folderId);
         queryWrapper.eq("element_type", ElementType.ELEMENT);
         queryWrapper.eq("element_name", name);
-        queryWrapper.eq("locator_type", locatorType);
+        queryWrapper.eq("locator_type", locatorType.toLowerCase(java.util.Locale.ROOT));
         queryWrapper.eq("locator_value", locatorValue);
         queryWrapper.orderByAsc("sort").orderByAsc("id");
         List<Element> list = elementMapper.selectList(queryWrapper);

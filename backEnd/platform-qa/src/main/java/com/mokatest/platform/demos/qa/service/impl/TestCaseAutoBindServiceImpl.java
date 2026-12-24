@@ -2,7 +2,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.api.domain.ApiRequest;
 import com.mokatest.platform.demos.api.mapper.ApiRequestMapper;
 import com.mokatest.platform.demos.domain.ui.Scene;
@@ -22,7 +22,7 @@ import java.util.*;
  * 用例与自动化绑定关系 Service 实现
  */
 @Service
-public class TestCaseAutoBindServiceImpl extends ServiceImpl<TestCaseAutoBindMapper, TestCaseAutoBind> implements TestCaseAutoBindService {
+public class TestCaseAutoBindServiceImpl extends CrudRepository<TestCaseAutoBindMapper, TestCaseAutoBind> implements TestCaseAutoBindService {
 
     @Resource
     private SceneMapper sceneMapper;
@@ -127,7 +127,8 @@ public class TestCaseAutoBindServiceImpl extends ServiceImpl<TestCaseAutoBindMap
         if ("UI_SCENE".equals(autoType)) {
             // 查询场景列表（按当前项目隔离）
             QueryWrapper<Scene> wrapper = new QueryWrapper<>();
-            wrapper.eq("project_id", ctxProjectId);
+            // scene.project_id 为 varchar 列，PG 不做隐式类型转换
+            wrapper.eq("project_id", String.valueOf(ctxProjectId));
             wrapper.orderByDesc("create_at");
             List<Scene> scenes = sceneMapper.selectList(wrapper);
             for (Scene scene : scenes) {

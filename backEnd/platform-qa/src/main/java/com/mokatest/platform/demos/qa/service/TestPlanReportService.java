@@ -1,10 +1,10 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.TestPlanReport;
 
-public interface TestPlanReportService extends IService<TestPlanReport> {
+public interface TestPlanReportService extends IRepository<TestPlanReport> {
 
     /** 项目报告列表（分页 + 名称/计划名模糊搜索），附实时通过率/执行结果 */
     SaResult listByProject(Integer projectId, String keyword, Integer page, Integer pageSize);

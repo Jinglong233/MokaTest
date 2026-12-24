@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.service;
 
 import com.mokatest.platform.demos.domain.ui.Scene;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.domain.ui.dto.scene.SceneBatchExportDTO;
 import com.mokatest.platform.demos.domain.ui.dto.scene.SceneBatchImportDTO;
 import com.mokatest.platform.demos.domain.ui.dto.scene.SceneExportDTO;
@@ -15,7 +15,7 @@ import java.util.Map;
 * @description 针对表【scene】的数据库操作Service
 * @createDate 2025-08-02 11:10:17
 */
-public interface SceneService extends IService<Scene> {
+public interface SceneService extends IRepository<Scene> {
 
     List<SceneVO> allSceneList(Integer projectId);
 

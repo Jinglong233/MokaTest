@@ -200,7 +200,8 @@ public class RecordServiceImpl implements RecordService {
      */
     private int resolveNextOrderIndex(Integer sceneId) {
         QueryWrapper<TestStep> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("scenario_id", sceneId);
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("scenario_id", String.valueOf(sceneId));
         queryWrapper.orderByDesc("order_index");
         queryWrapper.last("LIMIT 1");
         TestStep last = testStepMapper.selectOne(queryWrapper);

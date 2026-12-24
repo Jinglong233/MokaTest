@@ -1,10 +1,10 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.QaModule;
 
-public interface QaModuleService extends IService<QaModule> {
+public interface QaModuleService extends IRepository<QaModule> {
 
     SaResult listByProject(Integer projectId, String moduleType);
 

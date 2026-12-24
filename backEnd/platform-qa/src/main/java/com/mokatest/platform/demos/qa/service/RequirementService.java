@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.Requirement;
 
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 需求池 Service
  */
-public interface RequirementService extends IService<Requirement> {
+public interface RequirementService extends IRepository<Requirement> {
 
     SaResult listByProject(Integer projectId, String keyword, String status, Integer moduleId, String reqType, String source, Integer page, Integer pageSize);
 

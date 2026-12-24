@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.TestCaseSet;
 
 import java.util.List;
@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 测试集 Service
  */
-public interface TestCaseSetService extends IService<TestCaseSet> {
+public interface TestCaseSetService extends IRepository<TestCaseSet> {
 
     SaResult saveOrUpdateSet(TestCaseSet set);
 

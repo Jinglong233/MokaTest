@@ -1,71 +1,43 @@
 package com.mokatest.platform.demos.ai.service;
 
 import cn.dev33.satoken.util.SaResult;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.ai.domain.AiConfig;
 
 /**
- * AI 模型接入配置服务（平台级 + 项目级）
- *
- * 解析顺序：项目启用档案 → 平台启用档案 → null（未启用）
- * 同一 project_id 内 enabled=1 唯一；平台档案（project_id IS NULL）内唯一
+ * AI 模型配置服务：仅管理当前项目配置，不做平台级回落，
+ * 同一 project_id + config_type 范围内至多一条默认配置。
  */
-public interface AiConfigService {
+public interface AiConfigService extends IRepository<AiConfig> {
 
     /**
-     * 配置档案列表（apiKey 打码返回，按生效行置顶）
+     * 配置列表：仅当前项目配置（密钥脱敏）
      */
     SaResult listConfigs();
 
     /**
-     * 获取当前生效配置（apiKey 打码返回）
-     */
-    SaResult getMaskedConfig();
-
-    /**
-     * 保存配置（超管）：无 id 新建、有 id 按行更新；enabled=1 时互斥停用其他行
+     * 新增或编辑配置。入参 apiKey 为明文（编辑留空表示不修改），明文存储；
+     * 落库前先验证模型连通性（验证失败不落库）；某范围内尚无默认配置时，新增自动设为默认。
      */
     SaResult saveConfig(AiConfig config);
 
     /**
-     * 激活指定配置为唯一生效行（超管）
+     * 删除配置
      */
-    SaResult activate(Long id);
+    SaResult delete(Long id);
 
     /**
-     * 停用生效配置（超管）：全平台 AI 功能进入"未启用"状态，仅允许对当前生效行操作
+     * 设为默认配置（同范围互斥：清掉其他默认后置位）
      */
-    SaResult deactivate(Long id);
+    SaResult setDefault(Long id);
 
     /**
-     * 删除配置（超管）；生效中的配置禁止删除
+     * 连通性测试：apiKey 留空且 id 有值时回退取库中已保存密钥；返回 CHAT 回复原文或 EMBEDDING 维度描述。
      */
-    SaResult deleteConfig(Long id);
+    String testConnection(AiConfig config);
 
     /**
-     * 连通性测试：使用传入或已保存的配置实际调一次 chat 接口（超管）
+     * 获取当前项目下指定配置的原始 API Key（供连通性测试回退与受控查看密钥使用）
      */
-    SaResult testConnection(AiConfig config);
-
-    /**
-     * 获取生效配置（内部使用，apiKey 已解密）；未配置或未启用时返回 null
-     * @deprecated 用 {@link #getActiveConfig(Integer)} 代替，支持项目维度解析
-     */
-    @Deprecated
-    AiConfig getActiveConfig();
-
-    /**
-     * 获取生效配置（项目维度解析）：项目启用档案 → 平台启用档案 → null
-     * @param projectId 项目 ID（null 时查平台档案）
-     */
-    AiConfig getActiveConfig(Integer projectId);
-
-    /**
-     * AI 功能是否已启用
-     */
-    boolean isEnabled();
-
-    /**
-     * 多模态（图片理解）是否已启用
-     */
-    boolean isVisionEnabled();
+    String getCurrentProjectApiKey(Long id);
 }

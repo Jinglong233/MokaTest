@@ -124,7 +124,7 @@ public class QaOverviewServiceImpl implements QaOverviewService {
         Set<Integer> userIds = bugs.stream().map(Bug::getReporterId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Integer, String> userMap = new HashMap<>();
         if (!userIds.isEmpty()) {
-            List<com.mokatest.platform.demos.domain.ui.User> users = userMapper.selectBatchIds(userIds);
+            List<com.mokatest.platform.demos.domain.ui.User> users = userMapper.selectByIds(userIds);
             for (com.mokatest.platform.demos.domain.ui.User u : users) {
                 userMap.put(u.getId().intValue(), u.getUsername());
             }

@@ -5,8 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.mokatest.platform.demos.domain.ui.uiEnum.element.ElementLocatorType;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.uiEnum.element.ElementType;
 import com.mokatest.platform.demos.domain.ui.Element;
 import com.mokatest.platform.demos.domain.ui.dto.queryDto.ElementQueryDTO;
@@ -39,7 +38,7 @@ import static com.mokatest.platform.demos.domain.ui.uiEnum.element.ElementType.F
  * @createDate 2025-08-02 15:06:46
  */
 @Service
-public class ElementServiceImpl extends ServiceImpl<ElementMapper, Element> implements ElementService {
+public class ElementServiceImpl extends CrudRepository<ElementMapper, Element> implements ElementService {
 
 
     @Resource
@@ -209,7 +208,7 @@ public class ElementServiceImpl extends ServiceImpl<ElementMapper, Element> impl
         if (elementIds == null || elementIds.isEmpty()) {
             return true;
         }
-        List<Element> elements = elementMapper.selectBatchIds(elementIds);
+        List<Element> elements = elementMapper.selectByIds(elementIds);
         if (elements == null || elements.isEmpty()) {
             return true;
         }
@@ -278,7 +277,8 @@ public class ElementServiceImpl extends ServiceImpl<ElementMapper, Element> impl
         }
 
         if (StringUtils.isNotBlank(queryDTO.getLocatorType())) {
-            queryWrapper.eq(Element::getLocatorType, ElementLocatorType.valueOf(queryDTO.getLocatorType().toString()));
+            queryWrapper.eq(Element::getLocatorType,
+                    queryDTO.getLocatorType().toString().trim().toLowerCase(java.util.Locale.ROOT));
         }
 
         if (StringUtils.isNotBlank(queryDTO.getProjectId())) {
@@ -317,7 +317,8 @@ public class ElementServiceImpl extends ServiceImpl<ElementMapper, Element> impl
         }
 
         if (StringUtils.isNotBlank(queryDTO.getLocatorType())) {
-            queryWrapper.eq(Element::getLocatorType, ElementLocatorType.valueOf(queryDTO.getLocatorType().toString()));
+            queryWrapper.eq(Element::getLocatorType,
+                    queryDTO.getLocatorType().toString().trim().toLowerCase(java.util.Locale.ROOT));
         }
 
         if (StringUtils.isNotBlank(queryDTO.getProjectId())) {

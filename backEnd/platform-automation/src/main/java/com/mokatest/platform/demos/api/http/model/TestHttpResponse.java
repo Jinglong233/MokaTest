@@ -118,6 +118,14 @@ public class TestHttpResponse {
     }
 
     /**
+     * 获取实际发送的请求体字符串（默认UTF-8），避免 byte[] 被 Jackson 序列化成 Base64 后前端直接展示
+     */
+    public String getRequestBodyAsString() {
+        if (requestBody == null || requestBody.length == 0) return null;
+        return new String(requestBody, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /**
      * 获取响应体字符串（指定字符集）
      */
     public String getBodyAsString(String charset) {

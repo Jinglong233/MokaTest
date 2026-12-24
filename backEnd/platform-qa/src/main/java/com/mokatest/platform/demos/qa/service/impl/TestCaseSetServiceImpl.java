@@ -3,7 +3,7 @@ package com.mokatest.platform.demos.qa.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.qa.domain.TestCaseSet;
 import com.mokatest.platform.demos.qa.domain.TestCaseSetRelation;
 import com.mokatest.platform.demos.qa.mapper.TestCaseSetMapper;
@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
-public class TestCaseSetServiceImpl extends ServiceImpl<TestCaseSetMapper, TestCaseSet> implements TestCaseSetService {
+public class TestCaseSetServiceImpl extends CrudRepository<TestCaseSetMapper, TestCaseSet> implements TestCaseSetService {
 
     private final TestCaseSetRelationMapper relationMapper;
 
@@ -116,7 +116,7 @@ public class TestCaseSetServiceImpl extends ServiceImpl<TestCaseSetMapper, TestC
         if (setIds.isEmpty()) {
             return SaResult.ok().setData(Collections.emptyList());
         }
-        List<TestCaseSet> sets = baseMapper.selectBatchIds(setIds);
+        List<TestCaseSet> sets = baseMapper.selectByIds(setIds);
         return SaResult.ok().setData(sets);
     }
 
@@ -134,7 +134,7 @@ public class TestCaseSetServiceImpl extends ServiceImpl<TestCaseSetMapper, TestC
         if (setIds != null && !setIds.isEmpty()) {
             List<Integer> distinctIds = setIds.stream().distinct().collect(Collectors.toList());
             // 校验测试集是否存在且未删除
-            List<TestCaseSet> existingSets = baseMapper.selectBatchIds(distinctIds);
+            List<TestCaseSet> existingSets = baseMapper.selectByIds(distinctIds);
             Set<Integer> validIds = existingSets.stream()
                     .map(TestCaseSet::getId)
                     .collect(Collectors.toSet());

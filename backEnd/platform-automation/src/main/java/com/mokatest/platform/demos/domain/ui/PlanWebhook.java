@@ -65,9 +65,9 @@ public class PlanWebhook implements Serializable {
     /**
      * 签名密钥
      * 钉钉/企微/飞书开启 "加签" 安全设置时填写，用于 HmacSHA256 签名计算
-     * 允许更新为 null（清空时使用），故设置 updateStrategy = IGNORED
+     * 编辑时传了非空值即更新，不传则保持原值；传空字符串表示清空
      */
-    @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.IGNORED)
+    @TableField(updateStrategy = com.baomidou.mybatisplus.annotation.FieldStrategy.NOT_NULL)
     private String secret;
 
     /**

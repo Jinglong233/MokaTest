@@ -1,14 +1,14 @@
 package com.mokatest.platform.demos.qa.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.qa.domain.TestCase;
 import com.mokatest.platform.demos.qa.domain.TestCaseVersion;
 
 /**
  * 用例版本快照 Service
  */
-public interface TestCaseVersionService extends IService<TestCaseVersion> {
+public interface TestCaseVersionService extends IRepository<TestCaseVersion> {
 
     /**
      * 用例的版本列表（按版本号倒序）

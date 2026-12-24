@@ -2,7 +2,7 @@ package com.mokatest.platform.demos.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.repository.CrudRepository;
 import com.mokatest.platform.demos.domain.ui.uiEnum.scene.SceneType;
 import com.mokatest.platform.demos.domain.ui.Element;
 import com.mokatest.platform.demos.domain.ui.ImportBatchRecord;
@@ -24,6 +24,7 @@ import com.mokatest.platform.demos.mapper.ImportBatchRecordMapper;
 import com.mokatest.platform.demos.mapper.SceneMapper;
 import com.mokatest.platform.demos.mapper.TestStepMapper;
 import com.mokatest.platform.demos.service.SceneService;
+import com.mokatest.platform.demos.util.JsonbEnvelopeUtils;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import jakarta.annotation.Resource;
@@ -52,7 +53,7 @@ import static com.mokatest.platform.demos.listener.projectListener.Enum.UpdateDa
  */
 @Service
 @Slf4j
-public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements SceneService {
+public class SceneServiceImpl extends CrudRepository<SceneMapper, Scene> implements SceneService {
 
     @Resource
     private SceneMapper sceneMapper;
@@ -86,7 +87,8 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
         }
         // 根据场景id获取所有的场景列表
         QueryWrapper<Scene> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("project_id", projectId);
+        // scene.project_id 为 varchar 列，PG 不做隐式类型转换
+        queryWrapper.eq("project_id", String.valueOf(projectId));
         if (sceneCategory != null && !sceneCategory.isEmpty()) {
             queryWrapper.eq("scene_category", sceneCategory);
         }
@@ -127,6 +129,9 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
         if (scene == null) {
             throw new ParamIsEmptyException("缺少场景信息");
         }
+        String loginId = StpUtil.getLoginIdAsString();
+        scene.setCreateUserId(loginId);
+        scene.setUpdateUserId(loginId);
         // 获取父id
         Integer parentId = scene.getParentId();
         QueryWrapper<Scene> queryWrapper = new QueryWrapper<>();
@@ -239,15 +244,16 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
         List<Integer> allSceneIds = sceneMapper.findAllChildrenIds(sceneId);
         allSceneIds.add(sceneId);  // 包含自身
 
-        // 3. 查询这些场景下的所有测试步骤
-        List<Integer> allTestStepIds = testStepMapper.findBySceneIds(allSceneIds);
+        // 3. 查询这些场景下的所有测试步骤（scenario_id 为 varchar 列，按字符串绑定）
+        List<String> sceneIdParams = allSceneIds.stream().map(String::valueOf).toList();
+        List<Integer> allTestStepIds = testStepMapper.findBySceneIds(sceneIdParams);
 
         // 4. 物理删除测试步骤，逻辑删除场景
         if (!allTestStepIds.isEmpty()) {
-            testStepMapper.deleteBatchIds(allTestStepIds);
+            testStepMapper.deleteByIds(allTestStepIds);
         }
         if (!allSceneIds.isEmpty()) {
-            List<Scene> scenes = sceneMapper.selectBatchIds(allSceneIds);
+            List<Scene> scenes = sceneMapper.selectByIds(allSceneIds);
             Date now = new Date();
             for (Scene sceneItem : scenes) {
                 if (sceneItem != null) {
@@ -361,7 +367,7 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
             return new ArrayList<>();
         }
 
-        List<Scene> scenes = sceneMapper.selectBatchIds(sceneIdList);
+        List<Scene> scenes = sceneMapper.selectByIds(sceneIdList);
 
         // 使用LinkedHashMap保持插入顺序
         Map<Integer, Scene> sceneMap = new LinkedHashMap<>();
@@ -400,8 +406,9 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
             throw new RuntimeException("场景复制失败");
         }
 
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
         List<TestStep> copyStepList = testStepMapper.selectList(new QueryWrapper<TestStep>().eq("scenario_id",
-                sourceSceneId));
+                String.valueOf(sourceSceneId)));
         if (copyStepList != null && !copyStepList.isEmpty()) {
             // 创建映射关系，记录原ID到新ID的对应关系
             Map<Integer, Integer> idMapping = new HashMap<>();
@@ -519,9 +526,10 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
             throw new RuntimeException("场景不存在");
         }
 
+        // test_step.scenario_id 为 varchar 列，PG 不做隐式类型转换
         List<TestStep> steps = testStepMapper.selectList(
                 new QueryWrapper<TestStep>()
-                        .eq("scenario_id", sceneId)
+                        .eq("scenario_id", String.valueOf(sceneId))
                         .orderByAsc("order_index")
         );
 
@@ -885,20 +893,10 @@ public class SceneServiceImpl extends ServiceImpl<SceneMapper, Scene> implements
     }
 
     /**
-     * 兼容 stepDetail 在 DB 中以 JSON 字符串存储的情况
+     * 兼容 stepDetail 以 JSON 字符串 / JsonNode 存储：统一剥壳后转成 Map 供导出清洗
      */
     private Object toJsonObject(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof String) {
-            String str = (String) value;
-            if (str.trim().isEmpty()) {
-                return null;
-            }
-            return gson.fromJson(str, Object.class);
-        }
-        return value;
+        return JsonbEnvelopeUtils.toJavaObject(value);
     }
 
     private Integer parseInteger(Object value) {

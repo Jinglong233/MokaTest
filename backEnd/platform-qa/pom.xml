@@ -22,7 +22,7 @@
             <artifactId>platform-automation</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- AI 基础设施模块 -->
+        <!-- AI 内核：模型管理、流式协议写入器、用量日志 -->
         <dependency>
             <groupId>com.mokaTest</groupId>
             <artifactId>platform-ai</artifactId>
@@ -45,7 +45,12 @@
         <!-- MyBatis Plus -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-boot-starter</artifactId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-extension</artifactId>
             <scope>provided</scope>
         </dependency>
 
@@ -74,20 +79,33 @@
         <!-- Sa-Token -->
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
+            <artifactId>sa-token-spring-boot4-starter</artifactId>
             <scope>provided</scope>
         </dependency>
 
-        <!-- PDFBox（PDF 解析） -->
+        <!-- Spring AI MCP server：查询工具同时通过 /mcp 对外暴露 -->
         <dependency>
-            <groupId>org.apache.pdfbox</groupId>
-            <artifactId>pdfbox</artifactId>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>mcp-spring-webmvc</artifactId>
+            <scope>provided</scope>
         </dependency>
 
-        <!-- Apache POI（DOCX 解析） -->
+        <!-- 知识库向量读写（PGvector 参数类型） -->
         <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml</artifactId>
+            <groupId>com.pgvector</groupId>
+            <artifactId>pgvector</artifactId>
+            <version>0.1.6</version>
+        </dependency>
+
+        <!-- HTML 解析（知识库入库前的结构化转换） -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
         </dependency>
 
         <!-- Test -->
@@ -96,10 +114,10 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- 静态方法 mock（StpUtil 等），仅测试用 -->
+        <!-- Mockito 5 起 mockStatic 为 mockito-core 默认能力，由 starter-test 传递 -->
         <dependency>
             <groupId>org.mockito</groupId>
-            <artifactId>mockito-inline</artifactId>
+            <artifactId>mockito-core</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -110,6 +128,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
+                    <parameters>true</parameters>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>

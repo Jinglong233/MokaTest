@@ -13,36 +13,33 @@
 # ============================================
 
 services:
-  # ---- MySQL ----
-  mysql:
-    image: mysql:8.0.40
-    container_name: mokatest-mysql
+  # ---- PostgreSQL（含 pgvector，AI 功能回归时直接启用向量检索） ----
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: mokatest-postgres
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mokatest123}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-mokatest}
+      POSTGRES_USER: ${POSTGRES_USER:-mokatest}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mokatest123}
+      POSTGRES_DB: ${POSTGRES_DB:-mokatest}
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
       # 初始化数据库（首次启动时自动执行）
-      - ./backEnd/sql/mokatest_full_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
-      - ${QA_INIT_SQL:-./backEnd/sql/empty.sql}:/docker-entrypoint-initdb.d/02-data.sql
+      - ./backEnd/sql/mokatest_full_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ${QA_INIT_SQL:-./backEnd/sql/empty.sql}:/docker-entrypoint-initdb.d/02-data.sql:ro
     ports:
-      # 如需从服务器外部连接 MySQL，保持映射；生产环境建议删除
-      - "${MYSQL_PORT:-3306}:3306"
-    # 低内存 MySQL 配置
+      # 如需从服务器外部连接 PostgreSQL，保持映射；生产环境建议删除
+      - "${POSTGRES_PORT:-5432}:5432"
+    # 低内存 PostgreSQL 配置
     command: >
-      --default-authentication-plugin=mysql_native_password
-      --character-set-server=utf8mb4
-      --collation-server=utf8mb4_unicode_ci
-      --innodb-buffer-pool-size=64M
-      --key-buffer-size=8M
-      --tmp-table-size=8M
-      --max-connections=50
-      --table-open-cache=128
-      --thread-cache-size=4
-      --performance-schema=OFF
+      postgres
+      -c shared_buffers=128MB
+      -c max_connections=50
+      -c work_mem=4MB
+      -c maintenance_work_mem=32MB
+      -c effective_cache_size=192MB
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-mokatest123}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mokatest} -d ${POSTGRES_DB:-mokatest}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -71,7 +68,7 @@ services:
     image: mokatest/backend:latest
     container_name: mokatest-backend
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       minio:
         condition: service_healthy
@@ -79,8 +76,8 @@ services:
         condition: service_completed_successfully
     environment:
       # 覆盖数据库连接（Docker 内部网络通过服务名访问）
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:mysql://mysql:3306/mokatest?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-root}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/mokatest?stringtype=unspecified}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-mokatest}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-mokatest123}
       # 启用 QA 模块
       MODULE_QA_ENABLED: "true"
@@ -177,7 +174,7 @@ services:
 
 
 volumes:
-  mysql_data:
+  postgres_data:
     driver: local
   minio_data:
     driver: local

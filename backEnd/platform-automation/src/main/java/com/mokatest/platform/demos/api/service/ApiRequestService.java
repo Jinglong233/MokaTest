@@ -1,7 +1,7 @@
 package com.mokatest.platform.demos.api.service;
 
 import cn.dev33.satoken.util.SaResult;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.extension.repository.IRepository;
 import com.mokatest.platform.demos.api.domain.ApiRequest;
 import com.mokatest.platform.demos.api.domain.dto.AddApiInterfaceDTO;
 import com.mokatest.platform.demos.api.domain.vo.ApiFolderTreeVO;
@@ -13,7 +13,7 @@ import java.util.List;
 * @description 针对表【api_request(接口表)】的数据库操作Service
 * @createDate 2026-04-03 11:16:56
 */
-public interface ApiRequestService extends IService<ApiRequest> {
+public interface ApiRequestService extends IRepository<ApiRequest> {
 
     SaResult saveOrUpdate(AddApiInterfaceDTO addApiInterfaceDTO);
 

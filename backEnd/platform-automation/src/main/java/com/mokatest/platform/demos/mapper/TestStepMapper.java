@@ -25,7 +25,7 @@ public interface TestStepMapper extends BaseMapper<TestStep> {
             "#{id}" +
             "</foreach>" +
             "</script>")
-    List<Integer> findBySceneIds(@Param("sceneIds") List<Integer> sceneIds);
+    List<Integer> findBySceneIds(@Param("sceneIds") List<String> sceneIds);
 }
 
 
