@@ -255,6 +255,17 @@ public class ApiRequest {
     private Integer sourceDratId;
 
     /**
+     * Swagger / OpenAPI 导入时保存的接口参数与请求体约束快照 JSON
+     * （包含 required/enum/min/max/pattern 等，示例值字段无法表达这些约束）
+     */
+    private String specSchema;
+
+    /**
+     * AI 生成用例的类型编码（仅接口用例行使用，普通接口为 null）
+     */
+    private String caseType;
+
+    /**
      * 创建时间
      */
     private Date createTime;

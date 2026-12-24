@@ -187,5 +187,15 @@ public class AddApiInterfaceDTO {
      */
     private Integer sourceDratId;
 
+    /**
+     * Swagger / OpenAPI 接口参数与请求体约束快照 JSON
+     */
+    private String specSchema;
+
+    /**
+     * AI 生成用例的类型编码（仅接口用例行使用）
+     */
+    private String caseType;
+
 
 }

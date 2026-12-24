@@ -820,6 +820,8 @@ public class ApiRequestServiceImpl extends CrudRepository<ApiRequestMapper, ApiR
                     existing.setQuery(convertParameters(pathItem.getParameters(), operation.getParameters(), "query"));
                     existing.setCookies(convertParameters(pathItem.getParameters(), operation.getParameters(), "cookie"));
                     existing.setBody(buildBody(operation.getRequestBody()));
+                    existing.setSpecSchema(com.mokatest.platform.demos.api.util.OpenApiSpecSchemaBuilder
+                            .build(pathItem, operation));
                     List<ApiResponseExample> responseExamples = buildResponseExamples(operation);
                     existing.setResponseExamples(responseExamples);
                     existing.setMockResponse(buildMockResponse(responseExamples));
@@ -848,6 +850,8 @@ public class ApiRequestServiceImpl extends CrudRepository<ApiRequestMapper, ApiR
                 api.setQuery(convertParameters(pathItem.getParameters(), operation.getParameters(), "query"));
                 api.setCookies(convertParameters(pathItem.getParameters(), operation.getParameters(), "cookie"));
                 api.setBody(buildBody(operation.getRequestBody()));
+                api.setSpecSchema(com.mokatest.platform.demos.api.util.OpenApiSpecSchemaBuilder
+                        .build(pathItem, operation));
                 List<ApiResponseExample> responseExamples = buildResponseExamples(operation);
                 api.setResponseExamples(responseExamples);
                 api.setMockResponse(buildMockResponse(responseExamples));
