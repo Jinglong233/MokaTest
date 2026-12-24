@@ -1,6 +1,6 @@
 <template>
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
-    <Breadcrumb :items="['menu.ai', 'menu.qa.aiWorkbench']" />
+    <Breadcrumb :items="['menu.qa.aiWorkbench']" />
     <div class="copilot-shell" :class="{ 'preview-open': !!previewTarget, 'api-gen-open': previewTarget?.kind === 'apiCaseGenerate' }">
       <!-- 对话面板 -->
       <div class="copilot-panel">

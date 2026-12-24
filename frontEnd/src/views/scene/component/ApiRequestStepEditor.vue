@@ -43,36 +43,23 @@
       </div>
     </div>
 
-    <!-- API配置编辑器 + 单步调试结果：结果区可折叠，空结果时收起把高度让给参数区 -->
+    <!-- API配置编辑器 + 单步调试结果：底部结果区与「调试」页共用 ApiDebugResponsePane 伸缩条 -->
     <div class="api-config-editor" v-if="localData.apiConfig">
-      <Divider style="margin: 8px 0"/>
+      <Divider style="margin: 8px 0; flex-shrink: 0"/>
       <div class="editor-pane">
-        <ApiDebugForm
-            ref="apiDebugFormRef"
-            v-model="localData.apiConfig"
-            mode="scene"
-            :scene-environment-id="sceneEnvironmentId"
-            :disabled="disabled"
-            @change="handleApiConfigChange"
-            @send="handleSend"
-        />
+        <Spin :spinning="debugLoading" description="正在调试..." class="step-debug-spin">
+          <ApiDebugForm
+              ref="apiDebugFormRef"
+              v-model="localData.apiConfig"
+              mode="scene"
+              :scene-environment-id="sceneEnvironmentId"
+              :disabled="disabled"
+              @change="handleApiConfigChange"
+              @send="handleSend"
+          />
+        </Spin>
       </div>
-      <div class="result-pane" :class="{ collapsed: resultCollapsed }">
-        <div class="result-header" @click="resultCollapsed = !resultCollapsed">
-          <icon-right class="result-caret" :class="{ expanded: !resultCollapsed }"/>
-          <span class="result-title">调试结果</span>
-          <span v-if="!debugResult && !debugLoading" class="result-hint">（点击「发送」后查看）</span>
-          <span v-else-if="resultCollapsed" class="result-hint">（已生成，点击展开）</span>
-        </div>
-        <div v-show="!resultCollapsed" class="result-body">
-          <Spin :spinning="debugLoading" description="正在调试..." class="step-debug-spin">
-            <div class="step-debug-result-wrapper">
-              <ApiDebugResult v-if="debugResult" :debug-result="debugResult"/>
-              <Empty v-else description="点击发送后查看调试结果"/>
-            </div>
-          </Spin>
-        </div>
-      </div>
+      <ApiDebugResponsePane :debug-result="debugResult" :api-type="localData.apiConfig?.apiType || 'HTTP'"/>
     </div>
     <Empty v-else description="请点击上方「更换来源」选择已有用例"/>
 
@@ -89,7 +76,7 @@
 import {reactive, ref, watch, onMounted} from 'vue';
 import {App, Button, Divider, Empty, Input, Space, Spin, Tag} from 'antdv-next';
 import ApiDebugForm from '@/views/apiManager/component/ApiDebugForm.vue';
-import ApiDebugResult from '@/views/apiManager/component/ApiDebugResult.vue';
+import ApiDebugResponsePane from '@/views/apiManager/component/ApiDebugResponsePane.vue';
 import ApiSourcePickerModal from '@/views/scene/component/ApiSourcePickerModal.vue';
 import {getApiById, getInterfaceCaseTree, debugByConfig} from '@/api/MyApi/apiInterface';
 import {buildImportedStepData} from '@/views/scene/component/apiStepTemplate';
@@ -174,11 +161,6 @@ const handleApiConfigChange = (hasChanges?: boolean) => {
 // 单步调试：不保存，直接按当前表单配置发送（场景副本可能没有 id，走 debugByConfig）
 const debugLoading = ref(false);
 const debugResult = ref<any>(null);
-// 调试结果区默认收起（把高度让给参数区），发送/有结果时自动展开
-const resultCollapsed = ref(true);
-watch([debugLoading, debugResult], () => {
-  if (debugLoading.value || debugResult.value) resultCollapsed.value = false;
-});
 const handleSend = async (data: any) => {
   debugLoading.value = true;
   try {
@@ -383,6 +365,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 .step-name-input {
   flex: 1 1 200px;
@@ -398,74 +381,29 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-/* 打通尺寸链：a-spin 根元素 .arco-spin 是 inline-block（宽度由内容决定，
-   会被宽表格无限撑宽导致超出屏幕、横向滚动条不出现），
-   必须显式钉回 100% 宽度 + min-width:0，让 overflow 链重新生效 */
+/* 打通尺寸链：Spin 根节点与容器都走 flex 列布局，保证内部表单高度不撑破抽屉 */
 .step-debug-spin {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
   min-width: 0;
+  min-height: 0;
   height: 100%;
 }
 .step-debug-spin :deep(.ant-spin-container) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
   min-width: 0;
+  min-height: 0;
   height: 100%;
 }
 
 .editor-pane {
   flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-
-/* 调试结果区：展开时与表单各占一半；收起时只剩一条标题栏，高度全让给参数区 */
-.result-pane {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  border-top: 1px solid #f0f0f0;
-  display: flex;
-  flex-direction: column;
-}
-.result-pane.collapsed {
-  flex: 0 0 auto;
-}
-.result-header {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  flex-shrink: 0;
-  cursor: pointer;
-  user-select: none;
-  color: #4e5969;
-}
-.result-caret {
-  font-size: 12px;
-  transition: transform 0.15s;
-}
-.result-caret.expanded {
-  transform: rotate(90deg);
-}
-.result-title {
-  font-weight: 500;
-}
-.result-hint {
-  font-size: 12px;
-  font-weight: normal;
-  color: #86909c;
-}
-.result-body {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-.step-debug-result-wrapper {
-  height: 100%;
+  min-height: 140px;
   min-width: 0;
   overflow: hidden;
 }

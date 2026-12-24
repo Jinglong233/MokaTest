@@ -1,6 +1,7 @@
 import {DEFAULT_LAYOUT} from '../base';
 import {AppRouteRecordRaw} from '../types';
 
+// AI 中心：保留知识库与 AI 配置两个子菜单；AI 工作台已拆为独立一级菜单（见 aiWorkbench.ts）
 const AI: AppRouteRecordRaw = {
     path: '/ai',
     name: 'Ai',
@@ -8,49 +9,16 @@ const AI: AppRouteRecordRaw = {
     component: DEFAULT_LAYOUT,
     meta: {
         locale: 'menu.ai',
-        icon: 'icon-robot',
+        icon: 'icon-apps',
         requiresAuth: false,
-        order: 5,
+        order: -1,
         requiresProject: true,
         permission: [
-            'qa:ai:use',
             'knowledge:view',
             'project:aiconfig:update',
         ],
     },
     children: [
-        {
-            path: 'workbench',
-            name: 'AiWorkbench',
-            component: () => import('@/views/qa/ai/workbench.vue'),
-            meta: {
-                locale: 'menu.qa.aiWorkbench',
-                requiresAuth: false,
-                permission: 'qa:ai:use',
-            },
-        },
-        {
-            path: 'review',
-            name: 'AiReview',
-            component: () => import('@/views/qa/ai/review.vue'),
-            meta: {
-                locale: 'menu.qa.aiReview',
-                requiresAuth: false,
-                hideInMenu: true,
-                permission: 'qa:ai:use',
-            },
-        },
-        {
-            path: 'caseGen',
-            name: 'AiCaseGen',
-            component: () => import('@/views/qa/ai/caseGen.vue'),
-            meta: {
-                locale: 'menu.qa.aiCaseGen',
-                requiresAuth: false,
-                hideInMenu: true,
-                permission: 'qa:ai:use',
-            },
-        },
         {
             path: 'knowledge',
             name: 'KnowledgeIndex',

@@ -193,15 +193,15 @@
     <Tabs v-model:activeKey="innerActiveTab" class="inner-tabs" size="small">
       <TabPane key="header" v-if="!isSqlMode">
         <template #tab>Header<span v-if="headerCount > 0" class="tab-count">{{ headerCount }}</span></template>
-        <ParameterTable ref="headerTableRef" context="header" :disabled="disabled" @change="onDataChange" @count="(n: number) => (headerCount = n)"/>
+        <ParameterTable ref="headerTableRef" context="header" :disabled="disabled" @change="onDataChange" @count="(n: number) => onTableCount('header', n)"/>
       </TabPane>
       <TabPane key="cookie" v-if="!isSqlMode">
         <template #tab>Cookie<span v-if="cookieCount > 0" class="tab-count">{{ cookieCount }}</span></template>
-        <ParameterTable ref="cookieTableRef" context="cookie" :disabled="disabled" @change="onDataChange" @count="(n: number) => (cookieCount = n)"/>
+        <ParameterTable ref="cookieTableRef" context="cookie" :disabled="disabled" @change="onDataChange" @count="(n: number) => onTableCount('cookie', n)"/>
       </TabPane>
       <TabPane key="query" v-if="!isSqlMode">
         <template #tab>Query<span v-if="queryCount > 0" class="tab-count">{{ queryCount }}</span></template>
-        <ParameterTable ref="queryTableRef" context="query" :disabled="disabled" @change="onDataChange" @count="(n: number) => (queryCount = n)"/>
+        <ParameterTable ref="queryTableRef" context="query" :disabled="disabled" @change="onDataChange" @count="(n: number) => onTableCount('query', n)"/>
       </TabPane>
       <!-- 鉴权配置 -->
       <TabPane key="auth" v-if="!isSqlMode">
@@ -309,12 +309,12 @@
             <Empty class="body-empty" :description="$t('api.form.noBody')"/>
           </template>
           <template v-if="localFormData.body?.mode === BodyMode.FORM_DATA">
-            <ParameterTable ref="formDataRef" context="formData" :disabled="disabled" :allow-file-type="true" @change="onDataChange" @count="(n: number) => (formDataCount = n)"/>
+            <ParameterTable ref="formDataRef" context="formData" :disabled="disabled" :allow-file-type="true" @change="onDataChange" @count="(n: number) => onTableCount('formData', n)"/>
           </template>
           <template
               v-if="localFormData.body?.mode === BodyMode.X_WWW_FORM_URLENCODED"
           >
-            <ParameterTable ref="xWwwFormUrlencodedRef" context="xWwwFormUrlencoded" :disabled="disabled" @change="onDataChange" @count="(n: number) => (urlencodedCount = n)"/>
+            <ParameterTable ref="xWwwFormUrlencodedRef" context="xWwwFormUrlencoded" :disabled="disabled" @change="onDataChange" @count="(n: number) => onTableCount('urlencoded', n)"/>
           </template>
           <template v-if="localFormData.body?.mode === BodyMode.JSON">
             <RadioGroup
@@ -439,19 +439,19 @@
       </TabPane>
       <TabPane v-if="!isSqlMode" key="extraction">
         <template #tab>{{ $t('api.form.tabExtraction') }}<span v-if="extractionCount > 0" class="tab-count">{{ extractionCount }}</span></template>
-        <ExtractionTable ref="extractionTableRef" :disabled="disabled" @change="onDataChange" @count="(n: number) => (extractionCount = n)"/>
+        <ExtractionTable ref="extractionTableRef" :disabled="disabled" @change="onDataChange" @count="(n: number) => onTableCount('extraction', n)"/>
       </TabPane>
       <TabPane v-if="isSqlMode" key="extraction">
         <template #tab>{{ $t('api.form.tabExtraction') }}<span v-if="sqlExtractionCount > 0" class="tab-count">{{ sqlExtractionCount }}</span></template>
-        <SqlExtractionTable ref="sqlExtractionTableRef" :disabled="disabled" @change="onSqlExtractionChange" @count="(n: number) => (sqlExtractionCount = n)"/>
+        <SqlExtractionTable ref="sqlExtractionTableRef" :disabled="disabled" @change="onSqlExtractionChange" @count="(n: number) => onTableCount('sqlExtraction', n)"/>
       </TabPane>
       <TabPane v-if="!isSqlMode" key="assert">
         <template #tab>{{ $t('api.form.tabAssert') }}<span v-if="assertionCount > 0" class="tab-count">{{ assertionCount }}</span></template>
-        <AssertionTable ref="assertionTableRef" :disabled="disabled" @change="onDataChange" @count="(n: number) => (assertionCount = n)"/>
+        <AssertionTable ref="assertionTableRef" :disabled="disabled" @change="onDataChange" @count="(n: number) => onTableCount('assertion', n)"/>
       </TabPane>
       <TabPane v-if="isSqlMode" key="assert">
         <template #tab>{{ $t('api.form.tabAssert') }}<span v-if="sqlAssertionCount > 0" class="tab-count">{{ sqlAssertionCount }}</span></template>
-        <SqlAssertionTable ref="sqlAssertionTableRef" :disabled="disabled" @change="onSqlAssertionChange" @count="(n: number) => (sqlAssertionCount = n)"/>
+        <SqlAssertionTable ref="sqlAssertionTableRef" :disabled="disabled" @change="onSqlAssertionChange" @count="(n: number) => onTableCount('sqlAssertion', n)"/>
       </TabPane>
       <TabPane key="preScript" v-if="!isSqlMode">
         <template #tab>{{ $t('api.form.tabPreScript') }}<span v-if="preScriptCount > 0" class="tab-count">{{ preScriptCount }}</span></template>
@@ -631,16 +631,49 @@ const sqlExtractionTableRef = ref();
 const sqlAssertionTableRef = ref();
 const assertionTableRef = ref();
 
-// ===== 各参数 tab 的有效参数个数，用于标题徽标（由 ParameterTable 的 @count 实时上报）=====
-const headerCount = ref(0);
-const cookieCount = ref(0);
-const queryCount = ref(0);
-const formDataCount = ref(0);
-const urlencodedCount = ref(0);
-const extractionCount = ref(0);
-const sqlExtractionCount = ref(0);
-const sqlAssertionCount = ref(0);
-const assertionCount = ref(0);
+// ===== 各参数 tab 的有效参数个数徽标 =====
+// 未激活 Tab 懒挂载，子表格未挂载时用初始化数据按相同规则预计算；子表格上报 @count 后切换为实时计数
+type TableCountKey = 'header' | 'cookie' | 'query' | 'formData' | 'urlencoded' | 'extraction' | 'sqlExtraction' | 'assertion' | 'sqlAssertion';
+
+const emptyTableCounts = (): Record<TableCountKey, number> => ({
+  header: 0, cookie: 0, query: 0, formData: 0, urlencoded: 0,
+  extraction: 0, sqlExtraction: 0, assertion: 0, sqlAssertion: 0,
+});
+
+const initialTableCounts = ref<Record<TableCountKey, number>>(emptyTableCounts());
+const liveTableCounts = ref<Partial<Record<TableCountKey, number>>>({});
+
+const countRowsByField = (list: any, field: string): number =>
+    Array.isArray(list) ? list.filter((r: any) => r?.[field] != null && String(r[field]).trim() !== '').length : 0;
+
+const computeInitialTableCounts = (data: any): Record<TableCountKey, number> => ({
+  header: countRowsByField(data?.requestHeader, 'name'),
+  cookie: countRowsByField(data?.cookies, 'name'),
+  query: countRowsByField(data?.query, 'name'),
+  formData: countRowsByField(data?.body?.formData, 'name'),
+  urlencoded: countRowsByField(data?.body?.xWwwFormUrlencoded ?? data?.body?.xwwwFormUrlencoded, 'name'),
+  extraction: countRowsByField(data?.associationExtraction, 'variableName'),
+  sqlExtraction: countRowsByField(data?.sqlConfig?.sqlExtractions, 'variableName'),
+  assertion: countRowsByField(data?.apiResultAssert, 'assertValue'),
+  sqlAssertion: countRowsByField(data?.sqlConfig?.sqlAssertions, 'columnName'),
+});
+
+const onTableCount = (key: TableCountKey, n: number) => {
+  liveTableCounts.value = {...liveTableCounts.value, [key]: n};
+};
+
+const tableCount = (key: TableCountKey) =>
+    computed(() => liveTableCounts.value[key] ?? initialTableCounts.value[key] ?? 0);
+
+const headerCount = tableCount('header');
+const cookieCount = tableCount('cookie');
+const queryCount = tableCount('query');
+const formDataCount = tableCount('formData');
+const urlencodedCount = tableCount('urlencoded');
+const extractionCount = tableCount('extraction');
+const sqlExtractionCount = tableCount('sqlExtraction');
+const sqlAssertionCount = tableCount('sqlAssertion');
+const assertionCount = tableCount('assertion');
 // Body 徽标取当前 body 模式对应的参数个数
 const bodyCount = computed(() => {
   const m = localFormData.value?.body?.mode;
@@ -997,6 +1030,8 @@ const initData = (data: ApiRequest) => {
   if (typeof nameEditing !== 'undefined') {
     nameEditing.value = false;
   }
+  liveTableCounts.value = {};
+  initialTableCounts.value = computeInitialTableCounts(data);
   if (data) {
     let processedData = JSON.parse(JSON.stringify(data));
 

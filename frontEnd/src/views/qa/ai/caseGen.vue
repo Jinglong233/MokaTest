@@ -1,6 +1,6 @@
 <template>
   <div class="case-gen-page" v-if="projectStore.hasProjectSelected">
-    <Breadcrumb :items="['menu.ai', 'menu.qa.aiCaseGen']" />
+    <Breadcrumb :items="['menu.qa.aiWorkbench', 'menu.qa.aiCaseGen']" />
     <div class="cg-header">
       <div class="cg-header-top">
         <Space>

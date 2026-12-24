@@ -4,15 +4,16 @@
     :menu="actionMenu"
     @menu-click="onMenuClick"
   >
-    <Tag
-      class="tab-tag"
-      :class="{ 'link-activated': itemData.fullPath === $route.fullPath }"
-      :closable="index !== 0"
-      @click="goto(itemData)"
-      @close="tagClose(itemData, index)"
-    >
-      {{ $t(itemData.title) }}
-    </Tag>
+    <span class="tab-tag-trigger" @click="goto(itemData)">
+      <Tag
+        class="tab-tag"
+        :class="{ 'link-activated': itemData.fullPath === $route.fullPath }"
+        :closable="index !== 0"
+        @close="tagClose(itemData, index)"
+      >
+        {{ $t(itemData.title) }}
+      </Tag>
+    </span>
   </Dropdown>
 </template>
 
@@ -177,6 +178,12 @@
 </script>
 
 <style scoped lang="less">
+  .tab-tag-trigger {
+    display: inline-flex;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
   .tab-tag {
     height: 29px;
     padding: 0 8px 0 12px;
