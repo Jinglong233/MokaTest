@@ -207,7 +207,7 @@
       <p style="color: var(--color-text-3); font-size: 12px; margin-top: 8px;">{{ $t('qa.requirement.linkChildTip') }}</p>
     </Modal>
 
-    <!-- 新增/编辑弹窗（仅预览抽屉中使用） -->
+    <!-- 新增子需求弹窗（仅预览抽屉子需求 tab 使用） -->
     <Modal
         class="qa-edit-modal"
         v-model:open="modalVisible"
@@ -484,7 +484,7 @@
 </script>
 
 <script setup lang="ts">
-import {ref, computed, onMounted, onBeforeUnmount, watch, nextTick, h} from 'vue';
+import {ref, computed, onMounted, onBeforeUnmount, watch, h} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {useRouter} from 'vue-router';
 import {
@@ -944,16 +944,6 @@ const handleEdit = (record: any) => {
   router.push({name: 'RequirementEdit', params: {id: record.id}});
 };
 
-// 预览抽屉里继续用弹窗编辑
-const handleEditInModal = (record: any) => {
-  modalTitle.value = t('qa.requirement.edit');
-  formData.value = {...record};
-  if (formData.value.tags && typeof formData.value.tags === 'string') {
-    formData.value.tags = formData.value.tags.split(',').filter((t: string) => t.trim());
-  }
-  modalVisible.value = true;
-};
-
 const handlePreview = (record: any) => {
   previewData.value = {...record};
   previewTabKey.value = 'info';
@@ -1033,10 +1023,10 @@ const handleSavePreviewComment = async () => {
 };
 
 const handleEditFromPreview = () => {
+  const id = previewData.value?.id;
+  if (!id) return;
   previewVisible.value = false;
-  nextTick(() => {
-    handleEditInModal(previewData.value);
-  });
+  router.push({name: 'RequirementEdit', params: {id}});
 };
 
 const loadDrawerCases = async () => {

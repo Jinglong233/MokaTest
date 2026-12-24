@@ -32,9 +32,9 @@
       </Card>
 
       <!-- 请求体 -->
-      <Card v-if="props.debugResult?.requestBody" :title="$t('api.result.requestBody')" size="small"
+      <Card v-if="formattedRequestBody" :title="$t('api.result.requestBody')" size="small"
               style="flex-shrink: 0; margin-bottom: 12px">
-        <pre class="request-body" style="max-height: 30vh">{{ formatRequestBody(props.debugResult?.requestBody) }}</pre>
+        <pre class="request-body" style="max-height: 30vh">{{ formattedRequestBody }}</pre>
       </Card>
     </template>
 
@@ -168,7 +168,7 @@
           </Descriptions>
         </TabPane>
         <TabPane v-if="!isSqlApi" :key="'3'" :tab="$t('api.result.requestBody')">
-          <pre class="request-body">{{ formatRequestBody(props.debugResult?.requestBody) }}</pre>
+          <pre class="request-body">{{ formattedRequestBody }}</pre>
         </TabPane>
         <TabPane v-if="!isSqlApi" :key="'4'" :tab="$t('api.result.responseHeaders')">
           <Descriptions :column="1">
@@ -532,6 +532,42 @@ const formatRequestBody = (body: any): string => {
   }
   return String(body);
 };
+
+// TestHttpResponse 的 requestBody 是 byte[]，JSON 里会序列化成 Base64；优先用后端明文字段，旧数据兼容 Base64 解码
+const decodeBase64Utf8 = (b64: string): string | null => {
+  try {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (e) {
+    return null;
+  }
+};
+
+const formattedRequestBody = computed(() => {
+  const r = props.debugResult;
+  if (!r) return '';
+  let raw = '';
+  if (typeof r.requestBodyAsString === 'string') {
+    raw = r.requestBodyAsString;
+  } else if (typeof r.requestBody === 'string' && 'rawBody' in r) {
+    raw = decodeBase64Utf8(r.requestBody) ?? r.requestBody;
+  } else {
+    raw = formatRequestBody(r.requestBody);
+  }
+  if (!raw) return '';
+  const contentType = String(r.requestHeaders?.['Content-Type'] || r.requestHeaders?.['content-type'] || '');
+  const trimmed = raw.trim();
+  if (contentType.includes('json') || trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      return JSON.stringify(JSON.parse(raw), null, 2);
+    } catch (e) {
+      // 非合法 JSON 按原文展示
+    }
+  }
+  return raw;
+});
 
 const hasExtractedVariables = computed(() => {
   const details = props.debugResult?.extractionDetails;

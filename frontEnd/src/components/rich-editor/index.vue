@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="rootRef"
     class="rich-editor"
     :class="{ 'auto-height': props.autoHeight || props.readonly, 'is-readonly': props.readonly, 'mention-open': mentionVisible }"
     :style="{
@@ -115,8 +116,11 @@ const emit = defineEmits<{
 }>();
 
 const editorRef = shallowRef<any>(null);
+const rootRef = ref<HTMLElement | null>(null);
 const valueHtml = ref(props.modelValue || '');
 const isEditorReady = ref(false);
+let setHtmlRaf: number | null = null;
+let disposed = false;
 
 const {t} = useI18n();
 
@@ -197,10 +201,14 @@ const handleCreated = (editor: any) => {
   });
 };
 
-const safeSetHtml = (html: string) => {
-  if (!editorRef.value || !isEditorReady.value) return;
+const applyHtmlNow = (targetHtml: string) => {
+  if (!editorRef.value || disposed) return;
   try {
-    editorRef.value.setHtml(sanitizeHtml(html));
+    // 内容一致时不重复 setHtml，避免 setHtml 内 focus 抢焦点和 Slate 选区重算死循环
+    if (editorRef.value.getHtml() === targetHtml) return;
+  } catch { /* ignore */ }
+  try {
+    editorRef.value.setHtml(targetHtml);
   } catch (e) {
     console.warn('富文本设置 HTML 失败，降级为空内容', e);
     try {
@@ -209,6 +217,36 @@ const safeSetHtml = (html: string) => {
       // 忽略二次失败
     }
   }
+};
+
+const safeSetHtml = (html: string) => {
+  if (!editorRef.value || !isEditorReady.value || disposed) return;
+  if (setHtmlRaf != null) {
+    cancelAnimationFrame(setHtmlRaf);
+    setHtmlRaf = null;
+  }
+  const targetHtml = sanitizeHtml(html);
+  // 容器处于隐藏/0 高度区域（如非激活 tab、未展开抽屉）时，wangEditor setHtml 内部 focus
+  // 会触发浏览器选区计算，Slate 因找不到节点 DOM 映射异步抛 Cannot resolve a DOM node。
+  // 先等容器有真实尺寸再写入，最多等待 40 帧；仍不可见则留待下次 modelValue 变更时再写。
+  const el = rootRef.value;
+  if (el && (!el.isConnected || el.getBoundingClientRect().height === 0)) {
+    let attempts = 0;
+    const tryLater = () => {
+      if (disposed || !editorRef.value || !el.isConnected) return;
+      if (el.getBoundingClientRect().height === 0) {
+        if (attempts++ < 40) {
+          setHtmlRaf = requestAnimationFrame(tryLater);
+        }
+        return;
+      }
+      setHtmlRaf = null;
+      applyHtmlNow(targetHtml);
+    };
+    setHtmlRaf = requestAnimationFrame(tryLater);
+    return;
+  }
+  applyHtmlNow(targetHtml);
 };
 
 /**
@@ -342,7 +380,12 @@ defineExpose({
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
   isEditorReady.value = false;
+  if (setHtmlRaf != null) {
+    cancelAnimationFrame(setHtmlRaf);
+    setHtmlRaf = null;
+  }
   if (editorRef.value) {
     try {
       editorRef.value.destroy();

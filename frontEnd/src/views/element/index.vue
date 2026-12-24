@@ -337,7 +337,7 @@ const {sidebarWidth, isSidebarCollapsed, sideColStyle, startResizeSidebar} = use
 
 const {t} = useI18n();
 
-// 定位类型下拉选项（含 TEXT_CONTAINS）
+// 定位类型下拉选项
 const locatorTypeOptions = LOCATOR_TYPE_OPTIONS;
 const locatorTypeSelectOptions = computed(() =>
     locatorTypeOptions.map((o) => ({ label: t(o.labelKey), value: o.value }))

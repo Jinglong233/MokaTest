@@ -191,7 +191,7 @@ const emit = defineEmits<Emits>()
 const {t} = useI18n();
 const { message } = App.useApp();
 
-// 定位类型下拉选项（含 TEXT_CONTAINS）
+// 定位类型下拉选项
 const locatorTypeOptions = LOCATOR_TYPE_OPTIONS;
 const locatorTypeSelectOptions = computed(() =>
     locatorTypeOptions.map((o: any) => ({label: t(o.labelKey), value: o.value})));

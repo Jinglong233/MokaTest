@@ -79,9 +79,7 @@ defineExpose({
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: 48px 0;
-  border: 1px dashed var(--color-border-2);
-  border-radius: 4px;
-  background: var(--color-fill-1);
+  min-width: 0;
+  padding: 20px 16px;
 }
 </style>

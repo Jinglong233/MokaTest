@@ -16,7 +16,7 @@
       </template>
     </Alert>
 
-    <div class="record-step-scroll" style="height: 380px; overflow: auto">
+    <div class="record-step-scroll" :style="{ height: listHeight, overflowY: 'auto', overflowX: 'hidden' }">
       <Collapse
         v-if="displayedSteps.length > 0"
         :bordered="false"
@@ -24,20 +24,22 @@
       >
         <CollapsePanel v-for="(item, idx) in displayedSteps" :key="idx">
           <template #header>
-            <Space size="small">
+            <div class="record-step-head">
               <span class="record-step-index">{{ idx + 1 }}</span>
-              <Tag>{{ item.stepType }}</Tag>
-              <TypographyText
-                class="record-step-name"
-                ellipsis
-              >
-                {{ item.stepName }}
-              </TypographyText>
-            </Space>
+              <Tag class="record-step-type-tag">{{ item.stepType }}</Tag>
+              <div class="record-step-name-wrap" :title="item.stepName">
+                <TypographyText
+                  class="record-step-name"
+                  ellipsis
+                >
+                  {{ item.stepName }}
+                </TypographyText>
+              </div>
+            </div>
           </template>
 
           <template #extra>
-            <Space size="small">
+            <Space :size="0" class="record-step-actions">
               <Button
                 type="text"
                 size="small"
@@ -109,10 +111,13 @@ interface DisplayStep extends RecordStepDraft {
   meta?: string;
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   steps: RecordStepDraft[];
   warnings?: string[];
-}>();
+  listHeight?: string;
+}>(), {
+  listHeight: '380px',
+});
 
 const emit = defineEmits<{
   (e: 'update:steps', steps: RecordStepDraft[]): void;
@@ -276,22 +281,89 @@ function detailEntries(item: RecordStepDraft): Record<string, string> {
 </script>
 
 <style scoped>
+.record-step-list-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .record-step-list-card :deep(.ant-card-body) {
   padding: 12px;
 }
 
+.record-step-list-card :deep(.ant-alert-message) {
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.record-step-list-card :deep(.ant-collapse-header) {
+  min-width: 0;
+  align-items: center;
+}
+
+.record-step-list-card :deep(.ant-collapse-header-text) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.record-step-list-card :deep(.ant-collapse-content),
+.record-step-list-card :deep(.ant-collapse-content-box) {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.record-step-scroll {
+  width: 100%;
+  min-width: 0;
+}
+
+.record-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
 .record-step-index {
+  flex-shrink: 0;
   display: inline-block;
-  width: 20px;
+  width: 22px;
   text-align: center;
   color: #86909c;
 }
 
+.record-step-type-tag {
+  flex-shrink: 0;
+  max-width: 104px;
+  margin-inline-end: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-step-name-wrap {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .record-step-name {
-  max-width: 180px;
+  max-width: 100%;
+}
+
+.record-step-actions {
+  flex-shrink: 0;
+}
+
+.record-step-actions :deep(.ant-btn) {
+  padding-inline: 4px;
 }
 
 .record-step-detail {
+  min-width: 0;
+  overflow: hidden;
   padding: 8px 12px;
   background: #f2f3f5;
   border-radius: 4px;
@@ -299,24 +371,32 @@ function detailEntries(item: RecordStepDraft): Record<string, string> {
 
 .record-step-detail-item {
   display: flex;
+  align-items: baseline;
   gap: 8px;
+  min-width: 0;
   padding: 4px 0;
   font-size: 13px;
   line-height: 1.6;
-  word-break: break-all;
 }
 
 .record-step-detail-label {
   flex-shrink: 0;
   color: #4e5969;
   font-weight: 500;
+  word-break: break-word;
 }
 
 .record-step-detail-value {
+  flex: 1;
+  min-width: 0;
   color: #1d2129;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .record-step-list-card :deep(.ant-collapse-extra) {
+  flex-shrink: 0;
   align-items: center;
+  margin-left: 4px;
 }
 </style>

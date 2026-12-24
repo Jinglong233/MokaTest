@@ -3,6 +3,7 @@ export enum ElementLocatorType {
 
     XPATH = "XPATH",
     TEXT = "TEXT",
+    // 仅保留枚举定义兼容存量数据回显，不再作为下拉可选定位方式
     TEXT_CONTAINS = "TEXT_CONTAINS",
     PLACEHOLDER = "PLACEHOLDER",
     ROLE = "ROLE",
@@ -17,7 +18,6 @@ export enum ElementLocatorType {
 export const LOCATOR_TYPE_OPTIONS: { value: ElementLocatorType; labelKey: string }[] = [
     {value: ElementLocatorType.XPATH, labelKey: 'element.locatorType.xpath'},
     {value: ElementLocatorType.TEXT, labelKey: 'element.locatorType.text'},
-    {value: ElementLocatorType.TEXT_CONTAINS, labelKey: 'element.locatorType.textContains'},
     {value: ElementLocatorType.PLACEHOLDER, labelKey: 'element.locatorType.placeholder'},
     {value: ElementLocatorType.ROLE, labelKey: 'element.locatorType.role'},
     {value: ElementLocatorType.TEST_ID, labelKey: 'element.locatorType.testId'},

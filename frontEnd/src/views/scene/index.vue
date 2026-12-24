@@ -463,8 +463,9 @@
 
     <!--导入场景对话框-->
     <Modal v-model:open="importSceneVisible" @cancel="handleImportSceneCancel"
-             :width="800"
-             :styles="{ body: { height: '600px', overflow: 'hidden' } }"
+             :width="880"
+             :style="{ maxWidth: 'calc(100vw - 32px)' }"
+             :styles="{ body: { maxHeight: 'calc(100vh - 190px)', overflowY: 'auto', overflowX: 'hidden', padding: '12px 16px 8px' } }"
              :ok-button-props="{ disabled: !canSubmitImport }"
              @ok="handleImportSceneOk">
       <template #title>
@@ -510,10 +511,11 @@
             <Col :span="12">
               <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
                 <TreeSelect
-                    :tree-data="importFolderTreeData"
+                    :tree-data="folderList"
                     v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
+                    style="width: 100%"
                 >
                 </TreeSelect>
               </FormItem>
@@ -571,10 +573,11 @@
             <Col :span="12">
               <FormItem name="parentId" :label="$t('scene.modal.belongFolder')" required>
                 <TreeSelect
-                    :tree-data="importFolderTreeData"
+                    :tree-data="folderList"
                     v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
+                    style="width: 100%"
                 >
                 </TreeSelect>
               </FormItem>
@@ -588,8 +591,9 @@
           <FormItem name="CrxData" :label="$t('scene.import.crxData')" required>
             <TextArea
                 v-model:value="importSceneForm.CrxData"
-                :auto-size="{minRows: 6, maxRows: 6}"
+                :auto-size="{minRows: 7, maxRows: 10}"
                 :placeholder="$t('scene.import.crxPlaceholder')"
+                style="width: 100%; resize: none"
             />
           </FormItem>
           <Row :gutter="16">
@@ -612,10 +616,11 @@
             <Col :span="12">
               <FormItem v-if="recordSaveMode === 'new'" name="parentId" :label="$t('scene.modal.belongFolder')" required>
                 <TreeSelect
-                    :tree-data="importFolderTreeData"
+                    :tree-data="folderList"
                     v-model:value="importSceneForm.parentId"
                     :placeholder="$t('scene.import.selectFolderPlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
+                    style="width: 100%"
                 >
                 </TreeSelect>
               </FormItem>
@@ -625,6 +630,7 @@
                     v-model:value="recordAppendSceneId"
                     :placeholder="$t('scene.import.selectScenePlaceholder')"
                     :field-names="{value: 'id', label: 'name', children: 'children'}"
+                    style="width: 100%"
                 />
               </FormItem>
             </Col>
@@ -674,6 +680,7 @@
               <RecordStepList
                   v-model:steps="recordSteps"
                   :warnings="recordWarnings"
+                  list-height="300px"
               />
             </Col>
           </Row>
@@ -689,6 +696,7 @@
               :tree-data="elementFolderOptions"
               v-model:value="importElementParentId"
               :field-names="{value: 'id', label: 'elementName', children: 'children'}"
+              style="width: 100%"
           >
           </TreeSelect>
         </FormItem>
@@ -1062,7 +1070,6 @@ const { t } = useI18n();
 const { message, modal } = App.useApp();
 
 const isApiScene = computed(() => props.sceneCategory === 'API');
-
 // ===== 左侧目录树：可拖拽伸缩 + 拖拽隐藏（与元素库共用 composable）=====
 const {sidebarWidth, isSidebarCollapsed, sideColStyle, startResizeSidebar} = useResizableSidebar();
 
@@ -1455,14 +1462,6 @@ const sceneTree = ref<SceneVO[]>([]);
 
 // 目录树列表
 const folderList = ref<SceneVO[]>([]);
-
-// 导入场景的「所属目录」树：补一个虚拟根节点（id=0），让默认值 0（根目录）能在树中命中；
-// 否则 TreeSelect 打开时会按选中值滚动，找不到节点触发 rc-virtual-list 重试告警
-const importFolderTreeData = computed(() => [{
-  id: 0,
-  name: t('scene.modal.rootFolder'),
-  children: folderList.value
-}]);
 
 // 是否相邻步骤添加的标识
 const isAdjacentStepAdd = ref<boolean>(false);
@@ -4943,15 +4942,18 @@ watch(
   line-height: 1.5;
 }
 
-/* 导入场景弹窗 - 卡片式数据源 */
+
+/* 导入场景弹窗：紧凑卡片数据源 + 全宽度表单，任何模式都不产生横向滚动 */
 .import-source-radio-group {
   display: flex;
   gap: 12px;
   width: 100%;
+  min-width: 0;
 }
 
 .import-source-radio-group :deep(.ant-radio-wrapper) {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   margin-right: 0;
   padding: 0;
 }
@@ -4959,6 +4961,7 @@ watch(
 .import-source-radio-group :deep(.ant-radio-wrapper > span:last-child) {
   display: block;
   width: 100%;
+  min-width: 0;
   padding: 0;
 }
 
@@ -4968,13 +4971,20 @@ watch(
 
 .import-source-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
   border: 1px solid #e5e6eb;
   border-radius: 8px;
-  padding: 16px;
+  padding: 12px 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
   background: #fff;
   text-align: center;
+  overflow: hidden;
 }
 
 .import-source-card:hover {
@@ -4983,9 +4993,9 @@ watch(
 }
 
 .import-source-icon {
-  font-size: 28px;
+  font-size: 22px;
   color: #1677ff;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .import-source-radio-group :deep(.ant-radio-wrapper-checked) .import-source-card {
@@ -5009,15 +5019,27 @@ watch(
 }
 
 .import-source-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: #1d2129;
   margin-bottom: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .import-source-desc {
   font-size: 12px;
+  line-height: 1.5;
   color: #86909c;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 36px;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .import-config-row {
@@ -5027,14 +5049,15 @@ watch(
 /* 拖拽上传区 */
 .import-drag-zone {
   width: 100%;
-  min-height: 180px;
+  box-sizing: border-box;
+  min-height: 160px;
   border: 2px dashed #e5e6eb;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   background: #f7f8fa;
   transition: all 0.2s ease;
 }
@@ -5048,15 +5071,20 @@ watch(
   font-size: 14px;
   color: #1d2129;
   font-weight: 500;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .import-drag-desc {
   font-size: 12px;
   color: #86909c;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .import-file-card {
   width: 100%;
+  box-sizing: border-box;
   min-height: 80px;
   border: 1px solid #e5e6eb;
   border-radius: 8px;
@@ -5064,19 +5092,31 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   background: #fff;
+  overflow: hidden;
 }
 
 .import-file-info {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.import-file-info > div {
+  flex: 1;
+  min-width: 0;
 }
 
 .import-file-name {
   font-size: 14px;
   font-weight: 500;
   color: #1d2129;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .import-file-size {
@@ -5085,26 +5125,26 @@ watch(
   margin-top: 2px;
 }
 
-.import-json-uploader {
-  width: 100%;
-}
-
-.import-json-uploader :deep(.ant-upload-wrapper) {
-  width: 100%;
-}
-
+.import-json-uploader,
 .record-import-uploader {
+  display: block;
   width: 100%;
-}
-
-.record-import-uploader :deep(.ant-upload-wrapper),
-.record-import-uploader :deep(.ant-upload-drag) {
-  width: 100%;
+  max-width: 100%;
 }
 
 .import-scene-form {
-  height: 100%;
-  overflow-y: auto;
+  min-width: 0;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  padding: 0 2px;
+}
+
+.import-scene-form :deep(.ant-row) {
+  min-width: 0;
+}
+
+.import-scene-form :deep(.ant-col) {
+  min-width: 0;
 }
 
 .import-scene-form :deep(.ant-form-item) {
@@ -5116,16 +5156,61 @@ watch(
   padding-bottom: 4px;
 }
 
-.record-import-uploader :deep(.record-upload-area) {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 6px 12px;
-  gap: 8px;
+.import-scene-form :deep(.ant-form-item-control),
+.import-scene-form :deep(.ant-form-item-control-input),
+.import-scene-form :deep(.ant-form-item-control-input-content) {
+  min-width: 0;
+  max-width: 100%;
 }
 
-.record-import-uploader :deep(.record-upload-area svg) {
-  font-size: 16px;
+.import-scene-form :deep(.ant-upload-wrapper),
+.import-scene-form :deep(.ant-upload),
+.import-scene-form :deep(.ant-upload-select),
+.import-scene-form :deep(.ant-upload-drag) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+.import-scene-form :deep(.ant-upload-drag-container) {
+  display: block;
+  width: 100%;
+}
+
+.import-scene-form :deep(textarea) {
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.import-scene-form :deep(.ant-alert) {
+  width: 100%;
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.import-scene-form :deep(.ant-alert-content) {
+  min-width: 0;
+  flex: 1;
+}
+
+.import-scene-form :deep(.ant-alert-message) {
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* MokatestRecord 模式：上传区紧凑单列，左右两列底边对齐 */
+.record-import-left,
+.record-import-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.record-import-uploader :deep(.record-upload-area) {
+  flex-direction: column;
+  padding: 14px 12px;
+  gap: 4px;
 }
 
 .record-import-uploader :deep(.record-upload-area div) {
@@ -5137,20 +5222,15 @@ watch(
 }
 
 .record-import-uploader :deep(.record-upload-area div:last-of-type) {
-  font-size: 11px;
-  color: #86909c;
-}
-
-.record-import-right :deep(.record-step-list-card .record-step-scroll) {
-  height: 180px !important;
+  font-size: 12px;
+  color: var(--color-text-3);
+  word-break: break-word;
 }
 
 .record-import-right :deep(.record-step-list-card) {
-  margin-bottom: 0;
-}
-
-.record-import-right :deep(.record-step-name) {
-  max-width: 120px;
+  margin-bottom: 12px;
+  min-width: 0;
+  width: 100%;
 }
 
 .suggest-list {

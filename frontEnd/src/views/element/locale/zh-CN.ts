@@ -2,10 +2,9 @@ export default {
     'menu.element': '元素',
     'menu.list.elementList': '元素列表',
 
-    // 定位类型（TEXT 为精确匹配，TEXT_CONTAINS 为文本包含）
+    // 定位类型
     'element.locatorType.xpath': 'xpath',
-    'element.locatorType.text': '文本（精确）',
-    'element.locatorType.textContains': '文本包含',
+    'element.locatorType.text': 'text',
     'element.locatorType.placeholder': 'placeholder',
     'element.locatorType.role': 'role',
     'element.locatorType.testId': 'test_id',

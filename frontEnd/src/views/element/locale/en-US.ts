@@ -2,10 +2,9 @@ export default {
     'menu.element': 'Element',
     'menu.list.elementList': 'ElementList',
 
-    // Locator types (TEXT = exact match, TEXT_CONTAINS = text contains)
+    // Locator types
     'element.locatorType.xpath': 'xpath',
-    'element.locatorType.text': 'Text (exact)',
-    'element.locatorType.textContains': 'Text contains',
+    'element.locatorType.text': 'text',
     'element.locatorType.placeholder': 'placeholder',
     'element.locatorType.role': 'role',
     'element.locatorType.testId': 'test_id',

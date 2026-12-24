@@ -49,22 +49,6 @@
         </Tooltip>
       </li>
       <li>
-        <Tooltip
-            :title="isFullscreen ? '点击退出全屏模式' : '点击切换全屏模式'"
-        >
-          <Button
-              class="nav-btn"
-              shape="circle"
-              @click="toggleFullScreen"
-          >
-            <template #icon>
-              <ContractOutline v-if="isFullscreen" class="tm-icon"/>
-              <ExpandOutline v-else class="tm-icon"/>
-            </template>
-          </Button>
-        </Tooltip>
-      </li>
-      <li>
         <Dropdown :trigger="['click']" :menu="userMenu">
           <div class="user-trigger">
             <span class="user-name">{{ displayName }}</span>
@@ -164,7 +148,7 @@
 <script setup lang="ts">
 import { computed, h, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useDark, useFullscreen, useToggle } from '@vueuse/core';
+import { useDark, useToggle } from '@vueuse/core';
 import {
   App,
   Avatar,
@@ -184,8 +168,6 @@ import {
 import {
   AppsOutline,
   CheckmarkOutline,
-  ContractOutline,
-  ExpandOutline,
   GridOutline,
   LanguageOutline,
   LockClosedOutline,
@@ -206,7 +188,6 @@ const appStore = useAppStore();
 const userStore = useUserStore();
 const { logout } = useUser();
 const { changeLocale, currentLocale } = useLocale();
-const { isFullscreen, toggle: toggleFullScreen } = useFullscreen();
 const locales = [...LOCALE_OPTIONS];
 const avatar = computed(() => {
   return userStore.avatar;

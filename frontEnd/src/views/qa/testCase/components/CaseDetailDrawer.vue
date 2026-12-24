@@ -2179,18 +2179,9 @@
 </script>
 
 <style scoped>
-  /* 抽屉整体布局：body 固定高度不滚，各 tab 内容区自己滚动（tab 导航始终固定） */
-  .case-detail-drawer :deep(.ant-drawer-body) {
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-  .case-detail-drawer :deep(.ant-spin-nested-loading),
-  .case-detail-drawer :deep(.ant-spin-container) {
-    height: 100%;
-  }
   .dd-body {
     height: 100%;
+    min-height: 0;
     padding: 4px 0 0;
     display: flex;
     flex-direction: column;
@@ -2210,23 +2201,17 @@
     flex-shrink: 0;
   }
   .dd-tabs :deep(.ant-tabs-body-holder) {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
     overflow: hidden;
   }
   .dd-tabs :deep(.ant-tabs-body) {
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
+    height: 100%;
     overflow: hidden;
   }
-  /* 每个 tab 页撑满并自己滚动（隐藏页由组件 display:none，不参与布局） */
-  .dd-tabs :deep(.ant-tabs-content) {
-    flex: 1 1 0;
-    min-height: 0;
+  /* 仅激活面板撑满并滚动（每个 TabPane 自身就是 .ant-tabs-content，非激活项 v-show 隐藏） */
+  .dd-tabs :deep(.ant-tabs-content-active) {
+    height: 100%;
     overflow-y: auto;
   }
   /* 自定义抽屉标题 */
@@ -2642,5 +2627,29 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+</style>
+
+<!-- Drawer 通过 Teleport 渲染到 body，.case-detail-drawer 落在内部 section 上且不带本组件 scopeId，
+     抽屉外层样式放在非 scoped 块内，避免 .case-detail-drawer[data-v] 匹配不到而整条规则失效 -->
+<style>
+  .case-detail-drawer .ant-drawer-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .case-detail-drawer .ant-drawer-body > .ant-spin {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto !important;
+    display: flex;
+    flex-direction: column;
+  }
+  .case-detail-drawer .ant-drawer-body .ant-spin-container {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
   }
 </style>
