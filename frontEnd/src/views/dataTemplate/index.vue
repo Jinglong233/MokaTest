@@ -389,7 +389,8 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue';
 import {onBeforeRouteLeave} from 'vue-router';
-import { App, Button, Card, Col, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Row, Select, Space, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
+import { App, Button, Card, Col, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Row, Select, Space, Tabs, TabPane, Tag, TextArea, Tooltip, Tree } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {
   IconExport,
   IconFile,

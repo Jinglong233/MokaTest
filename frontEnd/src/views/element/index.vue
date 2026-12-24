@@ -265,7 +265,8 @@
 import {IconFolder, IconRight} from '@/ui/icons';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import { App, Button, Card, Col, Divider, Dropdown, Form, FormItem, Input, InputSearch, Modal, Pagination, Row, Select, SpaceCompact, Table, TextArea, Tooltip, Tree, TreeSelect } from 'antdv-next';
+import { App, Button, Card, Col, Divider, Dropdown, Form, FormItem, Input, InputSearch, Modal, Pagination, Row, Select, SpaceCompact, Table, TextArea, Tooltip, Tree } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import type { FormInstance } from 'antdv-next';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import {ElementVO} from "@/types/vo/ElementVO";

@@ -152,7 +152,7 @@
 
     <!-- 请求信息：响应式工具栏 (HTTP 模式) -->
     <div class="request-toolbar" v-if="!isSqlMode">
-      <div class="url-input-bar">
+      <div ref="urlInputBarRef" class="url-input-bar">
         <Select
             :value="localFormData.requestMethod"
             @change="(val: any) => { localFormData.requestMethod = val; onDataChange(); }"
@@ -173,6 +173,8 @@
             :disabled="disabled"
             @update:value="(val: string) => { localFormData.requestPath = val; onDataChange(); }"
             @blur="handlePathBlur"
+            @press-enter="extractQueryFromPath"
+            @paste="handlePathPaste"
             class="path-input"
         />
         <Button
@@ -919,6 +921,11 @@ const onSqlConfigChange = () => {
 };
 
 onMounted(async () => {
+  // 先同步初始化接口数据（拿到真实 id），再做异步环境列表请求，避免后续新建判断误读初始空 id
+  if (props.modelValue) {
+    initData(props.modelValue);
+  }
+
   if (hasEnvViewPermission.value) {
     try {
       const {data} = await getEnvList(teamStore.teamId);
@@ -926,10 +933,6 @@ onMounted(async () => {
     } catch (e) {
       envList.value = [];
     }
-  }
-
-  if (props.modelValue) {
-    initData(props.modelValue);
   }
 
   // 场景模式：注入场景环境与团队归属
@@ -956,7 +959,44 @@ onMounted(async () => {
   }
 });
 
+// 懒加载 TabPane 首次激活才挂载子表格（Query/Cookie/FormData/Urlencoded/提取/断言等）。
+// 用快照 + 已灌数据实例 WeakSet 管理：已挂载立即同步、后挂载补灌一次快照，既不漏数据也不覆盖正在编辑的内容。
+let tableSnapshotSource: any = null;
+let seededTableInstances = new WeakSet<object>();
+
+const syncLazyTablesFromSnapshot = (force = false) => {
+  const src = tableSnapshotSource;
+  if (!src) return;
+  const entries: Array<{ inst: any; list: any }> = [
+    {inst: headerTableRef.value, list: src.requestHeader},
+    {inst: cookieTableRef.value, list: src.cookies},
+    {inst: queryTableRef.value, list: src.query},
+    {inst: formDataRef.value, list: src.body?.formData},
+    {inst: xWwwFormUrlencodedRef.value, list: src.body?.xWwwFormUrlencoded},
+    {inst: extractionTableRef.value, list: src.associationExtraction},
+    {inst: assertionTableRef.value, list: src.apiResultAssert},
+  ];
+  for (const entry of entries) {
+    const tableInst = entry.inst;
+    if (!tableInst || typeof tableInst.setData !== 'function') continue;
+    if (!force && seededTableInstances.has(tableInst)) continue;
+    tableInst.setData(Array.isArray(entry.list) ? entry.list : []);
+    seededTableInstances.add(tableInst);
+  }
+};
+
+watch(
+    [headerTableRef, cookieTableRef, queryTableRef, formDataRef, xWwwFormUrlencodedRef, extractionTableRef, assertionTableRef],
+    () => {
+      nextTick(() => syncLazyTablesFromSnapshot(false));
+    }
+);
+
 const initData = (data: ApiRequest) => {
+  // 外部切换接口/节点数据时清理残留的改名编辑态，防止切到新节点后失焦误触发自动保存
+  if (typeof nameEditing !== 'undefined') {
+    nameEditing.value = false;
+  }
   if (data) {
     let processedData = JSON.parse(JSON.stringify(data));
 
@@ -1035,46 +1075,44 @@ const initData = (data: ApiRequest) => {
       }
     }
 
-    nextTick(() => {
-      if (headerTableRef.value && data.requestHeader) {
-        headerTableRef.value.setData(data.requestHeader);
-      }
-      if (cookieTableRef.value && data.cookies) {
-        cookieTableRef.value.setData(data.cookies);
-      }
-      if (queryTableRef.value && data.query) {
-        queryTableRef.value.setData(data.query);
-      }
-      if (
-          xWwwFormUrlencodedRef.value &&
-          data.body &&
-          localFormData.value.body?.mode === BodyMode.X_WWW_FORM_URLENCODED
-      ) {
-        xWwwFormUrlencodedRef.value.setData(data.body.xWwwFormUrlencoded);
-      }
-      if (
-          formDataRef.value &&
-          data.body &&
-          localFormData.value.body?.mode === BodyMode.FORM_DATA
-      ) {
-        formDataRef.value.setData(data.body.formData);
-      }
-      if (extractionTableRef.value && data.associationExtraction) {
-        extractionTableRef.value.setData(data.associationExtraction);
-      }
-      if (assertionTableRef.value && data.apiResultAssert) {
-        assertionTableRef.value.setData(data.apiResultAssert);
-      }
-    });
+    tableSnapshotSource = JSON.parse(JSON.stringify(processedData || {}));
+    seededTableInstances = new WeakSet<object>();
+    nextTick(() => syncLazyTablesFromSnapshot(true));
   }
+};
+
+const normalizeParamTypeValue = (t: any): number => {
+  if (t === undefined || t === null) return ParameterType.STRING;
+  if (typeof t === 'number') return t;
+  const mapped = (ParameterType as any)[String(t).toUpperCase()];
+  return typeof mapped === 'number' ? mapped : ParameterType.STRING;
+};
+
+const normalizeParamsForCompare = (list: any) => {
+  if (!Array.isArray(list)) return list;
+  return list.map((p: any) => ({...p, type: normalizeParamTypeValue(p?.type)}));
+};
+
+// 参数表数据实时保存在子组件内部，比较时必须用 collectAllData() 并归一化枚举 type，避免与父组件回显数据误判不一致
+const buildComparableFormData = (source: any) => {
+  if (!source) return source;
+  const copy = JSON.parse(JSON.stringify(source));
+  copy.query = normalizeParamsForCompare(copy.query);
+  copy.requestHeader = normalizeParamsForCompare(copy.requestHeader);
+  copy.cookies = normalizeParamsForCompare(copy.cookies);
+  if (copy.body) {
+    copy.body.formData = normalizeParamsForCompare(copy.body.formData);
+    copy.body.xWwwFormUrlencoded = normalizeParamsForCompare(copy.body.xWwwFormUrlencoded);
+  }
+  return copy;
 };
 
 watch(
     () => props.modelValue,
     (newVal) => {
       if (newVal) {
-        const newStr = JSON.stringify(newVal);
-        const currentStr = JSON.stringify(localFormData.value);
+        const newStr = JSON.stringify(buildComparableFormData(newVal));
+        const currentStr = JSON.stringify(buildComparableFormData(collectAllData()));
         if (newStr !== currentStr) {
           initData(newVal);
         }
@@ -1183,10 +1221,14 @@ const enterNameEdit = () => {
   });
 };
 
-// 新建接口（尚无 id）首次挂载时直接进入名称编辑并全选，省去双击
+// 新建接口（props 明确无 id）首次挂载时直接进入名称编辑并全选，省去双击
 onMounted(() => {
-  if ((props.mode ?? 'interface') === 'interface' && !props.disabled && !localFormData.value?.id) {
-    nextTick(() => enterNameEdit());
+  if ((props.mode ?? 'interface') === 'interface' && !props.disabled && !props.modelValue?.id) {
+    nextTick(() => {
+      if (!props.modelValue?.id && !nameBeforeEdit.value) {
+        enterNameEdit();
+      }
+    });
   }
 });
 
@@ -1224,65 +1266,90 @@ const handleNameBlur = () => {
  * \u5c06 ?key=value \u5f62\u5f0f\u7684\u53c2\u6570\u81ea\u52a8\u63d0\u53d6\u5230 Query \u53c2\u6570\u8868\u4e2d\uff0cURL \u53ea\u4fdd\u7559 path \u90e8\u5206\u3002
  * \u5df2\u5b58\u5728\u7684\u540c\u540d\u540c\u503c\u53c2\u6570\u4e0d\u4f1a\u91cd\u590d\u6dfb\u52a0\uff1b\u7eaf hash \u951a\u70b9\u4f1a\u4fdd\u7559\u5728 URL \u4e2d\u3002
  */
-const handlePathBlur = () => {
+const urlInputBarRef = ref<HTMLElement | null>(null);
+let extractingQueryFromPath = false;
+
+/**
+ * 在 URL 输入框内主动触发（回车/粘贴/焦点仍在 URL 栏内）时，解析 ?key=value 到 Query 参数表；
+ * 点击保存、发送、外部 Tab 或参数输入框失焦不调用此函数，避免点保存误触发提取。
+ */
+const extractQueryFromPath = () => {
+  if (extractingQueryFromPath) return;
   const rawPath = localFormData.value.requestPath?.trim();
-  if (!rawPath) return;
+  if (!rawPath || !rawPath.includes('?')) return;
+  extractingQueryFromPath = true;
+  try {
+    const hashIndex = rawPath.indexOf('#');
+    const pathPart = hashIndex >= 0 ? rawPath.substring(0, hashIndex) : rawPath;
+    const hashPart = hashIndex >= 0 ? rawPath.substring(hashIndex) : '';
 
-  // \u5206\u79bb hash \u951a\u70b9\uff0c\u907f\u514d\u88ab URLSearchParams \u8bef\u89e3\u6790
-  const hashIndex = rawPath.indexOf('#');
-  const pathPart = hashIndex >= 0 ? rawPath.substring(0, hashIndex) : rawPath;
-  const hashPart = hashIndex >= 0 ? rawPath.substring(hashIndex) : '';
+    const queryIndex = pathPart.indexOf('?');
+    if (queryIndex < 0) return;
 
-  const queryIndex = pathPart.indexOf('?');
-  if (queryIndex < 0) return;
+    const basePath = pathPart.substring(0, queryIndex);
+    const queryString = pathPart.substring(queryIndex + 1);
 
-  const basePath = pathPart.substring(0, queryIndex);
-  const queryString = pathPart.substring(queryIndex + 1);
+    localFormData.value.requestPath = basePath + hashPart;
 
-  // \u6e05\u7406 URL \u4e2d\u7684 query \u90e8\u5206\uff08\u81f3\u5c11\u53bb\u6389\u7a7a ?\uff09
-  localFormData.value.requestPath = basePath + hashPart;
+    if (!queryString) {
+      onDataChange();
+      return;
+    }
 
-  if (!queryString) {
-    onDataChange();
-    return;
-  }
+    const existingParams = queryTableRef.value?.getData() || [];
+    const existingPairs = new Set(
+        existingParams
+            .filter((p: RequestParameter) => p.name != null && String(p.name).trim() !== '')
+            .map((p: RequestParameter) => `${String(p.name).trim()}=${p.value ?? ''}`)
+    );
+    const addedPairs = new Set<string>();
+    const newParams: RequestParameter[] = [];
 
-  const existingParams = queryTableRef.value?.getData() || [];
-  const existingPairs = new Set(
-      existingParams
-          .filter((p: RequestParameter) => p.name != null && String(p.name).trim() !== '')
-          .map((p: RequestParameter) => `${String(p.name).trim()}=${p.value ?? ''}`)
-  );
-  const addedPairs = new Set<string>();
-  const newParams: RequestParameter[] = [];
+    const params = new URLSearchParams(queryString);
+    params.forEach((value, key) => {
+      const trimmedKey = key.trim();
+      if (!trimmedKey) return;
+      const pairKey = `${trimmedKey}=${value}`;
+      if (existingPairs.has(pairKey) || addedPairs.has(pairKey)) return;
 
-  const params = new URLSearchParams(queryString);
-  params.forEach((value, key) => {
-    const trimmedKey = key.trim();
-    if (!trimmedKey) return;
-    const pairKey = `${trimmedKey}=${value}`;
-    if (existingPairs.has(pairKey) || addedPairs.has(pairKey)) return;
-
-    const param = new RequestParameter();
-    param.name = trimmedKey;
-    param.value = value;
-    param.type = ParameterType.STRING;
-    param.disabled = false;
-    newParams.push(param);
-    addedPairs.add(pairKey);
-  });
-
-  if (newParams.length > 0) {
-    queryTableRef.value?.setData([...existingParams, ...newParams]);
-    // \u5207\u6362\u5230 Query \u6807\u7b7e\u9875\uff0c\u8ba9\u7528\u6237\u770b\u5230\u89e3\u6790\u7ed3\u679c
-    innerActiveTab.value = 'query';
-    message.info({
-      content: t('api.form.queryExtracted', {count: newParams.length}),
-      duration: 2500,
+      const param = new RequestParameter();
+      param.name = trimmedKey;
+      param.value = value;
+      param.type = ParameterType.STRING;
+      param.disabled = false;
+      newParams.push(param);
+      addedPairs.add(pairKey);
     });
-  }
 
-  onDataChange();
+    if (newParams.length > 0) {
+      queryTableRef.value?.setData([...existingParams, ...newParams]);
+      innerActiveTab.value = 'query';
+      message.info({
+        content: t('api.form.queryExtracted', {count: newParams.length}),
+        duration: 2500,
+      });
+    }
+
+    onDataChange();
+  } finally {
+    extractingQueryFromPath = false;
+  }
+};
+
+const handlePathBlur = (e?: FocusEvent) => {
+  const nextEl = e?.relatedTarget as HTMLElement | null;
+  // 仅当焦点仍在 URL 输入栏内部（如点击方法下拉等 URL 栏控件）时才提取；
+  // 点击保存/发送/标签页/参数表等外部元素时绝不触发
+  if (!nextEl || !urlInputBarRef.value?.contains(nextEl)) return;
+  extractQueryFromPath();
+};
+
+const handlePathPaste = () => {
+  nextTick(() => {
+    if (localFormData.value.requestPath?.includes('?')) {
+      extractQueryFromPath();
+    }
+  });
 };
 
 const validateApiName = (): boolean => {
@@ -1835,9 +1902,9 @@ const handleCurlImport = (done: (closed: boolean) => void) => {
       localFormData.value.requestMethod = parsed.body ? RequestMethod.POST : RequestMethod.GET;
     }
 
-    // URL：先回填完整 URL，再走 handlePathBlur 自动提取 Query 参数
+    // URL：先回填完整 URL，再走 extractQueryFromPath 自动提取 Query 参数
     localFormData.value.requestPath = parsed.url;
-    handlePathBlur();
+    extractQueryFromPath();
 
     // Headers
     const headers = Object.entries(parsed.headers).map(([name, value]) => {

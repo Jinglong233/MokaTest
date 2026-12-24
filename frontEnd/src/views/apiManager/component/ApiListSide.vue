@@ -143,7 +143,8 @@
 <script setup lang="ts">
   import { IconFolder, IconUpload } from '@/ui/icons';
   import { computed, onMounted, reactive, ref, watch } from 'vue';
-  import { App, Button, Card, Dropdown, Form, FormItem, Input, InputSearch, Modal, SpaceCompact, Tooltip, Tree, TreeSelect } from 'antdv-next';
+  import { App, Button, Card, Dropdown, Form, FormItem, Input, InputSearch, Modal, SpaceCompact, Tooltip, Tree } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
   import { ApiRequest } from '@/types/domain/api/ApiRequest';
   import { ApiNodeType } from '@/types/domain/api/apiEnum/ApiNodeType';
   import { ApiType } from '@/types/domain/api/apiEnum/ApiType';

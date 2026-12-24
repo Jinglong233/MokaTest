@@ -359,8 +359,8 @@ import {
   Tabs,
   Tag,
   TextArea,
-  TreeSelect,
 } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import Sortable from 'sortablejs';
 import {getPlanById, updatePlan, updatePlanRunningConfig} from "@/api/MyApi/plan";
 import {listPlanWebhooks} from "@/api/MyApi/planWebhook";

@@ -140,8 +140,8 @@
       <div v-else class="empty-suggestions">
         <slot name="empty">
           <Welcome
-            :title="$t('qa.ai.workbench.welcomeTitle')"
-            :description="$t('qa.ai.workbench.welcomeDesc')"
+            :title="welcomeTitle || $t('qa.ai.workbench.welcomeTitle')"
+            :description="welcomeDescription || $t('qa.ai.workbench.welcomeDesc')"
           >
             <template #icon>
               <Avatar
@@ -211,6 +211,8 @@ const props = withDefaults(defineProps<{
   messages: any[];
   generating: boolean;
   suggestions?: Array<string | { label: string; description?: string }>;
+  welcomeTitle?: string;
+  welcomeDescription?: string;
   toolLabels?: Record<string, string>;
 }>(), {
   // 默认值即 qa 工作台工具名映射；编译器要求默认值内联，不能引用局部常量

@@ -284,8 +284,8 @@ import {
   Tag,
   TextArea,
   Tooltip,
-  TreeSelect,
 } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {IconDelete, IconDownload, IconRight} from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';

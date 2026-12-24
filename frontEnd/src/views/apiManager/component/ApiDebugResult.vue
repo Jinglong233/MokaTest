@@ -40,7 +40,7 @@
 
     <!-- ========== 正常请求/已发送：展示完整 tabs ========== -->
     <template v-else>
-      <Tabs :defaultActiveKey="isSqlApi ? 0 : 1" style="flex: 1; min-height: 0">
+      <Tabs :default-active-key="isSqlApi ? '0' : '1'" style="flex: 1; min-height: 0">
         <!-- HTTP 响应元信息：状态码 / 耗时 / 大小 / Content-Type，并入 tab 行右侧 -->
         <!-- SQL 执行元信息：tab 行最右侧 -->
         <template #rightExtra>
@@ -87,7 +87,7 @@
           </span>
         </template>
         <!-- SQL 执行结果：查询展示结果表格，DML/DDL 展示影响行数，失败展示错误详情 -->
-        <TabPane v-if="isSqlApi" :key="0" :tab="$t('api.result.execResult')">
+        <TabPane v-if="isSqlApi" :key="'0'" :tab="$t('api.result.execResult')">
           <!-- 执行失败 -->
           <template v-if="isRequestError">
             <Alert type="error" :message="$t('api.result.sqlFailed')" style="margin-bottom: 16px;">
@@ -151,33 +151,33 @@
             <Empty v-else :description="$t('api.result.noData')"/>
           </template>
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="1" :tab="$t('api.result.realtimeResponse')">
+        <TabPane v-if="!isSqlApi" :key="'1'" :tab="$t('api.result.realtimeResponse')">
           <ResponseViewer
-              :content="props.debugResult?.bodyAsString"
+              :content="props.debugResult?.bodyAsString ?? ''"
               :content-type="responseContentType"
               :content-length="props.debugResult?.responseBytes"
               :raw-body="props.debugResult?.rawBody"
               show-download
           />
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="2" :tab="$t('api.result.requestHeaders')">
+        <TabPane v-if="!isSqlApi" :key="'2'" :tab="$t('api.result.requestHeaders')">
           <Descriptions :column="1">
             <DescriptionsItem v-for="(value, key) in props.debugResult?.requestHeaders" :key="key" :label="key">
               {{ value }}
             </DescriptionsItem>
           </Descriptions>
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="3" :tab="$t('api.result.requestBody')">
+        <TabPane v-if="!isSqlApi" :key="'3'" :tab="$t('api.result.requestBody')">
           <pre class="request-body">{{ formatRequestBody(props.debugResult?.requestBody) }}</pre>
         </TabPane>
-        <TabPane v-if="!isSqlApi" :key="4" :tab="$t('api.result.responseHeaders')">
+        <TabPane v-if="!isSqlApi" :key="'4'" :tab="$t('api.result.responseHeaders')">
           <Descriptions :column="1">
             <DescriptionsItem v-for="(value, key) in props.debugResult?.responseHeaders" :key="key" :label="key">
               {{ value }}
             </DescriptionsItem>
           </Descriptions>
         </TabPane>
-        <TabPane :key="5">
+        <TabPane :key="'5'">
           <template #tab>
             <Badge :count="assertBadge.count" :offset="[10, -2]" :color="assertBadge.color">{{ $t('api.result.assertResult') }}</Badge>
           </template>
@@ -194,7 +194,7 @@
             <Empty :description="$t('api.result.noAssert')"/>
           </template>
         </TabPane>
-        <TabPane :key="6">
+        <TabPane :key="'6'">
           <template #tab>
             <Badge :count="extractBadge.count" :offset="[10, -2]" :color="extractBadge.color">
               {{ $t('api.result.extractResult') }}
@@ -207,7 +207,7 @@
             <Empty :description="$t('api.result.noExtract')"/>
           </template>
         </TabPane>
-        <TabPane :key="7">
+        <TabPane :key="'7'">
           <template #tab>
             <Badge :count="unmatchedVars.length" :offset="[10, -2]">{{ $t('api.result.varTrack') }}</Badge>
           </template>
@@ -250,7 +250,7 @@
             <Empty :description="$t('api.result.noVarReplace')"/>
           </template>
         </TabPane>
-        <TabPane :key="8" :tab="$t('api.result.console')">
+        <TabPane :key="'8'" :tab="$t('api.result.console')">
           <template v-if="hasConsoleLogs">
             <div class="console-logs">
               <div

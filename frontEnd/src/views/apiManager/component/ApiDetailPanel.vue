@@ -25,7 +25,7 @@
           <template #actions>
             <Button
                 v-if="hasApiCreatePermission && localFormData.id"
-                @click="aiModalRef?.open()"
+                @click="outerActiveTab = 'aiGenerate'"
             >
               <template #icon><icon-robot/></template>
               {{ $t('api.detail.aiGenerateCase') }}
@@ -33,48 +33,28 @@
           </template>
         </ApiCaseList>
       </TabPane>
+      <TabPane v-if="!isSqlMode" key="aiGenerate" :tab="$t('api.detail.aiGenerateCase')">
+        <div class="ai-gen-tab-wrap">
+          <ApiCaseTypeGenPanel
+              :key="localFormData.id || 0"
+              :api-id="localFormData.id || 0"
+              :api-label="aiEntityLabel"
+              :api-base="localFormData"
+              :api-method="localFormData.requestMethod"
+              @close="outerActiveTab = 'caseList'"
+              @adopted="apiCaseListRef?.refreshCases?.()"
+          />
+        </div>
+      </TabPane>
     </Tabs>
 
-    <!-- AI 生成用例弹窗（聊天式） -->
-    <AiGenerateChatModal
-        ref="aiModalRef"
-        scene="apiCase"
-        :entity-id="localFormData.id || 0"
-        @adopted="apiCaseListRef?.refreshCases?.()"
+    <!-- 用例编辑抽屉（共享组件，与 AI 草稿编辑复用同一个抽屉组件） -->
+    <ApiCaseEditDrawer
+        ref="caseEditDrawerRef"
+        :disabled="!hasApiUpdatePermission"
+        @saved="handleCaseDrawerSaved"
     />
 
-    <!-- 用例编辑抽屉：布局与「调试」页签一致（上表单占满剩余高度，下响应区固定 320px） -->
-    <Drawer
-        v-model:open="caseDrawerVisible"
-        :size="1100"
-        :title="$t('api.detail.editCase')"
-        destroy-on-hidden
-        :styles="{ body: { padding: '8px 12px 12px', display: 'flex', flexDirection: 'column', overflow: 'hidden' } }"
-    >
-      <Spin
-          class="case-drawer-spin"
-          :spinning="caseDebugLoading"
-          :description="$t('api.detail.debugging')"
-      >
-        <div class="case-drawer-content">
-          <div class="case-form-region">
-            <ApiDebugForm
-                ref="caseDebugFormRef"
-                v-model="editingCaseData"
-                mode="case"
-                :disabled="!hasApiUpdatePermission"
-                @change="caseHasChanges = $event"
-                @save="handleCaseSave"
-                @send="handleCaseSend"
-            />
-          </div>
-          <div class="case-debug-result-wrapper">
-            <ApiDebugResult v-if="caseDebugResult" :debug-result="caseDebugResult"/>
-            <Empty v-else :description="$t('api.detail.debugResultHint')"/>
-          </div>
-        </div>
-      </Spin>
-    </Drawer>
   </div>
 </template>
 
@@ -82,27 +62,26 @@
 import {computed, nextTick, ref, watch} from 'vue';
 import ApiDebugForm from './ApiDebugForm.vue';
 import ApiCaseList from './ApiCaseList.vue';
-import ApiDebugResult from './ApiDebugResult.vue';
-import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
+import ApiCaseEditDrawer from './ApiCaseEditDrawer.vue';
+import ApiCaseTypeGenPanel from '@/components/ai-generate/ApiCaseTypeGenPanel.vue';
 import {ApiRequest} from '@/types/domain/api/ApiRequest';
 import {AddApiInterfaceDTO} from '@/types/domain/api/dto/AddApiInterfaceDTO';
 import {ApiNodeType} from '@/types/domain/api/apiEnum/ApiNodeType';
 import {ApiType} from '@/types/domain/api/apiEnum/ApiType';
-import {App, Button, Drawer, Empty, Spin, TabPane, Tabs} from 'antdv-next';
-import {saveApi, debugByConfig} from '@/api/MyApi/apiInterface';
-import {useProjectStore} from '@/store';
-import useTeamStore from '@/store/modules/team';
+import {Button, TabPane, Tabs} from 'antdv-next';
 import usePermission from '@/hooks/permission';
 import {useI18n} from 'vue-i18n';
 
 const {t} = useI18n();
-const {message} = App.useApp();
 
 const permission = usePermission();
 const hasApiUpdatePermission = computed(() => permission.hasPermission('auto:api:update'));
 const hasApiCreatePermission = computed(() => permission.hasPermission('auto:api:create'));
-const aiModalRef = ref<any>(null);
 const isSqlMode = computed(() => localFormData.value.apiType === ApiType.SQL);
+const aiEntityLabel = computed(() => {
+  const data: any = localFormData.value;
+  return [data?.requestMethod, data?.apiName].filter(Boolean).join(' ');
+});
 
 const props = defineProps<{
   modelValue?: ApiRequest;
@@ -122,19 +101,14 @@ const localFormData = ref<AddApiInterfaceDTO>(
     new AddApiInterfaceDTO(ApiNodeType.INTERFACE)
 );
 
-// 用例编辑抽屉
-const caseDrawerVisible = ref(false);
-const editingCaseData = ref<AddApiInterfaceDTO>(new AddApiInterfaceDTO(ApiNodeType.INTERFACE));
-const caseHasChanges = ref(false);
-const caseDebugResult = ref<any>(null);
-const caseDebugLoading = ref(false);
+// 用例编辑抽屉（共享组件实例）
+const caseEditDrawerRef = ref();
 const apiDebugFormRef = ref();
 const caseDebugFormRef = ref();
 const apiCaseListRef = ref();
 
 const outerActiveTab = ref('debug');
 
-const teamStore = useTeamStore();
 
 // 处理 ApiDebugForm 数据变化：同步最新数据到 localFormData 和父组件
 const handleFormChange = (hasChange: boolean) => {
@@ -183,57 +157,13 @@ watch(isSqlMode, (isSql) => {
   }
 });
 
-// 打开用例编辑抽屉
+// 打开用例编辑抽屉（复用共享抽屉组件）
 const handleEditCase = (caseData: ApiRequest) => {
-  editingCaseData.value = JSON.parse(JSON.stringify(caseData));
-  caseHasChanges.value = false;
-  caseDebugResult.value = null;
-  caseDrawerVisible.value = true;
+  caseEditDrawerRef.value?.openCase(caseData);
 };
 
-// 保存用例
-const handleCaseSave = async () => {
-  const saveData = caseDebugFormRef.value?.getCurrentData();
-  if (!saveData) return;
-
-  saveData.projectId = useProjectStore().getProjectId ?? undefined;
-  saveData.teamId = teamStore.getTeamId ?? undefined;
-
-  const res = await saveApi(saveData);
-  if (res.code === 200) {
-    message.success({ content: t('api.detail.saveCaseSuccess'), duration: 2 });
-    // 刷新用例列表
-    apiCaseListRef.value?.refreshCases();
-    // 关闭抽屉
-    caseDrawerVisible.value = false;
-  } else {
-    message.error({ content: res.msg || t('api.detail.saveCaseFailed'), duration: 2 });
-  }
-};
-
-// 发送用例（调试用例，不保存）
-const handleCaseSend = async (data: AddApiInterfaceDTO) => {
-  caseDebugLoading.value = true;
-  try {
-    const res = await debugByConfig(data);
-    if (res.code === 200 && res.data) {
-      caseDebugResult.value = res.data;
-      if (res.data.status === 'success') {
-        message.success({ content: t('api.common.debugSuccess'), duration: 2 });
-      } else {
-        message.error({ content: res.data.errorMessage || t('api.common.debugFailed'), duration: 2 });
-      }
-    } else {
-      message.error({ content: res.msg || res.data?.errorMessage || t('api.common.debugFailed'), duration: 2 });
-    }
-  } catch (e: any) {
-    if (e?.data && typeof e.data === 'object' && 'status' in e.data) {
-      caseDebugResult.value = e.data;
-    }
-    message.error({ content: e?.msg || e?.data?.errorMessage || t('api.common.debugError'), duration: 2 });
-  } finally {
-    caseDebugLoading.value = false;
-  }
+const handleCaseDrawerSaved = () => {
+  apiCaseListRef.value?.refreshCases?.();
 };
 
 defineExpose({
@@ -292,40 +222,13 @@ defineExpose({
   padding: 0;
 }
 
-/* 用例编辑抽屉内容：与「调试」页签一致的高度链，任何一层都不允许内容裁切 */
-.case-drawer-spin {
-  flex: 1;
-  min-height: 0;
-}
-
-.case-drawer-spin :deep(.ant-spin-container) {
+.outer-tabs :deep(.ant-tabs-tabpane) {
   height: 100%;
-  display: flex;
-  flex-direction: column;
 }
 
-.case-drawer-content {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.case-form-region {
-  flex: 1;
+.ai-gen-tab-wrap {
+  height: 100%;
   min-height: 0;
   overflow: hidden;
-}
-
-/* 响应区：与调试页签的默认响应高度一致，固定像素保证 Monaco 等需要确定高度的内容正常渲染 */
-.case-debug-result-wrapper {
-  flex: 0 0 auto;
-  height: 320px;
-  overflow: hidden;
-  margin-top: 8px;
-  padding: 8px 12px;
-  background: #fff;
-  border-top: 1px solid var(--ant-color-border-secondary);
 }
 </style>

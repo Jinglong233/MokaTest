@@ -138,8 +138,8 @@ import {
   Table,
   Tag,
   TextArea,
-  TreeSelect,
 } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import { IconLink } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { useProjectStore } from '@/store';

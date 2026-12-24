@@ -252,6 +252,12 @@ export interface UiMessageStreamCallbacks {
     onError?: (message: string) => void;
     /** 流开始前校验失败（非 SSE，普通 JSON 统一响应） */
     onRejected?: (message: string, payload?: any) => void;
+    /** data-record 帧：记录编号（首轮生成早期下发） */
+    onRecord?: (recordNo: string) => void;
+    /** 重连恢复时的首帧全量文本（messageMetadata.resumed=true 后的第一帧 text-delta） */
+    onRestore?: (fullText: string) => void;
+    /** data-* 自定义帧兜底回调（如 data-result） */
+    onEvent?: (type: string, data: any) => void;
 }
 
 /**
@@ -289,6 +295,8 @@ export async function streamUiMessagePost(
         let buffer = '';
         let terminalReceived = false;
         let doneNotified = false;
+        let isResumedStream = false;
+        let firstDeltaHandled = false;
         const citationDocuments: SourceDocument[] = [];
         const citationKeys = new Set<string>();
 
@@ -315,15 +323,42 @@ export async function streamUiMessagePost(
             try { payload = JSON.parse(data); } catch { return; }
             switch (payload?.type) {
                 case 'start':
+                    isResumedStream = !!payload.messageMetadata?.resumed;
+                    firstDeltaHandled = false;
                     callbacks.onStart?.({
                         messageId: payload.messageId,
                         sessionId: payload.messageMetadata?.sessionId,
-                        resumed: !!payload.messageMetadata?.resumed,
+                        resumed: isResumedStream,
                     });
                     break;
                 case 'text-delta':
-                    if (typeof payload.delta === 'string') callbacks.onDelta?.(payload.delta);
+                    if (typeof payload.delta === 'string') {
+                        if (isResumedStream && !firstDeltaHandled) {
+                            firstDeltaHandled = true;
+                            callbacks.onRestore?.(payload.delta);
+                        } else {
+                            firstDeltaHandled = true;
+                            callbacks.onDelta?.(payload.delta);
+                        }
+                    }
                     break;
+                case 'data-record': {
+                    const recordNo = payload.data?.recordNo ?? payload.recordNo;
+                    if (recordNo != null && recordNo !== '') callbacks.onRecord?.(String(recordNo));
+                    break;
+                }
+                case 'data-case':
+                    callbacks.onEvent?.('data-case', payload.data ?? payload);
+                    break;
+                case 'data-progress':
+                    callbacks.onEvent?.('data-progress', payload.data ?? payload);
+                    break;
+                case 'data-result': {
+                    // result 即本轮业务终态（即便末尾缺少 [DONE] 也不触发超时兜底报错）
+                    terminalReceived = true;
+                    callbacks.onEvent?.('result', payload.data ?? payload);
+                    break;
+                }
                 case 'reasoning-delta':
                     if (typeof payload.delta === 'string') callbacks.onReasoningDelta?.(payload.delta);
                     break;

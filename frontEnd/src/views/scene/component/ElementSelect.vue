@@ -149,7 +149,8 @@
 import {IconFolder} from '@/ui/icons';
 import {computed, onMounted, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {App, Button, Card, Form, FormItem, Input, Modal, Radio, RadioGroup, Select, Tag, TextArea, Tooltip, Tree, TreeSelect} from 'antdv-next';
+import { App, Button, Card, Form, FormItem, Input, Modal, Radio, RadioGroup, Select, Tag, TextArea, Tooltip, Tree } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {ElementVO} from "@/types/vo/ElementVO";
 import {Element, LocatorChainItem} from "@/types/domain/Element";
 import {LOCATOR_TYPE_OPTIONS} from "@/types/enum/element/ElementLocatorType";

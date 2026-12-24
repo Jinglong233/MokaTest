@@ -203,8 +203,8 @@ import {
   Table,
   Tag,
   Tooltip,
-  TreeSelect,
 } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import { IconToRight, IconDelete, IconRight } from '@/ui/icons';
 import { useProjectStore } from '@/store';
 import useReviewTodoStore from '@/store/modules/review-todo';

@@ -126,8 +126,7 @@ export default {
   'qa.bug.selectedCount': '{count} selected',
   'qa.bug.confirmLink': 'Confirm Link',
   'qa.bug.commentPlaceholder': 'Enter a comment...',
-  'qa.bug.commentRichPlaceholder':
-    'Enter a comment, use @ to mention project members, Ctrl+Enter to post',
+  'qa.bug.commentRichPlaceholder': `Enter a comment, use {'@'} to mention project members, Ctrl+Enter to post`,
   'qa.bug.publish': 'Post',
   'qa.bug.tagsUpdated': 'Tags updated',
   'qa.bug.replyEmpty': 'Reply cannot be empty',

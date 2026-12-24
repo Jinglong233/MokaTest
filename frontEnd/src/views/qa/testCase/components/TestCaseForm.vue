@@ -154,7 +154,8 @@
 <script setup lang="ts">
 import {ref, watch, onMounted, computed, h} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {App, Button, Card, Col, Form, FormItem, Input, Row, Select, TextArea, TreeSelect} from 'antdv-next';
+import { App, Button, Card, Col, Form, FormItem, Input, Row, Select, TextArea } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {
   IconPlus,
   IconDragDotVertical,

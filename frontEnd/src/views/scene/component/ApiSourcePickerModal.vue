@@ -29,7 +29,8 @@
 <script setup lang="ts">
 import {ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {App, Button, Modal, Spin, TreeSelect} from 'antdv-next';
+import { App, Button, Modal, Spin } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {getApiById, getApiTreeList, getInterfaceCaseTree} from '@/api/MyApi/apiInterface';
 import {useProjectStore} from '@/store';
 import {ApiFolderTreeVO} from '@/types/domain/api/vo/ApiFolderTreeVO';

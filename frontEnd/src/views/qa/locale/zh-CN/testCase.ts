@@ -158,7 +158,7 @@ export default {
   'qa.testCase.replyTo': '回复 {name}...',
   'qa.testCase.noComments': '暂无评论',
   'qa.testCase.commentPlaceholder': '输入评论...',
-  'qa.testCase.commentPlaceholderFull': '输入评论，@ 可提及项目成员，Ctrl+Enter 发表',
+    'qa.testCase.commentPlaceholderFull': `输入评论，{'@'} 可提及项目成员，Ctrl+Enter 发表`,
   'qa.testCase.publish': '发表',
   'qa.testCase.commentEmpty': '评论内容不能为空',
   'qa.testCase.replyEmpty': '回复内容不能为空',

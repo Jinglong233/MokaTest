@@ -1,7 +1,7 @@
 <template>
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.ai', 'menu.qa.aiWorkbench']" />
-    <div class="copilot-shell" :class="{ 'preview-open': !!previewTarget }">
+    <div class="copilot-shell" :class="{ 'preview-open': !!previewTarget, 'api-gen-open': previewTarget?.kind === 'apiCaseGenerate' }">
       <!-- 对话面板 -->
       <div class="copilot-panel">
         <div class="copilot-panel-inner">
@@ -117,14 +117,20 @@
             :bug="previewTarget.item"
             @close="closePreview"
           />
+          <ApiCaseTypeGenPanel
+            v-else-if="previewTarget?.kind === 'apiCaseGenerate'"
+            :key="previewTarget.item.apiId"
+            :api-id="previewTarget.item.apiId"
+            :api-label="previewTarget.item.label"
+            :api-method="previewTarget.item.method"
+            :api-base="apiGenBase"
+            @close="closePreview"
+          />
         </div>
       </div>
     </div>
 
-    <!-- AI 工作台全部操作在卡片内闭环，不再使用抽屉 -->
-
-    <!-- 接口候选卡片点击后直接唤起：接口用例生成弹窗（场景四，不经过 LLM） -->
-    <AiGenerateChatModal ref="aiCaseModalRef" scene="apiCase" :entity-id="aiCaseApiId" />
+    <!-- AI 工作台全部操作在卡片内闭环，不再使用抽屉或弹窗 -->
   </div>
   <NoProjectPlaceholder v-else />
 </template>
@@ -153,7 +159,7 @@ import AiChatPanel from './AiChatPanel.vue';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import CasePreviewPanel from './preview/CasePreviewPanel.vue';
 import BugPreviewPanel from './preview/BugPreviewPanel.vue';
-import AiGenerateChatModal from '@/components/ai-generate/AiGenerateChatModal.vue';
+import ApiCaseTypeGenPanel from '@/components/ai-generate/ApiCaseTypeGenPanel.vue';
 import { useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
 import type { AgentChatBody } from '@/api/MyApi/aiAgent';
@@ -176,7 +182,7 @@ const attachments = ref<any[]>([]);
 const attachmentsOpen = ref(false);
 const historyOpen = ref(false);
 // 详情预览：默认收起，点击对话卡片后从右侧同平面展开
-type PreviewTarget = { kind: 'requirement' | 'case' | 'bug'; item: any };
+type PreviewTarget = { kind: 'requirement' | 'case' | 'bug' | 'apiCaseGenerate'; item: any };
 const previewTarget = ref<PreviewTarget | null>(null);
 const senderRef = ref<any>();
 // 需求锚定：写操作（生成/评审）默认作用于锚定需求，未锚定时由意图识别或确认卡决定
@@ -205,6 +211,16 @@ function openBugPreview(item: any) {
   if (!item) return;
   previewTarget.value = { kind: 'bug', item: { ...item } };
 }
+
+const apiGenBase = computed(() => {
+  const t = previewTarget.value;
+  if (!t || t.kind !== 'apiCaseGenerate') return undefined;
+  return {
+    apiName: t.item.name || t.item.label || '',
+    requestMethod: t.item.method || 'GET',
+    requestPath: t.item.path || '',
+  };
+});
 
 function closePreview() {
   previewTarget.value = null;
@@ -411,8 +427,7 @@ function attachToolCard(
         apis: [{ id: result.apiId, name: result.name, method: result.method, path: result.path }],
       }, persist, existingKeys);
       if (persist) {
-        aiCaseApiId.value = result.apiId;
-        nextTick(() => aiCaseModalRef.value?.open());
+        openApiCaseGenerate({ id: result.apiId, name: result.name, method: result.method, path: result.path });
       }
     }
   } else if (tool === 'create_test_case') {
@@ -542,8 +557,11 @@ function useSuggestion(text: string) {
 }
 
 // ==================== 卡片事件（AiChatPanel fallback 卡片经 cardEvent 回传） ====================
-const aiCaseModalRef = ref<InstanceType<typeof AiGenerateChatModal>>();
-const aiCaseApiId = ref(0);
+function openApiCaseGenerate(api: any) {
+  if (!api?.id) return;
+  const label = [api.method, api.name].filter(Boolean).join(' ') || api.path || '';
+  previewTarget.value = { kind: 'apiCaseGenerate', item: { apiId: api.id, label, name: api.name || '', method: api.method || 'GET', path: api.path || '' } };
+}
 
 function goCaseGen(reqId: number) {
   if (!reqId) return;
@@ -571,8 +589,7 @@ function onCardEvent(payload: any) {
       return;
     }
     if (payload.action === 'api-select' && ctx.api?.id) {
-      aiCaseApiId.value = ctx.api.id;
-      nextTick(() => aiCaseModalRef.value?.open());
+      openApiCaseGenerate(ctx.api);
       return;
     }
     if (payload.action === 'knowledge-open' && ctx.docId != null) {
@@ -604,8 +621,7 @@ function onCardEvent(payload: any) {
   }
   // 接口候选卡片：直接唤起接口用例生成弹窗（不经过 LLM）
   if (payload?.cardType === 'api-candidates' && payload.api?.id) {
-    aiCaseApiId.value = payload.api.id;
-    nextTick(() => aiCaseModalRef.value?.open());
+    openApiCaseGenerate(payload.api);
     return;
   }
   // 用例草稿卡入库成功：就地更新卡片数据并回写持久化（刷新后保持已保存态）
@@ -1144,8 +1160,16 @@ onBeforeUnmount(() => {
   box-shadow: var(--ant-box-shadow-tertiary);
   overflow: hidden;
 }
+.copilot-shell.preview-open.api-gen-open {
+  --preview-w: min(1020px, 64vw);
+}
+@media (max-width: 1440px) {
+  .copilot-shell.preview-open.api-gen-open { --preview-w: 62vw; }
+}
+
 @media (max-width: 1280px) {
   .copilot-shell { --preview-w: 400px; }
+  .copilot-shell.preview-open.api-gen-open { --preview-w: 60vw; }
 }
 @media (max-width: 1024px) {
   .copilot-shell { --preview-w: 340px; }

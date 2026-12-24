@@ -707,7 +707,7 @@ const getData = () => tableData.value.map(item => ({
 }))
 const setData = (data: any[]) => {
   if (data && data.length) {
-    tableData.value = data.map(item => {
+    const mapped = data.map(item => {
       // 后端返回枚举名（如 'STRING'）时转为前端枚举数值
       let type = normalizeParameterType(item.type)
       let value = item.value
@@ -743,6 +743,17 @@ const setData = (data: any[]) => {
         value,
         disabled: item.disabled ?? false,
       }
+    })
+    // 按索引复用原行对象：保持 WeakMap 行 key 稳定，避免输入过程中表格行与输入框被卸载重建、丢失焦点
+    const existing = tableData.value
+    tableData.value = mapped.map((nextItem, i) => {
+      const prev = existing[i] as Record<string, any> | undefined
+      if (!prev) return nextItem
+      Object.keys(prev).forEach((key) => {
+        if (!(key in nextItem)) delete prev[key]
+      })
+      Object.assign(prev, nextItem)
+      return prev as RequestParameter
     })
   } else {
     tableData.value = []

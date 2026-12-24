@@ -158,7 +158,7 @@ export default {
   'qa.testCase.replyTo': 'Reply to {name}...',
   'qa.testCase.noComments': 'No comments yet',
   'qa.testCase.commentPlaceholder': 'Enter a comment...',
-  'qa.testCase.commentPlaceholderFull': 'Enter a comment, @ to mention project members, Ctrl+Enter to post',
+    'qa.testCase.commentPlaceholderFull': `Enter a comment, {'@'} to mention project members, Ctrl+Enter to post`,
   'qa.testCase.publish': 'Post',
   'qa.testCase.commentEmpty': 'Comment cannot be empty',
   'qa.testCase.replyEmpty': 'Reply cannot be empty',

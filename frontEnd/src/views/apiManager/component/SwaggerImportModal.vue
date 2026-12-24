@@ -101,7 +101,8 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { Alert, App, Button, Form, FormItem, Input, Modal, Spin, Switch, Table, TabPane, Tabs, TreeSelect, Upload } from 'antdv-next';
+import { Alert, App, Button, Form, FormItem, Input, Modal, Spin, Switch, Table, TabPane, Tabs, Upload } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import { IconUpload } from '@/ui/icons';
 import { importSwagger } from '@/api/MyApi/apiInterface';
 import { ApiFolderTreeVO } from '@/types/domain/api/vo/ApiFolderTreeVO';

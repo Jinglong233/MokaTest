@@ -125,8 +125,7 @@ export default {
   'qa.bug.selectedCount': '已选 {count} 条',
   'qa.bug.confirmLink': '确认关联',
   'qa.bug.commentPlaceholder': '输入评论...',
-  'qa.bug.commentRichPlaceholder':
-    '输入评论，@ 可提及项目成员，Ctrl+Enter 发表',
+  'qa.bug.commentRichPlaceholder': `输入评论，{'@'} 可提及项目成员，Ctrl+Enter 发表`,
   'qa.bug.publish': '发表',
   'qa.bug.tagsUpdated': '标签已更新',
   'qa.bug.replyEmpty': '回复内容不能为空',

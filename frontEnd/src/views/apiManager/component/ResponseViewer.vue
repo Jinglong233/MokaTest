@@ -83,13 +83,15 @@ import {Button, Empty, RadioButton, RadioGroup} from 'antdv-next'
 import {IconDownload, IconBrush} from '@/ui/icons'
 import MonacoViewer from './MonacoViewer.vue'
 
-const props = defineProps<{
-  content: string
+const props = withDefaults(defineProps<{
+  content?: string
   contentType?: string
   contentLength?: number
   rawBody?: number[] | string
   showDownload?: boolean
-}>()
+}>(), {
+  content: '',
+})
 
 // Monaco 实例引用（内置工具栏已关闭，格式化由本组件工具栏触发）
 const monacoViewerRef = ref()

@@ -671,11 +671,39 @@ import {useRoute, useRouter} from 'vue-router';
 import {useI18n} from 'vue-i18n';
 import {useDirtyGuard, confirmIfDirty} from '@/hooks/useDirtyGuard';
 import {
-  App, Button, Card, Col, DatePicker, Descriptions, DescriptionsItem, Divider, Drawer,
-  Dropdown, Empty, Form, FormItem, Input, InputSearch, Modal, Popconfirm, Radio, RadioButton,
-  RadioGroup, Row, Select, Space, Table, TabPane, Tabs, Tag, TextArea, Tooltip, Tree, TreeSelect,
+  App,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Descriptions,
+  DescriptionsItem,
+  Divider,
+  Drawer,
+  Dropdown,
+  Empty,
+  Form,
+  FormItem,
+  Input,
+  InputSearch,
+  Modal,
+  Popconfirm,
+  Radio,
+  RadioButton,
+  RadioGroup,
+  Row,
+  Select,
+  Space,
+  Table,
+  TabPane,
+  Tabs,
+  Tag,
+  TextArea,
+  Tooltip,
+  Tree,
   TypographyLink,
 } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import MindMapExec from './MindMapExec.vue';
 import CaseMindMap from './CaseMindMap.vue';

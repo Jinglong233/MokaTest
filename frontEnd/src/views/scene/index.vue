@@ -943,7 +943,8 @@ import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';
 import {saveBug} from '@/api/MyApi/qa';
 import {Scene} from "@/types/domain/Scene";
-import {App, Alert, Badge, Button, Card, Checkbox, Col, Divider, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Radio, RadioGroup, Row, Select, SelectOption, Space, SpaceCompact, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TreeSelect, TypographyLink, TypographyParagraph, TypographyText, Upload} from 'antdv-next';
+import { App, Alert, Badge, Button, Card, Checkbox, Col, Divider, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Radio, RadioGroup, Row, Select, SelectOption, Space, SpaceCompact, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TypographyLink, TypographyParagraph, TypographyText, Upload } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {
   addScene,
   cpoyScene,

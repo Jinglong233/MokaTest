@@ -135,8 +135,8 @@ import {
   Skeleton,
   Tooltip,
   Tree,
-  TreeSelect,
 } from 'antdv-next';
+import TreeSelect from '@/components/common/SafeTreeSelect.vue';
 import {
   IconFolder,
   IconApps,

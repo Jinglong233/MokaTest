@@ -54,44 +54,11 @@
                   </div>
 
                   <!-- 响应区：仅「调试」页签展示，用例列表页签让位给列表 -->
-                  <template v-if="isDebugOuterTab(tab.key)">
-                    <!-- 折叠态：底部长条（本身可拖拽伸缩，也可点击展开） -->
-                    <div
-                        v-if="responseCollapsed"
-                        class="response-collapsed-bar"
-                        @mousedown="startResize"
-                    >
-                      <span class="bar-title">
-                        <icon-up />
-                        {{ $t('api.page.backToResponse') }}
-                      </span>
-                      <div class="bar-meta" v-if="currentDebugResult">
-                        <Tag :color="resultStatusColor">
-                          {{ resultStatusCode != null ? resultStatusCode : (resultIsError ? $t('api.page.errorTag') : '-') }}
-                        </Tag>
-                        <span v-if="resultTimeMs != null" class="meta-item">{{ resultTimeMs }} ms</span>
-                        <span v-if="resultSize" class="meta-item">{{ resultSize }}</span>
-                      </div>
-                      <span v-else class="bar-meta" style="color: var(--color-text-3);">{{ $t('api.page.noResult') }}</span>
-                    </div>
-
-                    <!-- 展开态：可拖拽分隔条 + 响应面板 -->
-                    <template v-else>
-                      <div class="response-resizer" @mousedown="startResize">
-                        <span class="resizer-grip" />
-                        <Tooltip :title="$t('api.page.collapseResponse')">
-                          <icon-down
-                              class="resizer-collapse"
-                              @mousedown.stop
-                              @click.stop="collapseResponse"
-                          />
-                        </Tooltip>
-                      </div>
-                      <div class="debug-result-region" :style="{ height: responseHeight + 'px' }">
-                        <ApiDebugResult :debug-result="currentDebugResult" :api-type="tabDataMap[activeKey]?.apiType"/>
-                      </div>
-                    </template>
-                  </template>
+                  <ApiDebugResponsePane
+                      v-if="isDebugOuterTab(tab.key)"
+                      :debug-result="currentDebugResult"
+                      :api-type="tabDataMap[activeKey]?.apiType"
+                  />
                 </div>
               </template>
             </ApiTabs>
@@ -136,7 +103,7 @@
 
 <script setup lang="ts">
 import {computed, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch} from 'vue';
-import {App, Button, Card, Spin, Tag, Tooltip} from 'antdv-next';
+import {App, Button, Card, Spin} from 'antdv-next';
 import ApiListSide from '@/views/apiManager/component/ApiListSide.vue';
 import ApiTabs from '@/views/apiManager/component/ApiTabs.vue';
 import ApiDetailPanel from '@/views/apiManager/component/ApiDetailPanel.vue';
@@ -151,7 +118,7 @@ import {Environment} from '@/types/domain/api/Environment';
 import {debug, debugByConfig, getApiById} from '@/api/MyApi/apiInterface';
 import {saveApi, saveCase} from '../../api/MyApi/apiInterface';
 import {IconRight, IconCode, IconStorage} from '@/ui/icons';
-import ApiDebugResult from "@/views/apiManager/component/ApiDebugResult.vue";
+import ApiDebugResponsePane from "@/views/apiManager/component/ApiDebugResponsePane.vue";
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';
 import useLoading from "@/hooks/loading";
@@ -180,105 +147,6 @@ const envList = ref<Environment[]>([]);
 
 const tabDebugResultMap = reactive<Record<string, any>>({});
 const currentDebugResult = computed(() => tabDebugResultMap[activeKey.value]);
-
-// ===== 响应面板：可拖拽 + 折叠为底部长条 =====
-const RESPONSE_DEFAULT_HEIGHT = 320; // 默认展开高度
-const RESPONSE_MIN_HEIGHT = 120;     // 最小展开高度
-const FORM_MIN_HEIGHT = 140;         // 上方表单保留的最小高度
-const COLLAPSE_THRESHOLD = 80;       // 拖到底部小于此高度即折叠
-
-const responseCollapsed = ref(false);
-const responseHeight = ref(RESPONSE_DEFAULT_HEIGHT);
-const lastResponseHeight = ref(RESPONSE_DEFAULT_HEIGHT);
-
-// 折叠长条上展示的状态码/耗时/大小
-const resultIsError = computed(() => currentDebugResult.value?.status === 'error');
-const resultStatusCode = computed(() => currentDebugResult.value?.statusCode);
-const resultStatusColor = computed(() => {
-  const c = resultStatusCode.value;
-  if (c == null) return resultIsError.value ? 'red' : 'default';
-  if (c >= 200 && c < 300) return 'green';
-  if (c >= 300 && c < 400) return 'orange';
-  if (c >= 400) return 'red';
-  return 'default';
-});
-const resultTimeMs = computed(() => currentDebugResult.value?.responseTimeMs);
-const resultSize = computed(() => {
-  const b = currentDebugResult.value?.responseBytes;
-  if (b == null) return '';
-  if (b < 1024) return b + ' B';
-  if (b < 1024 * 1024) return (b / 1024).toFixed(2) + ' KB';
-  return (b / 1024 / 1024).toFixed(2) + ' MB';
-});
-
-// 折叠 / 展开
-const collapseResponse = () => {
-  if (responseHeight.value >= RESPONSE_MIN_HEIGHT) {
-    lastResponseHeight.value = responseHeight.value;
-  }
-  responseCollapsed.value = true;
-};
-const expandResponse = () => {
-  responseCollapsed.value = false;
-  responseHeight.value = lastResponseHeight.value || RESPONSE_DEFAULT_HEIGHT;
-};
-
-// 拖拽分隔条/折叠条调整响应区高度：
-// - 展开态向下拖到底部自动折叠；折叠态向上拖动直接展开伸缩
-// - 折叠条上纯点击（未拖动）则展开到上次高度
-const startResize = (e: MouseEvent) => {
-  const el = e.currentTarget as HTMLElement;
-  const container = el.parentElement as HTMLElement;
-  if (!container) return;
-  const rect = container.getBoundingClientRect();
-  const startY = e.clientY;
-  let moved = false;
-  let rafId = 0;
-
-  const applyMove = (ev: MouseEvent) => {
-    if (Math.abs(ev.clientY - startY) > 3) moved = true;
-    const newHeight = rect.bottom - ev.clientY;
-    if (newHeight < COLLAPSE_THRESHOLD) {
-      // 拖到接近底部：仅视觉折叠，不覆盖记忆高度
-      responseCollapsed.value = true;
-      return;
-    }
-    // 高度达标：展开并跟随鼠标伸缩
-    if (responseCollapsed.value) responseCollapsed.value = false;
-    const maxHeight = rect.height - FORM_MIN_HEIGHT;
-    const clamped = Math.min(Math.max(newHeight, RESPONSE_MIN_HEIGHT), maxHeight);
-    responseHeight.value = clamped;
-    lastResponseHeight.value = clamped;
-  };
-
-  // rAF 节流：mousemove 触发频率可能高于屏幕刷新率，合并到每帧最多一次更新，避免表格反复重排
-  const onMove = (ev: MouseEvent) => {
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      applyMove(ev);
-    });
-  };
-  const cleanup = () => {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-    document.removeEventListener('mousemove', onMove);
-    document.removeEventListener('mouseup', onUp);
-    document.body.style.userSelect = '';
-  };
-  const onUp = () => {
-    // 折叠条上的纯点击（未拖动）→ 展开到上次高度
-    if (!moved && responseCollapsed.value) {
-      expandResponse();
-    }
-    cleanup();
-  };
-  document.addEventListener('mousemove', onMove);
-  document.addEventListener('mouseup', onUp);
-  document.body.style.userSelect = 'none';
-};
 
 // ===== 左侧目录树：可拖拽伸缩 + 拖拽隐藏 =====
 const SIDEBAR_DEFAULT_WIDTH = 240;
@@ -417,16 +285,6 @@ onMounted(bindShortcut);
 onActivated(bindShortcut);
 onDeactivated(unbindShortcut);
 onUnmounted(unbindShortcut);
-
-// 新响应到达（或切换标签）时自动展开（放在 activeKey 之后，避免 TDZ）
-watch(currentDebugResult, (val, old) => {
-  if (val && val !== old) {
-    responseCollapsed.value = false;
-    if (responseHeight.value < RESPONSE_MIN_HEIGHT) {
-      responseHeight.value = RESPONSE_DEFAULT_HEIGHT;
-    }
-  }
-});
 
 // 添加新标签页
 const handleAddTab = (apiType: ApiType = ApiType.HTTP) => {
@@ -846,94 +704,6 @@ watch(() => tabDataMap, (newValue, oldValue) => {
   flex: 1;
   min-height: 140px;
   overflow: hidden;
-}
-
-/* 拖拽分隔条 */
-.response-resizer {
-  position: relative;
-  flex-shrink: 0;
-  height: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: row-resize;
-  background: var(--color-fill-2);
-  border-top: 1px solid var(--color-border-2);
-  border-bottom: 1px solid var(--color-border-2);
-  user-select: none;
-}
-
-.response-resizer:hover {
-  background: var(--color-fill-3);
-}
-
-.resizer-grip {
-  width: 40px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--color-text-4);
-}
-
-.resizer-collapse {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  cursor: pointer;
-  color: var(--color-text-3);
-  font-size: 14px;
-}
-
-.resizer-collapse:hover {
-  color: rgb(var(--primary-6));
-}
-
-/* 响应面板区域（高度由 JS 动态控制） */
-.debug-result-region {
-  flex-shrink: 0;
-  overflow: hidden;
-  padding: 8px 12px;
-  background: #fff;
-}
-
-/* 折叠态：底部长条 */
-.response-collapsed-bar {
-  flex-shrink: 0;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 16px;
-  background: var(--color-fill-2);
-  border-top: 1px solid var(--color-border-2);
-  cursor: row-resize;
-  transition: background 0.15s;
-}
-
-.response-collapsed-bar:hover {
-  background: var(--color-fill-3);
-}
-
-.response-collapsed-bar .bar-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--color-text-1);
-}
-
-.response-collapsed-bar .bar-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--color-text-3);
-}
-
-.response-collapsed-bar .meta-item {
-  font-weight: 600;
-  color: var(--color-text-2);
 }
 
 /* ===== 无接口时的空状态卡片 ===== */
