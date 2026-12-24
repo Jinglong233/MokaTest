@@ -24,15 +24,10 @@ RUN yarn install --frozen-lockfile
 COPY . .
 
 # 构建生产包
-# 堆上限必须低于容器内存上限，否则 V8 分配失败直接 abort（exit 134）；
-# ACR 构建机配额未知，这里按 cgroup 实际配额取 3/4，读不到就退回 2048MB
-RUN LIMIT=$( (cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null; \
-              cat /sys/fs/cgroup/memory.max 2>/dev/null) | grep -E '^[0-9]+$' | sort -n | head -1 ); \
-    MB=$(( ${LIMIT:-0} / 1048576 )); \
-    [ "$MB" -lt 1024 ] && MB=2048; \
-    [ "$MB" -gt 4096 ] && MB=3072; \
-    echo "cgroup mem limit: ${LIMIT:-unknown} bytes, heap ${MB}MB"; \
-    NODE_OPTIONS="--max-old-space-size=${MB}" yarn build
+# 实测生产构建峰值总内存约 4.3GB（V8 堆需 >= 4096MB 才能通过，3072MB 会 OOM）；
+# 构建机可用内存需 >= 6GB（推荐 8GB）。内存更大的机器可通过 --build-arg NODE_HEAP_MB=6144 调高
+ARG NODE_HEAP_MB=4096
+RUN NODE_OPTIONS="--max-old-space-size=${NODE_HEAP_MB}" yarn build
 
 # ---- 阶段 2：运行 ----
 FROM nginx:alpine
