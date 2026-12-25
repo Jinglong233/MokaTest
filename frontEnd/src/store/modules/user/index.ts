@@ -80,11 +80,9 @@ const useUserStore = defineStore('user', {
             const userInfo = res.data;
             console.log('[UserStore.info] received userInfo:', userInfo);
 
-            // 用户切换时清空权限缓存，避免上一个账号（如 super_admin）的权限残留
-            // 导致 teamManager 侧边栏或按钮级权限显示错乱
+            // 用户切换时清空团队、项目、权限等工作区上下文，避免沿用上一个账号的 teamId 与权限
             if (this.id !== userInfo.id) {
-                const permissionStore = usePermissionStore();
-                permissionStore.clearPermissions();
+                this.clearBusinessContext();
             }
 
             this.setInfo(userInfo);
@@ -101,7 +99,7 @@ const useUserStore = defineStore('user', {
                 throw err;
             }
         },
-        logoutCallBack() {
+        clearBusinessContext() {
             const appStore = useAppStore();
             const workspaceStore = useWorkspaceStore();
             const projectStore = useProjectStore();
@@ -110,11 +108,6 @@ const useUserStore = defineStore('user', {
             const tabBarStore = useTabBarStore();
             const dataStore = useDataStore();
 
-            this.resetInfo();
-            clearToken();
-            removeRouteListener();
-
-            // 清理工作区、项目、团队等业务状态，避免重新登录后残留旧账号数据
             workspaceStore.clearTabs();
             projectStore.clearProject();
             teamStore.clearTeam();
@@ -123,6 +116,14 @@ const useUserStore = defineStore('user', {
             dataStore.$reset();
 
             appStore.clearServerMenu();
+        },
+        logoutCallBack() {
+            this.resetInfo();
+            clearToken();
+            removeRouteListener();
+
+            // 清理工作区、项目、团队等业务状态，避免重新登录后残留旧账号数据
+            this.clearBusinessContext();
         },
         // Logout
         async logout() {
