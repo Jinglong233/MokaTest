@@ -4,8 +4,10 @@
 <h3 align="center">AI 驱动的一站式自动化测试平台</h3>
 <p align="center">
   <img src="https://img.shields.io/badge/license-BSL%201.1-blue" alt="License">
-  <img src="https://img.shields.io/badge/Spring%20Boot-3-brightgreen" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.1-brightgreen" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/Java-21-orange" alt="Java">
   <img src="https://img.shields.io/badge/Vue-3-brightgreen" alt="Vue">
+  <img src="https://img.shields.io/badge/antdv--next-1.x-blue" alt="antdv-next">
   <img src="https://img.shields.io/badge/PostgreSQL-18-blue" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/Docker-compose-blue" alt="Docker">
 </p>
@@ -37,7 +39,7 @@ AI 不是附属插件，而是贯穿测试全流程的核心能力：
 |------|------|
 | **AI 工作台** | 自然语言对话查需求/用例/BUG/知识库，对话式生成并入库用例，支持快捷指令模板 |
 | **AI 生成用例** | 需求 → 拆测试点 → 逐点生成 → 覆盖审计 → 采纳入库，全流程 AI 辅助、自动去重 |
-| **接口用例生成** | 基于接口定义生成带断言/参数变体的调试用例，一键挂到接口下即可执行 |
+| **接口用例生成** | 基于接口定义与 OpenAPI 约束快照（必填/枚举/边界值），按细分用例类型生成带断言/参数变体的调试用例，支持多轮对话草稿修订与一键采纳挂到接口下执行 |
 | **AI 需求评审** | 从完整性/可测性/边界/安全维度评审需求，识别描述不清之处，评分回显需求列表 |
 | **失败智能分诊** | 场景执行失败自动判别是数据问题、环境问题还是产品 BUG，后者一键生成 BUG 单 |
 | **AI 定位自愈** | UI 元素定位失效时自动推断新定位器并验证重试，是否写回元素库由人工确认 |
@@ -71,11 +73,11 @@ AI 不是附属插件，而是贯穿测试全流程的核心能力：
 
 | 层级 | 技术 |
 |------|------|
-| 前端 | Vue 3 + Vite + Arco Design Vue + TypeScript |
-| 后端 | Spring Boot 3 + MyBatis-Plus + Sa-Token |
-| AI | LangChain4j（Agent / RAG / 护栏）+ Qdrant（向量检索，可选）|
-| 数据库 | PostgreSQL 18（含 pgvector，AI 向量检索回归时直接使用）|
-| 其他 | Playwright（UI 自动化）、MinIO（文件存储）|
+| 前端 | Vue 3 + Vite + antdv-next（含 @antdv-next/x 系列 AI 组件）+ TypeScript |
+| 后端 | Spring Boot 4.1 + Java 21 + MyBatis-Plus + Sa-Token |
+| AI | Spring AI 2.1（对话 / Embedding / MCP 工具调用）+ PostgreSQL pgvector（RAG 向量存储与检索）|
+| 数据库 | PostgreSQL 18（内置 pgvector 扩展，无需额外向量数据库）|
+| 其他 | Playwright（UI 自动化，内置 Chrome 运行时）、MinIO（文件存储）|
 
 ## 快速开始（Docker 一键部署）
 
@@ -94,31 +96,51 @@ docker compose up -d --build
 
 服务包含：PostgreSQL、后端、前端 Nginx、MinIO 对象存储，全部容器化，无需本机安装任何依赖。
 
-**启用 AI 功能**：登录后进入「AI 中心 → AI 配置」，添加模型配置（填入你的模型服务地址与 API Key）即可使用全部 AI 功能。知识库的语义检索（RAG）需额外部署 [Qdrant](https://qdrant.tech/) 向量库（可选，不部署不影响其他 AI 功能，仅知识库引用失效）。
+**启用 AI 功能**：登录后进入「AI 中心 → AI 配置」，添加模型配置（填入模型服务地址、模型名称与 API Key）：
+- 添加 `CHAT` 类型默认配置即可使用对话、用例生成、评审、分诊等 AI 功能。
+- 如需使用知识库（RAG）语义检索，再额外添加一个 `EMBEDDING` 类型的默认向量模型配置即可（向量数据直接存储在 PostgreSQL 的 pgvector 扩展中，**无需额外部署 Qdrant 等向量数据库**）。
 
 ## 本地开发
+
+### 环境要求
+
+- JDK 21（后端基于 Java 21 与 Spring Boot 4.1）
+- Maven 3.9+
+- Node.js 20+（推荐 22，与 Docker 构建环境一致）+ Yarn 1.x
+- PostgreSQL 18（已启用 `pgvector` 扩展）
 
 ### 后端
 
 ```bash
-# 准备数据库：创建数据库并导入表结构
-createdb mokatest
+# 1. 准备数据库：创建数据库并导入全量表结构（脚本会自动创建 pgvector 扩展）
+createdb -U postgres mokatest
 psql -U postgres -d mokatest -f backEnd/sql/mokatest_full_schema.sql
 
+# 2. 编译打包（跳过测试）
 cd backEnd
+mvn clean package -DskipTests -pl platform-starter -am
+
+# 3. 以 dev 配置启动（application-dev.yml 默认连接 localhost:5432，用户名/密码均为 postgres，
+#    如不一致可通过 SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD 环境变量覆盖）
+java -jar platform-starter/target/api.jar --spring.profiles.active=dev
 ```
 
-后端默认端口：`7529`
+也可以使用 `mvn spring-boot:run` 或在 IDE 中直接运行 `com.mokatest.platform.PlatformApplication`（启动参数加 `--spring.profiles.active=dev`）。后端默认端口：`7529`，接口前缀 `/api`。
 
 ### 前端
 
 ```bash
 cd frontEnd
 yarn install
-yarn dev
+
+# 连接本地后端联调（将 /api 代理到 http://localhost:7529）
+yarn dev:backend
+
+# 如果只想看纯前端页面、使用 mock 数据：
+# yarn dev
 ```
 
-前端默认端口：`5173`（Vite 默认）
+前端默认端口：`5173`（Vite 默认）。
 
 ## 项目结构
 
@@ -131,7 +153,7 @@ MokaTest/
 │   ├── platform-qa/            # 质量管理模块（需求/BUG/用例）
 │   ├── platform-common/        # 公共模块
 │   └── sql/                    # 数据库脚本
-├── frontEnd/                   # 前端（Vue 3 + Arco Design）
+├── frontEnd/                   # 前端（Vue 3 + antdv-next）
 ├── docs/images/                # README 截图
 ├── docker-compose.yml          # Docker 一键部署
 ├── .env.example                # 环境变量模板
@@ -187,7 +209,7 @@ QQ群
 
 - **MokaTest 名称与 Logo 不随代码协议授权**：你可以自由使用、修改、分发代码，但不得在对外发布的产品或服务中使用 MokaTest 名称或 Logo，以免造成混淆。
 - 本项目界面中的 Logo 及部分配图为 AI 生成图片，未主张版权；如对素材有更高要求，可自行替换。
-- 前端部分页面基于 [Arco Design Pro Vue](https://github.com/arco-design/arco-design-pro-vue)（MIT License）开发，其自带 banner 图片素材版权归原项目所有，遵循 MIT 协议使用，详见 [NOTICE](NOTICE)。
+- 前端页面布局原型参考自 [Arco Design Pro Vue](https://github.com/arco-design/arco-design-pro-vue)（MIT License），UI 组件库现已迁移至 antdv-next；原模板自带 banner 图片素材版权归原项目所有，遵循 MIT 协议使用，详见 [NOTICE](NOTICE)。
 
 ## 第三方组件与素材
 

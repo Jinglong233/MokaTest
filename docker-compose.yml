@@ -23,7 +23,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-mokatest}
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
       # 初始化数据库（首次启动时自动执行）
       - ./backEnd/sql/mokatest_full_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ${QA_INIT_SQL:-./backEnd/sql/empty.sql}:/docker-entrypoint-initdb.d/02-data.sql:ro
