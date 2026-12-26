@@ -1,6 +1,5 @@
 <template>
   <div class="operation-log-page">
-    <Breadcrumb :items="['menu.system', 'menu.system.operationLog']"/>
     <Card variant="borderless" class="log-card" title="操作日志">
       <!-- 筛选栏 -->
       <div class="filter-bar">
@@ -1182,15 +1181,20 @@ onUnmounted(() => {
 
 <style scoped>
 .operation-log-page {
-  padding: 0 20px 20px;
+  width: 100%;
+  height: 100%;
+  padding: 4px 0 0;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .log-card {
-  border-radius: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--ant-color-border-secondary, rgba(15, 23, 42, 0.06));
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
   flex: 1;
   min-height: 0;
   display: flex;
@@ -1200,6 +1204,7 @@ onUnmounted(() => {
 
 .log-card :deep(.ant-card-head) {
   flex-shrink: 0;
+  min-height: 48px;
 }
 
 .log-card :deep(.ant-card-body) {
@@ -1208,6 +1213,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.table-fill {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .filter-bar {

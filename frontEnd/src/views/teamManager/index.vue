@@ -66,7 +66,7 @@
       </li>
     </ul>
   </div>
-  <Layout class="layout-demo">
+  <Layout class="layout-demo" :class="{ 'transparent-content': isTransparentContentPage }">
     <LayoutSider theme="light" :trigger="null" collapsible>
       <div class="logo"/>
       <Menu mode="inline" :selected-keys="[selectedKey]">
@@ -270,6 +270,12 @@ const userMenu = {
 const selectedKey = ref('workspace');
 
 const route = useRoute();
+const TRANSPARENT_CONTENT_ROUTES = ['AdminOverview', 'OperationLog', 'LoginLog'];
+const isTransparentContentPage = computed(
+  () =>
+    TRANSPARENT_CONTENT_ROUTES.includes(String(route.name)) ||
+    ['/team/overview', '/team/operationLog', '/team/loginLog'].includes(route.path.replace(/\/+$/, ''))
+);
 watch(() => route.path, (newPath) => {
   // 工作台内部 Tab 页也保持高亮工作台
   if (newPath.includes('workspace')) selectedKey.value = 'workspace'
@@ -383,6 +389,24 @@ watch(() => route.path, (newPath) => {
   :deep(.ant-layout-content) {
     overflow-y: auto;
     overflow-x: hidden;
+  }
+}
+
+.layout-demo.transparent-content {
+  :deep(.ant-layout-content) {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .layout-page {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    padding-top: 0;
   }
 }
 

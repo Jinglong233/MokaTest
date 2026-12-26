@@ -106,8 +106,8 @@ const reset = () => {
 
 <style scoped lang="less">
 .form {
-  width: 540px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 520px;
 }
 
 .form-actions {

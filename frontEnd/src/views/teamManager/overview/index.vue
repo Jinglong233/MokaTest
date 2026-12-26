@@ -7,22 +7,11 @@
         <p class="overview-subtitle">全平台运行状态与核心指标监控</p>
       </div>
       <div class="header-right">
-        <RadioGroup v-model:value="timeRange" size="small">
-          <RadioButton :value="7">近 7 天</RadioButton>
-          <RadioButton :value="30">近 30 天</RadioButton>
-          <RadioButton :value="90">近 90 天</RadioButton>
-        </RadioGroup>
         <Button size="small" @click="loadData">
           <template #icon>
             <RefreshOutline class="ov-icon" :class="{ 'spin-icon': loading }"/>
           </template>
           刷新
-        </Button>
-        <Button size="small" @click="handleExport">
-          <template #icon>
-            <DownloadOutline class="ov-icon"/>
-          </template>
-          导出
         </Button>
       </div>
     </div>
@@ -50,7 +39,12 @@
               {{ item.value > 0 ? '需关注' : '无异常' }}
             </span>
             <!-- 环比徽标 -->
-            <span v-else class="kpi-badge" :class="item.mom?.direction">
+            <span
+              v-else
+              class="kpi-badge"
+              :class="item.mom?.direction"
+              :title="item.mom ? `近30天新增 ${item.mom.cur}，前30天新增 ${item.mom.prev}` : undefined"
+            >
               <TrendingUpOutline v-if="item.mom?.direction === 'up'" class="ov-icon"/>
               <TrendingDownOutline v-else-if="item.mom?.direction === 'down'" class="ov-icon"/>
               <RemoveOutline v-else class="ov-icon"/>
@@ -64,7 +58,7 @@
     <!-- 图文双栏 -->
     <Row v-show="!loadError" :gutter="[16, 16]" class="trend-row">
       <Col :xs="24" :md="16">
-        <Card class="block-card" title="业务增长趋势（近 6 个月）">
+        <Card class="block-card trend-card" title="业务增长趋势（近 6 个月）">
           <template #extra>
             <RadioGroup v-model:value="trendMetric" size="small">
               <RadioButton value="project">项目</RadioButton>
@@ -72,7 +66,7 @@
               <RadioButton value="team">团队</RadioButton>
             </RadioGroup>
           </template>
-          <Chart :options="trendOption" height="300px"/>
+          <Chart :options="trendOption" height="100%"/>
         </Card>
       </Col>
       <Col :xs="24" :md="8">
@@ -98,13 +92,13 @@
               </div>
             </TimelineItem>
           </Timeline>
-          <Empty v-else :image="Empty.PRESENTED_IMAGE_SIMPLE" description="所选时间范围内暂无动态"/>
+          <Empty v-else :image="Empty.PRESENTED_IMAGE_SIMPLE" description="暂无动态"/>
         </Card>
       </Col>
     </Row>
 
     <!-- 团队数据概览表 -->
-    <Card v-show="!loadError" class="block-card">
+    <Card v-show="!loadError" class="block-card team-overview-card">
       <div class="table-toolbar">
         <div class="toolbar-left">
           <span class="table-title">团队数据概览</span>
@@ -131,17 +125,20 @@
           </Button>
         </Space>
       </div>
-      <Table
-        :columns="teamColumns"
-        :data-source="filteredTeams"
-        :loading="loading"
-        :pagination="{ pageSize: 8, showTotal: (total: number) => `共 ${total} 条` }"
-        :row-key="(row: Team) => row.id ?? ''"
-      >
-        <template #emptyText>
-          <Empty :image="Empty.PRESENTED_IMAGE_SIMPLE" description="没有匹配的团队数据"/>
-        </template>
-      </Table>
+      <div class="team-table-wrap">
+        <Table
+          size="middle"
+          :columns="teamColumns"
+          :data-source="filteredTeams"
+          :loading="loading"
+          :pagination="{ pageSize: 8, showTotal: (total: number) => `共 ${total} 条` }"
+          :row-key="(row: Team) => row.id ?? ''"
+        >
+          <template #emptyText>
+            <Empty :image="Empty.PRESENTED_IMAGE_SIMPLE" description="没有匹配的团队数据"/>
+          </template>
+        </Table>
+      </div>
     </Card>
 
     <!-- 新建团队弹窗（仅超管入口可见） -->
@@ -159,7 +156,6 @@ import {
   AppsOutline,
   CheckmarkCircleOutline,
   ChevronForwardOutline,
-  DownloadOutline,
   PeopleOutline,
   PersonAddOutline,
   PersonOutline,
@@ -169,7 +165,6 @@ import {
   TrendingUpOutline,
 } from '@vicons/ionicons5';
 import {
-  App,
   Badge,
   Button,
   Card,
@@ -200,7 +195,6 @@ import useLoadState from '@/hooks/useLoadState';
 import LoadError from '@/components/load-error/index.vue';
 import CreateTeamModal from '../components/CreateTeamModal.vue';
 
-const { message } = App.useApp();
 const router = useRouter();
 const teamStore = useTeamStore();
 const dataStore = useDataStore();
@@ -226,9 +220,6 @@ const loadCurrentUserRole = async () => {
   }
 };
 
-// 时间范围（天），影响环比窗口与动态过滤
-const timeRange = ref<7 | 30 | 90>(30);
-
 const formatDate = (d?: Date | string) => (d ? dayjs(d).format('YYYY-MM-DD HH:mm') : '-');
 
 // 每个团队的项目数
@@ -246,9 +237,9 @@ const superAdminIds = computed(
   () => new Set(userList.value.filter((u) => u.role === 'super_admin').map((u) => String(u.id)))
 );
 
-// 环比：当前时间窗新增 vs 上一等长窗口新增
+// 环比：近 30 天新增 vs 前 30 天新增
 const momCompare = (list: any[], dateField: string) => {
-  const days = timeRange.value;
+  const days = 30;
   const now = dayjs();
   const curStart = now.subtract(days, 'day');
   const prevStart = now.subtract(days * 2, 'day');
@@ -374,7 +365,6 @@ const trendOption = computed(() => {
 
 // ========== 全平台最新动态 ==========
 const activities = computed(() => {
-  const rangeStart = dayjs().subtract(timeRange.value, 'day');
   const userActs = userList.value.map((u) => ({
     type: 'user',
     icon: PersonAddOutline,
@@ -398,7 +388,7 @@ const activities = computed(() => {
     isSuper: superAdminIds.value.has(String((t as any).createUserId)),
   }));
   return [...userActs, ...teamActs]
-    .filter((a) => a.time && dayjs(a.time).isAfter(rangeStart))
+    .filter((a) => a.time)
     .sort((a, b) => dayjs(b.time).valueOf() - dayjs(a.time).valueOf())
     .slice(0, 8);
 });
@@ -506,30 +496,6 @@ const getTeamColor = (name?: string) => {
   return teamColors[hash % teamColors.length];
 };
 
-// 导出当前筛选结果为 CSV
-const handleExport = () => {
-  const header = ['团队名称', '成员数', '项目数', '状态', '创建人', '创建时间'];
-  const rows = filteredTeams.value.map((t) => [
-    t.teamName,
-    t.teamNumber ?? 0,
-    projectCountByTeam.value[String(t.id)] || 0,
-    t.status === 1 ? '正常' : '已禁用',
-    (t as any).createUserName || (t as any).createUserId || '-',
-    formatDate(t.createdAt),
-  ]);
-  const csv = [header, ...rows]
-    .map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','))
-    .join('\n');
-  const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `团队数据概览_${dayjs().format('YYYYMMDD')}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-  message.success(`已导出 ${filteredTeams.value.length} 条团队数据`);
-};
-
 // 进入团队 → 跳转全屏工作台（面包屑可返回总览，形成闭环）
 const enterTeam = async (team: Team) => {
   if (team.status === 0) return;
@@ -593,19 +559,26 @@ onMounted(() => {
 
 <style scoped lang="less">
 .platform-overview {
-  padding: 8px 20px 20px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .overview-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
   gap: 12px;
 
   .overview-title {
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 600;
     color: var(--color-text-1);
     margin: 0 0 4px;
@@ -638,25 +611,32 @@ onMounted(() => {
 }
 
 .kpi-grid {
+  flex-shrink: 0;
   margin-bottom: 16px;
 }
 
-.kpi-card {
-  border-radius: 10px;
-  border: 1px solid var(--color-border-2);
-  transition: box-shadow 0.2s ease;
+.kpi-card,
+.block-card {
+  border-radius: 12px;
+  border: 1px solid var(--ant-color-border-secondary, rgba(15, 23, 42, 0.06));
+  background: var(--ant-color-bg-container, #fff);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
 
+.kpi-card {
   &:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06), 0 14px 32px rgba(15, 23, 42, 0.09);
   }
 
   &.alert {
-    border-color: #d0305055;
-    background: linear-gradient(180deg, #fdf0f2 0%, #ffffff 60%);
+    border-color: rgba(208, 48, 80, 0.35);
+    background: linear-gradient(180deg, rgba(208, 48, 80, 0.08) 0%, var(--ant-color-bg-container, #ffffff) 100%);
   }
 
   :deep(.ant-card-body) {
-    padding: 16px 20px;
+    padding: 14px 20px;
   }
 }
 
@@ -664,7 +644,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .kpi-label {
@@ -673,8 +653,8 @@ onMounted(() => {
 }
 
 .kpi-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -689,7 +669,7 @@ onMounted(() => {
 }
 
 .kpi-value {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -722,18 +702,31 @@ onMounted(() => {
 }
 
 .trend-row {
+  flex-shrink: 0;
   margin-bottom: 16px;
 }
 
 .block-card {
-  border-radius: 10px;
-  border: 1px solid var(--color-border-2);
   height: 100%;
+
+  :deep(.ant-card-head) {
+    min-height: 48px;
+    padding: 0 20px;
+  }
+}
+
+.trend-card :deep(.ant-card-body) {
+  height: clamp(200px, 26vh, 250px);
+  padding: 12px 20px 16px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .activity-card {
   :deep(.ant-card-body) {
-    max-height: 344px;
+    height: clamp(200px, 26vh, 250px);
+    padding: 12px 20px 16px;
+    box-sizing: border-box;
     overflow-y: auto;
   }
 }
@@ -786,11 +779,38 @@ onMounted(() => {
   margin-top: 2px;
 }
 
+.team-overview-card {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  :deep(.ant-card-body) {
+    flex: 1;
+    min-height: 0;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+}
+
+.team-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
 .table-toolbar {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--ant-color-border-secondary, rgba(15, 23, 42, 0.06));
   flex-wrap: wrap;
   gap: 12px;
 
