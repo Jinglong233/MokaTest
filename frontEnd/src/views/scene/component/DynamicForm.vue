@@ -235,6 +235,8 @@ const allFields = ref([...props.fields]);
 // 初始化表单数据（支持默认值）
 const initializeFormData = () => {
   props.fields.forEach(field => {
+    // 元素选择器未选择时保持缺省（undefined），不填充空字符串，避免 TEXT_EXIST 等无元素步骤的 stepDetail 混入 element: ""
+    if (field.type === 'elementSelect') return;
     if (formData.value[field.key] === undefined) {
       formData.value[field.key] = getFieldDefaultValue(field);
     }

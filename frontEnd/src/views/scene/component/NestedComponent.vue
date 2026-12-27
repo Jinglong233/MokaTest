@@ -6,8 +6,8 @@
             style="width: 100%"
             block-node
             :tree-data="displayList"
-            :draggable="hasStepUpdatePermission && !props.isDebugging"
-            :checkable="hasStepUpdatePermission || hasStepDeletePermission"
+            :draggable="draftMode ? !props.isDebugging : (hasStepUpdatePermission && !props.isDebugging)"
+            :checkable="draftMode ? false : (hasStepUpdatePermission || hasStepDeletePermission)"
             :check-strictly="false"
             v-model:checked-keys="checkTreeNodes"
             :selected-keys="emptyTreeSelectedKeys"
@@ -31,7 +31,7 @@
                     :class="{
                         'active': currentStep && currentStep.id === el.id,
                         'step-debug-success': getStepDebugStatus(el.id) === 'SUCCESS',
-                        'step-debug-failure': getStepDebugStatus(el.id) === 'FAILURE',
+                        'step-debug-failure': draftMode ? (getStepDebugStatus(el.id) === 'FAILURE' || (stepDebugList.length === 0 && failedStepIds?.includes(Number(el.id)))) : getStepDebugStatus(el.id) === 'FAILURE',
                         'step-debug-skipped': getStepDebugStatus(el.id) === 'SKIPPED',
                         'drop-zone-before': containerDropState?.id === el.id && containerDropState.zone === 'before',
                         'drop-zone-inside': containerDropState?.id === el.id && containerDropState.zone === 'inside',
@@ -78,6 +78,7 @@
                       </template>
                     </div>
                   </Tooltip>
+                  <Tag v-if="draftMode && failedStepIds?.includes(Number(el.id))" color="red" style="flex-shrink: 0;">回放失败</Tag>
                   <Tag v-if="el.isDisable === 1" color="default" style="flex-shrink: 0;">{{ $t('scene.step.disabled') }}</Tag>
                   <!-- 本步提取的变量（数据流可见） -->
                   <Tooltip v-if="getStepExtractVars(el).length" :title="$t('scene.step.extractVars') + getStepExtractVars(el).map((v) => '${'+v+'}').join('  ')">
@@ -131,7 +132,7 @@
                 <!-- 行内快捷操作：单步运行、启用/禁用、复制、删除 -->
                 <div style="display: flex; align-items: center; flex-shrink: 0;">
                   <!-- UI 场景：执行到此步骤（未调试从头跑并停在该步骤前；暂停中继续跑到该步骤前再停） -->
-                  <Tooltip v-if="!props.isApiScene"
+                  <Tooltip v-if="!props.isApiScene && !draftMode"
                              :title="isStepLocked(el.id) ? $t('scene.step.lockedTarget') : $t('scene.workflow.runUntil')">
                     <Button type="text" shape="circle" size="small"
                               :disabled="mutationsLocked || isStepLocked(el.id)"
@@ -154,7 +155,7 @@
                       </Button>
                     </Tooltip>
                   </Dropdown>
-                  <Tooltip :title="isStepLocked(el.id) ? $t('scene.step.lockedModifyExecuted') : (el.isDisable === 0 ? $t('scene.step.disableThis') : $t('scene.step.enableThis'))">
+                  <Tooltip v-if="!draftMode" :title="isStepLocked(el.id) ? $t('scene.step.lockedModifyExecuted') : (el.isDisable === 0 ? $t('scene.step.disableThis') : $t('scene.step.enableThis'))">
                     <Button type="text" shape="circle" size="small"
                               :disabled="isStepLocked(el.id)"
                               @click.stop="disableStep(el.id)">
@@ -193,13 +194,13 @@
         :width="520"
         ref="stepDetailFormRef"
         v-model:visible="stepFormVisible"
-        :title="`${getStepTypeChinese(currentStepDetail.stepType)}${!hasStepUpdatePermission ? $t('scene.workflow.readonly') : (isCurrentStepLocked ? $t('scene.workflow.debugReadonly') : '')}`"
+        :title="draftMode ? getStepTypeChinese((currentStepDetail as any)?.stepType || '') : `${getStepTypeChinese(currentStepDetail.stepType)}${!hasStepUpdatePermission ? $t('scene.workflow.readonly') : (isCurrentStepLocked ? $t('scene.workflow.debugReadonly') : '')}`"
         :form-fields="currentOperationFormConfig"
         :form-data="currentStepDetail"
         :show-setting-tab="showSettingTab"
         :scene-environment-id="props.sceneEnvironmentId"
-        :submit-disabled="!hasStepUpdatePermission || isCurrentStepLocked"
-        :disabled="!hasStepUpdatePermission || isCurrentStepLocked"
+        :submit-disabled="draftMode ? false : (!hasStepUpdatePermission || isCurrentStepLocked)"
+        :disabled="draftMode ? false : (!hasStepUpdatePermission || isCurrentStepLocked)"
         @cancel="emits('reloadStepInfo')"
         @submit="handleSubmit"
     />
@@ -253,18 +254,21 @@ interface IList {
   description?: string
   parentId: number
   orderIndex: number
-  projectId: string
-  scenarioId: string
+  projectId?: string
+  scenarioId?: string
   elementId?: string
   customElementType?: string
   customElementValue?: string
+  isDisable?: number
+  isPassword?: boolean
+  stepDetail?: any
   children: IList[]
 }
 
 interface Props {
   modelValue: IList[];
   // 是否debug状态
-  isDebugging: false;
+  isDebugging: boolean;
   // 步骤调试列表
   stepDebugList: any[];
   // 场景id
@@ -278,6 +282,10 @@ interface Props {
   debugStatus?: string;
   // 失败挂起的失败步骤id（该步骤在挂起期间允许修改）
   pausedFailureStepId?: number | null;
+  // AI 草稿本地模式：所有增删改、排序、复制只更新本地数组并 emit update:modelValue，不调后端接口
+  draftMode?: boolean;
+  // 草稿模式下需要标红标识的回放失败步骤本地 id
+  failedStepIds?: number[];
 }
 
 const treeRef = ref();
@@ -429,6 +437,12 @@ const buildAddStepMenuItems = (el: any) => {
       label: props.isApiScene ? t('scene.workflow.addChild') : t('scene.workflow.addChildOp'),
       children: buildScopeItems('child'),
     });
+  }
+  if (props.draftMode) {
+    return items.slice(0, 1).map((group) => ({
+      ...group,
+      children: (group.children || []).filter((item: any) => item.key !== 'adj:api_request' && item.key !== 'adj:sql'),
+    }));
   }
   return items;
 };
@@ -817,7 +831,54 @@ const checkCurrentDebugResult = (stepId: string | number, stepType?: string) => 
   }
 }
 
+const findLocalNode = (nodes: any[], id: number): any | null => {
+  for (const n of nodes || []) {
+    if (Number(n.id) === Number(id)) return n;
+    if (Array.isArray(n.children)) {
+      const hit = findLocalNode(n.children, id);
+      if (hit) return hit;
+    }
+  }
+  return null;
+};
+
+const deleteLocalStepNode = (nodes: any[], id: number): boolean => {
+  for (let i = 0; i < (nodes || []).length; i++) {
+    if (Number(nodes[i].id) === Number(id)) {
+      nodes.splice(i, 1);
+      return true;
+    }
+    if (Array.isArray(nodes[i].children) && deleteLocalStepNode(nodes[i].children, id)) return true;
+  }
+  return false;
+};
+
+const reindexLocalOrder = (nodes: any[]) => {
+  (nodes || []).forEach((n, i) => {
+    n.orderIndex = i + 1;
+    n.parentId = 0;
+    if (Array.isArray(n.children) && n.children.length) {
+      n.children = [];
+    }
+  });
+};
+
 const deleteStep = (id: number) => {
+  if (props.draftMode) {
+    modal.confirm({
+      title: t('qa.common.confirmDelete'),
+      content: () => t('scene.step.deleteContent'),
+      cancelText: t('qa.common.cancel'),
+      okText: t('scene.common.ok'),
+      onOk: () => {
+        const data = JSON.parse(JSON.stringify(props.modelValue || []));
+        deleteLocalStepNode(data, Number(id));
+        reindexLocalOrder(data);
+        emits('update:modelValue', data);
+      }
+    });
+    return;
+  }
   if (isStepLocked(id)) {
     message.warning(t('scene.workflow.lockedDelete'))
     return;
@@ -878,6 +939,19 @@ const editStep = async (stepId: number[], info?: { selected?: boolean }) => {
   if (info?.selected === false) return;
   const id = Number(stepId?.[0]);
   if (!id || Number.isNaN(id)) return;
+  if (props.draftMode) {
+    const node = findLocalNode(props.modelValue as any[], id);
+    if (!node) return;
+    currentStep.value = {...node} as any;
+    const detail = JSON.parse(JSON.stringify(normalizeStepDetail(node.stepDetail) || {}));
+    detail.stepType = node.stepType;
+    if (!detail.stepName) detail.stepName = node.stepName;
+    detail.orderIndex = node.orderIndex;
+    currentStepDetail.value = detail;
+    currentOperationFormConfig.value = STEP_REGISTRY[node.stepType as keyof typeof STEP_REGISTRY] || [];
+    stepFormVisible.value = true;
+    return;
+  }
   stepFormVisible.value = true;
   try {
     // 获取当前步骤详情
@@ -903,6 +977,22 @@ const editStep = async (stepId: number[], info?: { selected?: boolean }) => {
 
 // 添加/编辑步骤
 const handleSubmit = async (stepDetail: any) => {
+  if (props.draftMode) {
+    const targetId = Number(currentStep.value?.id);
+    const data = JSON.parse(JSON.stringify(props.modelValue || []));
+    const target = findLocalNode(data, targetId);
+    if (!target) return;
+    const detail = JSON.parse(JSON.stringify(stepDetail || {}));
+    detail.stepType = target.stepType;
+    detail.stepName = detail.stepName || target.stepName;
+    delete detail.parentId;
+    delete detail.orderIndex;
+    target.stepName = detail.stepName;
+    target.stepDetail = detail;
+    emits('update:modelValue', data);
+    message.success({content: t('scene.common.updateSuccess'), duration: 1});
+    return;
+  }
   // 调试锁定兜底：运行中或已执行步骤不允许保存
   if (mutationsLocked.value || isCurrentStepLocked.value) {
     message.warning(t('scene.debug.lockedModify'))
@@ -1149,6 +1239,10 @@ const applyStepDrop = async (dragNode: StepVO, dropNode: StepVO, dropPosition: n
     message.warning({content: t('scene.step.dragIntoSelf'), duration: 1});
     return;
   }
+  if (props.draftMode && dropPosition === 0) {
+    message.info({content: 'AI 草稿按平级步骤顺序回放与保存，请拖到步骤前/后位置', duration: 2});
+    return;
+  }
   if (dropPosition === 0 && !isSpecifiedStepType(String(dropNode.stepType || ''))) {
     message.warning({content: t('scene.step.unsupportedDrag'), duration: 1});
     return;
@@ -1171,6 +1265,11 @@ const applyStepDrop = async (dragNode: StepVO, dropNode: StepVO, dropPosition: n
     insertSiblingStepNode(data, Number(dropNode.parentId || 0), dropNode, dragNode, dropPosition);
   }
   updateStepOrderIndex(data);
+  if (props.draftMode) {
+    emits('update:modelValue', data as any);
+    message.success({content: t('scene.common.updateSuccess'), duration: 1});
+    return;
+  }
   const axiosResponse = await updateStepSort(data);
   if (axiosResponse.data) {
     message.success({content: t('scene.common.updateSuccess'), duration: 1});
@@ -1182,6 +1281,25 @@ const applyStepDrop = async (dragNode: StepVO, dropNode: StepVO, dropPosition: n
 
 const copyStep = async (copyId: number) => {
   if (!copyId) return;
+  if (props.draftMode) {
+    const data = JSON.parse(JSON.stringify(props.modelValue || []));
+    const idx = data.findIndex((n: any) => Number(n.id) === Number(copyId));
+    if (idx < 0) return;
+    const copy = JSON.parse(JSON.stringify(data[idx]));
+    const minId = data.reduce((m: number, n: any) => Math.min(m, Number(n.id) || 0), 0);
+    copy.id = minId - 1;
+    copy.stepName = `${copy.stepName}-副本`;
+    if (copy.stepDetail && typeof copy.stepDetail === 'object') {
+      copy.stepDetail.stepName = copy.stepName;
+    }
+    copy.parentId = 0;
+    copy.children = [];
+    data.splice(idx + 1, 0, copy);
+    reindexLocalOrder(data);
+    emits('update:modelValue', data);
+    message.success({content: t('scene.common.copySuccess'), duration: 1});
+    return;
+  }
   if (mutationsLocked.value) {
     message.warning(t('scene.step.lockedCopy'))
     return;
@@ -1258,6 +1376,9 @@ watch(() => props.stepDebugList, async (newVal) => {
   }
 }, {deep: true})
 
+defineExpose({
+  openLocalStepEditor: (id: number) => editStep([id], {selected: true}),
+});
 
 </script>
 

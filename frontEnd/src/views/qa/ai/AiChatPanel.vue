@@ -167,10 +167,7 @@
           >
             <template #iconRender="{ item }">
               <IconSearch v-if="item.key === 'prompt-0'" style="color: #1890ff" />
-              <IconOrderedList v-else-if="item.key === 'prompt-1'" style="color: #52c41a" />
-              <IconBug v-else-if="item.key === 'prompt-2'" style="color: #ff4d4f" />
-              <IconInfoCircleFill v-else-if="item.key === 'prompt-3'" style="color: #722ed1" />
-              <IconBook v-else-if="item.key === 'prompt-4'" style="color: #13c2c2" />
+              <IconBug v-else-if="item.key === 'prompt-1'" style="color: #ff4d4f" />
               <IconThunderbolt v-else style="color: #fa8c16" />
             </template>
           </Prompts>
@@ -227,6 +224,19 @@ const props = withDefaults(defineProps<{
     start_requirement_review: 'qa.ai.tool.startRequirementReview',
     search_apis: 'qa.ai.tool.searchApis',
     start_api_case_generation: 'qa.ai.tool.startApiCaseGeneration',
+    run_browser_exploration: 'AI 浏览器探索任务',
+    ui_observe_page: '浏览器 · 查看页面结构',
+    ui_find_on_page: '浏览器 · 查找元素',
+    ui_open_page: '浏览器 · 打开页面',
+    ui_click_element: '浏览器 · 点击元素',
+    ui_fill_input: '浏览器 · 填写输入框',
+    ui_select_option: '浏览器 · 选择下拉项',
+    ui_press_key: '浏览器 · 按下按键',
+    ui_wait_for: '浏览器 · 等待页面状态',
+    ui_verify_text: '浏览器断言 · 文本可见',
+    ui_verify_value: '浏览器断言 · 输入值校验',
+    ui_verify_url: '浏览器断言 · URL 校验',
+    ui_finish_exploration: '浏览器 · 声明探索完成',
   }),
 });
 
@@ -549,9 +559,32 @@ function onFollowupClick({ data }: { data: any }) {
 
 .md-body { text-align: left; word-break: break-word; }
 
-.empty-suggestions { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; padding: 16px; }
-.empty-suggestions :deep(.antd-welcome) { width: 100%; max-width: 520px; }
+.empty-suggestions {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.empty-suggestions > :first-child { margin-top: auto; }
+.empty-suggestions > :last-child { margin-bottom: auto; }
+.empty-suggestions :deep(.antd-welcome) { width: 100%; max-width: 560px; }
 .welcome-icon { flex-shrink: 0; background: var(--ant-color-primary-bg); color: var(--ant-color-primary); font-size: 24px; border-radius: 12px; }
-.empty-prompts { width: 100%; max-width: 520px; }
+.empty-prompts { width: 100%; max-width: 560px; }
 .empty-prompts :deep(.antd-prompts-list) { padding: 0; }
+.empty-prompts :deep(.antd-prompts-item) {
+  box-shadow: none;
+  border: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.empty-prompts :deep(.antd-prompts-item:hover) {
+  border-color: var(--ant-color-primary-border, var(--ant-color-primary));
+  background: var(--ant-color-primary-bg-hover, var(--ant-color-fill-quaternary));
+}
 </style>

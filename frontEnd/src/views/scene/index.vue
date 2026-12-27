@@ -5,21 +5,20 @@
       <!--    左侧目录树-->
       <div class="scene-col scene-side-col" :style="sideColStyle">
         <Card class="scene-card scene-folder-card">
-          <Tabs
-              v-if="!isApiScene"
-              v-model:active-key="sceneGroupTab"
-              class="scene-group-tabs"
-                            @change="onSceneGroupTabChange"
-          >
-            <TabPane key="FORMAL" :tab="$t('scene.group.formal')"/>
-            <TabPane key="AI_DERIVED" :tab="$t('scene.group.aiDerived')"/>
-          </Tabs>
           <div class="scene-tree-search-wrap">
-            <InputSearch
-                :placeholder="$t('scene.tree.searchPlaceholder')"
-                class="scene-tree-search"
-                v-model:value="searchKey"
-            />
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <InputSearch
+                  :placeholder="$t('scene.tree.searchPlaceholder')"
+                  class="scene-tree-search"
+                  style="flex: 1; min-width: 0"
+                  v-model:value="searchKey"
+              />
+              <Tooltip v-if="!isApiScene && hasSceneCreatePermission" title="AI 浏览器生成场景" placement="bottom">
+                <Button type="primary" ghost style="flex-shrink: 0" aria-label="AI 浏览器生成场景" @click="openAiBrowserModal()">
+                  <template #icon><icon-robot/></template>
+                </Button>
+              </Tooltip>
+            </div>
           </div>
           <SpaceCompact block class="scene-tree-actions">
             <Tooltip :title="$t('scene.tree.newFolder')">
@@ -136,6 +135,13 @@
           class="scene-col scene-right-col"
           :styles="{ body: { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', padding: 0 } }"
       >
+        <AiDraftWorkbench
+            ref="aiDraftWorkbenchRef"
+            :default-parent-id="Number(currentEditFolder?.id || currentEditScene?.parentId || 0)"
+            @saved="onAiBrowserSaved"
+            @workspace-active-change="(v: boolean) => aiDraftPanelActive = v"
+        />
+        <template v-if="!aiDraftPanelActive">
         <template v-if="!currentEditScene?.id">
           <div class="scene-empty">
             <EmptyActionCard
@@ -387,6 +393,7 @@
                 @run-until-step="runUntilStep"
             />
           </div>
+        </template>
         </template>
       </Card>
 
@@ -945,7 +952,7 @@
 
 <script lang="ts" setup>
 import {IconComputer, IconCopy, IconCode, IconDesktop, IconFile, IconFolder, IconMore, IconRight} from '@/ui/icons';
-import {computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {computed, h, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';
@@ -1044,6 +1051,7 @@ import RecordImportInline from "@/views/scene/component/RecordImportInline.vue";
 import RecorderGuideModal from "@/components/recorder-guide/RecorderGuideModal.vue";
 import RecordStepList from "@/views/scene/component/RecordStepList.vue";
 import AiSceneDeriveModal from "@/views/scene/component/AiSceneDeriveModal.vue";
+import AiDraftWorkbench from "@/views/scene/component/AiDraftWorkbench.vue";
 import {isAiDerivedScene} from "@/api/MyApi/aiSceneDerive";
 import SceneWorkflowCanvas from "@/views/scene/component/SceneWorkflowCanvas.vue";
 import {useDebugStepLock} from "@/views/scene/component/useDebugStepLock";
@@ -1585,20 +1593,28 @@ onMounted(async () => {
   // 场景树与目录互不依赖：并行加载，单个失败不阻塞后续的 query 选中（串行时前一个抛错会导致选中逻辑不执行）
   await Promise.allSettled([reloadSceneTree(), reloadFolderLIst()]);
 
-  if (route.query.selectSceneId) {
-    const sceneId = Number(route.query.selectSceneId);
-    if (Number.isFinite(sceneId) && sceneId > 0) {
-      selectedScene.value = sceneId;
-      // 如果跳转携带有参数，就展开
-      isExpandAll.value = true;
-      expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
-      await reloadSelectedScene();
-    }
-  }
+  await applyRouteSelectSceneId();
 
   // 初始化的时候，默认展开场景树
   handleSceneTreeExpand();
 })
+
+let lastHandledSelectSceneKey = '';
+const applyRouteSelectSceneId = async () => {
+  const raw = route.query.selectSceneId;
+  const key = raw == null ? '' : String(raw);
+  if (!key || key === lastHandledSelectSceneKey) return;
+  const sceneId = Number(key);
+  if (!Number.isFinite(sceneId) || sceneId <= 0) return;
+  lastHandledSelectSceneKey = key;
+  isExpandAll.value = true;
+  expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
+  await selectScene([sceneId], {node: findSceneNodeInTree(sceneTree.value, sceneId) || {id: sceneId, sceneType: 'SCENE'}});
+};
+
+onActivated(() => {
+  applyRouteSelectSceneId();
+});
 
 // 调试期间刷新/关闭页面时给出浏览器原生拦截提示
 const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -1792,22 +1808,22 @@ const toggleSelectAllSteps = (e: any) => {
 };
 
 
-// 搜索场景/目录的结果树（叠加「正式场景 / AI派生场景」分组过滤）
-const treeData = computed(() => {
+// 搜索场景/目录的结果树（统一展示正式与派生场景，派生节点带「派生」标签区分）
+const treeData = computed<any[]>(() => {
   let data = sceneTree.value;
   if (searchKey.value) {
     data = searchData(searchKey.value, data);
   }
-  if (isApiScene.value) return data;
-  return filterSceneGroup(data);
+  return data;
 })
 
-// 场景分组 tab：FORMAL=正式场景，AI_DERIVED=AI派生场景
 const buildNodeMenuItems = (node: any) => {
   if (node.sceneType === 'FOLDER') {
     return [
       {key: 'addSubFolder', label: t('scene.tree.newSubFolder')},
       {key: 'addSubScene', label: t('scene.tree.newScene')},
+      ...(!isApiScene.value && hasSceneCreatePermission.value && node.id != null
+          ? [{key: 'aiBrowserGenerate', label: 'AI 浏览器生成'}] : []),
       {key: 'editFolder', label: t('scene.tree.editFolder')},
       ...(node.id != null && node.id != 0
           ? [{key: 'deleteFolder', label: t('scene.tree.deleteFolder'), danger: true}]
@@ -1833,6 +1849,9 @@ const handleNodeMenuClick = (node: any, {key}: { key: string }) => {
       break;
     case 'addSubScene':
       userAddSubScene(node.id);
+      break;
+    case 'aiBrowserGenerate':
+      openAiBrowserModalAtFolder(Number(node.id ?? 0));
       break;
     case 'editFolder':
       userAddOrUpdateFolder('编辑', node);
@@ -1871,43 +1890,6 @@ const handleBatchStepMenuClick = ({key}: { key: string }) => {
   }
 };
 
-const sceneGroupTab = ref<'FORMAL' | 'AI_DERIVED'>('FORMAL');
-
-// 当前节点是否归属当前分组 tab
-const matchesSceneGroup = (node: any) => {
-  const derived = isAiDerivedScene(node);
-  return sceneGroupTab.value === 'AI_DERIVED' ? derived : !derived;
-}
-
-// 按分组过滤场景树：目录仅在有匹配后代时保留（根节点始终保留，保证空态树可渲染）
-const filterSceneGroup = (nodes: any[]): any[] => {
-  const loop = (list: any[]): any[] => {
-    const result: any[] = [];
-    (list || []).forEach((item: any) => {
-      if (item.sceneType === 'FOLDER') {
-        const children = loop(item.children || []);
-        if (children.length > 0 || item.id === 0 || item.id === '0') {
-          result.push({...item, children});
-        }
-      } else if (item.sceneType === 'SCENE') {
-        if (matchesSceneGroup(item)) result.push({...item});
-      } else {
-        result.push({...item});
-      }
-    });
-    return result;
-  };
-  return loop(nodes);
-}
-
-// 切换分组时，若当前选中场景不属于新分组则清空选中态
-const onSceneGroupTabChange = () => {
-  const current = currentEditScene.value;
-  if (current?.id != null && current?.sceneType === 'SCENE' && !matchesSceneGroup(current)) {
-    clearAllSelectSceneInfo();
-  }
-}
-
 // ==================== AI 派生场景 ====================
 const deriveModalVisible = ref(false);
 const deriveSourceScene = ref<Scene | null>(null);
@@ -1935,11 +1917,39 @@ const openDeriveModal = (node: any) => {
   deriveModalVisible.value = true;
 }
 
-// 派生场景保存成功：切到「AI派生场景」tab 并刷新树
+// 派生场景保存成功：刷新场景树（统一树展示，派生节点带「派生」标签）
 const onDerivedSaved = async () => {
-  sceneGroupTab.value = 'AI_DERIVED';
   await reloadSceneTree();
   await reloadFolderLIst();
+}
+
+// ==================== AI 浏览器生成场景（复用自包含草稿工作台组件） ====================
+const aiDraftWorkbenchRef = ref<InstanceType<typeof AiDraftWorkbench> | null>(null);
+const aiDraftPanelActive = ref(false);
+
+const openAiBrowserModal = async () => {
+  const defaultPid = Number(currentEditFolder.value?.id || currentEditScene.value?.parentId || 0);
+  aiDraftWorkbenchRef.value?.openNewTaskDialog(defaultPid);
+};
+
+const openAiBrowserModalAtFolder = async (folderId: number) => {
+  aiDraftWorkbenchRef.value?.openNewTaskDialog(Number(folderId ?? 0));
+};
+
+const findSceneNodeInTree = (nodes: any[], id: number): any | null => {
+  for (const n of nodes || []) {
+    if (Number(n.id) === Number(id)) return n;
+    const found = findSceneNodeInTree(n.children || [], id);
+    if (found) return found;
+  }
+  return null;
+};
+const onAiBrowserSaved = async (payload: { sceneId: number }) => {
+  await Promise.allSettled([reloadSceneTree(), reloadFolderLIst()]);
+  const node = findSceneNodeInTree(sceneTree.value, Number(payload.sceneId));
+  if (node) {
+    await selectScene([node.id], {node});
+  }
 }
 
 // 搜索的目录
@@ -2469,6 +2479,7 @@ const topSceneInfo = ref<Scene>({});
 
 // 选择场景
 const selectScene = async (data: any, selectedNodes: any) => {
+  aiDraftWorkbenchRef.value?.deactivateWorkspace();
   // 切换场景前，如果正在调试，提示用户终止调试
   if (isDebugging.value) {
     const confirmed = window.confirm(t('scene.debug.switchConfirm'));
@@ -4528,15 +4539,6 @@ watch(
 .scene-tree-search-wrap {
   padding: 0 16px;
   margin-bottom: 8px;
-}
-
-/* 「正式场景 / AI派生场景」分组 tab */
-.scene-group-tabs {
-  padding: 0 16px;
-}
-
-.scene-group-tabs :deep(.ant-tabs-nav) {
-  width: 100%;
 }
 
 .scene-node-derived-tag {

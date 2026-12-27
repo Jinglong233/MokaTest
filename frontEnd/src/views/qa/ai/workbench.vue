@@ -40,60 +40,78 @@
             </div>
           </div>
 
-          <div class="copilot-body">
-        <AiChatPanel
-          :messages="messages"
-          :generating="generating"
-          :suggestions="suggestions"
-          @suggestion="useSuggestion"
-          @cardEvent="onCardEvent"
-          @focus-input="senderRef?.focus?.()"
-        />
-        </div>
+          <Splitter class="chat-main-splitter" style="width: 100%">
+            <SplitterPanel key="chat" default-size="45%" :min="320">
+              <div class="chat-pane-col">
+                <div class="copilot-body">
+                  <AiChatPanel
+                      :messages="messages"
+                      :generating="generating"
+                      :suggestions="suggestions"
+                      @suggestion="useSuggestion"
+                      @cardEvent="onCardEvent"
+                      @focus-input="senderRef?.focus?.()"
+                  />
+                </div>
 
-          <div class="copilot-sender">
-            <div v-if="anchor" class="anchor-context">
-              <Tag
-                color="processing"
-                closable
-                :title="`${anchor.code} ${anchor.title}`"
-                @close="setAnchor(null)"
-              >
-                <ThunderboltOutlined class="anchor-context-icon" />
-                <span class="anchor-context-text">{{ $t('qa.ai.workbench.anchorChip', { code: anchor.code }) }}</span>
-              </Tag>
-            </div>
-          <Sender
-              ref="senderRef"
-            v-model:value="inputText"
-            :loading="generating"
-              :placeholder="$t('qa.ai.workbench.inputPlaceholder')"
-            @submit="sendMessage"
-            @cancel="stopGenerating"
-          >
-            <template #header>
-                <SenderHeader
-                  :open="attachmentsOpen"
-                  :title="$t('qa.ai.workbench.attachmentTitle')"
-                  :styles="{ content: { padding: 0 } }"
-                  @open-change="onAttachmentsOpenChange"
-                >
-                  <Attachments
-                    :items="attachments"
-                    :placeholder="attachmentPlaceholder"
-                    :before-upload="beforeUploadAttachment"
-                    :get-drop-container="() => senderRef?.nativeElement"
-                    @change="onAttachmentChange"
+                <div class="copilot-sender">
+                  <div v-if="anchor" class="anchor-context">
+                    <Tag
+                        color="processing"
+                        closable
+                        :title="`${anchor.code} ${anchor.title}`"
+                        @close="setAnchor(null)"
+                    >
+                      <ThunderboltOutlined class="anchor-context-icon" />
+                      <span class="anchor-context-text">{{ $t('qa.ai.workbench.anchorChip', { code: anchor.code }) }}</span>
+                    </Tag>
+                  </div>
+                  <Sender
+                      ref="senderRef"
+                      v-model:value="inputText"
+                      :loading="generating"
+                      :placeholder="$t('qa.ai.workbench.inputPlaceholder')"
+                      @submit="sendMessage"
+                      @cancel="stopGenerating"
+                  >
+                    <template #header>
+                      <SenderHeader
+                          :open="attachmentsOpen"
+                          :title="$t('qa.ai.workbench.attachmentTitle')"
+                          :styles="{ content: { padding: 0 } }"
+                          @open-change="onAttachmentsOpenChange"
+                      >
+                        <Attachments
+                            :items="attachments"
+                            :placeholder="attachmentPlaceholder"
+                            :before-upload="beforeUploadAttachment"
+                            :get-drop-container="() => senderRef?.nativeElement"
+                            @change="onAttachmentChange"
+                        />
+                      </SenderHeader>
+                    </template>
+                    <template #prefix>
+                      <Button type="text" @click="toggleAttachments">
+                        <template #icon><PaperClipOutlined /></template>
+                      </Button>
+                    </template>
+                  </Sender>
+                </div>
+              </div>
+            </SplitterPanel>
+            <SplitterPanel v-if="browserDraftTarget" key="draft" :min="360">
+              <div class="draft-pane-col">
+                <AiDraftWorkbench
+                    ref="workbenchDraftWorkbenchRef"
+                    :default-skip-verify="true"
+                    :default-parent-id="0"
+                    :show-close="true"
+                    @saved="onAiDraftSavedInWorkbench"
+                    @closed="onBrowserDraftClosed"
                 />
-                </SenderHeader>
-              </template>
-              <template #prefix>
-                <Button type="text" @click="toggleAttachments">
-                  <template #icon><PaperClipOutlined /></template>
-                </Button>
-              </template>
-          </Sender>
-        </div>
+              </div>
+            </SplitterPanel>
+          </Splitter>
       </div>
     </div>
 
@@ -143,7 +161,7 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, h, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { App, Button, Popover, Spin, Tag } from 'antdv-next';
+import { App, Button, Popover, Spin, Splitter, SplitterPanel, Tag } from 'antdv-next';
 import {
   CloudUploadOutlined,
   CommentOutlined,
@@ -156,6 +174,7 @@ import { IconPlus, IconDelete } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';
+import AiDraftWorkbench from '@/views/scene/component/AiDraftWorkbench.vue';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import CasePreviewPanel from './preview/CasePreviewPanel.vue';
 import BugPreviewPanel from './preview/BugPreviewPanel.vue';
@@ -184,6 +203,7 @@ const historyOpen = ref(false);
 // 详情预览：默认收起，点击对话卡片后从右侧同平面展开
 type PreviewTarget = { kind: 'requirement' | 'case' | 'bug' | 'apiCaseGenerate'; item: any };
 const previewTarget = ref<PreviewTarget | null>(null);
+const browserDraftTarget = ref<{ key?: string | number; cardMsg: any; data: any } | null>(null);
 const senderRef = ref<any>();
 // 需求锚定：写操作（生成/评审）默认作用于锚定需求，未锚定时由意图识别或确认卡决定
 type Anchor = { id: number; code: string; title: string };
@@ -224,6 +244,40 @@ const apiGenBase = computed(() => {
 
 function closePreview() {
   previewTarget.value = null;
+  browserDraftTarget.value = null;
+}
+
+function closeBrowserDraft() {
+  browserDraftTarget.value = null;
+}
+
+const workbenchDraftWorkbenchRef = ref<InstanceType<typeof AiDraftWorkbench> | null>(null);
+
+function onAiDraftSavedInWorkbench(payload: { sceneId: number; steps?: any[]; savedFingerprint?: string }) {
+  const target = browserDraftTarget.value;
+  const cardMsg = target?.cardMsg;
+  if (cardMsg) {
+    onPersistBrowserCard(cardMsg, {
+      ...cardMsg.data,
+      savedSceneId: payload.sceneId,
+      savedFingerprint: payload.savedFingerprint,
+      ...(Array.isArray(payload.steps) && payload.steps.length ? { steps: payload.steps } : {}),
+    });
+    if (target) target.data = cardMsg.data;
+  }
+}
+
+function onBrowserDraftClosed(payload?: { steps?: any[]; savedSceneId?: number; savedFingerprint?: string }) {
+  const target = browserDraftTarget.value;
+  if (target?.cardMsg && Array.isArray(payload?.steps) && payload.steps.length) {
+    onPersistBrowserCard(target.cardMsg, {
+      ...target.cardMsg.data,
+      steps: payload.steps,
+      savedSceneId: payload.savedSceneId,
+      savedFingerprint: payload.savedFingerprint,
+    });
+  }
+  closeBrowserDraft();
 }
 
 function onPreviewGenerate(item: any) {
@@ -401,7 +455,11 @@ function attachToolCard(
     if (card) appendCard(target, 'a2ui', card, false, existingKeys);
     return;
   }
-  if (tool === 'start_case_generation') {
+  if (tool === 'run_browser_exploration') {
+    if (result.status) {
+      appendCard(target, 'browser-explore', result, true, existingKeys);
+    }
+  } else if (tool === 'start_case_generation') {
     if (result.mode === 'casegen' && result.requirementId) {
       appendCard(target, 'casegen-workflow', {
         requirementId: result.requirementId,
@@ -499,10 +557,7 @@ function restoreToolSteps(rawSteps: any[]): any[] {
 
 const suggestions = computed(() => [
   { label: t('qa.ai.workbench.suggestion1'), description: t('qa.ai.workbench.suggestion1Desc') },
-  { label: t('qa.ai.workbench.suggestion2'), description: t('qa.ai.workbench.suggestion2Desc') },
   { label: t('qa.ai.workbench.suggestion3'), description: t('qa.ai.workbench.suggestion3Desc') },
-  { label: t('qa.ai.workbench.suggestion4'), description: t('qa.ai.workbench.suggestion4Desc') },
-  { label: t('qa.ai.workbench.suggestion5'), description: t('qa.ai.workbench.suggestion5Desc') },
   { label: t('qa.ai.workbench.suggestion6'), description: t('qa.ai.workbench.suggestion6Desc') },
 ]);
 
@@ -568,7 +623,40 @@ function goCaseGen(reqId: number) {
   router.push({ name: 'AiCaseGen', query: { reqId: String(reqId), from: 'AiWorkbench' } });
 }
 
+function onPersistBrowserCard(cardMsg: any, data: any) {
+  if (!cardMsg || !data) return;
+  cardMsg.data = data;
+  const sessionId = currentSessionId.value;
+  if (!sessionId) return;
+  saveCardMessage(sessionId, 'browser-explore', data, cardMsg._messageId)
+    .then((res: any) => {
+      if (res?.data && !cardMsg._messageId) cardMsg._messageId = res.data;
+    })
+    .catch(() => {});
+}
+
 function onCardEvent(payload: any) {
+  if (payload?.cardType === 'browser-explore') {
+    const cardMsg = payload.msg;
+    if (!cardMsg?.data) return;
+    if (payload.action === 'preview') {
+      const data = cardMsg.data || {};
+      browserDraftTarget.value = { key: cardMsg._uid || Date.now(), cardMsg, data };
+      nextTick(() => {
+        workbenchDraftWorkbenchRef.value?.loadExternalDraft({
+          goal: data.goal || '',
+          startUrl: data.startUrl || '',
+          steps: Array.isArray(data.steps) ? data.steps : [],
+          storageStatePath: data.storageStatePath || undefined,
+          environmentId: data.environmentId || undefined,
+          savedSceneId: data.savedSceneId || undefined,
+          savedFingerprint: data.savedFingerprint || undefined,
+          defaultSkipVerify: true,
+        });
+      });
+    }
+    return;
+  }
   // A2UI 查询结果卡片：预览/生成需求、选接口、打开知识文档
   if (payload?.cardType === 'a2ui') {
     const ctx = payload.context || {};
@@ -651,14 +739,24 @@ async function loadSessions() {
   }
 }
 
-async function newSession() {
-  try {
-    const res: any = await createAgentSession();
-    sessions.value.unshift(res.data);
-    selectSession(res.data);
-  } catch {
-    message.error(t('qa.ai.workbench.createSessionFailed'));
+function newSession() {
+  // 当前已是未使用的新会话（无消息且未在生成中）：阻止重复新建，直接提示并聚焦输入框
+  if (!generating.value && messages.value.length === 0) {
+    message.info('当前已是新会话，直接输入问题即可');
+    senderRef.value?.focus?.();
+    return;
   }
+  // 切回本地未落库的新会话：复用 sendMessage 的懒创建逻辑，首条消息发出时才在后端建会话，避免产生空会话
+  if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; }
+  if (deltaRaf !== null) { cancelAnimationFrame(deltaRaf); deltaRaf = null; }
+  pendingDelta = '';
+  generating.value = false;
+  currentSessionId.value = null;
+  messages.value = [];
+  closePreview();
+  anchor.value = null;
+  historyOpen.value = false;
+  senderRef.value?.focus?.();
 }
 
 /** 拉取会话历史消息（后端已做重试投影，直接按返回顺序渲染） */
@@ -1163,6 +1261,27 @@ onBeforeUnmount(() => {
 .copilot-shell.preview-open.api-gen-open {
   --preview-w: min(1020px, 64vw);
 }
+.chat-main-splitter {
+  flex: 1;
+  min-height: 0;
+}
+.chat-pane-col {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.draft-pane-col {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--ant-color-border-secondary);
+}
+.chat-main-splitter :deep(.ant-splitter-bar) {
+  width: 6px;
+}
 @media (max-width: 1440px) {
   .copilot-shell.preview-open.api-gen-open { --preview-w: 62vw; }
 }
@@ -1204,6 +1323,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   display: flex;
+  overflow: hidden;
 }
 .copilot-sender {
   flex-shrink: 0;
