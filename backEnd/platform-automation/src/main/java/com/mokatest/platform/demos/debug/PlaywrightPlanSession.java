@@ -189,6 +189,11 @@ public class PlaywrightPlanSession extends TestExecutionContext {
     /**
      * 执行认证相关步骤
      */
+    @Override
+    protected String resolveStorageState() {
+        return getAuthContext();
+    }
+
     public String executeAuthTest() {
         if (authStep == null) {
             return null;

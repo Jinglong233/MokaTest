@@ -12,10 +12,8 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * @Author JingLong
- * @Description 页面条件
- * @Date 2025/7/29 17:13
- **/
+ * 页面条件
+ */
 @Data
 public class PageCondition implements TestCondition, Serializable {
 
@@ -47,11 +45,12 @@ public class PageCondition implements TestCondition, Serializable {
         try {
             String finalValue = expectedValue;
 
-            String attribute = getAttrByName(context.getCurrentPage());
+            String rawAttribute = getAttrByName(context.getCurrentPage());
             if (expectedValue != null && !"".equals(expectedValue)) {
-                // 统一替换：先变量后函数，二者可混用
                 finalValue = VariableReplacer.replace(expectedValue, context.getVariables());
             }
+            final String attribute = rawAttribute == null ? "" : rawAttribute;
+            finalValue = finalValue == null ? "" : finalValue;
             String assertTip = "";
             AssertResult assertResult = new AssertResult();
             assertResult.setAssertType(assertType.getName());
@@ -59,74 +58,64 @@ public class PageCondition implements TestCondition, Serializable {
             switch (assertRelationship) {
                 case EQUALS -> {
                     boolean equals = attribute.equals(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "相等",
-                            finalValue, equals ?
-                                    "相等" : "不相等");
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "相等",
+                            finalValue, equals ? "相等" : "不相等");
                     assertResult.setSuccess(equals);
                     assertResult.setAssertTip(assertTip);
                 }
                 case NOT_CONTAINS -> {
-                    boolean equals = attribute.equals(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "不相等",
-                            finalValue, equals ?
-                                    "相等" : "不相等");
-                    assertResult.setSuccess(!equals);
+                    boolean contains = attribute.contains(finalValue);
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "不包含",
+                            finalValue, contains ? "包含" : "不包含");
+                    assertResult.setSuccess(!contains);
                     assertResult.setAssertTip(assertTip);
                 }
                 case CONTAINS -> {
                     boolean contains = attribute.contains(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "包含",
-                            finalValue, contains ?
-                                    "包含" : "不包含");
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "包含",
+                            finalValue, contains ? "包含" : "不包含");
                     assertResult.setSuccess(contains);
                     assertResult.setAssertTip(assertTip);
                 }
                 case NOT_EQUALS -> {
-                    boolean contains = attribute.contains(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "包含",
-                            finalValue, contains ?
-                                    "包含" : "不包含");
-                    assertResult.setSuccess(!contains);
+                    boolean equals = attribute.equals(finalValue);
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "不相等",
+                            finalValue, equals ? "相等" : "不相等");
+                    assertResult.setSuccess(!equals);
                     assertResult.setAssertTip(assertTip);
                 }
                 case GE -> {
                     boolean b = Double.parseDouble(attribute) >= Double.parseDouble(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "大于等于",
-                            finalValue,
-                            b ? "大于等于" : "!大于等于");
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "大于等于",
+                            finalValue, b ? "大于等于" : "!大于等于");
                     assertResult.setSuccess(b);
                     assertResult.setAssertTip(assertTip);
                 }
                 case LE -> {
                     boolean b = Double.parseDouble(attribute) <= Double.parseDouble(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "小于等于",
-                            finalValue,
-                            b ? "小于等于" : "!小于等于");
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "小于等于",
+                            finalValue, b ? "小于等于" : "!小于等于");
                     assertResult.setSuccess(b);
                     assertResult.setAssertTip(assertTip);
                 }
                 case GT -> {
                     boolean b = Double.parseDouble(attribute) > Double.parseDouble(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "大于",
-                            finalValue,
-                            b ? "大于" : "不大于");
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "大于",
+                            finalValue, b ? "大于" : "不大于");
                     assertResult.setSuccess(b);
                     assertResult.setAssertTip(assertTip);
                 }
                 case LT -> {
                     boolean b = Double.parseDouble(attribute) < Double.parseDouble(finalValue);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "小于",
-                            finalValue,
-                            b ? "小于" : "不大于");
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，期望值：%s,断言结果：%s", attribute, "小于",
+                            finalValue, b ? "小于" : "不小于");
                     assertResult.setSuccess(b);
                     assertResult.setAssertTip(assertTip);
-
                 }
                 case REGULAR -> {
-                    boolean matches = finalValue.matches(attribute);
-                    assertTip = String.format("元素属性值：%s，断言关系：%s，正则表达式：%s,断言结果：%s", attribute, "正则匹配",
-                            finalValue,
-                            matches ? "匹配成功" : "匹配失败");
+                    boolean matches = attribute.matches(finalValue);
+                    assertTip = String.format("页面属性值：%s，断言关系：%s，正则表达式：%s,断言结果：%s", attribute, "正则匹配",
+                            finalValue, matches ? "匹配成功" : "匹配失败");
                     assertResult.setSuccess(matches);
                     assertResult.setAssertTip(assertTip);
                 }
@@ -138,6 +127,7 @@ public class PageCondition implements TestCondition, Serializable {
         }
     }
 
+
     @Override
     public String getType() {
         return "page";
@@ -147,7 +137,7 @@ public class PageCondition implements TestCondition, Serializable {
     private String getAttrByName(Page page) {
         PageAttribute pageAttribute = PageAttribute.valueOf(attributeName);
         switch (pageAttribute) {
-            case PAGE_TITLE -> {
+            case PAGE_TITLE, PAGE_NAME -> {
                 return page.title();
             }
             case PAGE_URL -> {

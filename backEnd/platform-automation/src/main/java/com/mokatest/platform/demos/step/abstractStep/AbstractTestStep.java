@@ -80,6 +80,8 @@ public abstract class AbstractTestStep implements Serializable {
                 debugSession.setLastExecutedStepId(this.id);
             }
 
+            context.notifyStepStarted(this.id, this.stepName);
+
             // 执行前置
             if (preExecute(context)) {
                 result = context.getCurrentCommonStepResult();
@@ -149,6 +151,7 @@ public abstract class AbstractTestStep implements Serializable {
             long finish = System.currentTimeMillis();
             long timeElapsed = finish - start;
             result.setTimeConsuming(timeElapsed);
+            context.notifyStepFinished(currentIsExectionStep);
             // 回传测试结果（只在调试阶段返回）
             if (context instanceof PlaywrightDebugSession debugSession && context.getCompletedResultQueue().size() > 0) {
                 // 判断如果是父步骤，则不进行回传，因为在AbstractChildrenStep.executeChildrenStep方法中已经进行了回传

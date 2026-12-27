@@ -21,6 +21,7 @@ import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import com.mokatest.platform.demos.qa.ai.service.AgentService;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamRegistry;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamState;
+import com.mokatest.platform.demos.qa.ai.tool.AgentBrowserTools;
 import com.mokatest.platform.demos.qa.ai.tool.AgentQueryTools;
 import com.mokatest.platform.demos.qa.ai.tool.AgentToolContext;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,6 +47,7 @@ import org.springframework.ai.session.SessionEvent;
 import org.springframework.ai.session.SessionRepository;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
@@ -110,7 +112,7 @@ public class AgentServiceImpl implements AgentService {
 
     private static final EventType CARD_EVENT = EventType.of("CARD");
     private static final Set<String> ALLOWED_CARD_TYPES =
-            Set.of("casegen-workflow", "review-entry", "api-candidates", "case-draft");
+            Set.of("casegen-workflow", "review-entry", "api-candidates", "case-draft", "browser-explore");
     private static final Set<String> KNOWLEDGE_PRE_RETRIEVAL_TOOLS = Set.of(
             "start_case_generation", "start_requirement_review", "start_api_case_generation");
 
@@ -124,6 +126,9 @@ public class AgentServiceImpl implements AgentService {
     private final ExecutorService aiExecutor;
     private final ScheduledExecutorService aiScheduler;
     private final AgentQueryTools queryTools;
+
+    @Autowired(required = false)
+    private AgentBrowserTools agentBrowserTools;
 
     @Override
     public SaResult createSession(SessionCreateRequest request) {
@@ -244,7 +249,7 @@ public class AgentServiceImpl implements AgentService {
 
         // 流开始前完成模型配置校验，未配置时按普通 HTTP 错误返回
         ChatClient chatClient = chatClientProvider.getChatClient(projectId);
-        ToolCallback[] toolCallbacks = queryTools.getToolCallbacks();
+        ToolCallback[] toolCallbacks = buildToolCallbacks();
         AgentToolContext toolContext = new AgentToolContext(projectId, String.valueOf(userId));
 
         AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
@@ -500,8 +505,36 @@ public class AgentServiceImpl implements AgentService {
             result = "工具不存在";
         } else {
             try {
+                Map<String, Object> toolCtxMap = new HashMap<>();
+                toolCtxMap.put(AgentToolContext.KEY, toolContext);
+                if (AgentBrowserTools.TOOL_NAME.equals(toolCall.name())) {
+                    toolCtxMap.put(AgentBrowserTools.WORKBENCH_BRIDGE_KEY, new AgentBrowserTools.WorkbenchProgressBridge() {
+                        @Override
+                        public void onInnerStart(String callId, String toolName, Map<String, Object> innerInput) {
+                            if (state.isFinalized()) return;
+                            state.toolInputStart(callId, toolName);
+                            state.toolInputAvailable(callId, toolName, innerInput);
+                        }
+
+                        @Override
+                        public void onInnerFinish(String callId, String toolName, Map<String, Object> innerInput,
+                                                  boolean innerError, String summary, long durationMs) {
+                            if (state.isFinalized()) return;
+                            Map<String, Object> out = new LinkedHashMap<>();
+                            out.put("duration", durationMs);
+                            out.put("result", summary == null ? "" : summary);
+                            if (innerError) out.put("error", true);
+                            state.getWriter().toolOutputAvailable(callId, out);
+                        }
+
+                        @Override
+                        public boolean isCancelled() {
+                            return state.isStopRequested() || state.isFinalized();
+                        }
+                    });
+                }
                 result = callback.call(StringUtils.hasText(toolCall.arguments()) ? toolCall.arguments() : "{}",
-                        new ToolContext(Map.of(AgentToolContext.KEY, toolContext)));
+                        new ToolContext(toolCtxMap));
             } catch (Exception e) {
                 log.warn("AI 工具执行失败 tool={} sessionId={}: {}",
                         toolCall.name(), state.getSessionId(), e.getMessage());
@@ -574,12 +607,33 @@ public class AgentServiceImpl implements AgentService {
                 || (result.startsWith("工具 ") && result.contains("本次调用失败")));
     }
 
+    private ToolCallback[] buildToolCallbacks() {
+        ToolCallback[] base = queryTools.getToolCallbacks();
+        if (agentBrowserTools == null) {
+            return base;
+        }
+        ToolCallback[] extra = agentBrowserTools.getToolCallbacks();
+        ToolCallback[] combined = new ToolCallback[base.length + extra.length];
+        System.arraycopy(base, 0, combined, 0, base.length);
+        System.arraycopy(extra, 0, combined, base.length, extra.length);
+        return combined;
+    }
+
     private static String loadSystemPrompt() {
         ClassPathResource resource = new ClassPathResource("prompts/agent-system.md");
         try (InputStream inputStream = resource.getInputStream()) {
             return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8).trim();
         } catch (IOException e) {
             throw new IllegalStateException("加载系统提示词失败：prompts/agent-system.md", e);
+        }
+    }
+
+    private static String loadBrowserAddonPrompt() {
+        ClassPathResource resource = new ClassPathResource("prompts/agent-browser-addon.md");
+        try (InputStream inputStream = resource.getInputStream()) {
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (Exception e) {
+            return "用户要求用浏览器验证流程时可调用 run_browser_exploration，必须先有明确 startUrl。";
         }
     }
 
@@ -887,7 +941,7 @@ public class AgentServiceImpl implements AgentService {
             }
         }
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(SYSTEM_PROMPT));
+        messages.add(new SystemMessage(agentBrowserTools != null ? SYSTEM_PROMPT + "\n\n" + loadBrowserAddonPrompt() : SYSTEM_PROMPT));
         for (HistoryTurn turn : turns) {
             if (StringUtils.hasText(turn.userText)) {
                 messages.add(new UserMessage(turn.userText));

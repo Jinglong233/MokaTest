@@ -284,6 +284,14 @@ public abstract class TestExecutionContext {
         return allPages.get(currentPageIndex.get());
     }
 
+    /** 步骤即将执行钩子（默认空实现，由需要实时进度上报的回放会话覆写；正式调试原有推送不受影响） */
+    public void notifyStepStarted(Integer stepId, String stepName) {
+    }
+
+    /** 步骤执行完成钩子（默认空实现，在步骤 finally 截图后调用） */
+    public void notifyStepFinished(StepResult stepResult) {
+    }
+
     // 获取当前活动框架
     public Frame getCurrentFrame() {
         // 缓存框架已分离（跨进程导航会替换主框架对象）时，回退到当前页面的活动主框架
@@ -380,8 +388,8 @@ public abstract class TestExecutionContext {
         setViewportSize(options);
         setDeviceType(options);
         setLocale(options);
-        if (this instanceof PlaywrightPlanSession) {
-            options.setStorageState(((PlaywrightPlanSession) this).getAuthContext());
+        if (resolveStorageState() != null) {
+            options.setStorageState(resolveStorageState());
         }
         // setGeolocation(options);
         // todo 设置 下列配置后续根据情况待做
@@ -389,6 +397,10 @@ public abstract class TestExecutionContext {
         // options.setJavaScriptEnabled(true);         // 是否启用 JavaScript
         // options.setLocale("zh-CN");                 // 语言设置
         return options;
+    }
+
+    protected String resolveStorageState() {
+        return null;
     }
 
 

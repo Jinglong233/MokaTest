@@ -6,6 +6,7 @@ import com.mokatest.platform.demos.config.ApplicationContextHolder;
 import com.mokatest.platform.demos.debug.TestExecutionContext;
 import com.mokatest.platform.demos.domain.ui.dto.ElementDTO;
 import com.mokatest.platform.demos.element.ElementProcessor;
+import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.result.StepResult;
 import com.mokatest.platform.demos.step.abstractStep.AbstractTestStep;
 import com.microsoft.playwright.Frame;
@@ -20,9 +21,7 @@ import java.util.List;
  **/
 public class IframeStep extends AbstractTestStep {
 
-    // 切换方式
     private SwitchIframeType switchIframeType;
-    // 目标元素
     private ElementDTO element;
     private String url;
     private String iframeName;
@@ -44,42 +43,89 @@ public class IframeStep extends AbstractTestStep {
         StepResult result = context.getCurrentStepResult();
         switch (switchIframeType) {
             case ID -> {
+                if (iframeId == null || iframeId.isBlank()) throw new BusinessException("iframe ID 不能为空");
                 Frame frame = context.getCurrentPage().frame(iframeId);
-                context.setCurrentFrame(frame);
+                if (frame == null) {
+                    frame = frameByElement(context, "iframe[id=\"" + escapeAttr(iframeId) + "\"]");
+                }
+                applyFrame(context, frame, "id=" + iframeId);
             }
             case NAME -> {
+                if (iframeName == null || iframeName.isBlank()) throw new BusinessException("iframe name 不能为空");
                 Frame frame = context.getCurrentPage().frame(iframeName);
-                context.setCurrentFrame(frame);
+                if (frame == null) {
+                    frame = frameByElement(context, "iframe[name=\"" + escapeAttr(iframeName) + "\"]");
+                }
+                applyFrame(context, frame, "name=" + iframeName);
             }
             case INDEX -> {
                 List<Frame> frames = context.getCurrentPage().frames();
-                if (!frames.isEmpty()) {
-                    for (int i = 1; i <= frames.size(); i++) {
-                        if (iframeIndex == i) {
-                            context.setCurrentFrame(frames.get(iframeIndex));
-                        }
-                    }
+                int idx = iframeIndex == null ? -1 : iframeIndex;
+                if (idx < 1 || idx >= frames.size()) {
+                    throw new BusinessException("iframe 索引越界：" + idx + "（主页面之外共有 " + Math.max(0, frames.size() - 1) + " 个 iframe，从 1 开始计数）");
                 }
+                context.setCurrentFrame(frames.get(idx));
             }
             case EXIT -> {
-                Frame frame = context.getCurrentFrame().parentFrame();
-                if (frame != null) {
-                    context.setCurrentFrame(frame);
-                }
+                Frame cur = context.getCurrentFrame();
+                Frame parent = cur != null ? cur.parentFrame() : null;
+                context.setCurrentFrame(parent != null ? parent : context.getCurrentPage().mainFrame());
             }
             case URL -> {
                 Frame frame = context.getCurrentPage().frameByUrl(url);
-                context.setCurrentFrame(frame);
+                if (frame == null && url != null) {
+                    for (Frame f : context.getCurrentPage().frames()) {
+                        if (f.parentFrame() != null && f.url() != null && f.url().contains(url)) {
+                            frame = f;
+                            break;
+                        }
+                    }
+                }
+                applyFrame(context, frame, "url=" + url);
             }
             case ELEMENT -> {
                 ElementProcessor bean = ApplicationContextHolder.getBean(ElementProcessor.class);
-                // 定位链 fallback：按链逐个短超时只读探测，全部失败返回主定位
-                Locator locator = bean.resolveLocator(context.getCurrentFrame(), element);
-                Frame frame = locator.elementHandle().contentFrame();
-                context.setCurrentFrame(frame);
+                Locator locator = bean.resolveLocator(context.getCurrentFrame(), element).first();
+                locator.waitFor();
+                var handle = locator.elementHandle();
+                Frame frame = handle != null ? handle.contentFrame() : null;
+                int retries = 0;
+                while (frame == null && retries < 15) {
+                    sleepQuietly(200);
+                    handle = locator.elementHandle();
+                    frame = handle != null ? handle.contentFrame() : null;
+                    retries++;
+                }
+                applyFrame(context, frame, "定位元素对应 iframe");
             }
         }
-         context.getCurrentCommonStepResult().setStatus(StepExecutionType.SUCCESS);
+        context.getCurrentCommonStepResult().setStatus(StepExecutionType.SUCCESS);
         return result;
+    }
+
+    private static Frame frameByElement(TestExecutionContext context, String selector) {
+        Locator loc = context.getCurrentFrame().locator(selector).first();
+        loc.waitFor(new Locator.WaitForOptions().setTimeout(5000));
+        var handle = loc.elementHandle(new Locator.ElementHandleOptions().setTimeout(5000));
+        return handle == null ? null : handle.contentFrame();
+    }
+
+    private static void applyFrame(TestExecutionContext context, Frame frame, String desc) {
+        if (frame == null || frame.isDetached()) {
+            throw new BusinessException("IFRAME 切换失败：未找到可用框架（" + desc + "）");
+        }
+        context.setCurrentFrame(frame);
+    }
+
+    private static String escapeAttr(String v) {
+        return v.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

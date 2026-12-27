@@ -53,7 +53,8 @@ public class ConditionBuilder implements Serializable {
                     ElementCondition elementCondition = new ElementCondition();
                     elementCondition.setElement(element);
                     elementCondition.setAssertType(assertType);
-                    elementCondition.setAttributeName(assertStepDTO.getElementAttribute().toUpperCase());
+                    String rawAttr = assertStepDTO.getElementAttribute();
+                    elementCondition.setAttributeName(rawAttr != null && rawAttr.equalsIgnoreCase("TEXT") ? "TEXT" : rawAttr);
                     elementCondition.setExpectedValue(assertStepDTO.getExceptValue());
                     elementCondition.setAssertRelationship(AssertRelationship.valueOf(assertStepDTO.getAssertRelationship().toString()));
                     resultConditions.add(elementCondition);
