@@ -28,6 +28,22 @@ public class StepBuilder {
         queryWrapper.eq("scenario_id", String.valueOf(scenarioId));
         // 1. 获取场景下的所有步骤
         List<TestStep> steps = testStepMapper.selectList(queryWrapper);
+        return buildTreeFromSteps(steps);
+    }
+
+    public List<StepTreeNode> buildTreeFromSteps(List<TestStep> sourceSteps) {
+        List<TestStep> steps = new ArrayList<>();
+        for (TestStep src : sourceSteps) {
+            // 内存临时构建的 TestStep 若携带 Map/List stepDetail，策略层会走 stepDetail.toString() 导致非法 JSON；统一转为 JSON 字符串
+            if (src.getStepDetail() instanceof java.util.Map || src.getStepDetail() instanceof java.util.List) {
+                TestStep copy = new TestStep();
+                org.springframework.beans.BeanUtils.copyProperties(src, copy);
+                copy.setStepDetail(com.mokatest.platform.demos.util.JsonbEnvelopeUtils.toCleanJson(src.getStepDetail()));
+                steps.add(copy);
+            } else {
+                steps.add(src);
+            }
+        }
         // 排序
         steps.sort(Comparator.comparingInt(node -> node.getOrderIndex()));
 

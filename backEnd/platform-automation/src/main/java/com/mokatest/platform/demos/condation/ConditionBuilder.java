@@ -27,11 +27,19 @@ public class ConditionBuilder implements Serializable {
 
 
     public List<TestCondition> loadCondition(List<AssertStepDTO> conditions) {
+        return loadCondition(conditions, null);
+    }
+
+    /**
+     * @param healWritebackLocation 属性断言自愈采纳时的写回位置（STEP=独立 ASSERT 步骤，POST_ASSERT=步骤后置 assertList）；
+     *                              null 表示不允许自动自愈写回（如 IF/WHILE 循环条件）
+     */
+    public List<TestCondition> loadCondition(List<AssertStepDTO> conditions, String healWritebackLocation) {
         if (conditions == null || conditions.isEmpty()) return new ArrayList<>();
 
         List<TestCondition> resultConditions = new ArrayList<>();
-        // 获取条件相关的参数
-        for (AssertStepDTO assertStepDTO : conditions) {
+        for (int i = 0; i < conditions.size(); i++) {
+            AssertStepDTO assertStepDTO = conditions.get(i);
             // 根据不同断言类型获取不同参数
             AssertType assertType = AssertType.valueOf(assertStepDTO.getAssertType());
             switch (assertType) {
@@ -52,6 +60,9 @@ public class ConditionBuilder implements Serializable {
                     Element element = elementProcessor.getElementLocator(assertStepDTO.getElement());
                     ElementCondition elementCondition = new ElementCondition();
                     elementCondition.setElement(element);
+                    elementCondition.setElementDTO(assertStepDTO.getElement());
+                    elementCondition.setHealWritebackLocation(healWritebackLocation);
+                    elementCondition.setAssertIndex(i);
                     elementCondition.setAssertType(assertType);
                     String rawAttr = assertStepDTO.getElementAttribute();
                     elementCondition.setAttributeName(rawAttr != null && rawAttr.equalsIgnoreCase("TEXT") ? "TEXT" : rawAttr);

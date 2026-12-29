@@ -57,6 +57,7 @@ public class PlaywrightDraftReplaySession extends TestExecutionContext {
         this.storageState = storageState;
         this.fileStorageService = fileStorageService;
         this.traceStoragePath = traceStoragePath;
+        this.setLocatorHealDisabled(true);
         this.setSceneSetting(sceneSetting);
         if (baseVariables != null) {
             this.variables.putAll(baseVariables);

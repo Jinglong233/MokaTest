@@ -21,6 +21,7 @@ public class AiUsageRecorder {
     public static final String SCENE_CASE_GEN_CASES = "CASE_GEN_CASES";
     public static final String SCENE_REQUIREMENT_REVIEW = "REQUIREMENT_REVIEW";
     public static final String SCENE_API_CASE_GEN = "API_CASE_GEN";
+    public static final String SCENE_UI_LOCATOR_HEAL = "UI_LOCATOR_HEAL";
 
     private final AiUsageLogMapper usageLogMapper;
 

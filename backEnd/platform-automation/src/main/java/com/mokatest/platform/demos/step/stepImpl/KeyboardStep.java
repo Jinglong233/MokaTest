@@ -32,6 +32,16 @@ public class KeyboardStep extends AbstractNecessaryElementTestStep {
     }
 
     @Override
+    protected boolean isElementLocatorHealSupported() {
+        return inputType == KeyboardInputType.NORMAL && element != null;
+    }
+
+    @Override
+    protected String healActionDetail() {
+        return "输入值=" + inputValue + "，是否追加输入=" + isAdditional;
+    }
+
+    @Override
     public StepResult doExecute(TestExecutionContext context) {
         StepResult result = context.getCurrentStepResult();
         switch (inputType) {

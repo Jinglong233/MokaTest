@@ -70,6 +70,16 @@ public abstract class TestExecutionContext {
     // 是否继续执行
     protected boolean isContinue = true;
 
+    // 干净回放等场景禁用步骤内 AI 定位自愈，避免验证草稿时再次触发模型调用
+    private boolean locatorHealDisabled = false;
+
+    // 跨 iframe 现场自愈成功后的运行时前瞻跟踪（仅内存，不中断当前执行）
+    private transient com.mokatest.platform.demos.ai.heal.AiRuntimeFrameContext aiRuntimeFrameContext;
+
+    // 当前步骤执行期间产生的自愈建议/诊断通知，由 AbstractTestStep 在步骤收尾时统一发布
+    private final List<Map<String, Object>> pendingHealNotices = new CopyOnWriteArrayList<>();
+    private final List<Map<String, Object>> pendingTriageNotices = new CopyOnWriteArrayList<>();
+
     // 当前的场景id
     private Integer scenarioId;
 

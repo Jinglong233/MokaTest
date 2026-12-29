@@ -27,6 +27,15 @@ public class IframeStep extends AbstractTestStep {
     private String iframeName;
     private Integer iframeIndex;
     private String iframeId;
+    private transient Locator overrideLocator;
+
+    public ElementDTO getElementForHeal() {
+        return element;
+    }
+
+    public boolean isExitSwitchForHeal() {
+        return switchIframeType == SwitchIframeType.EXIT;
+    }
 
     public IframeStep(SwitchIframeType switchIframeType, ElementDTO element, String url, String iframeName,
                       Integer iframeIndex, String iframeId) {
@@ -85,7 +94,8 @@ public class IframeStep extends AbstractTestStep {
             }
             case ELEMENT -> {
                 ElementProcessor bean = ApplicationContextHolder.getBean(ElementProcessor.class);
-                Locator locator = bean.resolveLocator(context.getCurrentFrame(), element).first();
+                Locator locator = overrideLocator != null
+                        ? overrideLocator : bean.resolveLocator(context.getCurrentFrame(), element).first();
                 locator.waitFor();
                 var handle = locator.elementHandle();
                 Frame frame = handle != null ? handle.contentFrame() : null;
@@ -101,6 +111,77 @@ public class IframeStep extends AbstractTestStep {
         }
         context.getCurrentCommonStepResult().setStatus(StepExecutionType.SUCCESS);
         return result;
+    }
+
+    @Override
+    protected StepResult executeMain(TestExecutionContext context) {
+        try {
+            return doExecute(context);
+        } catch (Exception e) {
+            if (switchIframeType != SwitchIframeType.ELEMENT || element == null
+                    || com.mokatest.platform.demos.debug.DebugSessionReloadException.isCausedBy(e)) {
+                throw e;
+            }
+            com.mokatest.platform.demos.ai.heal.AiLocatorHealService healService = null;
+            try {
+                healService = ApplicationContextHolder.getBean(com.mokatest.platform.demos.ai.heal.AiLocatorHealService.class);
+            } catch (Exception ignored) {
+            }
+            if (healService == null || !healService.isEnabled()) throw e;
+
+            com.mokatest.platform.demos.domain.ui.Element resolved;
+            try {
+                ElementProcessor processor = ApplicationContextHolder.getBean(ElementProcessor.class);
+                resolved = processor.getElementLocator(element);
+            } catch (Exception resolveEx) {
+                throw e;
+            }
+            com.mokatest.platform.demos.ai.heal.HealModels.HealRequest req =
+                    com.mokatest.platform.demos.ai.heal.HealModels.HealRequest.builder()
+                            .stepName(getStepName())
+                            .stepId(getId())
+                            .stepType("IFRAME")
+                            .elementDTO(element)
+                            .resolvedElement(resolved)
+                            .targetType("IFRAME_ELEMENT")
+                            .elementField("element")
+                            .verificationMode(com.mokatest.platform.demos.ai.heal.HealModels.VerificationMode.IFRAME)
+                            .actionDetail("定位 iframe 框架容器元素，切入后应能拿到 contentFrame")
+                            .oldChain(ElementProcessor.resolveChain(resolved))
+                            .build();
+            com.mokatest.platform.demos.ai.heal.HealModels.HealPlan plan = healService.tryAnalyze(context, req, e);
+            if (plan != null) {
+                java.util.List<com.mokatest.platform.demos.ai.heal.HealModels.VerifiedCandidate> candidates =
+                        plan.getCurrentFrameCandidates();
+                int count = Math.min(3, candidates.size());
+                for (int i = 0; i < count; i++) {
+                    com.mokatest.platform.demos.ai.heal.HealModels.VerifiedCandidate candidate = candidates.get(i);
+                    overrideLocator = candidate.getLocator();
+                    try {
+                        if (context.getCurrentCommonStepResult() != null) {
+                            context.getCurrentCommonStepResult().setStatus(StepExecutionType.SKIPPED);
+                        }
+                        StepResult retryResult = doExecute(context);
+                        if (context.getCurrentCommonStepResult() != null
+                                && context.getCurrentCommonStepResult().getStatus() == StepExecutionType.SUCCESS) {
+                            healService.recordHealedNotice(context, req, plan, candidate, candidates, "LOCATOR_HEALED");
+                            return retryResult;
+                        }
+                    } catch (Exception retryEx) {
+                        if (com.mokatest.platform.demos.debug.DebugSessionReloadException.isCausedBy(retryEx)) {
+                            throw retryEx;
+                        }
+                    } finally {
+                        overrideLocator = null;
+                    }
+                }
+                if (plan.getDiagnosis() != null && !plan.getDiagnosis().isBlank()) {
+                    healService.recordLocatorDiagnosisFailure(context, req, plan);
+                    return context.getCurrentStepResult();
+                }
+            }
+            throw e;
+        }
     }
 
     private static Frame frameByElement(TestExecutionContext context, String selector) {
