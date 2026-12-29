@@ -25,9 +25,12 @@
     v-else-if="msg.cardType === 'a2ui'"
     :data="msg.data" :disabled="disabled"
     @event="(e) => emit('event', { ...e, cardType: 'a2ui' })" />
+  <BrowserExploreRequestCard
+    v-else-if="msg.cardType === 'browser-explore-request'"
+    :data="msg.data" :disabled="disabled" />
   <BrowserExploreCard
     v-else-if="msg.cardType === 'browser-explore'"
-    :data="msg.data" :disabled="disabled"
+    :data="msg.data" :disabled="disabled" :editing="!!msg._editing"
     @preview="() => emit('event', { cardType: 'browser-explore', action: 'preview' })" />
   <XComponentsShowcaseCard
     v-else-if="msg.cardType === 'x-showcase'"
@@ -48,6 +51,7 @@ import ApiCandidateCard from '../ApiCandidateCard.vue';
 import CaseDraftConfirmCard from '../CaseDraftConfirmCard.vue';
 import A2uiCard from './A2uiCard.vue';
 import BrowserExploreCard from './BrowserExploreCard.vue';
+import BrowserExploreRequestCard from './BrowserExploreRequestCard.vue';
 
 const XComponentsShowcaseCard = defineAsyncComponent(() => import('./XComponentsShowcaseCard.vue'));
 

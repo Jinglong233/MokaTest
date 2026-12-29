@@ -49,6 +49,10 @@ export interface AgentChatBody {
     messageId?: string;
     /** 兼容字段，不参与生成逻辑 */
     partialContent?: string;
+    /** 用户消息以展示卡片形式呈现时的卡片类型（传入后聊天历史不展示原始 prompt 用户气泡） */
+    displayCardType?: string;
+    /** 展示卡片的数据 */
+    displayCardData?: any;
 }
 
 /** 流式对话（SSE，Vercel UI Message Stream v1） */

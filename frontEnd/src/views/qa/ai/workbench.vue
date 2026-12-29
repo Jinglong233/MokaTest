@@ -66,12 +66,27 @@
                       <span class="anchor-context-text">{{ $t('qa.ai.workbench.anchorChip', { code: anchor.code }) }}</span>
                     </Tag>
                   </div>
+                  <div v-if="!uiAutoFormVisible && uiAutoFormChipVisible" class="anchor-context">
+                    <Tag color="blue" closable @close.stop="closeUiAutoFormDraft">
+                      <CompassOutlined class="anchor-context-icon" />
+                      <span class="anchor-context-text uaf-chip-text" title="点击继续填写 UI 自动化表单" @click="openUiAutoForm()">UI 自动化表单（点击继续填写）</span>
+                    </Tag>
+                  </div>
+                  <UiAutomationForm
+                      v-if="uiAutoFormVisible"
+                      :key="uiAutoFormRenderKey"
+                      :initial-values="uiAutoFormDraft"
+                      :submitting="generating"
+                      @submit="onUiAutomationSubmit"
+                      @collapse="onUiAutomationCollapse"
+                  />
                   <Sender
+                      v-else
                       ref="senderRef"
                       v-model:value="inputText"
                       :loading="generating"
                       :placeholder="$t('qa.ai.workbench.inputPlaceholder')"
-                      @submit="sendMessage"
+                      @submit="onSenderSubmit"
                       @cancel="stopGenerating"
                   >
                     <template #header>
@@ -91,8 +106,11 @@
                       </SenderHeader>
                     </template>
                     <template #prefix>
-                      <Button type="text" @click="toggleAttachments">
+                      <Button type="text" title="添加附件" @click="toggleAttachments">
                         <template #icon><PaperClipOutlined /></template>
+                      </Button>
+                      <Button type="text" title="填写 UI 自动化表单" @click="openUiAutoFormFromInput">
+                        <template #icon><CompassOutlined /></template>
                       </Button>
                     </template>
                   </Sender>
@@ -108,6 +126,7 @@
                     :show-close="true"
                     @saved="onAiDraftSavedInWorkbench"
                     @closed="onBrowserDraftClosed"
+                    @draft-sync="onBrowserDraftSync"
                 />
               </div>
             </SplitterPanel>
@@ -158,13 +177,14 @@
 </script>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount, h, reactive } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, h, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { App, Button, Popover, Spin, Splitter, SplitterPanel, Tag } from 'antdv-next';
 import {
   CloudUploadOutlined,
   CommentOutlined,
+  CompassOutlined,
   PaperClipOutlined,
   PlusOutlined,
   ThunderboltOutlined,
@@ -174,7 +194,10 @@ import { IconPlus, IconDelete } from '@/ui/icons';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import NoProjectPlaceholder from '@/components/no-project-placeholder/index.vue';
 import AiChatPanel from './AiChatPanel.vue';
+import UiAutomationForm from './UiAutomationForm.vue';
+import type { UiAutomationSubmitParams } from './UiAutomationForm.vue';
 import AiDraftWorkbench from '@/views/scene/component/AiDraftWorkbench.vue';
+import type { AiBrowserStartParams } from '@/views/scene/component/useAiBrowserDraft';
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import CasePreviewPanel from './preview/CasePreviewPanel.vue';
 import BugPreviewPanel from './preview/BugPreviewPanel.vue';
@@ -208,6 +231,98 @@ const senderRef = ref<any>();
 // 需求锚定：写操作（生成/评审）默认作用于锚定需求，未锚定时由意图识别或确认卡决定
 type Anchor = { id: number; code: string; title: string };
 const anchor = ref<Anchor | null>(null);
+const uiAutoFormVisible = ref(false);
+const uiAutoFormChipVisible = ref(false);
+const uiAutoFormDraft = ref<Partial<AiBrowserStartParams>>({});
+const uiAutoFormRenderKey = ref(0);
+let suppressedUiIntentText = '';
+
+function resetUiAutoFormState() {
+  uiAutoFormVisible.value = false;
+  uiAutoFormChipVisible.value = false;
+  uiAutoFormDraft.value = {};
+  suppressedUiIntentText = '';
+}
+
+function extractFirstUrl(text: string): string {
+  const m = (text || '').match(/https?:\/\/[^\s，。；、"'<>）)]+/i);
+  return m ? m[0] : '';
+}
+
+function shouldAutoOpenUiAutoForm(text: string): boolean {
+  if (!text || text === suppressedUiIntentText) return false;
+  if (/ui\s*自动化|浏览器自动化|浏览器探索|自动化探索/i.test(text)) return true;
+  if (!extractFirstUrl(text)) return false;
+  return /点击|填写|输入|登录|保存|提交|操作网页|页面流程|验证.{0,12}(出现|包含|显示)/.test(text);
+}
+
+function openUiAutoForm(preset?: Partial<AiBrowserStartParams>) {
+  suppressedUiIntentText = '';
+  uiAutoFormDraft.value = { ...uiAutoFormDraft.value, ...(preset || {}) };
+  uiAutoFormRenderKey.value += 1;
+  uiAutoFormVisible.value = true;
+  uiAutoFormChipVisible.value = false;
+}
+
+function openUiAutoFormFromInput() {
+  const raw = inputText.value.trim();
+  const url = extractFirstUrl(raw);
+  const preset: Partial<AiBrowserStartParams> = {};
+  if (url) preset.startUrl = url;
+  if (raw) preset.goal = raw;
+  openUiAutoForm(preset);
+}
+
+function onSenderSubmit(value?: string) {
+  const text = (value ?? inputText.value).trim();
+  if (text && !generating.value && shouldAutoOpenUiAutoForm(text)) {
+    const url = extractFirstUrl(text);
+    openUiAutoForm({ ...(url ? { startUrl: url } : {}), goal: text });
+    return;
+  }
+  sendMessage(value);
+}
+
+function onUiAutomationCollapse(values: AiBrowserStartParams) {
+  suppressedUiIntentText = (inputText.value || values.goal).trim();
+  uiAutoFormDraft.value = { ...values };
+  uiAutoFormVisible.value = false;
+  uiAutoFormChipVisible.value = !!(values.startUrl || values.goal || values.environmentId || values.authSceneId);
+  nextTick(() => senderRef.value?.focus?.());
+}
+
+function closeUiAutoFormDraft() {
+  uiAutoFormChipVisible.value = false;
+  uiAutoFormDraft.value = {};
+  suppressedUiIntentText = inputText.value.trim();
+}
+
+async function onUiAutomationSubmit(params: UiAutomationSubmitParams) {
+  if (generating.value) return;
+  localStorage.setItem('moka_ai_browser_last_url', params.startUrl);
+  resetUiAutoFormState();
+  const lines = [
+    '请调用 run_browser_exploration 工具执行以下 UI 自动化浏览器探索任务：',
+    `- startUrl（起始页面URL）：${params.startUrl}`,
+    `- goal（操作步骤与预期结果）：${params.goal}`,
+  ];
+  if (params.environmentId != null) {
+    lines.push(`- environmentId（运行环境ID）：${params.environmentId}`);
+  }
+  if (params.authSceneId != null) {
+    lines.push(`- authSceneId（登录认证场景ID）：${params.authSceneId}`);
+  }
+  lines.push('请严格使用上述参数值调用工具，不要自行修改 startUrl、environmentId 或 authSceneId。');
+  const cardData: Record<string, any> = {
+    startUrl: params.startUrl,
+    goal: params.goal,
+  };
+  if (params.environmentId != null) cardData.environmentId = params.environmentId;
+  if (params.environmentName) cardData.environmentName = params.environmentName;
+  if (params.authSceneId != null) cardData.authSceneId = params.authSceneId;
+  if (params.authSceneName) cardData.authSceneName = params.authSceneName;
+  await sendMessage(lines.join('\n'), { cardType: 'browser-explore-request', data: cardData });
+}
 
 function setAnchor(r: any | null) {
   anchor.value = r
@@ -252,30 +367,117 @@ function closeBrowserDraft() {
 }
 
 const workbenchDraftWorkbenchRef = ref<InstanceType<typeof AiDraftWorkbench> | null>(null);
+let lastLoadedDraftCardUid: number | null = null;
+let browserCardPersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(browserDraftTarget, (cur, prev) => {
+  if (prev?.cardMsg && prev.cardMsg !== cur?.cardMsg) prev.cardMsg._editing = false;
+  if (cur?.cardMsg) {
+    cur.cardMsg._editing = true;
+  } else {
+    lastLoadedDraftCardUid = null;
+    if (browserCardPersistTimer) {
+      clearTimeout(browserCardPersistTimer);
+      browserCardPersistTimer = null;
+    }
+  }
+});
+
+function loadCardIntoWorkbench(cardMsg: any) {
+  if (!cardMsg?.data) return;
+  if (browserCardPersistTimer) {
+    clearTimeout(browserCardPersistTimer);
+    browserCardPersistTimer = null;
+  }
+  const data = cardMsg.data;
+  lastLoadedDraftCardUid = cardMsg._uid ?? null;
+  browserDraftTarget.value = { key: cardMsg._uid || Date.now(), cardMsg, data };
+  nextTick(() => {
+    workbenchDraftWorkbenchRef.value?.loadExternalDraft({
+      goal: data.goal || '',
+      startUrl: data.startUrl || '',
+      steps: Array.isArray(data.steps) ? data.steps : [],
+      storageStatePath: data.storageStatePath || undefined,
+      environmentId: data.environmentId || undefined,
+      authSceneId: data.authSceneId || undefined,
+      savedSceneId: data.savedSceneId || undefined,
+      savedFingerprint: data.savedFingerprint || undefined,
+      defaultSkipVerify: true,
+    });
+  });
+}
+
+function openDraftForCard(cardMsg: any) {
+  previewTarget.value = null;
+  if (lastLoadedDraftCardUid != null && lastLoadedDraftCardUid === cardMsg._uid && browserDraftTarget.value) {
+    nextTick(() => workbenchDraftWorkbenchRef.value?.activateWorkspace?.());
+    return;
+  }
+  if (browserDraftTarget.value) {
+    const st = workbenchDraftWorkbenchRef.value?.getUnsavedState?.();
+    if (st?.dirty || st?.running) {
+      modal.confirm({
+        title: st.dirty ? '切换草稿卡片？' : '探索仍在进行中',
+        content: st.dirty
+          ? '当前右侧草稿有未保存的修改，切换到另一张卡片后这些修改将丢失。是否继续切换？'
+          : '当前草稿的浏览器探索还在进行中，切换后将不再展示该任务进度。是否继续切换？',
+        okText: '继续切换',
+        cancelText: '取消',
+        onOk: () => loadCardIntoWorkbench(cardMsg),
+      });
+      return;
+    }
+  }
+  loadCardIntoWorkbench(cardMsg);
+}
 
 function onAiDraftSavedInWorkbench(payload: { sceneId: number; steps?: any[]; savedFingerprint?: string }) {
   const target = browserDraftTarget.value;
   const cardMsg = target?.cardMsg;
   if (cardMsg) {
+    if (browserCardPersistTimer) {
+      clearTimeout(browserCardPersistTimer);
+      browserCardPersistTimer = null;
+    }
     onPersistBrowserCard(cardMsg, {
       ...cardMsg.data,
       savedSceneId: payload.sceneId,
       savedFingerprint: payload.savedFingerprint,
-      ...(Array.isArray(payload.steps) && payload.steps.length ? { steps: payload.steps } : {}),
+      ...(Array.isArray(payload.steps) ? { steps: payload.steps } : {}),
     });
     if (target) target.data = cardMsg.data;
   }
 }
 
-function onBrowserDraftClosed(payload?: { steps?: any[]; savedSceneId?: number; savedFingerprint?: string }) {
+function onBrowserDraftSync(payload: Record<string, any>) {
   const target = browserDraftTarget.value;
-  if (target?.cardMsg && Array.isArray(payload?.steps) && payload.steps.length) {
-    onPersistBrowserCard(target.cardMsg, {
-      ...target.cardMsg.data,
-      steps: payload.steps,
-      savedSceneId: payload.savedSceneId,
-      savedFingerprint: payload.savedFingerprint,
-    });
+  const cardMsg = target?.cardMsg;
+  if (!target || !cardMsg || !payload) return;
+  const nextData = { ...cardMsg.data, ...payload };
+  cardMsg.data = nextData;
+  target.data = nextData;
+  if (browserCardPersistTimer) clearTimeout(browserCardPersistTimer);
+  browserCardPersistTimer = setTimeout(() => {
+    browserCardPersistTimer = null;
+    onPersistBrowserCard(cardMsg, cardMsg.data);
+  }, 1200);
+}
+
+function onBrowserDraftClosed(payload?: { steps?: any[]; status?: string; verifiedAssertions?: number; savedSceneId?: number; savedFingerprint?: string }) {
+  const target = browserDraftTarget.value;
+  if (browserCardPersistTimer) {
+    clearTimeout(browserCardPersistTimer);
+    browserCardPersistTimer = null;
+  }
+  if (target?.cardMsg && payload) {
+    const nextData: Record<string, any> = { ...target.cardMsg.data };
+    if (Array.isArray(payload.steps)) nextData.steps = payload.steps;
+    if (payload.status) nextData.status = payload.status;
+    if (typeof payload.verifiedAssertions === 'number') nextData.verifiedAssertions = payload.verifiedAssertions;
+    if (payload.savedSceneId) nextData.savedSceneId = payload.savedSceneId;
+    if (payload.savedFingerprint) nextData.savedFingerprint = payload.savedFingerprint;
+    onPersistBrowserCard(target.cardMsg, nextData);
+    target.data = nextData;
   }
   closeBrowserDraft();
 }
@@ -640,20 +842,7 @@ function onCardEvent(payload: any) {
     const cardMsg = payload.msg;
     if (!cardMsg?.data) return;
     if (payload.action === 'preview') {
-      const data = cardMsg.data || {};
-      browserDraftTarget.value = { key: cardMsg._uid || Date.now(), cardMsg, data };
-      nextTick(() => {
-        workbenchDraftWorkbenchRef.value?.loadExternalDraft({
-          goal: data.goal || '',
-          startUrl: data.startUrl || '',
-          steps: Array.isArray(data.steps) ? data.steps : [],
-          storageStatePath: data.storageStatePath || undefined,
-          environmentId: data.environmentId || undefined,
-          savedSceneId: data.savedSceneId || undefined,
-          savedFingerprint: data.savedFingerprint || undefined,
-          defaultSkipVerify: true,
-        });
-      });
+      openDraftForCard(cardMsg);
     }
     return;
   }
@@ -743,7 +932,8 @@ function newSession() {
   // 当前已是未使用的新会话（无消息且未在生成中）：阻止重复新建，直接提示并聚焦输入框
   if (!generating.value && messages.value.length === 0) {
     message.info('当前已是新会话，直接输入问题即可');
-    senderRef.value?.focus?.();
+    resetUiAutoFormState();
+    nextTick(() => senderRef.value?.focus?.());
     return;
   }
   // 切回本地未落库的新会话：复用 sendMessage 的懒创建逻辑，首条消息发出时才在后端建会话，避免产生空会话
@@ -755,6 +945,7 @@ function newSession() {
   messages.value = [];
   closePreview();
   anchor.value = null;
+  resetUiAutoFormState();
   historyOpen.value = false;
   senderRef.value?.focus?.();
 }
@@ -764,7 +955,6 @@ async function loadMessages(sessionId: string) {
   const res: any = await getAgentMessages(sessionId);
   const list = res.data || [];
   if (sessionId !== currentSessionId.value) return;
-  const existingKeys = new Set<string>();
   const mapped = list.map((m: any) => {
     if (m.role === 'card') {
       let cardType = 'unknown';
@@ -774,7 +964,6 @@ async function loadMessages(sessionId: string) {
         cardType = parsed.cardType || cardType;
         data = parsed.data || {};
       } catch { /* 非法卡片 JSON 按空卡片渲染 */ }
-      existingKeys.add(cardKey(cardType, data));
       return { role: 'card', cardType, data, _done: true, _messageId: m.id, _uid: ++msgUid };
     }
     const msg: any = {
@@ -800,19 +989,43 @@ async function loadMessages(sessionId: string) {
     if (steps.length) msg.toolSteps = steps;
     return msg;
   });
-  // 已保存卡片优先；旧数据没有卡片消息时用工具步骤补出对应卡片，同时还原知识库引用来源
+  // 先从工具步骤把卡片还原进所属 AI 回复内，避免独立气泡与回复文本割裂，同时还原知识库引用来源
   for (const msg of mapped) {
-    if (!msg.toolSteps) continue;
+    if (msg.role !== 'assistant' || !msg.toolSteps) continue;
     for (const step of msg.toolSteps) {
       if (!step.error && step.result !== undefined) {
         if (step.tool === 'search_knowledge') {
           appendKnowledgeCitations(msg, step.result);
         }
-        attachToolCard(msg, step.tool, step.result, false, existingKeys, { input: step.input, toolCallId: step.toolCallId });
+        attachToolCard(msg, step.tool, step.result, false, undefined, { input: step.input, toolCallId: step.toolCallId });
       }
     }
   }
-  messages.value = mapped;
+  // 匹配到 AI 回复内卡片的已保存卡片消息：回填更新数据与 _messageId 后并入该回复，不再单独渲染
+  const folded = new Set<any>();
+  mapped.forEach((item: any, idx: number) => {
+    if (item.role !== 'card') return;
+    const key = cardKey(item.cardType, item.data);
+    let bestInner: any = null;
+    let bestDist = Infinity;
+    mapped.forEach((cand: any, candIdx: number) => {
+      if (cand.role !== 'assistant' || !cand._cards?.length) return;
+      const inner = cand._cards.find((c: any) => cardKey(c.cardType, c.data) === key && !c._mergedSaved);
+      if (!inner) return;
+      const dist = Math.abs(candIdx - idx);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestInner = inner;
+      }
+    });
+    if (bestInner) {
+      bestInner.data = { ...bestInner.data, ...item.data };
+      if (item._messageId) bestInner._messageId = item._messageId;
+      bestInner._mergedSaved = true;
+      folded.add(item);
+    }
+  });
+  messages.value = mapped.filter((item: any) => !folded.has(item));
 }
 
 async function selectSession(s: any) {
@@ -827,6 +1040,7 @@ async function selectSession(s: any) {
   messages.value = [];
   closePreview();
   anchor.value = null;
+  resetUiAutoFormState();
   // 推荐顺序：先探测生成状态，再拉历史消息；active 时接回恢复流
   let active = false;
   let activeMessageId: string | undefined;
@@ -857,6 +1071,7 @@ async function deleteSession(s: any) {
       messages.value = [];
       closePreview();
       anchor.value = null;
+      resetUiAutoFormState();
     }
   } catch {
     message.error(t('qa.ai.workbench.deleteFailed'));
@@ -864,10 +1079,10 @@ async function deleteSession(s: any) {
 }
 
 // ==================== 消息发送 ====================
-async function sendMessage(value?: string) {
+async function sendMessage(value?: string, displayCard?: { cardType: string; data: any }) {
   const text = (value ?? inputText.value).trim();
   if (!text || generating.value) return;
-  if (text === 'mock' || text.includes('思考链')) {
+  if (!displayCard && (text === 'mock' || text.includes('思考链'))) {
     inputText.value = '';
     playThinkingChainMock(text);
     return;
@@ -888,8 +1103,14 @@ async function sendMessage(value?: string) {
     }
   }
   inputText.value = '';
-  pushMsg({ role: 'user', content: text });
-  startStream(text);
+  let pushedMsg: any;
+  if (displayCard) {
+    pushedMsg = { role: 'card', cardType: displayCard.cardType, data: displayCard.data, _done: true };
+  } else {
+    pushedMsg = { role: 'user', content: text };
+  }
+  pushMsg(pushedMsg);
+  startStream(text, displayCard, pushedMsg);
 }
 
 // ==================== 思考链 Mock ====================
@@ -969,9 +1190,10 @@ function playThinkingChainMock(text: string) {
 
 interface AgentStreamFlowOptions {
   sessionId: string;
-  /** 发起前已推入的用户消息（流前校验失败时回滚） */
+  /** 发起前已推入的本地消息（用户气泡或展示卡片，流前校验失败时回滚） */
   rollbackUserMsg?: any;
   rollbackText?: string;
+  rollbackCardData?: Record<string, any>;
 }
 
 function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
@@ -1051,13 +1273,17 @@ function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
         message.error(errMsg);
       },
       onRejected: (msg) => {
-        // 流前校验失败（非 SSE）：用户消息未落库，回滚本地用户气泡并恢复输入
+        // 流前校验失败（非 SSE）：用户消息未落库，回滚本地已推入消息并恢复输入
         if (streamSessionId !== currentSessionId.value) return;
         generating.value = false;
         if (opts.rollbackUserMsg) {
           const idx = messages.value.findIndex((m: any) => m._uid === opts.rollbackUserMsg._uid);
           if (idx >= 0) messages.value.splice(idx, 1);
           if (opts.rollbackText && !inputText.value) inputText.value = opts.rollbackText;
+          if (opts.rollbackCardData) {
+            uiAutoFormDraft.value = { ...opts.rollbackCardData };
+            uiAutoFormChipVisible.value = true;
+          }
         }
         message.error(msg || t('qa.ai.workbench.generateFailed'));
       },
@@ -1066,17 +1292,22 @@ function runAgentStream(body: AgentChatBody, opts: AgentStreamFlowOptions) {
   );
 }
 
-function startStream(text: string) {
+function startStream(text: string, displayCard?: { cardType: string; data: any }, rollbackMsg?: any) {
   if (!currentSessionId.value) return;
   const streamSessionId = currentSessionId.value;
   generating.value = true;
-  const userMsg = messages.value[messages.value.length - 1];
+  const lastMsg = messages.value[messages.value.length - 1];
   runAgentStream(
-    { sessionId: streamSessionId, message: text },
     {
       sessionId: streamSessionId,
-      rollbackUserMsg: userMsg?.role === 'user' ? userMsg : undefined,
-      rollbackText: text,
+      message: text,
+      ...(displayCard ? { displayCardType: displayCard.cardType, displayCardData: displayCard.data } : {}),
+    },
+    {
+      sessionId: streamSessionId,
+      rollbackUserMsg: rollbackMsg ?? (lastMsg?.role === 'user' ? lastMsg : undefined),
+      rollbackText: displayCard ? '' : text,
+      rollbackCardData: displayCard?.data,
     },
   );
 }
@@ -1339,6 +1570,7 @@ onBeforeUnmount(() => {
 }
 .anchor-context-icon { font-size: 12px; }
 .anchor-context-text { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uaf-chip-text { cursor: pointer; }
 .sender-footer { display: flex; justify-content: flex-end; padding: 2px 4px 0; }
 
 .copilot-history {

@@ -270,7 +270,18 @@ const bubbleItems = computed(() => {
         avatar: h(Avatar, { size: 32, class: 'bubble-avatar bubble-avatar-user', icon: h(IconUser) }),
       });
     } else if (msg.role === 'card') {
-      list.push({ ...base, role: 'card', variant: 'borderless', class: 'msg-card' });
+      if (msg.cardType === 'browser-explore-request') {
+        list.push({
+          ...base,
+          role: 'card',
+          placement: 'end',
+          variant: 'borderless',
+          class: 'msg-card msg-card-user',
+          avatar: h(Avatar, { size: 32, class: 'bubble-avatar bubble-avatar-user', icon: h(IconUser) }),
+        });
+      } else {
+        list.push({ ...base, role: 'card', variant: 'borderless', class: 'msg-card' });
+      }
     } else if (msg.role === 'system') {
       list.push({ ...base, role: 'system', content: msg.content || '' });
     } else if (msg.role === 'divider') {
@@ -510,6 +521,8 @@ function onFollowupClick({ data }: { data: any }) {
 .bubble-avatar-user { background: var(--ant-color-primary); color: var(--ant-color-text-light-solid); }
 .chat-panel :deep(.msg-card) { padding-inline-end: 0; }
 .chat-panel :deep(.msg-card .antd-bubble-content) { background: transparent; padding: 0; }
+.chat-panel :deep(.msg-card-user .antd-bubble-content) { width: 520px; max-width: 100%; }
+.chat-panel :deep(.msg-card-user .ber-card) { max-width: 100%; width: 100%; }
 
 .msg-think { margin-bottom: 8px; }
 .msg-tools { margin-bottom: 8px; }

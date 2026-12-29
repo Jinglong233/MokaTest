@@ -455,6 +455,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
           steps: serializeSteps(d.steps),
           storageStatePath: d.storageStatePath,
           environmentId: d.environmentId,
+          authSceneId: d.authSceneId,
           liveToken,
           stepLocalIds,
         });
@@ -515,6 +516,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
           batchId: asNewCopy ? nextExternalBatch() : externalBatchId,
           storageStatePath: d.storageStatePath,
           environmentId: d.environmentId,
+          authSceneId: d.authSceneId,
         });
         externalBatchId = nextExternalBatch();
         const savedId = Number(res.data?.sceneId || 0) || null;
@@ -613,6 +615,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
     description?: string;
     storageStatePath?: string;
     environmentId?: number;
+    authSceneId?: number;
     defaultSkipVerify?: boolean;
     savedSceneId?: number;
     savedFingerprint?: string;
@@ -634,6 +637,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
       goal: input.goal || '',
       startUrl: input.startUrl || '',
       environmentId: input.environmentId,
+      authSceneId: input.authSceneId,
       steps: normalizedSteps,
       sceneName: input.sceneName || buildDefaultName(input.goal || ''),
       description: input.description || '',

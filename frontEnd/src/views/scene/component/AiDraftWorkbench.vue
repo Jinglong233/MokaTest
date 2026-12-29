@@ -73,14 +73,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Alert, App, Button, Space } from 'antdv-next';
 import AiDraftWorkspace from './AiDraftWorkspace.vue';
 import AiDraftSaveModal, { type AiDraftSaveFormValues } from './AiDraftSaveModal.vue';
 import AiBrowserExploreModal from './AiBrowserExploreModal.vue';
 import StepDetailDraw from './StepDetailDraw.vue';
-import { defaultDraftSetting, serializeDraftSteps, useAiBrowserDraft, type AiBrowserStartParams } from './useAiBrowserDraft';
+import { defaultDraftSetting, draftStepsFingerprint, serializeDraftSteps, useAiBrowserDraft, type AiBrowserStartParams } from './useAiBrowserDraft';
 import type { RecordStepDraft } from '@/api/MyApi/record';
 import { getStepConfig } from '@/schema/stepFormConfig/FormConfig';
 import { createStep } from '@/types/dto/StepDetailDTO';
@@ -104,7 +104,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e: 'saved', payload: { sceneId: number; mode: 'new' | 'append'; steps: RecordStepDraft[]; savedFingerprint?: string }): void;
-  (e: 'closed', payload?: { steps?: RecordStepDraft[]; savedSceneId?: number; savedFingerprint?: string }): void;
+  (e: 'closed', payload?: { steps?: RecordStepDraft[]; status?: string; verifiedAssertions?: number; savedSceneId?: number; savedFingerprint?: string }): void;
+  (e: 'draft-sync', payload: { steps: RecordStepDraft[]; status?: string; verifiedAssertions?: number; dirty?: boolean; savedSceneId?: number; savedFingerprint?: string }): void;
   (e: 'workspaceActiveChange', active: boolean): void;
 }>();
 
@@ -122,6 +123,43 @@ const { draft, workspaceVisible, replaying, liveStepResults, saving, starting } 
 
 const workspaceActive = computed(() => !!(draft.value && workspaceVisible.value));
 watch(workspaceActive, (v) => emit('workspaceActiveChange', v), { immediate: true });
+
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let lastSyncSignature = '';
+
+function currentSyncSignature() {
+  const d = draft.value;
+  if (!d) return '';
+  return `${d.status}|${d.verifiedAssertions}|${d.savedSceneId ?? ''}|${d.dirty ? 1 : 0}|${draftStepsFingerprint(d.steps || [])}`;
+}
+
+watch(currentSyncSignature, (sig) => {
+  if (!sig) return;
+  const hadPrev = !!lastSyncSignature;
+  lastSyncSignature = sig;
+  if (!hadPrev) return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    const d = draft.value;
+    if (!d) return;
+    emit('draft-sync', {
+      steps: serializeDraftSteps(d.steps || []),
+      status: d.status,
+      verifiedAssertions: d.verifiedAssertions,
+      dirty: d.dirty,
+      savedSceneId: d.savedSceneId,
+      savedFingerprint: d.savedFingerprint,
+    });
+  }, 400);
+});
+
+onBeforeUnmount(() => {
+  if (syncTimer) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+  }
+});
 
 const envList = ref<any[]>([]);
 const folderList = ref<any[]>([]);
@@ -178,6 +216,7 @@ const loadExternalDraft = async (input: {
   description?: string;
   storageStatePath?: string;
   environmentId?: number;
+  authSceneId?: number;
   defaultSkipVerify?: boolean;
   savedSceneId?: number;
   savedFingerprint?: string;
@@ -253,6 +292,8 @@ function handleClosePanel() {
   const steps = serializeDraftSteps(draft.value?.steps || []);
   emit('closed', {
     steps,
+    status: draft.value?.status,
+    verifiedAssertions: draft.value?.verifiedAssertions,
     savedSceneId: draft.value?.savedSceneId,
     savedFingerprint: draft.value?.savedFingerprint,
   });
@@ -334,9 +375,19 @@ const onAddSubmit = (detail: any) => {
   );
 };
 
+function activateWorkspace() {
+  if (draft.value) workspaceVisible.value = true;
+}
+
+function getUnsavedState() {
+  return { dirty: !!draft.value?.dirty, running: !!draft.value?.running };
+}
+
 defineExpose({
   openNewTaskDialog,
   loadExternalDraft,
   deactivateWorkspace,
+  activateWorkspace,
+  getUnsavedState,
 });
 </script>
