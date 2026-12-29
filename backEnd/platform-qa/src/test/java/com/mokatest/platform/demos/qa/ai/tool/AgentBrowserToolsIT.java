@@ -2,6 +2,7 @@ package com.mokatest.platform.demos.qa.ai.tool;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
+import com.mokatest.platform.demos.ai.browser.AuthStateProvider;
 import com.mokatest.platform.demos.ai.config.ModelManager;
 import com.mokatest.platform.demos.ai.domain.AiConfig;
 import com.mokatest.platform.demos.service.ProjectPermissionChecker;
@@ -67,7 +68,7 @@ class AgentBrowserToolsIT {
         try {
             ProjectPermissionChecker checker = mock(ProjectPermissionChecker.class);
             when(checker.hasPermissionByProjectId(anyInt(), anyString())).thenReturn(true);
-            AgentBrowserTools tools = new AgentBrowserTools(mock(ModelManager.class), checker);
+            AgentBrowserTools tools = new AgentBrowserTools(mock(ModelManager.class), checker, mock(AuthStateProvider.class));
             tools.setMcpBaseUrl(System.getProperty("moka.mcp.url", "http://127.0.0.1:18931"));
             ModelManager builder = new ModelManager(null);
             ChatModel model = builder.buildChatModel(loadDbModelConfig(1));
