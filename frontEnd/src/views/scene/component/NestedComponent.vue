@@ -6,7 +6,7 @@
             style="width: 100%"
             block-node
             :tree-data="displayList"
-            :draggable="draftMode ? !props.isDebugging : (hasStepUpdatePermission && !props.isDebugging)"
+            :draggable="hasPendingAiTemp ? false : (draftMode ? !props.isDebugging : (hasStepUpdatePermission && !props.isDebugging))"
             :checkable="draftMode ? false : (hasStepUpdatePermission || hasStepDeletePermission)"
             :check-strictly="false"
             v-model:checked-keys="checkTreeNodes"
@@ -26,7 +26,8 @@
                       width: '100%',
                       boxSizing: 'border-box',
                       margin: '0',
-                      backgroundColor: el.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : ''
+                      border: el.aiTemp ? '1px dashed #722ed1' : undefined,
+                      backgroundColor: el.aiTemp ? 'rgba(114, 87, 247, 0.04)' : (el.isDisable === 1 ? 'rgba(0, 0, 0, 0.1)' : '')
                     }"
                     :class="{
                         'active': currentStep && currentStep.id === el.id,
@@ -79,6 +80,7 @@
                     </div>
                   </Tooltip>
                   <Tag v-if="draftMode && failedStepIds?.includes(Number(el.id))" color="red" style="flex-shrink: 0;">回放失败</Tag>
+                  <Tag v-if="el.aiTemp" color="purple" style="flex-shrink: 0;">{{ $t('scene.inline.tempTagShort') }}</Tag>
                   <Tag v-if="el.isDisable === 1" color="default" style="flex-shrink: 0;">{{ $t('scene.step.disabled') }}</Tag>
                   <!-- 本步提取的变量（数据流可见） -->
                   <Tooltip v-if="getStepExtractVars(el).length" :title="$t('scene.step.extractVars') + getStepExtractVars(el).map((v) => '${'+v+'}').join('  ')">
@@ -90,7 +92,7 @@
                 </div>
                 <!--  调试状态与结果查看 -->
                 <div
-                    v-if="(isDebugging && el.isDisable===0 && !isStepDebugFinished(el.id) && !isCurrentStepHasResult(el.id)) || (stepDebugList && stepDebugList.length > 0)"
+                    v-if="!el.aiTemp && ((isDebugging && el.isDisable===0 && !isStepDebugFinished(el.id) && !isCurrentStepHasResult(el.id)) || (stepDebugList && stepDebugList.length > 0))"
                     style="flex-shrink: 0; display: flex; align-items: center; gap: 8px; margin-left: 8px;"
                 >
                   <Spin size="small"
@@ -118,7 +120,7 @@
                     </Tooltip>
                   </template>
                 </div>
-                <div>
+                <div v-if="!el.aiTemp">
                   <Dropdown :trigger="['click']" placement="bottomLeft"
                             :menu="{ items: buildAddStepMenuItems(el) }"
                             @menu-click="(info) => handleAddStepMenuClick(el, info)">
@@ -130,7 +132,7 @@
                   </Dropdown>
                 </div>
                 <!-- 行内快捷操作：单步运行、启用/禁用、复制、删除 -->
-                <div style="display: flex; align-items: center; flex-shrink: 0;">
+                <div v-if="!el.aiTemp" style="display: flex; align-items: center; flex-shrink: 0;">
                   <!-- UI 场景：执行到此步骤（未调试从头跑并停在该步骤前；暂停中继续跑到该步骤前再停） -->
                   <Tooltip v-if="!props.isApiScene && !draftMode"
                              :title="isStepLocked(el.id) ? $t('scene.step.lockedTarget') : $t('scene.workflow.runUntil')">
@@ -185,6 +187,23 @@
                   </Tooltip>
                 </div>
               </div>
+              <!-- AI 修复/补丁项内嵌条：每条建议、每个临时步骤项各自有独立的采纳与忽略 -->
+              <AiStepInsightPanel
+                  v-for="aiCard in inlinePanelCards(el)"
+                  :key="aiCard.key + '@' + el.id"
+                  :card="aiCard"
+                  :is-temp-step="!!el.aiTemp"
+                  :patch-item-key="el.aiTemp ? (el.aiItemKey || undefined) : undefined"
+                  :group-count="countInsertedTempSteps(aiCard)"
+                  :compact="true"
+                  :is-paused-on-failure="props.debugStatus === '失败挂起'"
+                  @adopt="(p) => emits('ai-adopt', p)"
+                  @adopt-patch-item="(p) => emits('ai-adopt-patch-item', p)"
+                  @dismiss-patch-item="(p) => emits('ai-dismiss-patch-item', p)"
+                  @ignore="(c) => emits('ai-ignore', c)"
+                  @open-bug="(c) => emits('ai-open-bug', c)"
+                  @retry-step="(c) => emits('ai-retry-step', c)"
+              />
             </Card>
           </template>
         </Tree>
@@ -199,11 +218,33 @@
         :form-data="currentStepDetail"
         :show-setting-tab="showSettingTab"
         :scene-environment-id="props.sceneEnvironmentId"
-        :submit-disabled="draftMode ? false : (!hasStepUpdatePermission || isCurrentStepLocked)"
-        :disabled="draftMode ? false : (!hasStepUpdatePermission || isCurrentStepLocked)"
+        :submit-disabled="draftMode ? false : (!hasStepUpdatePermission || isCurrentStepLocked || isCurrentAiTemp)"
+        :disabled="draftMode ? false : (!hasStepUpdatePermission || isCurrentStepLocked || isCurrentAiTemp)"
+        :hide-submit="isCurrentAiTemp"
         @cancel="emits('reloadStepInfo')"
         @submit="handleSubmit"
-    />
+    >
+      <template #aiPanel>
+        <AiStepInsightPanel
+            v-for="c in drawerAiCards"
+            :key="c.key + '@drawer'"
+            :card="c"
+            :is-temp-step="isCurrentAiTemp"
+            :patch-item-key="drawerPatchItemKey"
+            :group-count="countInsertedTempSteps(c)"
+            :compact="false"
+            :is-paused-on-failure="props.debugStatus === '失败挂起'"
+            @adopt="(p) => emits('ai-adopt', p)"
+            @adopt-patch-item="(p) => emits('ai-adopt-patch-item', p)"
+            @dismiss-patch-item="(p) => emits('ai-dismiss-patch-item', p)"
+            @ignore="(c) => emits('ai-ignore', c)"
+            @rollback="(c) => emits('ai-rollback', c)"
+            @open-bug="(c) => emits('ai-open-bug', c)"
+            @retry-step="(c) => emits('ai-retry-step', c)"
+            @scope-change="(p) => emits('ai-scope-change', p)"
+        />
+      </template>
+    </StepDetailDraw>
 
     <!--    步骤右侧调试结果抽屉-->
     <StepDebugResultDraw :visible="debugResultDrawerVisible" :step-result="currentStepDebugResult"
@@ -236,6 +277,14 @@ import StepDebugResultDraw from "@/views/scene/component/StepDebugResultDraw.vue
 import ApiStepDebugResult from "@/views/scene/component/ApiStepDebugResult.vue";
 import ScreenshotImage from "@/views/scene/component/ScreenshotImage.vue";
 import StepDetailDraw from "@/views/scene/component/StepDetailDraw.vue";
+import AiStepInsightPanel from "@/views/scene/component/AiStepInsightPanel.vue";
+import {
+  type AiInsightCard,
+  type HealScope,
+  buildAiPreviewTree,
+  buildPatchLocatorViewCards,
+  countInsertedTempSteps,
+} from "@/views/scene/aiAssistModel";
 import {collectSkippedDescendantIds} from "@/views/scene/component/skippedSteps";
 import {StepType} from "@/types/dto/StepDetailDTO";
 import {TestStep} from "@/types/domain/TestStep";
@@ -286,6 +335,8 @@ interface Props {
   draftMode?: boolean;
   // 草稿模式下需要标红标识的回放失败步骤本地 id
   failedStepIds?: number[];
+  // AI 诊断/修复内嵌建议（正式场景步骤列表传入；AI 草稿卡片不传）
+  aiCards?: AiInsightCard[];
 }
 
 const treeRef = ref();
@@ -349,6 +400,15 @@ interface Emits {
   (e: 'runSingleStep', step: TestStep): void
 
   (e: 'runUntilStep', step: IList): void
+
+  (e: 'ai-adopt', payload: {card: AiInsightCard; scope: HealScope; andRetry: boolean}): void
+  (e: 'ai-adopt-patch-item', payload: {card: AiInsightCard; itemKey: string}): void
+  (e: 'ai-dismiss-patch-item', payload: {card: AiInsightCard; itemKey: string}): void
+  (e: 'ai-ignore', card: AiInsightCard): void
+  (e: 'ai-rollback', card: AiInsightCard): void
+  (e: 'ai-open-bug', card: AiInsightCard): void
+  (e: 'ai-retry-step', card: AiInsightCard): void
+  (e: 'ai-scope-change', payload: {key: string; scope: HealScope}): void
 }
 
 const emits = defineEmits<Emits>()
@@ -654,17 +714,84 @@ const list = computed({
   set: value => emits('update:modelValue', value)
 })
 
-// 树展示数据：调试期间给锁定步骤禁用复选框（未调试时直接透传，避免多余克隆）
+// 树展示数据：先叠加调试锁装饰，再在展示副本上注入 AI 临时预览步骤（不改 modelValue）
 const displayList = computed(() => {
-  if (!props.isDebugging) return props.modelValue;
-  return decorateTreeLock(props.modelValue as any[]);
+  const base = props.isDebugging ? decorateTreeLock(props.modelValue as any[]) : props.modelValue;
+  if (props.draftMode || !props.aiCards || props.aiCards.length === 0) return base;
+  return buildAiPreviewTree(base as any[], props.aiCards);
 })
+
+const hasPendingAiTemp = computed(() =>
+  (props.aiCards || []).some(c => c.patchKind === 'IFRAME' && c.status === 'pending')
+)
+
+const aiCardBySuggestionId = computed(() => {
+  const map = new Map<string, AiInsightCard>();
+  for (const c of props.aiCards || []) {
+    if (c.suggestionId) map.set(c.suggestionId, c);
+  }
+  return map;
+})
+
+const aiTempNodeMap = computed(() => {
+  const map = new Map<number, any>();
+  const walk = (nodes: any[]) => {
+    for (const n of nodes || []) {
+      if (n?.aiTemp) map.set(Number(n.id), n);
+      if (Array.isArray(n?.children)) walk(n.children);
+    }
+  };
+  walk(displayList.value as any[]);
+  return map;
+})
+
+const patchLocatorViewCards = computed(() => buildPatchLocatorViewCards(props.aiCards || []));
+
+const inlinePanelCards = (el: any): AiInsightCard[] => {
+  if (!el) return [];
+  if (el.aiTemp) {
+    const card = aiCardBySuggestionId.value.get(el.aiGroupId);
+    return card && card.status === 'pending' ? [card] : [];
+  }
+  const ownCards = (props.aiCards || []).filter(c =>
+      !c.patchKind && c.stepId != null && Number(c.stepId) === Number(el.id) && c.status === 'pending');
+  const locItems = patchLocatorViewCards.value.filter(c => Number(c.stepId) === Number(el.id));
+  return [...ownCards, ...locItems];
+};
+
+const isCurrentAiTemp = computed(() => Boolean((currentStep.value as any)?.aiTemp));
+
+const drawerAiCards = computed<AiInsightCard[]>(() => {
+  if (props.draftMode) return [];
+  const cs: any = currentStep.value || {};
+  if (cs.aiTemp && cs.aiGroupId) {
+    const card = aiCardBySuggestionId.value.get(cs.aiGroupId);
+    return card && card.status === 'pending' ? [card] : [];
+  }
+  const id = cs.id != null ? Number(cs.id) : null;
+  if (id == null || Number.isNaN(id)) return [];
+  const ownCards = (props.aiCards || []).filter(c => !c.patchKind && c.stepId != null && Number(c.stepId) === id
+      && (c.status === 'pending' || (c.status === 'applied' && !!c.suggestionId)));
+  const locItems = patchLocatorViewCards.value.filter(c => Number(c.stepId) === id);
+  return [...ownCards, ...locItems];
+});
+
+const drawerPatchItemKey = computed<string | undefined>(() => {
+  const cs: any = currentStep.value || {};
+  return cs.aiTemp && cs.aiItemKey ? String(cs.aiItemKey) : undefined;
+});
+
+watch(drawerAiCards, (cards) => {
+  if (isCurrentAiTemp.value && (!cards || cards.length === 0)) {
+    stepFormVisible.value = false;
+  }
+});
 
 
 // 选择的树节点
 const checkTreeNodes = computed({
   get: () => props.checkedKeys,
-  set: value => emits('update:checkedKeys', value)
+  set: value => emits('update:checkedKeys', (value || []).filter((id: number) => Number(id) > 0))
 })
 
 // 行选中态无业务含义（点击即打开抽屉，当前行由 Card .active 标识）：
@@ -939,8 +1066,8 @@ const editStep = async (stepId: number[], info?: { selected?: boolean }) => {
   if (info?.selected === false) return;
   const id = Number(stepId?.[0]);
   if (!id || Number.isNaN(id)) return;
-  if (props.draftMode) {
-    const node = findLocalNode(props.modelValue as any[], id);
+  if (props.draftMode || id < 0) {
+    const node = props.draftMode ? findLocalNode(props.modelValue as any[], id) : aiTempNodeMap.value.get(id);
     if (!node) return;
     currentStep.value = {...node} as any;
     const detail = JSON.parse(JSON.stringify(normalizeStepDetail(node.stepDetail) || {}));
@@ -993,6 +1120,8 @@ const handleSubmit = async (stepDetail: any) => {
     message.success({content: t('scene.common.updateSuccess'), duration: 1});
     return;
   }
+  // AI 临时预览步骤不入库，禁止走普通 updateStep 保存
+  if (isCurrentAiTemp.value) return;
   // 调试锁定兜底：运行中或已执行步骤不允许保存
   if (mutationsLocked.value || isCurrentStepLocked.value) {
     message.warning(t('scene.debug.lockedModify'))
@@ -1078,6 +1207,7 @@ const findStepNodeIndex = (nodes: StepVO[] | undefined, targetId: number): numbe
 
 const onNodeDragStart = (info: any) => {
   const id = Number(info?.node?.id ?? info?.node?.key);
+  if (hasPendingAiTemp.value) return;
   dragSourceId.value = Number.isNaN(id) ? null : id;
   // 取消拖拽（Esc/空白处释放）时 Tree 不一定发 dragend，用 window 兜底清理
   window.addEventListener('dragend', onNodeDragEnd, {once: true});
@@ -1158,6 +1288,7 @@ const onDrop = async (params: any) => {
 };
 
 const doDrop = async (params: any) => {
+  if (hasPendingAiTemp.value) return;
   const {dragNode, node, dropPosition} = params;
   if (!dragNode || !node || typeof dropPosition !== 'number') {
     console.error('拖拽参数不完整');

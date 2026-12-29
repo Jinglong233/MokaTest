@@ -75,10 +75,10 @@
         <Form :model="localElement.customLocator" layout="vertical" :colon="false">
           <FormItem name="customLocator.locatorType" label="定位方式">
             <Select v-model:value="localElement.customLocator.locatorType" :options="locatorTypeSelectOptions"
-                    @change="updateParent" :disabled="disabled" style="width: 100%"/>
+                    @change="onCustomLocatorChange" :disabled="disabled" style="width: 100%"/>
           </FormItem>
           <FormItem name="customLocator.locatorValue" label="定位值">
-            <Input v-model:value="localElement.customLocator.locatorValue" @change="updateParent"
+            <Input v-model:value="localElement.customLocator.locatorValue" @change="onCustomLocatorChange"
                    :disabled="disabled"
                    :placeholder="localElement.customLocator?.locatorType === 'ROLE' ? '格式：角色::名称，如 button::登录' : '请输入定位值'"/>
           </FormItem>
@@ -252,6 +252,19 @@ watch(() => props.modelValue?.locator?.id, async (elementId) => {
 }, {immediate: true})
 
 // 更新父组件数据
+// 手动修改自定义主定位时，将定位链收敛为单元素链，避免旧的 locatorChain 覆盖新定位
+const onCustomLocatorChange = () => {
+  const custom = localElement.value.customLocator || (localElement.value.customLocator = new Element());
+  const type = custom.locatorType ? String(custom.locatorType).trim() : '';
+  const value = custom.locatorValue != null ? String(custom.locatorValue) : '';
+  if (type && value.trim()) {
+    custom.locatorChain = [{type: type.toUpperCase(), value}];
+  } else {
+    custom.locatorChain = [];
+  }
+  updateParent();
+}
+
 const updateParent = () => {
   emit('update:modelValue', JSON.parse(JSON.stringify(localElement.value)))
   emit('change', JSON.parse(JSON.stringify(localElement.value)))
