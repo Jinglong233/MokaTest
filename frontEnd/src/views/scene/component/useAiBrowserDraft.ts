@@ -10,6 +10,7 @@ import {
   saveBrowserDraftDirect,
   validateBrowserDraft,
   getDraftLiveProgress,
+  BROWSER_LIVE_OPEN_EVENT,
 } from '@/api/MyApi/aiBrowserExplore';
 
 export interface AiDraftStep extends RecordStepDraft {
@@ -58,6 +59,42 @@ export interface AiBrowserDraft {
   savedFingerprint?: string;
   storageStatePath?: string;
   skipVerifyDefault?: boolean;
+  sceneSetting?: Record<string, any>;
+}
+
+export function defaultDraftSceneSetting(): Record<string, any> {
+  return {
+    sceneBrowserConfig: {
+      browserType: 'CHROME',
+      runningType: 'HEADLESS',
+      windowMode: 'CUSTOMSIZE',
+      windowSize: '1440x900',
+      deviceType: 'PC',
+    },
+    setting: {
+      timeout: 15,
+      preExecuteWaitingTime: 0,
+      waitingTimeAfterExecution: 0,
+      screenshotConfiguration: 'SCREENSHOT',
+      errorHandlingStrategy: 'STOP',
+    },
+  };
+}
+
+export function buildEffectiveSceneSetting(d: Pick<AiBrowserDraft, 'sceneSetting' | 'environmentId'>): Record<string, any> {
+  const defaults = defaultDraftSceneSetting();
+  const raw: Record<string, any> = d.sceneSetting || {};
+  const rawEnv = raw.apiSceneConfig?.environmentId;
+  const envId = rawEnv !== undefined && rawEnv !== null ? rawEnv : d.environmentId;
+  return {
+    ...raw,
+    sceneBrowserConfig: {...defaults.sceneBrowserConfig, ...(raw.sceneBrowserConfig || {})},
+    setting: {...defaults.setting, ...(raw.setting || {})},
+    apiSceneConfig: {
+      ...(raw.apiSceneConfig || {}),
+      environmentId: envId !== undefined ? envId : null,
+    },
+  };
 }
 
 export interface DraftMetaPatch {
@@ -378,6 +415,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
         authSceneId: params.authSceneId || undefined,
       });
       const taskId = res.data.taskId;
+      window.dispatchEvent(new CustomEvent(BROWSER_LIVE_OPEN_EVENT, { detail: { token: taskId, goal: params.goal?.trim() } }));
       localStorage.setItem('moka_ai_browser_last_url', params.startUrl.trim());
       const previous = draft.value;
       stopPolling();
@@ -431,6 +469,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
       return false;
     }
     const liveToken = 'rl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    window.dispatchEvent(new CustomEvent(BROWSER_LIVE_OPEN_EVENT, { detail: { token: liveToken, goal: d.goal } }));
     const stepLocalIds = d.steps.map((s) => Number(s.id));
     liveStepResults.value = [];
     let liveBusy = false;
@@ -450,14 +489,17 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
 
     replaying.value = true;
     try {
+      const effectiveSceneSetting = buildEffectiveSceneSetting(d);
+      const effectiveEnvId = effectiveSceneSetting.apiSceneConfig.environmentId || undefined;
       if (d.external) {
         const res: any = await validateBrowserDraft({
           steps: serializeSteps(d.steps),
           storageStatePath: d.storageStatePath,
-          environmentId: d.environmentId,
+          environmentId: effectiveEnvId,
           authSceneId: d.authSceneId,
           liveToken,
           stepLocalIds,
+          sceneSetting: effectiveSceneSetting,
         });
         if (!draft.value) return false;
         const data = res.data || {};
@@ -469,7 +511,9 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
         persist();
         return !!data.passed;
       }
-      const res: any = await replayBrowserExploreTask(d.taskId, serializeSteps(d.steps), { liveToken, stepLocalIds });
+      const res: any = await replayBrowserExploreTask(d.taskId, serializeSteps(d.steps), {
+        liveToken, stepLocalIds, sceneSetting: effectiveSceneSetting,
+      });
       if (!draft.value) return false;
       d.status = res.data?.status || d.status;
       d.stage = res.data?.stage || d.stage;
@@ -504,6 +548,8 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
     }
     saving.value = true;
     try {
+      const effectiveSceneSetting = buildEffectiveSceneSetting(d);
+      const effectiveEnvId = effectiveSceneSetting.apiSceneConfig.environmentId || undefined;
       if (d.external) {
         const res: any = await saveBrowserDraftDirect({
           name: d.saveMode === 'new' ? d.sceneName.trim() : undefined,
@@ -515,8 +561,9 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
           steps: serializeSteps(d.steps),
           batchId: asNewCopy ? nextExternalBatch() : externalBatchId,
           storageStatePath: d.storageStatePath,
-          environmentId: d.environmentId,
+          environmentId: effectiveEnvId,
           authSceneId: d.authSceneId,
+          sceneSetting: effectiveSceneSetting,
         });
         externalBatchId = nextExternalBatch();
         const savedId = Number(res.data?.sceneId || 0) || null;
@@ -534,6 +581,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
         syncElementsToLibrary: d.syncElements,
         steps: serializeSteps(d.steps),
         skipVerify: skipVerify || undefined,
+        sceneSetting: effectiveSceneSetting,
       });
       return Number(res.data?.sceneId || 0) || null;
     } catch {
@@ -556,6 +604,23 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
   const patchMeta = (patch: DraftMetaPatch) => {
     if (!draft.value) return;
     Object.assign(draft.value, patch);
+    persist();
+  };
+
+  const patchSceneConfig = (sceneSetting: Record<string, any>, environmentId?: number) => {
+    if (!draft.value) return;
+    draft.value.sceneSetting = sceneSetting;
+    draft.value.environmentId = environmentId !== undefined ? environmentId : undefined;
+    if (draft.value.sceneSetting.apiSceneConfig) {
+      draft.value.sceneSetting = {
+        ...draft.value.sceneSetting,
+        apiSceneConfig: {
+          ...draft.value.sceneSetting.apiSceneConfig,
+          environmentId: environmentId !== undefined ? environmentId : null,
+        },
+      };
+    }
+    draft.value.dirty = true;
     persist();
   };
 
@@ -676,6 +741,7 @@ export function useAiBrowserDraft(options: { autoRestore?: boolean; persistSessi
     replayDraft,
     saveDraft,
     patchMeta,
+    patchSceneConfig,
     replaceSteps,
     insertStep,
     discard,

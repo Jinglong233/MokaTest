@@ -22,6 +22,7 @@
       @replace-steps="manager.replaceSteps"
       @add-adjacent-step="onAddAdjacentStep"
       @replay="handleReplay"
+      @open-scene-config="openSceneConfigModal"
       @open-save="openSaveModal"
       @save-as-new="handleSaveAsNew"
       @close-panel="handleClosePanel"
@@ -58,6 +59,14 @@
       @confirm="handleConfirmSave"
   />
 
+  <AiDraftSceneConfigModal
+      v-model:visible="sceneConfigModalVisible"
+      :env-list="envList"
+      :initial-setting="draft?.sceneSetting"
+      :initial-environment-id="draft?.environmentId"
+      @confirm="onSceneConfigConfirm"
+  />
+
   <StepDetailDraw
       :width="520"
       v-model:visible="addDrawerVisible"
@@ -78,6 +87,7 @@ import { useI18n } from 'vue-i18n';
 import { Alert, App, Button, Space } from 'antdv-next';
 import AiDraftWorkspace from './AiDraftWorkspace.vue';
 import AiDraftSaveModal, { type AiDraftSaveFormValues } from './AiDraftSaveModal.vue';
+import AiDraftSceneConfigModal from './AiDraftSceneConfigModal.vue';
 import AiBrowserExploreModal from './AiBrowserExploreModal.vue';
 import StepDetailDraw from './StepDetailDraw.vue';
 import { defaultDraftSetting, draftStepsFingerprint, serializeDraftSteps, useAiBrowserDraft, type AiBrowserStartParams } from './useAiBrowserDraft';
@@ -239,6 +249,16 @@ async function handleReplay() {
   if (ok) message.success('回放验证通过');
   else message.warning('回放验证未通过，请查看失败提示（可点击「详情」查看完整报错）');
 }
+
+const sceneConfigModalVisible = ref(false);
+const openSceneConfigModal = async () => {
+  await loadResourceLists();
+  sceneConfigModalVisible.value = true;
+};
+const onSceneConfigConfirm = (payload: { sceneSetting: Record<string, any>; environmentId?: number }) => {
+  manager.patchSceneConfig(payload.sceneSetting, payload.environmentId);
+  message.success('场景配置已保存，点「回放验证」将按该配置执行');
+};
 
 function openSaveModal() {
   savingAsNew.value = false;

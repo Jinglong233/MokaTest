@@ -874,6 +874,37 @@
       </Form>
     </Modal>
 
+    <!-- 有未采纳 AI 修复建议时重新调试的确认弹窗 -->
+    <Modal
+        :open="pendingDebugModalVisible"
+        :title="$t('scene.inline.unadoptedDebugTitle')"
+        :width="540"
+        :mask-closable="false"
+        :keyboard="!pendingDebugApplying"
+        @cancel="onPendingDebugModalCancel"
+    >
+      <p style="line-height: 1.7;">
+        {{ $t('scene.inline.unadoptedDebugContent', { count: pendingDebugTargets.length, patchCount: pendingDebugPatchCount }) }}
+      </p>
+      <p v-if="pendingDebugLibCount > 0" style="color: #ff7d00; line-height: 1.6;">
+        {{ $t('scene.inline.unadoptedDebugLibNote', { libCount: pendingDebugLibCount }) }}
+      </p>
+      <template #footer>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+          <Button :disabled="pendingDebugApplying" @click="onPendingDebugModalCancel">
+            {{ $t('scene.inline.debugCancel') }}
+          </Button>
+          <Button :disabled="pendingDebugApplying" @click="onUnadoptedDebugWithoutAdopt">
+            {{ $t('scene.inline.debugWithoutAdopt') }}
+          </Button>
+          <Button type="primary" :loading="pendingDebugApplying" :disabled="!hasStepUpdatePermission"
+                  @click="onUnadoptedAdoptAllAndDebug">
+            {{ $t('scene.inline.adoptAllAndDebug') }}
+          </Button>
+        </div>
+      </template>
+    </Modal>
+
     <!--    公共函数对话框-->
     <CommonFunction :visible="commonFunctionVisible" @closeDialog="commonFunctionVisible = false"/>
 
@@ -2911,11 +2942,11 @@ watch(() => aiInsightCards.value.length, (count, prev) => {
   }
 });
 
-const doInlineApply = async (card: AiInsightCard, scope: HealScope, andRetry: boolean): Promise<boolean> => {
+const doInlineApply = async (card: AiInsightCard, scope: HealScope, andRetry: boolean, force = false): Promise<boolean> => {
   if (!card.suggestionId) return false;
   aiInsightCards.value = setCardApplying(aiInsightCards.value, card.suggestionId, true);
   try {
-    await applyLocatorHeal(card.suggestionId, scope);
+    await applyLocatorHeal(card.suggestionId, scope, force);
     aiInsightCards.value = markCardApplied(aiInsightCards.value, card.suggestionId, scope);
     message.success({
       content: scope === 'LIBRARY'
@@ -2930,6 +2961,16 @@ const doInlineApply = async (card: AiInsightCard, scope: HealScope, andRetry: bo
     return true;
   } catch (e: any) {
     const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
+    if (!force && errMsg.includes('干净回放验证未通过')) {
+      modal.confirm({
+        title: '补丁干净回放未通过',
+        content: errMsg,
+        okText: '仍强制落库',
+        cancelText: t('scene.inline.debugCancel'),
+        onOk: () => doInlineApply(card, scope, andRetry, true),
+      });
+      return false;
+    }
     message.error({content: errMsg || t('scene.heal.stepApplyFail'), duration: 4});
     return false;
   } finally {
@@ -3018,29 +3059,34 @@ const pendingFixProposalCount = computed(() =>
 const showAdoptAllButton = computed(() =>
     hasStepUpdatePermission.value && pendingFixProposalCount.value > 0);
 
+const executeSequentialApply = async (targets: AiInsightCard[]): Promise<{ okCount: number; failCount: number }> => {
+  let okCount = 0;
+  let failCount = 0;
+  for (const item of targets) {
+    if (!item.suggestionId) continue;
+    const sid = item.suggestionId;
+    const scope: HealScope = item.patchKind === 'IFRAME' ? 'CURRENT_STEP' : item.scope;
+    aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, true);
+    try {
+      await applyLocatorHeal(sid, scope);
+      aiInsightCards.value = markCardApplied(aiInsightCards.value, sid, scope);
+      okCount++;
+    } catch (e: any) {
+      failCount++;
+      const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
+      console.warn('[AiHeal] 批量采纳单条失败 suggestionId=', sid, errMsg);
+    } finally {
+      aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, false);
+    }
+  }
+  return {okCount, failCount};
+};
+
 const runAdoptAll = async (targets: AiInsightCard[]) => {
   if (batchAdopting.value) return;
   batchAdopting.value = true;
-  let okCount = 0;
-  let failCount = 0;
   try {
-    for (const item of targets) {
-      if (!item.suggestionId) continue;
-      const sid = item.suggestionId;
-      const scope: HealScope = item.patchKind === 'IFRAME' ? 'CURRENT_STEP' : item.scope;
-      aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, true);
-      try {
-        await applyLocatorHeal(sid, scope);
-        aiInsightCards.value = markCardApplied(aiInsightCards.value, sid, scope);
-        okCount++;
-      } catch (e: any) {
-        failCount++;
-        const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
-        console.warn('[AiHeal] 全部采纳单条失败 suggestionId=', sid, errMsg);
-      } finally {
-        aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, false);
-      }
-    }
+    const {okCount, failCount} = await executeSequentialApply(targets);
     if (okCount > 0) {
       await reloadSelectedScene();
     }
@@ -3108,7 +3154,83 @@ const handleInlineScopeChange = (payload: {key: string; scope: HealScope}) => {
   aiInsightCards.value = setCardScope(aiInsightCards.value, payload.key, payload.scope);
 };
 
-const startDebug = async (startCommand?: string) => {
+const pendingDebugModalVisible = ref(false);
+const pendingDebugApplying = ref(false);
+const pendingDebugTargets = ref<AiInsightCard[]>([]);
+let pendingDebugResolver: ((started: boolean) => void) | null = null;
+
+const pendingDebugPatchCount = computed(() =>
+    pendingDebugTargets.value.filter(c => c.patchKind === 'IFRAME').length);
+const pendingDebugLibCount = computed(() =>
+    pendingDebugTargets.value.filter(c => c.patchKind !== 'IFRAME' && c.scope === 'LIBRARY').length);
+
+const settlePendingDebugModal = (started: boolean) => {
+  pendingDebugModalVisible.value = false;
+  const resolver = pendingDebugResolver;
+  pendingDebugResolver = null;
+  if (resolver) resolver(started);
+};
+
+const onPendingDebugModalCancel = () => {
+  if (pendingDebugApplying.value) return;
+  settlePendingDebugModal(false);
+};
+
+const startDebug = async (startCommand?: string): Promise<boolean> => {
+  const pendingTargets = aiInsightCards.value.filter(
+      c => c.status === 'pending' && c.hasFixProposal && !!c.suggestionId);
+  if (isApiScene.value || pendingTargets.length === 0) {
+    await executeStartDebug(startCommand);
+    return true;
+  }
+  if (pendingDebugModalVisible.value) return false;
+  pendingDebugTargets.value = pendingTargets.slice();
+  pendingDebugCommand = startCommand;
+  pendingDebugModalVisible.value = true;
+  return new Promise<boolean>((resolve) => {
+    pendingDebugResolver = resolve;
+  });
+};
+
+const onUnadoptedDebugWithoutAdopt = async () => {
+  if (pendingDebugApplying.value) return;
+  pendingDebugModalVisible.value = false;
+  const cmd = pendingDebugCommand;
+  const resolver = pendingDebugResolver;
+  pendingDebugResolver = null;
+  await executeStartDebug(cmd);
+  if (resolver) resolver(true);
+};
+
+let pendingDebugCommand: string | undefined;
+
+const onUnadoptedAdoptAllAndDebug = async () => {
+  if (pendingDebugApplying.value) return;
+  if (!permission.hasPermission('auto:step:update')) {
+    message.warning(t('scene.assist.noStepPerm'));
+    return;
+  }
+  const targets = pendingDebugTargets.value.slice();
+  pendingDebugApplying.value = true;
+  try {
+    const {okCount, failCount} = await executeSequentialApply(targets);
+    if (failCount > 0) {
+      message.error({content: t('scene.inline.adoptBeforeDebugFail', {ok: okCount, fail: failCount}), duration: 5});
+      return;
+    }
+    const cmd = pendingDebugCommand;
+    pendingDebugModalVisible.value = false;
+    const resolver = pendingDebugResolver;
+    pendingDebugResolver = null;
+    await reloadSelectedScene();
+    await executeStartDebug(cmd);
+    if (resolver) resolver(true);
+  } finally {
+    pendingDebugApplying.value = false;
+  }
+};
+
+const executeStartDebug = async (startCommand?: string) => {
   // 工作流视图有未保存节点时拦截
   if (stepListShowModel.value === 'workflow' && hasDirtyWorkflowNodes.value) {
     message.warning({
@@ -3398,8 +3520,8 @@ const continu = async () => {
 const runUntilStep = async (step: any) => {
   if (!step?.id || !currentEditScene.value?.id) return;
   if (!isDebugging.value) {
-    await startDebug(`start_${currentEditScene.value.id}_until_${step.id}`);
-    runUntilTargetId.value = step.id;
+    const started = await startDebug(`start_${currentEditScene.value.id}_until_${step.id}`);
+    if (started) runUntilTargetId.value = step.id;
     return;
   }
   // 暂停/失败挂起中：发送 until 命令，继续执行到目标步骤前再次暂停

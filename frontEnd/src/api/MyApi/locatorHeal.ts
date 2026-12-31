@@ -4,11 +4,11 @@ const BASE = '/api/scene/locator-heal';
 
 export type LocatorHealScope = 'CURRENT_STEP' | 'LIBRARY';
 
-export function applyLocatorHeal(suggestionId: string, scope: LocatorHealScope) {
+export function applyLocatorHeal(suggestionId: string, scope: LocatorHealScope, force = false) {
     return axios.post<{ suggestionId: string; scope: string; status: string; idempotent: boolean }>(
         `${BASE}/suggestions/${encodeURIComponent(suggestionId)}/apply`,
-        {scope},
-        {timeout: 60000}
+        {scope, force},
+        {timeout: 180000}
     );
 }
 

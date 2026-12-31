@@ -24,6 +24,11 @@
 
         <Space :size="8" align="center">
           <Button :disabled="draft.running || saving || replaying" @click="emit('reExplore')">重新探索</Button>
+          <Tooltip :title="sceneConfigTooltip">
+            <Button :disabled="draft.running || saving || replaying" @click="emit('openSceneConfig')">
+              场景配置
+            </Button>
+          </Tooltip>
           <Button
               :loading="replaying"
               :disabled="draft.running || draft.expired || saving || !draft.steps.length"
@@ -178,7 +183,7 @@
 <script lang="ts" setup>
 import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue';
 import {useRouter} from 'vue-router';
-import {App, Button, Descriptions, DescriptionsItem, Dropdown, Input, Modal, Space, Spin, Tag, TypographyText} from 'antdv-next';
+import {App, Button, Descriptions, DescriptionsItem, Dropdown, Input, Modal, Space, Spin, Tag, Tooltip, TypographyText} from 'antdv-next';
 import {IconCheckCircleFill, IconClose, IconCloseCircleFill, IconDown, IconExclamationCircleFill, IconInfoCircleFill, IconMore, IconPlayCircle} from '@/ui/icons';
 import NestedComponent from './NestedComponent.vue';
 import {draftStepsFingerprint, type AiBrowserDraft, type DraftMetaPatch} from './useAiBrowserDraft';
@@ -210,11 +215,20 @@ const props = withDefaults(defineProps<{
 
 const detailModalVisible = ref(false);
 
+const sceneConfigTooltip = computed(() => {
+  const ss: any = props.draft.sceneSetting || {};
+  const bc = ss.sceneBrowserConfig || {};
+  const st = ss.setting || {};
+  const runMode = bc.runningType === 'NORMAL' ? '有头模式' : '无头模式';
+  return `当前场景配置：浏览器 ${bc.browserType || 'CHROME'} · ${runMode} · 超时 ${st.timeout ?? 15}s · 策略 ${st.errorHandlingStrategy || 'STOP'}；环境 #${props.draft.environmentId ?? '-'}`;
+});
+
 const emit = defineEmits<{
   (e: 'patchMeta', patch: DraftMetaPatch): void;
   (e: 'replaceSteps', steps: any): void;
   (e: 'addAdjacentStep', step: any, stepType: string, isChildren: boolean, source?: any): void;
   (e: 'replay'): void;
+  (e: 'openSceneConfig'): void;
   (e: 'openSave'): void;
   (e: 'saveAsNew'): void;
   (e: 'closePanel'): void;

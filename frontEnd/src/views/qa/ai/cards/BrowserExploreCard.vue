@@ -25,6 +25,10 @@
 
       <TypographyText type="secondary" class="be-url" :title="data?.startUrl">起始页：{{ data?.startUrl || '-' }}</TypographyText>
 
+      <div v-if="failureSummary" class="be-fail-box" :title="failureSummary">
+        {{ failureSummary }}
+      </div>
+
       <Space direction="vertical" :size="4" class="be-preview-list">
         <div v-for="(s, idx) in visibleSteps" :key="s.id ?? idx" class="be-preview-line">
           <TypographyText type="secondary" class="be-idx">{{ idx + 1 }}.</TypographyText>
@@ -81,12 +85,30 @@ const savedSceneId = computed(() => props.data?.savedSceneId ? Number(props.data
 
 const statusTag = computed(() => {
   switch (props.data?.status) {
-    case 'VERIFIED': return { label: '回放验证通过', tagColor: 'green' };
-    case 'REPLAY_FAILED': return { label: '回放未通过', tagColor: 'orange' };
+    case 'VERIFIED': return { label: '平台引擎回放通过', tagColor: 'green' };
+    case 'REPLAY_FAILED': return { label: '平台引擎回放未通过', tagColor: 'orange' };
     case 'CANCELLED': return { label: '已取消', tagColor: 'default' };
     case 'EXPLORATION_INCOMPLETE': return { label: '探索未完成', tagColor: 'orange' };
     default: return { label: '探索草稿', tagColor: 'blue' };
   }
+});
+
+const failureSummary = computed(() => {
+  const status = String(props.data?.status || '');
+  const jr: any = props.data?.javaReplayReport || props.data?.replayReport;
+  const hasFailedRound = jr && jr.passed === false;
+  if (status !== 'REPLAY_FAILED' && !hasFailedRound) return '';
+  const rounds: any[] = Array.isArray(jr?.rounds) ? jr.rounds : [];
+  const last = rounds.length ? rounds[rounds.length - 1] : null;
+  const stepName = last?.failedStepName ? String(last.failedStepName) : '';
+  const rawErr = last?.errorMessage ? String(last.errorMessage) : String(props.data?.message || '');
+  const cleanErr = rawErr.split('\n')
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('at '))
+    .slice(0, 2)
+    .join(' ');
+  const text = `${stepName ? `失败步骤：${stepName} — ` : ''}${cleanErr}`;
+  return text.length > 240 ? text.slice(0, 240) + '…' : text;
 });
 
 const typeLabel = (t: string) => getStepTypeChinese(t as StepType);
@@ -207,6 +229,16 @@ async function copySteps() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.be-fail-box {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(255, 77, 79, 0.06);
+  border: 1px solid rgba(255, 77, 79, 0.25);
+  color: #cf1322;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
 }
 .be-preview-list {
   width: 100%;

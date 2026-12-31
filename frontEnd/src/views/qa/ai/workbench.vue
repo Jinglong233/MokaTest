@@ -1,7 +1,7 @@
 <template>
   <div class="workbench-page" v-if="projectStore.hasProjectSelected">
     <Breadcrumb :items="['menu.qa.aiWorkbench']" />
-    <div class="copilot-shell" :class="{ 'preview-open': !!previewTarget, 'api-gen-open': previewTarget?.kind === 'apiCaseGenerate' }">
+    <div class="copilot-shell" :class="{ 'preview-open': !!previewTarget, 'api-gen-open': previewTarget?.kind === 'apiCaseGenerate', 'browser-live-open': previewTarget?.kind === 'browserLive' }">
       <!-- 对话面板 -->
       <div class="copilot-panel">
         <div class="copilot-panel-inner">
@@ -163,6 +163,14 @@
             :api-base="apiGenBase"
             @close="closePreview"
           />
+          <BrowserLivePanel
+            v-else-if="previewTarget?.kind === 'browserLive'"
+            :key="previewTarget.item.token"
+            :token="previewTarget.item.token"
+            :active="browserLiveActive(previewTarget.item.token)"
+            :goal="browserLiveGoal(previewTarget.item.token)"
+            @close="closePreview"
+          />
         </div>
       </div>
     </div>
@@ -201,6 +209,8 @@ import type { AiBrowserStartParams } from '@/views/scene/component/useAiBrowserD
 import RequirementPreviewPanel from './preview/RequirementPreviewPanel.vue';
 import CasePreviewPanel from './preview/CasePreviewPanel.vue';
 import BugPreviewPanel from './preview/BugPreviewPanel.vue';
+import BrowserLivePanel from './preview/BrowserLivePanel.vue';
+import { BROWSER_LIVE_OPEN_EVENT } from '@/api/MyApi/aiBrowserExplore';
 import ApiCaseTypeGenPanel from '@/components/ai-generate/ApiCaseTypeGenPanel.vue';
 import { useProjectStore } from '@/store';
 import { createAgentSession, listAgentSessions, deleteAgentSession, getAgentMessages, streamAgentChat, saveCardMessage, stopAgentChat, getStreamStatus, resumeStreamChat } from '@/api/MyApi/aiAgent';
@@ -224,7 +234,7 @@ const attachments = ref<any[]>([]);
 const attachmentsOpen = ref(false);
 const historyOpen = ref(false);
 // 详情预览：默认收起，点击对话卡片后从右侧同平面展开
-type PreviewTarget = { kind: 'requirement' | 'case' | 'bug' | 'apiCaseGenerate'; item: any };
+type PreviewTarget = { kind: 'requirement' | 'case' | 'bug' | 'apiCaseGenerate' | 'browserLive'; item: any };
 const previewTarget = ref<PreviewTarget | null>(null);
 const browserDraftTarget = ref<{ key?: string | number; cardMsg: any; data: any } | null>(null);
 const senderRef = ref<any>();
@@ -588,16 +598,47 @@ function toolStepOf(target: any, toolCallId: string, toolName?: string): any {
   return step;
 }
 
+/** 浏览器工具一旦开始执行，自动在右侧详情栏展开直播（结束不自动关，保留最后一帧） */
+function openBrowserLivePreview(token?: string, goal?: string) {
+  if (!token) return;
+  if (previewTarget.value?.kind === 'browserLive' && previewTarget.value.item.token === token) return;
+  previewTarget.value = { kind: 'browserLive', item: { token, goal: goal || '' } };
+}
+
+const onOpenBrowserLive = (e: Event) => {
+  const d = (e as CustomEvent<{ token?: string; goal?: string }>).detail;
+  openBrowserLivePreview(d?.token, d?.goal);
+};
+onMounted(() => window.addEventListener(BROWSER_LIVE_OPEN_EVENT, onOpenBrowserLive));
+onBeforeUnmount(() => window.removeEventListener(BROWSER_LIVE_OPEN_EVENT, onOpenBrowserLive));
+
+function findBrowserToolStep(token: string): any {
+  return messages.value.flatMap((m) => m?.toolSteps || [])
+    .find((x: any) => x?.toolCallId === token && x?.tool === 'run_browser_exploration') || null;
+}
+
+function browserLiveActive(token: string): boolean {
+  const s = findBrowserToolStep(token);
+  return !!s && s.status === 'loading' && !s.error;
+}
+
+function browserLiveGoal(token: string): string {
+  if (previewTarget.value?.kind === 'browserLive' && previewTarget.value.item.goal) return previewTarget.value.item.goal;
+  return findBrowserToolStep(token)?.input?.goal || '';
+}
+
 function applyToolStart(target: any, info: { toolCallId: string; toolName: string }) {
   const step = toolStepOf(target, info.toolCallId, info.toolName);
   if (info.toolName) step.tool = info.toolName;
   step.status = 'loading';
+  if (step.tool === 'run_browser_exploration') openBrowserLivePreview(step.toolCallId);
 }
 
 function applyToolInput(target: any, info: { toolCallId: string; toolName?: string; input?: any }) {
   const step = toolStepOf(target, info.toolCallId, info.toolName);
   if (info.toolName) step.tool = info.toolName;
   step.input = info.input;
+  if (step.tool === 'run_browser_exploration') openBrowserLivePreview(step.toolCallId);
 }
 
 /** 卡片去重标识：A2UI 用工具调用 key，需求类按 requirementId，接口候选按首个接口 ID，草稿按用例名 */
@@ -1492,6 +1533,9 @@ onBeforeUnmount(() => {
 .copilot-shell.preview-open.api-gen-open {
   --preview-w: min(1020px, 64vw);
 }
+.copilot-shell.preview-open.browser-live-open {
+  --preview-w: min(760px, 48vw);
+}
 .chat-main-splitter {
   flex: 1;
   min-height: 0;
@@ -1520,6 +1564,7 @@ onBeforeUnmount(() => {
 @media (max-width: 1280px) {
   .copilot-shell { --preview-w: 400px; }
   .copilot-shell.preview-open.api-gen-open { --preview-w: 60vw; }
+  .copilot-shell.preview-open.browser-live-open { --preview-w: 56vw; }
 }
 @media (max-width: 1024px) {
   .copilot-shell { --preview-w: 340px; }

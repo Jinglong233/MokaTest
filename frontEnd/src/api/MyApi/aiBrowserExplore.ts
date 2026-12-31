@@ -18,9 +18,12 @@ export interface BrowserExploreSaveBody {
     elementParentId?: number;
     steps: RecordStepDraft[];
     skipVerify?: boolean;
+    sceneSetting?: Record<string, any>;
 }
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || '/') + 'api/scene/ai-browser';
+
+export const BROWSER_LIVE_OPEN_EVENT = 'moka:browser-live-open';
 
 export function createBrowserExploreTask(body: BrowserExploreStartBody) {
     return axios.post<{ taskId: string; status: string }>(`${BASE}/tasks`, body);
@@ -34,7 +37,7 @@ export function cancelBrowserExploreTask(taskId: string) {
     return axios.post(`${BASE}/tasks/${encodeURIComponent(taskId)}/cancel`);
 }
 
-export function replayBrowserExploreTask(taskId: string, steps: RecordStepDraft[], extra?: { liveToken?: string; stepLocalIds?: number[] }) {
+export function replayBrowserExploreTask(taskId: string, steps: RecordStepDraft[], extra?: { liveToken?: string; stepLocalIds?: number[]; sceneSetting?: Record<string, any> }) {
     return axios.post(`${BASE}/tasks/${encodeURIComponent(taskId)}/replay`, {steps, ...(extra || {})}, {timeout: 120000});
 }
 
@@ -61,6 +64,7 @@ export interface ValidateBrowserDraftBody {
     storageStatePath?: string;
     liveToken?: string;
     stepLocalIds?: number[];
+    sceneSetting?: Record<string, any>;
 }
 
 export function validateBrowserDraft(body: ValidateBrowserDraftBody) {
