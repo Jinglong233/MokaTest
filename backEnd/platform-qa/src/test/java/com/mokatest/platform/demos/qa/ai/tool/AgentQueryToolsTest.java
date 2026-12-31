@@ -199,6 +199,12 @@ class AgentQueryToolsTest {
 
         assertThat(result).isEqualTo(
                 "[{\"id\":11,\"name\":\"登录接口\",\"method\":\"POST\",\"path\":\"/api/login\"}]");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<QueryWrapper<ApiRequest>> queryCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(apiRequestMapper).selectList(queryCaptor.capture());
+        assertThat(queryCaptor.getValue().getSqlSegment())
+                .contains("project_id").contains("api_node").contains("source_drat_id");
+        assertThat(queryCaptor.getValue().getParamNameValuePairs().values()).contains(7, 0);
     }
 
     @Test
@@ -300,8 +306,9 @@ class AgentQueryToolsTest {
         ArgumentCaptor<QueryWrapper<ApiRequest>> queryCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
         verify(apiRequestMapper).selectOne(queryCaptor.capture());
         QueryWrapper<ApiRequest> query = queryCaptor.getValue();
-        assertThat(query.getSqlSegment()).contains("project_id").contains("api_node").contains("id");
-        assertThat(query.getParamNameValuePairs().values()).contains(7, 12);
+        assertThat(query.getSqlSegment()).contains("project_id").contains("api_node").contains("id")
+                .contains("source_drat_id");
+        assertThat(query.getParamNameValuePairs().values()).contains(7, 12, 0);
 
         when(apiRequestMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
         assertThat(tools.startApiCaseGeneration(13, internalContext(7, "7")))
