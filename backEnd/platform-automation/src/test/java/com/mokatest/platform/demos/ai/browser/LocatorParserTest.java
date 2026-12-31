@@ -32,6 +32,33 @@ class LocatorParserTest {
         LocatorParser.PlatformLocator loc = LocatorParser.parse("getByRole('progressbar-custom', { name: 'x' })");
         assertNotNull(loc.type());
         assertFalse(loc.value().isBlank());
+        assertNotEquals("body", loc.value(), "解析兜底不能退化成无意义的 body 定位");
+    }
+
+    @Test
+    void handlesRoleOnlyNthAndChainedLocatorArgsWithoutBodyFallback() {
+        assertEquals(new LocatorParser.PlatformLocator("ROLE", "textbox"), LocatorParser.parse("getByRole('textbox')"));
+        assertEquals(new LocatorParser.PlatformLocator("ROLE", "textbox::Search"),
+                LocatorParser.parse("page.getByRole('textbox', { name: 'Search' }).nth(1)"));
+        assertEquals(new LocatorParser.PlatformLocator("CSS", "form div.item input[type=\"text\"]"),
+                LocatorParser.parse("page.locator('form').locator('div.item').locator('input[type=\"text\"]')"));
+        Map<String, Object> bodyFallbackDto = LocatorParser.elementDto(
+                new LocatorParser.PlatformLocator("CSS", "body"), "输入框", "getByRole('textbox')");
+        assertNotEquals("body", ((Map<?, ?>) bodyFallbackDto.get("customLocator")).get("locatorValue"));
+    }
+
+    @Test
+    void extractsMultilineLocatorAndIframeChainExpressions() {
+        String reply = "### Ran Playwright code\n```js\nawait page\n  .locator('#iframe_content')\n  .contentFrame()\n  .getByRole('button', { name: '登录' });\n```\n- Page URL: https://x.test/";
+        String expr = LocatorParser.extractExpression(reply);
+        assertEquals("locator('#iframe_content').contentFrame().getByRole('button', { name: '登录' })", expr);
+        LocatorParser.FrameChainLocator fc = LocatorParser.parseWithFrames(expr);
+        assertEquals(1, fc.iframeChain().size(), "完整链式表达式保留外层 iframe 前缀");
+        assertEquals(new LocatorParser.PlatformLocator("ROLE", "button::登录"), fc.locator());
+        LocatorParser.FrameChainLocator full = LocatorParser.parseWithFrames("await page.locator('#iframe_content')\n .contentFrame()\n .getByRole('button', { name: '登录' })");
+        assertEquals(1, full.iframeChain().size());
+        assertEquals("#iframe_content", full.iframeChain().get(0).value());
+        assertEquals(new LocatorParser.PlatformLocator("ROLE", "button::登录"), full.locator());
     }
 
     @Test

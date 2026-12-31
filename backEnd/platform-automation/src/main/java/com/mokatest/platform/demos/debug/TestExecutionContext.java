@@ -135,7 +135,7 @@ public abstract class TestExecutionContext {
      *
      * @param index
      */
-    protected void switchToPage(int index) {
+    public void switchToPage(int index) {
         if (index >= 0 && index < allPages.size()) {
             currentPageIndex.set(index);
             Page page = allPages.get(index);

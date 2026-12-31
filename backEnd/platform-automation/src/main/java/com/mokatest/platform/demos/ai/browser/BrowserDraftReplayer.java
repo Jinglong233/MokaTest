@@ -53,7 +53,23 @@ public class BrowserDraftReplayer {
                     }
                     failedStep = step.stepName();
                     Map<String, Object> args = resolveVars(step.mcpArguments(), runtimeSecrets);
-                    if ("custom:verify_url".equals(step.mcpTool())) {
+                    if ("custom:open_page_new_tab".equals(step.mcpTool())) {
+                        PlaywrightMcpSession.McpReply tabReply = session.callTool("browser_tabs", mapOf("action", "new", "url", args.get("url")));
+                        if (tabReply.error()) {
+                            throw new IllegalStateException("新标签页打开失败: " + abbreviate(tabReply.text(), 200));
+                        }
+                    } else if ("custom:switch_tab".equals(step.mcpTool())) {
+                        PlaywrightMcpSession.McpReply tabReply = session.callTool("browser_tabs",
+                                mapOf("action", "select", "index", args.get("index")));
+                        if (tabReply.error()) {
+                            throw new IllegalStateException("切换标签页失败: " + abbreviate(tabReply.text(), 200));
+                        }
+                    } else if ("custom:wait_time".equals(step.mcpTool())) {
+                        PlaywrightMcpSession.McpReply waitReply = session.callTool("browser_wait_for", mapOf("time", args.get("time")));
+                        if (waitReply.error()) {
+                            throw new IllegalStateException("等待步骤失败: " + abbreviate(waitReply.text(), 200));
+                        }
+                    } else if ("custom:verify_url".equals(step.mcpTool())) {
                         PlaywrightMcpSession.McpReply snap = session.callTool("browser_snapshot", mapOf());
                         String fragment = String.valueOf(args.get("fragment"));
                         String currentUrl = BrowserExploreTools.extractPageUrl(snap.text());

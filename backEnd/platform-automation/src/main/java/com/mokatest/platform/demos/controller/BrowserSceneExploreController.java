@@ -46,7 +46,7 @@ public class BrowserSceneExploreController {
     public ResponseVO replayTask(@PathVariable("taskId") String taskId,
                                  @RequestBody BrowserSceneExploreService.ReplayRequest request) {
         return ResponseVO.success(browserSceneExploreService.replayTask(taskId, request.getSteps(),
-                request.getLiveToken(), request.getStepLocalIds()));
+                request.getLiveToken(), request.getStepLocalIds(), request.getSceneSetting()));
     }
 
     @SaCheckPermission("auto:scene:view")

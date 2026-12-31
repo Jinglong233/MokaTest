@@ -51,7 +51,9 @@ class FramePatchAndApplyServiceTest {
         debugSessionManager = mock(DebugSessionManager.class);
         fileStorageService = mock(FileStorageService.class);
         store = new LocatorHealProposalStore();
-        framePatchService = new FramePatchService(testStepMapper, fileStorageService, mock(StepBuilder.class), store);
+        framePatchService = spy(new FramePatchService(testStepMapper, fileStorageService, mock(StepBuilder.class), store));
+        doReturn(Map.of("passed", true, "failedStepName", "", "errorMessage", ""))
+                .when(framePatchService).verifyPatchedStepsHeadless(any(), anyList());
         applyService = new LocatorHealApplyService(store, testStepMapper, elementMapper, sceneMapper,
                 debugSessionManager, fileStorageService, framePatchService);
 
@@ -286,6 +288,43 @@ class FramePatchAndApplyServiceTest {
     }
 
     @Test
+    void patchAdoptBlockedByCleanReplayFailureUnlessForced() {
+        db.put(10, row(10, "OPEN_PAGE", 1, new LinkedHashMap<>(Map.of("stepType", "OPEN_PAGE", "url", "http://x"))));
+        db.put(20, row(20, "CLICK", 2, new LinkedHashMap<>(Map.of("stepType", "CLICK", "element", customDto("CSS", "#login")))));
+        List<TestStep> before = db.values().stream().map(FramePatchService::copyStep).toList();
+
+        FramePatchService.PatchedBuild build = framePatchService.buildPatchedSteps(before, 20, "ACTION_ELEMENT",
+                "element", null, null, "登录", List.of(Map.of("type", "CSS", "value", "#login")),
+                List.of(), List.of(loc("CSS", "iframe#login")), 20, false, false);
+
+        LocatorHealProposalStore.Proposal p = baseProposal("s-gate", "IFRAME", "CURRENT_STEP");
+        p.setPatchKind("IFRAME");
+        p.setHealResultStatus("FRAME_PATCH_RUNTIME_APPLIED");
+        p.setVerifyStatus("VERIFIED");
+        p.setUpdateTargetLocator(false);
+        p.setReuseExistingExit(true);
+        p.setBoundaryAfterStepId(20);
+        p.setNewChain(List.of(Map.of("type", "CSS", "value", "#login")));
+        p.setCurrentRootChain(List.of());
+        p.setTargetRootChain(List.of(loc("CSS", "iframe#login")));
+        p.setBaseSceneFingerprint(FramePatchService.sceneFingerprint(before));
+        store.save(p);
+
+        doReturn(Map.of("passed", false, "failedStepName", "点击登录", "errorMessage", "Timeout 12000ms exceeded"))
+                .when(framePatchService).verifyPatchedStepsHeadless(any(), anyList());
+
+        Exception ex = assertThrows(Exception.class,
+                () -> applyService.applyInternal("s-gate", "CURRENT_STEP", 1, "user1", false));
+        assertTrue(String.valueOf(ex.getMessage()).contains("干净回放验证未通过"), "干净回放未通过时拒绝直接落库");
+        assertEquals(2, db.size(), "校验失败时事务不落任何新步骤");
+        assertEquals("PENDING", p.getStatus());
+
+        Map<String, Object> forced = applyService.applyInternal("s-gate", "CURRENT_STEP", 1, "user1", false, true);
+        assertEquals("APPLIED", forced.get("status"), "force=true 时允许用户确认后强制落库");
+        assertEquals(3, db.size());
+    }
+
+    @Test
     void runtimeAppliedIframePatchAppliesWithoutCleanReplay() {
         db.put(10, row(10, "OPEN_PAGE", 1, new LinkedHashMap<>(Map.of("stepType", "OPEN_PAGE", "url", "http://x"))));
         db.put(20, row(20, "CLICK", 2, new LinkedHashMap<>(Map.of("stepType", "CLICK", "element", customDto("CSS", "#login")))));
@@ -436,6 +475,42 @@ class FramePatchAndApplyServiceTest {
         Map<String, Object> detail13After = HealJson.toMap(db.get(13).getStepDetail());
         assertEquals("#acc-new", HealJson.toMap(HealJson.toMap(detail13After.get("element")).get("customLocator")).get("locatorValue"),
                 "剩余的 LOC:13 定位项被正确落库");
+    }
+
+    @Test
+    void multiLegLcaUsesRealFrameIdentitiesAndActualEndCurrentFrame() {
+        List<TestStep> source = List.of(
+                row(20, "KEYBOARD", 1, new LinkedHashMap<>(Map.of("stepType", "KEYBOARD", "element", customDto("CSS", "#acc")))),
+                row(21, "CLICK", 2, new LinkedHashMap<>(Map.of("stepType", "CLICK", "element", customDto("CSS", "#btn")))));
+
+        LocatorCandidate aCss1 = loc("CSS", "iframe#a");
+        LocatorCandidate aCss2 = loc("CSS", "iframe[id='a']");
+        LocatorCandidate bCss = loc("CSS", "#innerB");
+        LocatorCandidate aCssAlt = loc("CSS", "iframe[name='aFrame']");
+
+        FrameLeg leg0 = new FrameLeg(20, List.of(aCss1), "ACTION_ELEMENT", "element",
+                null, null, "输入账号", null, List.of("FRAME_A_0"), List.of(List.of(aCss1, aCssAlt)));
+        FrameLeg leg1 = new FrameLeg(21, List.of(aCss2, bCss), "ACTION_ELEMENT", "element",
+                null, null, "点内层", null, List.of("FRAME_A_0", "FRAME_B_1"), List.of(List.of(aCss2), List.of(bCss)));
+
+        FramePatchService.PatchedBuild build = framePatchService.buildPatchedStepsForLegs(
+                source, 20, "ACTION_ELEMENT", "element", null, null, "输入账号",
+                null, List.of(), List.of(leg0, leg1), 21, false, true,
+                new FramePatchService.LevelCtx(List.of(), List.of(), null),
+                new FramePatchService.LevelCtx(List.of(), List.of(), null));
+
+        List<Integer> tempPos = new ArrayList<>();
+        List<TestStep> steps = build.patchedSteps();
+        for (int i = 0; i < steps.size(); i++) if (steps.get(i).getId() < 0) tempPos.add(i);
+        assertEquals(2, tempPos.size(), "外层 Frame 身份相同不重退重进（仅首步切A + 第二步前切内层B），边界结束已在主页面不再补恢复EXIT");
+        List<Map<String, Object>> tempPreview = build.insertedPreview().stream()
+                .filter(m -> Boolean.TRUE.equals(m.get("inserted"))).toList();
+        assertEquals(List.of("LEG0:0", "LEG1:0"), tempPreview.stream().map(m -> String.valueOf(m.get("itemKey"))).toList());
+
+        Map<String, Object> outerStepDetail = HealJson.toMap(steps.get(tempPos.get(0)).getStepDetail());
+        Map<String, Object> outerEl = (Map<String, Object>) outerStepDetail.get("element");
+        Map<String, Object> outerCustom = (Map<String, Object>) outerEl.get("customLocator");
+        assertEquals(2, ((List<?>) outerCustom.get("locatorChain")).size(), "外层 A 切入步骤携带多候选 locatorChain");
     }
 
     private static boolean ObjectsEq(Object a, Object b) {

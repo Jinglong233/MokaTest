@@ -38,7 +38,7 @@ class BrowserExploreToolsIframeTest {
 
         List<BrowserExploreModels.DraftStep> steps = new ArrayList<>();
         BrowserExploreTools tools = new BrowserExploreTools(session, steps, new ArrayList<>());
-        tools.open_page("https://v1.chaoxing.test/login");
+        tools.open_page("https://v1.chaoxing.test/login", false);
         tools.fill_input("e5", "18161775684", "手机号输入框");
         tools.fill_input("e6", "654321", "密码输入框");
         tools.fill_input("e10", "1234", "主页面验证码输入框");
@@ -63,6 +63,45 @@ class BrowserExploreToolsIframeTest {
         assertEquals("custom:iframe_switch", steps.get(1).mcpTool());
         assertEquals("locator('#iframe_content').contentFrame().getByPlaceholder('手机号')",
                 steps.get(2).mcpArguments().get("target"), "MCP 回放 target 保留完整链式表达式以跨 frame 定位");
+    }
+
+    @Test
+    void queryParamChangeKeepsIframeContextAndWaitAndSpecialKeysPersisted() {
+        PlaywrightMcpSession session = mock(PlaywrightMcpSession.class);
+        when(session.callTool(anyString(), anyMap())).thenAnswer(inv -> {
+            String tool = inv.getArgument(0);
+            if ("browser_generate_locator".equals(tool)) {
+                return new PlaywrightMcpSession.McpReply(false,
+                        "locator('#iframeMenu').contentFrame().getByRole('button', { name: '确定' })", 0);
+            }
+            if ("browser_click".equals(tool)) {
+                return new PlaywrightMcpSession.McpReply(false, "Done\n- Page URL: https://v1.chaoxing.test/manage?fid=2", 0);
+            }
+            return new PlaywrightMcpSession.McpReply(false, "Done\n- Page URL: https://v1.chaoxing.test/manage?ws=1", 0);
+        });
+
+        List<BrowserExploreModels.DraftStep> steps = new ArrayList<>();
+        BrowserExploreTools tools = new BrowserExploreTools(session, steps, new ArrayList<>());
+        tools.open_page("https://v1.chaoxing.test/manage?ws=1", false);
+        tools.click_element("e1", "按钮1", false);
+        tools.click_element("e2", "按钮2", false);
+        tools.wait_for("加载完成", null, 3);
+        tools.press_key("Escape");
+        tools.press_key("Tab");
+
+        List<String> types = steps.stream().map(BrowserExploreModels.DraftStep::stepType).toList();
+        assertEquals(List.of("OPEN_PAGE", "IFRAME", "CLICK", "CLICK", "WAIT", "KEYBOARD", "KEYBOARD"), types,
+                "同路径仅 query 参数变化不应清空 iframe 状态，同一 iframe 内只切一次");
+
+        Map<String, Object> waitDetail = steps.get(4).stepDetail();
+        assertEquals("TIME", waitDetail.get("waitType"));
+        assertEquals(3, waitDetail.get("waitTime"));
+        assertEquals("custom:wait_time", steps.get(4).mcpTool());
+
+        assertEquals("ESCAPE", steps.get(5).stepDetail().get("keyboardKey"));
+        assertEquals("Escape", steps.get(5).mcpArguments().get("key"));
+        assertEquals("TAB", steps.get(6).stepDetail().get("keyboardKey"));
+        assertEquals("Tab", steps.get(6).mcpArguments().get("key"));
     }
 
     @Test

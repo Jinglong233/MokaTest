@@ -23,7 +23,8 @@ public class LocatorHealController {
     public ResponseVO apply(@PathVariable("suggestionId") String suggestionId,
                             @RequestBody(required = false) ApplyRequest request) {
         return ResponseVO.success(locatorHealApplyService.apply(suggestionId,
-                request != null ? request.getScope() : null));
+                request != null ? request.getScope() : null,
+                request != null && Boolean.TRUE.equals(request.getForce())));
     }
 
     @SaCheckPermission("auto:step:update")
@@ -51,6 +52,7 @@ public class LocatorHealController {
     @Data
     public static class ApplyRequest {
         private String scope;
+        private Boolean force;
     }
 
     @Data

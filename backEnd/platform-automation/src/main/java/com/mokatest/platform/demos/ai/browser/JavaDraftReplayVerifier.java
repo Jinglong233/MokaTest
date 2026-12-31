@@ -55,6 +55,20 @@ public class JavaDraftReplayVerifier {
                                       int rounds,
                                       String liveToken,
                                       List<Integer> stepLocalIds) {
+        return verify(draftSteps, runtimeSecrets, environmentId, storageStateJson, projectId, taskId, rounds,
+                liveToken, stepLocalIds, null);
+    }
+
+    public Map<String, Object> verify(List<RecordStepDraftVO> draftSteps,
+                                      Map<String, String> runtimeSecrets,
+                                      Integer environmentId,
+                                      String storageStateJson,
+                                      Integer projectId,
+                                      String taskId,
+                                      int rounds,
+                                      String liveToken,
+                                      List<Integer> stepLocalIds,
+                                      SceneSetting sceneSettingOverride) {
         long totalStart = System.currentTimeMillis();
         List<Map<String, Object>> roundResults = new ArrayList<>();
         int required = Math.max(1, rounds);
@@ -64,24 +78,21 @@ public class JavaDraftReplayVerifier {
         if (hasLive) DraftLiveProgressStore.start(liveToken);
 
         try {
-        SceneSetting sceneSetting = new SceneSetting();
-        sceneSetting.getSceneBrowserConfig().setWindowSize("1440x900");
-        if (environmentId != null) {
-            ApiSceneConfig apiConfig = new ApiSceneConfig();
-            apiConfig.setEnvironmentId(environmentId);
-            sceneSetting.setApiSceneConfig(apiConfig);
-        }
+        SceneSetting sceneSetting = buildReplaySceneSetting(sceneSettingOverride, environmentId, new SceneSetting());
         Environment env = sceneEnvironmentSupport.resolveSceneEnvironment(sceneSetting);
         Map<String, Object> baseVars = new HashMap<>();
         sceneEnvironmentSupport.injectEnvironmentVariables(baseVars, env, String.valueOf(projectId));
 
         for (int r = 1; r <= required; r++) {
             if (hasLive) DraftLiveProgressStore.start(liveToken);
-            List<StepTreeNode> nodes = buildNodes(draftSteps, runtimeSecrets, projectId, stepLocalIds);
+            List<StepTreeNode> nodes = buildNodes(draftSteps, runtimeSecrets, projectId, stepLocalIds,
+                    sceneSettingOverride != null ? sceneSetting.getSetting() : null);
             PlaywrightDraftReplaySession session = new PlaywrightDraftReplaySession(
                     sceneSetting, storageStateJson, baseVars, nodes, fileStorageService,
                     "browser-ai/" + projectId + "/" + taskId + "/replay-" + System.currentTimeMillis() + "-r" + r + "/trace.zip")
                     .withLiveToken(liveToken);
+            session.setSceneEnvironment(env);
+            BrowserLivePreviewStore.setStage(liveToken, "REPLAYING");
             session.executeTest();
 
             Map<String, Object> item = mapOf(
@@ -103,6 +114,7 @@ public class JavaDraftReplayVerifier {
 
         boolean finalPassed = allPassed && passedCount == required;
         if (hasLive) DraftLiveProgressStore.finish(liveToken, finalPassed);
+        BrowserLivePreviewStore.finish(liveToken, finalPassed);
         return mapOf(
                 "passed", finalPassed,
                 "requiredRounds", required,
@@ -111,13 +123,58 @@ public class JavaDraftReplayVerifier {
                 "totalDurationMs", System.currentTimeMillis() - totalStart);
         } catch (RuntimeException e) {
             if (hasLive) DraftLiveProgressStore.finish(liveToken, false);
+            BrowserLivePreviewStore.finish(liveToken, false);
             throw e;
         }
     }
 
+    static SceneSetting buildReplaySceneSetting(SceneSetting override, Integer fallbackEnvId, SceneSetting defaults) {
+        SceneSetting base = defaults != null ? defaults : new SceneSetting();
+        SceneSetting sceneSetting = override != null
+                ? GSON.fromJson(GSON.toJson(override), SceneSetting.class)
+                : GSON.fromJson(GSON.toJson(base), SceneSetting.class);
+        if (sceneSetting.getSceneBrowserConfig() == null) {
+            sceneSetting.setSceneBrowserConfig(
+                    GSON.fromJson(GSON.toJson(base.getSceneBrowserConfig()),
+                            com.mokatest.platform.demos.domain.ui.SceneBrowserConfig.class));
+        }
+        if (sceneSetting.getSetting() == null) {
+            sceneSetting.setSetting(GSON.fromJson(GSON.toJson(base.getSetting()),
+                    com.mokatest.platform.demos.domain.ui.Setting.class));
+        }
+        if (override == null || sceneSetting.getSceneBrowserConfig().getWindowSize() == null
+                || sceneSetting.getSceneBrowserConfig().getWindowSize().isBlank()) {
+            sceneSetting.getSceneBrowserConfig().setWindowSize("1440x900");
+        }
+        var b = sceneSetting.getSceneBrowserConfig();
+        var db = base.getSceneBrowserConfig();
+        if (b.getBrowserType() == null) b.setBrowserType(db.getBrowserType());
+        if (b.getRunningType() == null) b.setRunningType(db.getRunningType());
+        if (b.getWindowMode() == null) b.setWindowMode(db.getWindowMode());
+        if (b.getDeviceType() == null) b.setDeviceType(db.getDeviceType());
+        var st = sceneSetting.getSetting();
+        var ds = base.getSetting();
+        if (st.getTimeout() == null || st.getTimeout() < 0) st.setTimeout(ds.getTimeout());
+        if (st.getPreExecuteWaitingTime() == null) st.setPreExecuteWaitingTime(0);
+        if (st.getWaitingTimeAfterExecution() == null) st.setWaitingTimeAfterExecution(0);
+        if (st.getScreenshotConfiguration() == null) st.setScreenshotConfiguration(ds.getScreenshotConfiguration());
+        if (st.getErrorHandlingStrategy() == null) st.setErrorHandlingStrategy(ds.getErrorHandlingStrategy());
+        if (sceneSetting.getApiSceneConfig() == null) sceneSetting.setApiSceneConfig(new ApiSceneConfig());
+        Integer envId = sceneSetting.getApiSceneConfig().getEnvironmentId() != null
+                ? sceneSetting.getApiSceneConfig().getEnvironmentId() : fallbackEnvId;
+        sceneSetting.getApiSceneConfig().setEnvironmentId(envId);
+        return sceneSetting;
+    }
+
     private List<StepTreeNode> buildNodes(List<RecordStepDraftVO> draftSteps,
                                           Map<String, String> runtimeSecrets, Integer projectId,
-                                          List<Integer> stepLocalIds) {
+                                          List<Integer> stepLocalIds,
+                                          com.mokatest.platform.demos.domain.ui.Setting sceneCommonSetting) {
+        Map<String, Object> overrideSettingMap = sceneCommonSetting != null
+                ? GSON.fromJson(GSON.toJson(sceneCommonSetting), new TypeToken<Map<String, Object>>() {
+                }.getType()) : null;
+        if (overrideSettingMap != null) overrideSettingMap.put("isSetting", 1);
+
         List<StepTreeNode> nodes = new ArrayList<>();
         for (int i = 0; i < draftSteps.size(); i++) {
             RecordStepDraftVO src = draftSteps.get(i);
@@ -125,6 +182,11 @@ public class JavaDraftReplayVerifier {
                     ? new HashMap<>()
                     : GSON.fromJson(GSON.toJson(src.getStepDetail()), new TypeToken<Map<String, Object>>() {}.getType());
             StepDetailSanitizer.normalizeElementFields(detailCopy);
+            if (overrideSettingMap != null) {
+                detailCopy.put("setting", GSON.fromJson(GSON.toJson(overrideSettingMap),
+                        new TypeToken<Map<String, Object>>() {
+                        }.getType()));
+            }
             resolveSecretsInMap(detailCopy, runtimeSecrets);
             detailCopy.putIfAbsent("stepType", src.getStepType());
             detailCopy.putIfAbsent("setting", BrowserExploreModels.defaultSetting());

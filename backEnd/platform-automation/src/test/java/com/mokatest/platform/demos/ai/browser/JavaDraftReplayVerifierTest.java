@@ -216,6 +216,13 @@ class JavaDraftReplayVerifierTest {
         Map<String, Object> report = verifier.verify(steps, Map.of(), null, null, 1, "iframe-pass", 2,
                 "live-test-token-1", List.of(101, 102, 103, 104, 105, 106));
         assertEquals(Boolean.TRUE, report.get("passed"), "iframe 切换后内部输入/点击 + EXIT 后主页断言应通过：" + new Gson().toJson(report));
+        Map<String, Object> preview = BrowserLivePreviewStore.snapshot("live-test-token-1");
+        assertEquals("FINISHED", preview.get("status"), "回放结束后画面预览状态应为 FINISHED");
+        List<Map<String, Object>> previewTabs = (List<Map<String, Object>>) preview.get("tabs");
+        assertFalse(previewTabs.isEmpty(), "开启 liveToken 回放应推送标签页快照");
+        assertTrue(previewTabs.stream().anyMatch(t -> t.get("image") != null), "回放期间应捕获到至少一帧实时画面");
+        List<Map<String, Object>> livePointers = (List<Map<String, Object>>) preview.get("pointers");
+        assertFalse(livePointers.isEmpty(), "Java 回放点击按钮应产生 pointerdown 点击演示坐标");
         Map<String, Object> liveSnap = DraftLiveProgressStore.snapshot("live-test-token-1");
         assertEquals("PASSED", liveSnap.get("status"), "实时进度状态应在回放结束后标记 PASSED");
         List<Map<String, Object>> liveResults = (List<Map<String, Object>>) liveSnap.get("results");

@@ -67,6 +67,8 @@ public class KeyboardStep extends AbstractNecessaryElementTestStep {
                     case SPACE -> context.getCurrentPage().keyboard().press("Space");
                     // 回退Backspace
                     case BACKSPACE -> context.getCurrentPage().keyboard().press("Backspace");
+                    case ESCAPE -> context.getCurrentPage().keyboard().press("Escape");
+                    case TAB -> context.getCurrentPage().keyboard().press("Tab");
                     // 键盘输入
                     case PRESS_INPUT -> context.getCurrentPage().keyboard().insertText(inputValue);
                 }

@@ -25,4 +25,6 @@ public class AiRuntimeFrameContext {
     private Integer lastCheckedStepId;
     private boolean lastStepStartedInTargetFrame;
     private List<FrameLeg> legs = new ArrayList<>();
+    private List<com.mokatest.platform.demos.domain.ui.LocatorCandidate> endCurrentRootChain;
+    private List<String> endCurrentIdentities;
 }

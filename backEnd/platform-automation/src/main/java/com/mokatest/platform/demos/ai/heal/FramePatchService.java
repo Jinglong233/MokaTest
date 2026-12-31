@@ -61,6 +61,48 @@ public class FramePatchService {
 
     public List<LocatorCandidate> computeRootFrameChain(com.microsoft.playwright.Page page,
                                                          com.microsoft.playwright.Frame targetFrame) {
+        List<List<LocatorCandidate>> groups = computeRootFrameCandidateGroups(page, targetFrame);
+        if (groups == null) return null;
+        List<LocatorCandidate> chain = new ArrayList<>();
+        for (List<LocatorCandidate> g : groups) chain.add(g.get(0));
+        return chain;
+    }
+
+    public List<String> computeFrameIdentities(com.microsoft.playwright.Page page,
+                                               com.microsoft.playwright.Frame targetFrame) {
+        List<com.microsoft.playwright.Frame> rootToLeaf = rootFramesTo(page, targetFrame);
+        if (rootToLeaf == null) return null;
+        List<String> ids = new ArrayList<>();
+        for (com.microsoft.playwright.Frame f : rootToLeaf) {
+            String url = safeFrameUrl(f);
+            if (!HealJson.isBlank(url)) {
+                int q = url.indexOf('?');
+                int h = url.indexOf('#');
+                int cut = q >= 0 && h >= 0 ? Math.min(q, h) : Math.max(q, h);
+                if (cut >= 0) url = url.substring(0, cut);
+            }
+            ids.add(url + "#" + f.name() + "#" + ids.size());
+        }
+        return ids;
+    }
+
+    public List<List<LocatorCandidate>> computeRootFrameCandidateGroups(com.microsoft.playwright.Page page,
+                                                                        com.microsoft.playwright.Frame targetFrame) {
+        List<com.microsoft.playwright.Frame> rootToLeaf = rootFramesTo(page, targetFrame);
+        if (rootToLeaf == null) return null;
+        List<List<LocatorCandidate>> groups = new ArrayList<>();
+        com.microsoft.playwright.Frame parent = page.mainFrame();
+        for (com.microsoft.playwright.Frame child : rootToLeaf) {
+            List<LocatorCandidate> cands = findFrameContainerCandidates(parent, child);
+            if (cands.isEmpty()) return null;
+            groups.add(cands);
+            parent = child;
+        }
+        return groups;
+    }
+
+    private List<com.microsoft.playwright.Frame> rootFramesTo(com.microsoft.playwright.Page page,
+                                                             com.microsoft.playwright.Frame targetFrame) {
         if (page == null || targetFrame == null || targetFrame.isDetached()) return null;
         List<com.microsoft.playwright.Frame> rootToLeaf = new ArrayList<>();
         com.microsoft.playwright.Frame cur = targetFrame;
@@ -70,33 +112,37 @@ public class FramePatchService {
         }
         if (cur == null && !targetFrame.equals(page.mainFrame())) return null;
         Collections.reverse(rootToLeaf);
-
-        List<LocatorCandidate> chain = new ArrayList<>();
-        com.microsoft.playwright.Frame parent = page.mainFrame();
-        for (com.microsoft.playwright.Frame child : rootToLeaf) {
-            LocatorCandidate frameLoc = findUniqueFrameElementLocator(parent, child);
-            if (frameLoc == null) return null;
-            chain.add(frameLoc);
-            parent = child;
-        }
-        return chain;
+        return rootToLeaf;
     }
 
-    private LocatorCandidate findUniqueFrameElementLocator(com.microsoft.playwright.Frame parent,
-                                                           com.microsoft.playwright.Frame child) {
+    private List<LocatorCandidate> findFrameContainerCandidates(com.microsoft.playwright.Frame parent,
+                                                                com.microsoft.playwright.Frame child) {
+        List<LocatorCandidate> found = new ArrayList<>();
         try {
             com.microsoft.playwright.ElementHandle handle = child.frameElement();
-            if (handle == null) return null;
+            if (handle == null) return found;
             String id = safeAttr(handle, "id");
             String name = safeAttr(handle, "name");
             String src = safeAttr(handle, "src");
             String title = safeAttr(handle, "title");
             List<String> selectors = new ArrayList<>();
-            if (!HealJson.isBlank(id)) selectors.add("iframe[id=\"" + escapeAttr(id) + "\"]");
-            if (!HealJson.isBlank(name)) selectors.add("iframe[name=\"" + escapeAttr(name) + "\"]");
-            if (!HealJson.isBlank(title)) selectors.add("iframe[title=\"" + escapeAttr(title) + "\"]");
-            if (!HealJson.isBlank(src) && src.length() <= 300) {
-                selectors.add("iframe[src=\"" + escapeAttr(src) + "\"]");
+            if (!HealJson.isBlank(id)) selectors.add("iframe[id=\"" + escapeAttr(id.trim()) + "\"]");
+            if (!HealJson.isBlank(name)) selectors.add("iframe[name=\"" + escapeAttr(name.trim()) + "\"]");
+            if (!HealJson.isBlank(title)) selectors.add("iframe[title=\"" + escapeAttr(title.trim()) + "\"]");
+            if (!HealJson.isBlank(src)) {
+                String cleanSrc = src.trim();
+                if (!cleanSrc.startsWith("about:")) {
+                    if (cleanSrc.length() <= 200 && !cleanSrc.contains(" ")) {
+                        selectors.add("iframe[src=\"" + escapeAttr(cleanSrc) + "\"]");
+                    } else {
+                        String prefix = cleanSrc.split("\\s+")[0];
+                        int q = prefix.indexOf('?');
+                        if (q > 30) prefix = prefix.substring(0, q);
+                        if (prefix.length() >= 20) {
+                            selectors.add("iframe[src^=\"" + escapeAttr(prefix) + "\"]");
+                        }
+                    }
+                }
             }
             String structuralCss = structuralCssPath(handle);
             if (!HealJson.isBlank(structuralCss)) selectors.add(structuralCss);
@@ -115,16 +161,16 @@ public class FramePatchService {
                         out.setType("CSS");
                         out.setValue(selector);
                         out.setScore(selector.equals(structuralCss) ? 85.0 : 95.0);
-                        return out;
+                        found.add(out);
                     }
                 } catch (Exception ignoreOneSelector) {
                     // 单个候选选择器查询异常时继续尝试后续选择器
                 }
             }
         } catch (Exception e) {
-            log.warn("[AiHeal] 提取 iframe 容器唯一定位失败 frame={}: {}", safeFrameUrl(child), e.getMessage());
+            log.warn("[AiHeal] 提取 iframe 容器多候选定位失败 frame={}: {}", safeFrameUrl(child), e.getMessage());
         }
-        return null;
+        return found;
     }
 
     private static String structuralCssPath(com.microsoft.playwright.ElementHandle handle) {
@@ -176,14 +222,27 @@ public class FramePatchService {
     public record PatchedBuild(List<TestStep> patchedSteps, List<Map<String, Object>> insertedPreview) {
     }
 
+    public record LevelCtx(List<LocatorCandidate> chain, List<String> ids,
+                           List<List<LocatorCandidate>> groups) {
+    }
+
     private List<TransitionItem> transitionItems(List<LocatorCandidate> from, List<LocatorCandidate> to,
                                                  boolean restoring) {
+        return transitionItems(new LevelCtx(from, null, null), new LevelCtx(to, null, null), restoring);
+    }
+
+    private List<TransitionItem> transitionItems(LevelCtx from, LevelCtx to, boolean restoring) {
         List<TransitionItem> out = new ArrayList<>();
-        List<LocatorCandidate> fromSafe = from == null ? List.of() : from;
-        List<LocatorCandidate> toSafe = to == null ? List.of() : to;
+        List<LocatorCandidate> fromSafe = from.chain() == null ? List.of() : from.chain();
+        List<LocatorCandidate> toSafe = to.chain() == null ? List.of() : to.chain();
+        List<String> fromIds = from.ids() != null && from.ids().size() == fromSafe.size() ? from.ids() : null;
+        List<String> toIds = to.ids() != null && to.ids().size() == toSafe.size() ? to.ids() : null;
         int common = 0;
-        while (common < fromSafe.size() && common < toSafe.size()
-                && chainKey(fromSafe.get(common)).equals(chainKey(toSafe.get(common)))) {
+        while (common < fromSafe.size() && common < toSafe.size()) {
+            boolean same = fromIds != null && toIds != null
+                    ? Objects.equals(fromIds.get(common), toIds.get(common))
+                    : chainKey(fromSafe.get(common)).equals(chainKey(toSafe.get(common)));
+            if (!same) break;
             common++;
         }
         for (int i = fromSafe.size() - 1; i >= common; i--) {
@@ -198,6 +257,12 @@ public class FramePatchService {
             Map<String, Object> elementDto = LocatorParser.elementDto(
                     new LocatorParser.PlatformLocator(frameLoc.getType().toUpperCase(), frameLoc.getValue()),
                     "iframe框架", null);
+            List<List<LocatorCandidate>> groups = to.groups();
+            if (groups != null && i < groups.size() && groups.get(i) != null && !groups.get(i).isEmpty()) {
+                Map<String, Object> custom = HealJson.toMap(elementDto.get("customLocator"));
+                custom.put("locatorChain", HealJson.fromLocatorCandidates(groups.get(i)));
+                elementDto.put("customLocator", custom);
+            }
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("stepType", "IFRAME");
             detail.put("switchIframeType", "ELEMENT");
@@ -345,6 +410,19 @@ public class FramePatchService {
                                                 List<LocatorCandidate> startRootChain,
                                                 List<FrameLeg> legs, Integer boundaryAfterStepId,
                                                 boolean updateTargetLocator, boolean emitPostExit) {
+        return buildPatchedStepsForLegs(sourceSteps, anchorStepId, targetType, elementField, assertLocation, assertIndex,
+                fallbackName, targetNewChain, startRootChain, legs, boundaryAfterStepId, updateTargetLocator, emitPostExit,
+                null, null);
+    }
+
+    public PatchedBuild buildPatchedStepsForLegs(List<TestStep> sourceSteps, Integer anchorStepId,
+                                                String targetType, String elementField,
+                                                String assertLocation, Integer assertIndex,
+                                                String fallbackName, List<Map<String, Object>> targetNewChain,
+                                                List<LocatorCandidate> startRootChain,
+                                                List<FrameLeg> legs, Integer boundaryAfterStepId,
+                                                boolean updateTargetLocator, boolean emitPostExit,
+                                                LevelCtx startLevelCtx, LevelCtx endLevelCtx) {
         List<TestStep> all = new ArrayList<>();
         TestStep anchor = null;
         for (TestStep src : sourceSteps) {
@@ -356,8 +434,9 @@ public class FramePatchService {
             throw new IllegalArgumentException("目标步骤不存在：" + anchorStepId);
         }
 
-        List<LocatorCandidate> startChain = startRootChain == null ? List.of() : startRootChain;
-        List<LocatorCandidate> prevChain = startChain;
+        LevelCtx startSafe = startLevelCtx != null && startLevelCtx.chain() != null
+                ? startLevelCtx : new LevelCtx(startRootChain, null, null);
+        LevelCtx prev = startSafe;
         Map<Integer, List<TestStep>> preByStepId = new LinkedHashMap<>();
         Map<Integer, String> phaseByTempId = new LinkedHashMap<>();
         Map<Integer, String> itemKeyByTempId = new LinkedHashMap<>();
@@ -367,8 +446,8 @@ public class FramePatchService {
             for (int legIdx = 0; legIdx < legs.size(); legIdx++) {
                 FrameLeg leg = legs.get(legIdx);
                 Integer legAnchorId = leg.startStepId() != null ? leg.startStepId() : anchorStepId;
-                List<LocatorCandidate> legChain = leg.rootChain() == null ? List.of() : leg.rootChain();
-                List<TransitionItem> legTransitions = transitionItems(prevChain, legChain, false);
+                LevelCtx legCtx = new LevelCtx(leg.rootChain(), leg.frameIdentities(), leg.levelCandidates());
+                List<TransitionItem> legTransitions = transitionItems(prev, legCtx, false);
                 for (int ti = 0; ti < legTransitions.size(); ti++) {
                     TransitionItem item = legTransitions.get(ti);
                     TestStep tmp = newPatchStep(anchor, item.detail(), -100000 - seq++);
@@ -394,13 +473,14 @@ public class FramePatchService {
                         legTarget.setStepDetail(HealJson.GSON.toJson(detail));
                     }
                 }
-                prevChain = legChain;
+                prev = legCtx;
             }
         }
 
         List<TestStep> postEntities = new ArrayList<>();
         if (emitPostExit) {
-            List<TransitionItem> postTrans = transitionItems(prevChain, startChain, true);
+            LevelCtx endFrom = endLevelCtx != null && endLevelCtx.chain() != null ? endLevelCtx : prev;
+            List<TransitionItem> postTrans = transitionItems(endFrom, startSafe, true);
             for (int ti = 0; ti < postTrans.size(); ti++) {
                 TransitionItem item = postTrans.get(ti);
                 TestStep tmp = newPatchStep(anchor, item.detail(), -100000 - seq++);
@@ -503,7 +583,8 @@ public class FramePatchService {
             for (FrameLeg leg : p.getFrameLegs()) {
                 if (leg.newChain() != null && skip.contains(locItemKey(leg.startStepId()))) {
                     effLegs.add(new FrameLeg(leg.startStepId(), leg.rootChain(), leg.targetType(), leg.elementField(),
-                            leg.assertLocation(), leg.assertIndex(), leg.fallbackName(), null));
+                            leg.assertLocation(), leg.assertIndex(), leg.fallbackName(), null,
+                            leg.frameIdentities(), leg.levelCandidates()));
                 } else {
                     effLegs.add(leg);
                 }
@@ -512,10 +593,13 @@ public class FramePatchService {
 
         PatchedBuild raw;
         if (effLegs != null && !effLegs.isEmpty()) {
+            LevelCtx startCtx = new LevelCtx(p.getCurrentRootChain(), p.getStartFrameIdentities(), p.getStartLevelCandidates());
+            LevelCtx endCtx = p.getEndCurrentRootChain() != null
+                    ? new LevelCtx(p.getEndCurrentRootChain(), p.getEndCurrentIdentities(), null) : null;
             raw = buildPatchedStepsForLegs(current, p.getStepId(), p.getTargetType(), p.getElementField(),
                     p.getAssertLocation(), p.getAssertIndex(), p.getElementName(), p.getNewChain(),
                     p.getCurrentRootChain(), effLegs, p.getBoundaryAfterStepId(),
-                    allowAnchorLoc, !p.isReuseExistingExit());
+                    allowAnchorLoc, !p.isReuseExistingExit(), startCtx, endCtx);
         } else {
             raw = buildPatchedSteps(current, p.getStepId(), p.getTargetType(), p.getElementField(),
                     p.getAssertLocation(), p.getAssertIndex(), p.getElementName(), p.getNewChain(),
@@ -867,6 +951,87 @@ public class FramePatchService {
         } catch (Exception e) {
             log.warn("[AiHeal] 推送跨 iframe 补丁验证结果失败 suggestionId={}: {}", p.getSuggestionId(), e.getMessage());
         }
+    }
+
+    /**
+     * 采纳落库前对「库内最新步骤 + 本补丁合并后的完整步骤树」做一次无头干净回放片段校验（不启用 AI 自愈）。
+     * 只要求启用状态的补丁临时步骤、锚点步骤及覆盖步骤全部 SUCCESS；IGNORE 策略失败的步骤仍判为未通过。
+     */
+    public Map<String, Object> verifyPatchedStepsHeadless(LocatorHealProposalStore.Proposal p, List<TestStep> patchedSteps) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        try {
+            List<TestStep> stepsToBuild = patchedSteps != null ? patchedSteps : List.of();
+            List<StepTreeNode> nodes = stepBuilder.buildTreeFromSteps(stepsToBuild);
+
+            SceneSetting sceneSetting = p.getSceneSetting() != null
+                    ? HealJson.GSON.fromJson(HealJson.GSON.toJson(p.getSceneSetting()), SceneSetting.class)
+                    : new SceneSetting();
+            if (sceneSetting.getSceneBrowserConfig() == null) {
+                sceneSetting.setSceneBrowserConfig(new com.mokatest.platform.demos.domain.ui.SceneBrowserConfig());
+            }
+            sceneSetting.getSceneBrowserConfig().setRunningType(
+                    com.mokatest.platform.demos.domain.ui.uiEnum.BrowserRunningType.HEADLESS);
+            if (sceneSetting.getSetting() == null) {
+                sceneSetting.setSetting(new com.mokatest.platform.demos.domain.ui.Setting());
+            }
+            Integer timeout = sceneSetting.getSetting().getTimeout();
+            if (timeout == null || timeout <= 0 || timeout > 12) sceneSetting.getSetting().setTimeout(12);
+
+            PlaywrightDraftReplaySession session = new PlaywrightDraftReplaySession(
+                    sceneSetting, p.getStorageStateJson(), p.getBaseVariables(), nodes, fileStorageService,
+                    "locator-heal/preapply/" + p.getProjectId() + "/" + p.getSuggestionId() + "/trace.zip");
+            session.executeTest();
+
+            java.util.Set<Integer> enabledIds = new java.util.HashSet<>();
+            List<Integer> requiredIds = new ArrayList<>();
+            for (TestStep s : stepsToBuild) {
+                if (s == null || s.getId() == null || (s.getIsDisable() != null && s.getIsDisable() == 1)) continue;
+                enabledIds.add(s.getId());
+                if (s.getId() < 0) requiredIds.add(s.getId());
+            }
+            if (p.getStepId() != null && enabledIds.contains(p.getStepId()) && !requiredIds.contains(p.getStepId())) {
+                requiredIds.add(p.getStepId());
+            }
+            if (p.getCoveredStepIds() != null) {
+                for (Integer id : p.getCoveredStepIds()) {
+                    if (id != null && enabledIds.contains(id) && !requiredIds.contains(id)) requiredIds.add(id);
+                }
+            }
+
+            boolean passed = !requiredIds.isEmpty() && patchScopeSucceeded(session.getStepResults(), requiredIds);
+            String failedName = session.getFailedStepName();
+            String failMsg = session.getFailureMessage();
+            if (!passed) {
+                for (Integer reqId : requiredIds) {
+                    if (!singleStepSucceeded(session.getStepResults(), reqId)) {
+                        String msg = findStepErrorMessage(session.getStepResults(), reqId);
+                        if (failMsg == null || failMsg.isBlank()) failMsg = msg;
+                        if ((failedName == null || failedName.isBlank()) && msg != null) failedName = "步骤#" + reqId;
+                        break;
+                    }
+                }
+            }
+            out.put("passed", passed);
+            out.put("failedStepName", failedName == null ? "" : failedName);
+            out.put("errorMessage", HealJson.abbreviate(failMsg == null ? "补丁片段回放未通过" : failMsg, 600));
+            return out;
+        } catch (Exception e) {
+            out.put("passed", false);
+            out.put("failedStepName", "回放启动异常");
+            out.put("errorMessage", HealJson.abbreviate(String.valueOf(e.getMessage()), 400));
+            return out;
+        }
+    }
+
+    private static String findStepErrorMessage(List<com.mokatest.platform.demos.result.StepResult> results, Integer stepId) {
+        if (results == null) return null;
+        for (com.mokatest.platform.demos.result.StepResult r : results) {
+            if (r == null) continue;
+            if (r.getStep() != null && Objects.equals(r.getStep().getId(), stepId)) {
+                if (r.getResult() != null && r.getResult().getErrorMessage() != null) return r.getResult().getErrorMessage();
+            }
+        }
+        return null;
     }
 
 }

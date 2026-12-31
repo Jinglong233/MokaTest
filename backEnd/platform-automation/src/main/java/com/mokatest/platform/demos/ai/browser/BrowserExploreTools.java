@@ -27,8 +27,21 @@ public class BrowserExploreTools {
     private int unverifiedActions = 0;
     private int secretSeq = 0;
     private int journalSeq = 0;
-    private final List<String> activeIframeKeys = new ArrayList<>();
-    private String lastBaseUrl = "";
+    private List<FrameLevelInfo> currentFrameLevels = new ArrayList<>();
+    private static final String FRAME_CHAIN_JS =
+            "(el) => { const chain = []; let w = el.ownerDocument.defaultView; let guard = 0;"
+                    + "while (w && guard++ < 20) { let fe = null, href = '';"
+                    + "try { fe = w.frameElement; } catch (e) {} try { href = w.location.href; } catch (e) {}"
+                    + "if (!fe) break; let idx = -1, id = '', name = '', title = '', src = '';"
+                    + "try { id = fe.getAttribute('id') || ''; name = fe.getAttribute('name') || '';"
+                    + "title = fe.getAttribute('title') || ''; src = fe.getAttribute('src') || ''; } catch (e) {}"
+                    + "try { const list = Array.from(fe.ownerDocument.querySelectorAll('iframe,frame')); idx = list.indexOf(fe); } catch (e) {}"
+                    + "chain.unshift({id, name, title, src, index: idx, frameUrl: href});"
+                    + "if (w === w.top || w.parent === w) break; w = w.parent; } return chain; }";
+
+    /** 一层真实 iframe Frame：identityKey 为稳定 Frame 身份（id/name 优先，退化到路径+序号），elementDto 带容器多候选定位链 */
+    public record FrameLevelInfo(String identityKey, Map<String, Object> elementDto) {
+    }
     private boolean finished = false;
     private String finishSummary = "";
 
@@ -71,20 +84,53 @@ public class BrowserExploreTools {
         return out;
     }
 
-    @Tool(description = "打开一个 http/https 网页地址，只用于跳转到新的业务流程入口或起始页")
-    public String open_page(@ToolParam(description = "完整的 http/https URL") String url) {
+    @Tool(description = "打开一个 http/https 网页地址（仅在业务流程入口需要显式地址跳转时调用）。默认在当前标签页跳转；只有明确要求新开标签页打开该地址时才传 newTab=true。点击链接后若已自动进入新标签页，或用户要求切换到第 N 个标签页时，都不要调用本工具，应使用 switch_tab")
+    public String open_page(@ToolParam(description = "完整的 http/https URL") String url,
+                            @ToolParam(description = "是否在新标签页打开，默认 false", required = false) Boolean newTab) {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) {
             return "拒绝访问：仅允许 http/https URL";
         }
-        McpReplySafe r = callMcp("browser_navigate", mapOf("url", url), "goto " + url);
+        boolean inNewTab = Boolean.TRUE.equals(newTab);
+        McpReplySafe r = inNewTab
+                ? callMcp("browser_tabs", mapOf("action", "new", "url", url), "new tab " + url)
+                : callMcp("browser_navigate", mapOf("url", url), "goto " + url);
         if (!r.error()) {
-            activeIframeKeys.clear();
-            lastBaseUrl = baseUrlOf(url);
-            steps.add(openPage(url));
+            currentFrameLevels = new ArrayList<>();
+            if (inNewTab) {
+                steps.add(new DraftStep("OPEN_PAGE", "新标签页打开页面 " + abbreviate(url, 40),
+                        mapOf("stepType", "OPEN_PAGE", "url", url, "recover", 0, "setting", defaultSetting()),
+                        "custom:open_page_new_tab", mapOf("url", url)));
+            } else {
+                steps.add(openPage(url));
+            }
             unverifiedActions++;
         }
         journal("open_page", url, !r.error(), r.text());
         return r.error() ? "导航失败：" + compact(r.text()) : summarizeAction(r.text());
+    }
+
+    @Tool(description = "列出或切换当前浏览器标签页（对应平台 SWITCH_TAB 步骤）。用户明确要求切换到第 N 个标签页/页面时必须用 action=select 并传 index=N-1（index 从 0 开始：第 1 个页面 index=0，第 2 个页面 index=1），不要用 open_page 代替；不确定序号时先 action=list 核对返回里的 - 0:、- 1: 编号。切换后当前执行上下文是该标签页的主 Frame")
+    public String switch_tab(@ToolParam(description = "list 或 select", required = false) String action,
+                             @ToolParam(description = "标签页序号（从 0 开始，action=select 时必填）", required = false) Integer index) {
+        String act = action == null || action.isBlank() ? "list" : action.trim().toLowerCase(Locale.ROOT);
+        if ("list".equals(act)) {
+            McpReplySafe r = callMcp("browser_tabs", mapOf("action", "list"), "tabs list");
+            return r.error() ? "查询标签页失败：" + compact(r.text()) : "标签页列表：\n" + compact(r.text());
+        }
+        if (!"select".equals(act) || index == null || index < 0) {
+            return "参数错误：action 为 select 时必须提供有效的 index（先调用 switch_tab(action=\"list\") 查看序号）";
+        }
+        McpReplySafe r = callMcp("browser_tabs", mapOf("action", "select", "index", index), "switch tab " + index);
+        if (!r.error()) {
+            steps.add(new DraftStep("SWITCH_TAB", "切换到标签页 " + index,
+                    mapOf("stepType", "SWITCH_TAB", "switchTabMode", "CUSTOM_INDEX", "customIndex", index,
+                            "setting", defaultSetting()),
+                    "custom:switch_tab", mapOf("action", "select", "index", index)));
+            currentFrameLevels = new ArrayList<>();
+            unverifiedActions++;
+        }
+        journal("switch_tab", "切换到标签页 " + index, !r.error(), r.text());
+        return r.error() ? "切换标签页失败：" + compact(r.text()) : "已切换到标签页 " + index + "\n" + summarizeAction(r.text());
     }
 
     @Tool(description = "点击页面元素。target 优先传快照中的 ref（如 e15），系统会自动生成持久定位器并记录为草稿步骤")
@@ -92,12 +138,25 @@ public class BrowserExploreTools {
                                 @ToolParam(description = "元素的语义名称，如 创建项目按钮") String elementName,
                                 @ToolParam(description = "是否双击，默认 false", required = false) Boolean doubleClick) {
         LocatorInfo loc = generateLocator(target, elementName);
+        List<FrameLevelInfo> targetLevels = inspectFrameChainOfElement(target, elementName, loc.iframeChain());
+        TabInfo tabsBefore = queryTabs();
         boolean dbl = Boolean.TRUE.equals(doubleClick);
         Map<String, Object> args = mapOf("target", target, "element", elementName);
         if (dbl) args.put("doubleClick", true);
         McpReplySafe r = callMcp("browser_click", args, "click " + elementName);
+        String tabNotice = "";
         if (!r.error()) {
-            syncIframeContext(loc.iframeChain(), r.text());
+            TabInfo tabsAfter = queryTabs();
+            if (tabsBefore != null && tabsAfter != null && tabsAfter.count > tabsBefore.count && tabsAfter.count > 0) {
+                int newTabIndex = tabsAfter.count - 1;
+                session.callTool("browser_tabs", mapOf("action", "select", "index", newTabIndex));
+                steps.addAll(buildFrameTransitions(currentFrameLevels, targetLevels));
+                currentFrameLevels = new ArrayList<>();
+                tabNotice = "\n检测到点击打开了新浏览器标签页，已自动切换到新标签页（与平台监听新页自动切换一致）。后续直接在当前新标签页观察与操作，不要重复调用 open_page。";
+            } else {
+                steps.addAll(buildFrameTransitions(currentFrameLevels, targetLevels));
+                currentFrameLevels = new ArrayList<>(targetLevels);
+            }
             steps.add(new DraftStep("CLICK", (dbl ? "双击 " : "点击 ") + elementName,
                     mapOf("stepType", "CLICK", "clickType", dbl ? "DOUBLE_CLICK" : "SINGLE_CLICK",
                             "element", elementDto(loc.locator(), elementName, loc.innerJsExpr()), "setting", defaultSetting()),
@@ -105,7 +164,7 @@ public class BrowserExploreTools {
             unverifiedActions++;
         }
         journal("click_element", elementName, !r.error(), loc.jsLocator() + " -> " + r.text());
-        return r.error() ? "点击失败：" + compact(r.text()) : summarizeAction(r.text());
+        return r.error() ? "点击失败：" + compact(r.text()) : summarizeAction(r.text()) + tabNotice;
     }
 
     @Tool(description = "在输入框中填写文本（覆盖原有值）")
@@ -113,9 +172,11 @@ public class BrowserExploreTools {
                              @ToolParam(description = "要填写的值") String value,
                              @ToolParam(description = "输入框语义名称，如 项目名称输入框") String elementName) {
         LocatorInfo loc = generateLocator(target, elementName);
+        List<FrameLevelInfo> targetLevels = inspectFrameChainOfElement(target, elementName, loc.iframeChain());
         McpReplySafe r = callMcp("browser_type", mapOf("target", target, "element", elementName, "text", value), "fill " + elementName);
         if (!r.error()) {
-            syncIframeContext(loc.iframeChain(), r.text());
+            steps.addAll(buildFrameTransitions(currentFrameLevels, targetLevels));
+            currentFrameLevels = new ArrayList<>(targetLevels);
             steps.add(new DraftStep("KEYBOARD", "输入 " + elementName,
                     mapOf("stepType", "KEYBOARD", "inputType", "NORMAL", "element",
                             elementDto(loc.locator(), elementName, loc.innerJsExpr()),
@@ -132,10 +193,12 @@ public class BrowserExploreTools {
                                 @ToolParam(description = "要选择的 option 值") String optionValue,
                                 @ToolParam(description = "下拉框语义名称") String elementName) {
         LocatorInfo loc = generateLocator(target, elementName);
+        List<FrameLevelInfo> targetLevels = inspectFrameChainOfElement(target, elementName, loc.iframeChain());
         McpReplySafe r = callMcp("browser_select_option",
                 mapOf("target", target, "element", elementName, "values", List.of(optionValue)), "select " + elementName);
         if (!r.error()) {
-            syncIframeContext(loc.iframeChain(), r.text());
+            steps.addAll(buildFrameTransitions(currentFrameLevels, targetLevels));
+            currentFrameLevels = new ArrayList<>(targetLevels);
             steps.add(new DraftStep("CLICK", "选择 " + elementName,
                     mapOf("stepType", "CLICK", "clickType", "SELECT", "element",
                             elementDto(loc.locator(), elementName, loc.innerJsExpr()),
@@ -147,8 +210,8 @@ public class BrowserExploreTools {
         return r.error() ? "选择失败：" + compact(r.text()) : summarizeAction(r.text());
     }
 
-    @Tool(description = "按键盘按键（如 Enter、Escape）。只有 Enter/Delete/Space/Backspace 会写入草稿，其他辅助键仅在探索期生效")
-    public String press_key(@ToolParam(description = "Playwright 键名，如 Enter、Escape") String key) {
+    @Tool(description = "按键盘按键（如 Enter、Escape、Tab、Backspace、Delete、Space）。Enter/Escape/Tab/Delete/Space/Backspace 均会写入草稿并在回放中执行")
+    public String press_key(@ToolParam(description = "Playwright 键名，如 Enter、Escape、Tab") String key) {
         McpReplySafe r = callMcp("browser_press_key", mapOf("key", key), "press " + key);
         if (!r.error()) {
             String enumKey = mapKeyboardEnum(key);
@@ -162,7 +225,7 @@ public class BrowserExploreTools {
         }
         journal("press_key", key, !r.error(), r.text());
         if (r.error()) return "按键失败：" + compact(r.text());
-        if (mapKeyboardEnum(key) == null) return "已在探索会话按下 " + key + "（该辅助键不单独写入脚本草稿，请尽量用明确的点击/选择步骤替代关键动作）";
+        if (mapKeyboardEnum(key) == null) return "已在探索会话按下 " + key + "（该特殊键不单独写入脚本草稿，请尽量用明确的点击/选择步骤替代关键动作）";
         return summarizeAction(r.text());
     }
 
@@ -176,7 +239,14 @@ public class BrowserExploreTools {
         if (timeSeconds != null) args.put("time", Math.max(1, Math.min(10, timeSeconds)));
         McpReplySafe r = callMcp("browser_wait_for", args, "wait " + (text != null ? text : textGone));
         journal("wait_for", text != null ? text : textGone, !r.error(), r.text());
-        return r.error() ? "等待超时或失败：" + compact(r.text()) : "等待完成\n" + summarizeAction(r.text());
+        if (r.error()) return "等待超时或失败：" + compact(r.text());
+        int settleSeconds = timeSeconds != null
+                ? Math.max(1, Math.min(10, timeSeconds))
+                : ((text != null && !text.isBlank()) || (textGone != null && !textGone.isBlank()) ? 2 : 1);
+        steps.add(new DraftStep("WAIT", "等待 " + settleSeconds + " 秒",
+                mapOf("stepType", "WAIT", "waitType", "TIME", "waitTime", settleSeconds, "setting", defaultSetting()),
+                "custom:wait_time", mapOf("time", settleSeconds)));
+        return "等待完成（已写入草稿等待步骤）\n" + summarizeAction(r.text());
     }
 
     @Tool(description = "验证指定文字当前在页面上可见。只有真实验证通过才会作为 ASSERT 断言步骤写入草稿")
@@ -185,9 +255,16 @@ public class BrowserExploreTools {
         boolean ok = verifyPassed(!r.error(), r.text());
         if (ok) {
             // MCP verify_text_visible 遍历所有 frame 找首个匹配文本，从回放代码表达式还原它所在的 iframe 链
-            List<LocatorParser.PlatformLocator> textFrames = r.text().contains("expect(")
-                    ? LocatorParser.parseWithFrames(r.text()).iframeChain() : List.of();
-            syncIframeContext(textFrames, r.text());
+            if (r.text().contains("expect(")) {
+                LocatorParser.FrameChainLocator tfc = LocatorParser.parseWithFrames(r.text());
+                boolean chainReliable = !tfc.iframeChain().isEmpty()
+                        || (!r.text().contains("contentFrame()") && !r.text().contains("frameLocator("));
+                if (chainReliable) {
+                    List<FrameLevelInfo> targetLevels = frameLevelsFromLocators(tfc.iframeChain());
+                    steps.addAll(buildFrameTransitions(currentFrameLevels, targetLevels));
+                    currentFrameLevels = new ArrayList<>(targetLevels);
+                }
+            }
             steps.add(new DraftStep("ASSERT", "断言文本可见：" + abbreviate(expectedText, 20),
                     mapOf("stepType", "ASSERT", "assertType", "TEXT_EXIST", "assertText", expectedText, "setting", defaultSetting()),
                     "browser_verify_text_visible", mapOf("text", expectedText)));
@@ -208,7 +285,9 @@ public class BrowserExploreTools {
                 mapOf("type", "textbox", "element", elementName, "target", target, "value", expectedValue), "verify value " + elementName);
         boolean ok = verifyPassed(!r.error(), r.text());
         if (ok) {
-            syncIframeContext(loc.iframeChain(), r.text());
+            List<FrameLevelInfo> targetLevels = inspectFrameChainOfElement(target, elementName, loc.iframeChain());
+            steps.addAll(buildFrameTransitions(currentFrameLevels, targetLevels));
+            currentFrameLevels = new ArrayList<>(targetLevels);
             steps.add(new DraftStep("ASSERT", "断言输入值：" + elementName,
                     mapOf("stepType", "ASSERT", "assertType", "ELEMENT_ARRTRIBUTE",
                             "element", elementDto(loc.locator(), elementName, loc.innerJsExpr()),
@@ -265,44 +344,181 @@ public class BrowserExploreTools {
     }
 
     /**
-     * 按目标元素所在的 iframe 链与当前草稿所在 iframe 上下文求差，在草稿中补齐 IFRAME 切入 / EXIT 步骤，
-     * 使后续 KEYBOARD/CLICK/ASSERT 的平台 Java 回放都在正确的 Frame 上执行。
+     * 立足于真实 Frame 父子链计算 currentFrame 的最小迁移序列：
+     * 同层（identityKey 相同）公共前缀保留不切；多出的层级每个插一个 EXIT（一次退 parentFrame 一层）；
+     * 目标链从公共祖先开始逐层插 ELEMENT 切入（容器定位带多候选链）。内层动作步骤紧跟其后且不带 iframe 前缀。
      */
-    private void syncIframeContext(List<LocatorParser.PlatformLocator> targetChain, String replyText) {
-        String pageUrl = extractPageUrl(replyText);
-        if (!pageUrl.isEmpty()) {
-            String base = baseUrlOf(pageUrl);
-            if (!lastBaseUrl.isEmpty() && !base.equals(lastBaseUrl)) activeIframeKeys.clear();
-            if (!base.isEmpty()) lastBaseUrl = base;
-        }
-        List<String> targetKeys = new ArrayList<>();
-        for (LocatorParser.PlatformLocator f : targetChain) targetKeys.add(f.type() + "::" + f.value());
-
+    static List<DraftStep> buildFrameTransitions(List<FrameLevelInfo> fromLevels, List<FrameLevelInfo> toLevels) {
+        List<FrameLevelInfo> from = fromLevels == null ? List.of() : fromLevels;
+        List<FrameLevelInfo> to = toLevels == null ? List.of() : toLevels;
         int common = 0;
-        while (common < activeIframeKeys.size() && common < targetKeys.size()
-                && activeIframeKeys.get(common).equals(targetKeys.get(common))) {
+        while (common < from.size() && common < to.size()
+                && java.util.Objects.equals(from.get(common).identityKey(), to.get(common).identityKey())) {
             common++;
         }
-        for (int i = 0; i < activeIframeKeys.size() - common; i++) {
-            steps.add(new DraftStep("IFRAME", "退出 iframe 框架",
+        List<DraftStep> out = new ArrayList<>();
+        for (int i = 0; i < from.size() - common; i++) {
+            out.add(new DraftStep("IFRAME", "退出 iframe 框架",
                     mapOf("stepType", "IFRAME", "switchIframeType", "EXIT", "setting", defaultSetting()),
                     "custom:iframe_switch", mapOf("exit", true)));
         }
-        for (int i = common; i < targetChain.size(); i++) {
-            LocatorParser.PlatformLocator frameLoc = targetChain.get(i);
-            steps.add(new DraftStep("IFRAME", "切换到 iframe 框架",
+        for (int i = common; i < to.size(); i++) {
+            FrameLevelInfo level = to.get(i);
+            out.add(new DraftStep("IFRAME", "切换到 iframe 框架",
                     mapOf("stepType", "IFRAME", "switchIframeType", "ELEMENT",
-                            "element", elementDto(frameLoc, "iframe框架", null), "setting", defaultSetting()),
-                    "custom:iframe_switch", mapOf("exit", false, "selector", frameLoc.value())));
+                            "element", level.elementDto(), "setting", defaultSetting()),
+                    "custom:iframe_switch", mapOf("exit", false, "identityKey", level.identityKey())));
         }
-        activeIframeKeys.clear();
-        activeIframeKeys.addAll(targetKeys);
+        return out;
     }
 
-    private static String baseUrlOf(String url) {
-        if (url == null) return "";
-        int hash = url.indexOf('#');
-        return hash >= 0 ? url.substring(0, hash) : url;
+    private List<FrameLevelInfo> inspectFrameChainOfElement(String target, String elementName,
+                                                            List<LocatorParser.PlatformLocator> fallbackChain) {
+        try {
+            PlaywrightMcpSession.McpReply reply = session.callTool("browser_evaluate",
+                    mapOf("element", elementName == null ? "目标元素" : elementName, "target", target,
+                            "function", FRAME_CHAIN_JS, "format", "json"));
+            if (!reply.error()) {
+                List<Map<String, Object>> layers = parseJsonArrayResult(reply.text());
+                if (layers != null) {
+                    List<FrameLevelInfo> levels = new ArrayList<>();
+                    for (Map<String, Object> layer : layers) {
+                        levels.add(toFrameLevel(layer));
+                    }
+                    return levels;
+                }
+            }
+        } catch (Exception e) {
+            // 降级使用 JS 表达式解析出的 iframe 链
+        }
+        return frameLevelsFromLocators(fallbackChain);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> parseJsonArrayResult(String text) {
+        if (text == null || text.isBlank()) return null;
+        int from = Math.max(text.lastIndexOf("### Result"), 0);
+        int open = text.indexOf('[', from);
+        int close = text.lastIndexOf(']');
+        if (open < 0 || close <= open) return null;
+        try {
+            return new com.google.gson.Gson().fromJson(text.substring(open, close + 1),
+                    new com.google.gson.reflect.TypeToken<List<Map<String, Object>>>() {
+                    }.getType());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static FrameLevelInfo toFrameLevel(Map<String, Object> layer) {
+        String id = strVal(layer.get("id")).trim();
+        String name = strVal(layer.get("name")).trim();
+        String title = strVal(layer.get("title")).trim();
+        String src = strVal(layer.get("src")).trim();
+        String frameUrl = strVal(layer.get("frameUrl"));
+        int index = layer.get("index") instanceof Number n ? n.intValue() : 0;
+
+        List<String> selectors = new ArrayList<>();
+        if (!id.isBlank()) selectors.add("iframe[id=\"" + escapeCssAttr(id) + "\"]");
+        if (!name.isBlank()) selectors.add("iframe[name=\"" + escapeCssAttr(name) + "\"]");
+        if (!title.isBlank()) selectors.add("iframe[title=\"" + escapeCssAttr(title) + "\"]");
+        if (!src.isBlank() && !src.startsWith("about:")) {
+            String cleanSrc = src.split("\\s+")[0];
+            if (cleanSrc.length() <= 160 && !cleanSrc.contains(" ")) {
+                selectors.add("iframe[src=\"" + escapeCssAttr(cleanSrc) + "\"]");
+            }
+        }
+        if (index >= 0) selectors.add("iframe:nth-of-type(" + (index + 1) + ")");
+        if (selectors.isEmpty()) selectors.add("iframe:first-of-type");
+
+        List<Map<String, Object>> chain = new ArrayList<>();
+        for (int i = 0; i < selectors.size(); i++) {
+            Map<String, Object> c = new java.util.LinkedHashMap<>();
+            c.put("type", "CSS");
+            c.put("value", selectors.get(i));
+            c.put("score", i == 0 ? 95 : 80);
+            chain.add(c);
+        }
+        Map<String, Object> custom = new java.util.LinkedHashMap<>();
+        custom.put("elementName", !name.isBlank() ? "iframe:" + name : "iframe框架");
+        custom.put("locatorType", "CSS");
+        custom.put("locatorValue", selectors.get(0));
+        custom.put("locatorChain", chain);
+        Map<String, Object> dto = new java.util.LinkedHashMap<>();
+        dto.put("locatorSource", "CUSTOM");
+        dto.put("customLocator", custom);
+        dto.put("locator", new java.util.LinkedHashMap<String, Object>());
+        return new FrameLevelInfo(identityKeyOf(id, name, frameUrl, selectors.get(0)), dto);
+    }
+
+    private static List<FrameLevelInfo> frameLevelsFromLocators(List<LocatorParser.PlatformLocator> chain) {
+        List<FrameLevelInfo> out = new ArrayList<>();
+        if (chain == null) return out;
+        for (LocatorParser.PlatformLocator pl : chain) {
+            String sel = pl.value();
+            String id = matchAttrSelector(sel, "id");
+            if (id == null && sel != null && sel.startsWith("#")) {
+                String rest = sel.substring(1);
+                int end = rest.length();
+                while (end > 0 && (Character.isLetterOrDigit(rest.charAt(end - 1)) || rest.charAt(end - 1) == '_' || rest.charAt(end - 1) == '-')) end--;
+                id = rest.substring(0, end);
+            }
+            String name = matchAttrSelector(sel, "name");
+            out.add(new FrameLevelInfo(identityKeyOf(id, name, sel, sel), elementDto(pl, "iframe框架", null)));
+        }
+        return out;
+    }
+
+    private static String matchAttrSelector(String sel, String attr) {
+        if (sel == null) return null;
+        java.util.regex.Matcher m2 = Pattern.compile("\\[" + attr + "=[\"']?([^\"'\\]]+)[\"']?\\]").matcher(sel);
+        return m2.find() ? m2.group(1) : null;
+    }
+
+    private static String identityKeyOf(String id, String name, String frameUrl, String selectorFallback) {
+        if (id != null && !id.isBlank()) return "ID::" + id.trim();
+        if (name != null && !name.isBlank()) return "NAME::" + name.trim();
+        String u = stripHashAndQuery(frameUrl);
+        if (u != null && !u.isBlank() && !u.startsWith("about:")) return "URL::" + u;
+        return "SEL::" + selectorFallback;
+    }
+
+    private static String stripHashAndQuery(String url) {
+        if (url == null) return null;
+        int cut = -1;
+        for (char c : new char[]{'#', '?'}) {
+            int idx = url.indexOf(c);
+            if (idx >= 0 && (cut < 0 || idx < cut)) cut = idx;
+        }
+        return cut >= 0 ? url.substring(0, cut) : url;
+    }
+
+    private static String escapeCssAttr(String v) {
+        return v.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static String strVal(Object o) {
+        return o == null ? "" : String.valueOf(o);
+    }
+
+    private record TabInfo(int count, int currentIndex) {
+    }
+
+    private TabInfo queryTabs() {
+        try {
+            PlaywrightMcpSession.McpReply reply = session.callTool("browser_tabs", mapOf("action", "list"));
+            if (reply.error() || reply.text() == null) return null;
+            java.util.regex.Matcher m = Pattern.compile("(?m)^\\s*-\\s*(\\d+):(\\s*\\(current\\))?").matcher(reply.text());
+            int count = 0;
+            int current = 0;
+            while (m.find()) {
+                count++;
+                if (m.group(2) != null) current = Integer.parseInt(m.group(1));
+            }
+            return count > 0 ? new TabInfo(count, current) : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private McpReplySafe callMcp(String tool, Map<String, Object> args, String debugTag) {
@@ -365,6 +581,8 @@ public class BrowserExploreTools {
             case "delete" -> "DELETE";
             case "space", " " -> "SPACE";
             case "backspace" -> "BACKSPACE";
+            case "escape" -> "ESCAPE";
+            case "tab" -> "TAB";
             default -> null;
         };
     }
@@ -377,6 +595,8 @@ public class BrowserExploreTools {
             case "DELETE" -> "Delete";
             case "SPACE" -> "Space";
             case "BACKSPACE" -> "Backspace";
+            case "ESCAPE" -> "Escape";
+            case "TAB" -> "Tab";
             default -> key;
         };
     }

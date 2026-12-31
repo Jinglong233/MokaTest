@@ -45,9 +45,14 @@ public class LocatorHealApplyService {
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> apply(String suggestionId, String scope) {
+        return apply(suggestionId, scope, false);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> apply(String suggestionId, String scope, boolean force) {
         Integer projectId = ProjectContextHolder.getProjectId();
         String loginId = currentLoginId();
-        return applyInternal(suggestionId, scope, projectId, loginId, true);
+        return applyInternal(suggestionId, scope, projectId, loginId, true, force);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -59,6 +64,11 @@ public class LocatorHealApplyService {
 
     Map<String, Object> applyInternal(String suggestionId, String scope, Integer projectId,
                                       String loginId, boolean checkPermissions) {
+        return applyInternal(suggestionId, scope, projectId, loginId, checkPermissions, false);
+    }
+
+    Map<String, Object> applyInternal(String suggestionId, String scope, Integer projectId,
+                                      String loginId, boolean checkPermissions, boolean force) {
         LocatorHealProposalStore.Proposal p = requireProposal(suggestionId, projectId);
         boolean isFramePatch = "IFRAME".equals(p.getPatchKind());
         String normalizedScope = isFramePatch ? "CURRENT_STEP"
@@ -81,7 +91,7 @@ public class LocatorHealApplyService {
         }
 
         if (isFramePatch) {
-            applyFramePatch(p, loginId);
+            applyFramePatch(p, loginId, force);
         } else {
             applyLocatorSuggestion(p, normalizedScope, loginId);
         }
@@ -199,7 +209,7 @@ public class LocatorHealApplyService {
         elementMapper.updateById(lib);
     }
 
-    private void applyFramePatch(LocatorHealProposalStore.Proposal p, String loginId) {
+    private void applyFramePatch(LocatorHealProposalStore.Proposal p, String loginId, boolean force) {
         List<TestStep> current = framePatchService.loadSceneSteps(p.getSceneId());
         if (current.isEmpty()) {
             throw new BusinessException("场景步骤为空，无法应用补丁");
@@ -212,6 +222,22 @@ public class LocatorHealApplyService {
         List<TestStep> patched = p.getPatchedSteps();
         if (patched == null || patched.isEmpty()) {
             throw new BusinessException("补丁步骤数据缺失，无法应用");
+        }
+
+        boolean hasPendingTempSteps = patched.stream().anyMatch(s -> s != null && s.getId() != null && s.getId() < 0);
+        if (hasPendingTempSteps && !force) {
+            Map<String, Object> check = framePatchService.verifyPatchedStepsHeadless(p, patched);
+            if (!Boolean.TRUE.equals(check.get("passed"))) {
+                String failedName = String.valueOf(check.getOrDefault("failedStepName", ""));
+                String err = String.valueOf(check.getOrDefault("errorMessage", ""));
+                log.warn("[AiHeal] 补丁采纳前干净回放未通过 suggestionId={} failedStep={}: {}",
+                        p.getSuggestionId(), failedName, err);
+                throw new BusinessException("干净回放验证未通过" +
+                        (failedName.isBlank() ? "" : "（失败步骤「" + failedName + "」）") +
+                        "：" + HealJson.abbreviate(err, 300) + "。可点「强制落库」或返回调整建议");
+            }
+            p.setVerifyStatus("VERIFIED");
+            p.setVerifyError("");
         }
 
         try {

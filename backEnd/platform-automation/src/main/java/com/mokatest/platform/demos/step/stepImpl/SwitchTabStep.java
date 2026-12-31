@@ -7,7 +7,6 @@ import com.mokatest.platform.demos.result.StepResult;
 import com.mokatest.platform.demos.step.abstractStep.AbstractTestStep;
 import com.microsoft.playwright.PlaywrightException;
 
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @Author JingLong
@@ -28,44 +27,29 @@ public class SwitchTabStep extends AbstractTestStep {
     public StepResult doExecute(TestExecutionContext context) {
         StepResult result = context.getCurrentStepResult();
 
-        // 判断切换模式
+        int size = context.getAllPages().size();
+        int targetIndex = -1;
         switch (switchTabMode) {
-            case FIRST -> {
-                context.getAllPages().get(0).bringToFront();
-                context.setCurrentPageIndex(new AtomicInteger(0));
-            }
-            // 上一个页签
+            case FIRST -> targetIndex = size > 0 ? 0 : -1;
             case LAST -> {
-                AtomicInteger currentPageIndex = context.getCurrentPageIndex();
-                int i = currentPageIndex.get();
-                if (i - 1 >= 0) {
-                    context.getAllPages().get(i - 1).bringToFront();
-                    context.setCurrentPageIndex(new AtomicInteger(i - 1));
-                }
+                int i = context.getCurrentPageIndex().get();
+                targetIndex = i - 1 >= 0 ? i - 1 : -1;
             }
-            // 下一个页签
             case NEXT -> {
-                AtomicInteger currentPageIndex = context.getCurrentPageIndex();
-                int i = currentPageIndex.get();
-                if (i + 1 < context.getAllPages().size()) {
-                    context.getAllPages().get(i + 1).bringToFront();
-                    context.setCurrentPageIndex(new AtomicInteger(i + 1));
-                }
+                int i = context.getCurrentPageIndex().get();
+                targetIndex = i + 1 < size ? i + 1 : -1;
             }
-            // 最后一个页签
-            case END -> {
-                context.getAllPages().get(context.getAllPages().size() - 1).bringToFront();
-                context.setCurrentPageIndex(new AtomicInteger(context.getAllPages().size() - 1));
-            }
-            // 自定义页签索引
+            case END -> targetIndex = size - 1;
             case CUSTOM_INDEX -> {
-                if (customIndex >= 0 && customIndex < context.getAllPages().size()) {
-                    context.getAllPages().get(customIndex).bringToFront();
-                    context.setCurrentPageIndex(new AtomicInteger(customIndex));
-                }else {
+                if (customIndex != null && customIndex >= 0 && customIndex < size) {
+                    targetIndex = customIndex;
+                } else {
                     throw new PlaywrightException("索引为" + customIndex + "的页面不存在");
                 }
             }
+        }
+        if (targetIndex >= 0 && targetIndex < size) {
+            context.switchToPage(targetIndex);
         }
         if (context.getCurrentPage() != null) {
             // 切换页签之后，需要重置当前的iframe

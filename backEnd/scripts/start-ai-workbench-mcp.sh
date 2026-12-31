@@ -11,6 +11,7 @@ cd "$SCRIPT_DIR/.."
 PORT="${MCP_PORT:-18931}"
 HEADED="${HEADED:-1}"
 SLOW_MO="${SLOW_MO:-150}"
+MCP_CDP_PORT="${MCP_CDP_PORT:-18932}"
 MCP_RUNTIME="${MCP_RUNTIME_DIR:-/tmp/mokatest-mcp-0.0.88}"
 CLI_JS="$MCP_RUNTIME/node_modules/@playwright/mcp/cli.js"
 
@@ -30,7 +31,7 @@ cat > "$MCP_RUNTIME/workbench-config.json" <<EOF
 {
   "browser": {
     "isolated": true,
-    "launchOptions": { "slowMo": ${SLOW_MO} }
+    "launchOptions": { "slowMo": ${SLOW_MO}, "args": ["--remote-debugging-port=${MCP_CDP_PORT}", "--disable-dev-shm-usage"] }
   },
   "sharedBrowserContext": false,
   "webmcp": false,

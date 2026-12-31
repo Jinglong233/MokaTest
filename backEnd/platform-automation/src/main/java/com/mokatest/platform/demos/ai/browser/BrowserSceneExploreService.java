@@ -103,6 +103,7 @@ public class BrowserSceneExploreService {
         s.status = "QUEUED";
         s.stage = "排队等待浏览器探索资源";
         tasks.put(s.taskId, s);
+        BrowserLivePreviewStore.start(s.taskId, loginId);
 
         executor.execute(() -> runTask(s));
         return BrowserExploreModels.mapOf("taskId", s.taskId, "status", s.status);
@@ -130,8 +131,9 @@ public class BrowserSceneExploreService {
             BrowserMcpExploreService exploreService = new BrowserMcpExploreService(model, mcpBaseUrl)
                     .withExecutionOptions(180_000L, () -> s.cancelRequested, null)
                     .withStorageStateJson(storageState);
+            exploreService.withLivePreviewToken(s.taskId);
 
-            s.stage = "AI 正在浏览器中探索并验证业务结果（内层实时工具帧暂不推到此弹窗）";
+            s.stage = "AI 正在浏览器中探索并验证业务结果";
             ExploreResult result = exploreService.explore(new ExploreRequest(s.goal, s.startUrl, null, 28, 1));
             s.steps = toDraftVoList(result.steps());
             s.modelRounds = result.modelRounds();
@@ -149,7 +151,8 @@ public class BrowserSceneExploreService {
 
             s.stage = "正在用平台 Java 引擎做干净回放验收（1 轮）";
             Map<String, Object> javaReport = javaDraftReplayVerifier.verify(
-                    s.steps, Map.of(), s.environmentId, s.storageStateJson, s.projectId, s.taskId, 1);
+                    s.steps, Map.of(), s.environmentId, s.storageStateJson, s.projectId,
+                    s.taskId, 1, s.taskId, null);
             s.javaReplayReport = javaReport;
             s.verifiedAssertions = countAsserts(s.steps);
             s.verifiedFingerprint = fingerprint(s.steps);
@@ -173,6 +176,8 @@ public class BrowserSceneExploreService {
             s.stage = s.cancelRequested ? "已取消" : "执行失败";
             s.errorMessage = abbreviate(String.valueOf(e.getMessage()), 300);
             s.updatedAt = System.currentTimeMillis();
+        } finally {
+            BrowserLivePreviewStore.finish(s.taskId, true);
         }
     }
 
@@ -197,16 +202,22 @@ public class BrowserSceneExploreService {
     }
 
     public Map<String, Object> replayTask(String taskId, List<RecordStepDraftVO> steps, String liveToken, List<Integer> stepLocalIds) {
+        return replayTask(taskId, steps, liveToken, stepLocalIds, null);
+    }
+
+    public Map<String, Object> replayTask(String taskId, List<RecordStepDraftVO> steps, String liveToken,
+                                          List<Integer> stepLocalIds, SceneSetting sceneSetting) {
         TaskState s = requireOwnedTask(taskId);
         acquireTaskOperation(s);
         try {
-            return doReplayTask(s, steps, liveToken, stepLocalIds);
+            return doReplayTask(s, steps, liveToken, stepLocalIds, sceneSetting);
         } finally {
             s.operationInProgress.set(false);
         }
     }
 
-    private Map<String, Object> doReplayTask(TaskState s, List<RecordStepDraftVO> steps, String liveToken, List<Integer> stepLocalIds) {
+    private Map<String, Object> doReplayTask(TaskState s, List<RecordStepDraftVO> steps, String liveToken,
+                                             List<Integer> stepLocalIds, SceneSetting sceneSetting) {
         if ("RUNNING".equals(s.status) || "QUEUED".equals(s.status)) {
             throw new BusinessException("探索仍在进行中，请等待结束后再回放验证");
         }
@@ -214,9 +225,19 @@ public class BrowserSceneExploreService {
             throw new BusinessException("草稿步骤不能为空");
         }
         List<RecordStepDraftVO> normalized = normalizeSteps(steps);
-        s.stage = "正在按当前步骤用平台 Java 引擎回放验证";
-        Map<String, Object> report = javaDraftReplayVerifier.verify(
-                normalized, Map.of(), s.environmentId, s.storageStateJson, s.projectId, s.taskId, 1, liveToken, stepLocalIds);
+        s.stage = "正在按所选场景配置用平台 Java 引擎回放验证";
+        SceneSetting effectiveSetting = sceneSetting != null ? sceneSetting : s.sceneSetting;
+        Map<String, Object> report = effectiveSetting != null
+                ? javaDraftReplayVerifier.verify(normalized, Map.of(), s.environmentId, s.storageStateJson, s.projectId,
+                        s.taskId, 1, liveToken, stepLocalIds, effectiveSetting)
+                : javaDraftReplayVerifier.verify(normalized, Map.of(), s.environmentId, s.storageStateJson, s.projectId,
+                        s.taskId, 1, liveToken, stepLocalIds);
+        if (sceneSetting != null) {
+            s.sceneSetting = sceneSetting;
+            if (sceneSetting.getApiSceneConfig() != null && sceneSetting.getApiSceneConfig().getEnvironmentId() != null) {
+                s.environmentId = sceneSetting.getApiSceneConfig().getEnvironmentId();
+            }
+        }
         s.javaReplayReport = report;
         s.steps = normalized;
         s.verifiedAssertions = countAsserts(s.steps);
@@ -255,14 +276,19 @@ public class BrowserSceneExploreService {
             throw new BusinessException("保存步骤不能为空");
         }
 
+        SceneSetting effectiveSceneSetting = request != null && request.getSceneSetting() != null
+                ? request.getSceneSetting() : s.sceneSetting;
         String fp = fingerprint(submitted);
         boolean alreadyVerified = fp.equals(s.verifiedFingerprint)
                 && s.javaReplayReport != null && Boolean.TRUE.equals(s.javaReplayReport.get("passed"));
         boolean skipVerify = request != null && Boolean.TRUE.equals(request.getSkipVerify());
         if (!skipVerify && !alreadyVerified) {
             s.stage = "保存前正在用平台 Java 引擎重新验证草稿...";
-            Map<String, Object> report = javaDraftReplayVerifier.verify(
-                    submitted, Map.of(), s.environmentId, s.storageStateJson, s.projectId, s.taskId, 1);
+            Map<String, Object> report = effectiveSceneSetting != null
+                    ? javaDraftReplayVerifier.verify(submitted, Map.of(), s.environmentId, s.storageStateJson,
+                            s.projectId, s.taskId, 1, null, null, effectiveSceneSetting)
+                    : javaDraftReplayVerifier.verify(submitted, Map.of(), s.environmentId, s.storageStateJson,
+                            s.projectId, s.taskId, 1);
             s.javaReplayReport = report;
             s.steps = submitted;
             s.verifiedAssertions = countAsserts(submitted);
@@ -284,7 +310,7 @@ public class BrowserSceneExploreService {
                 request != null ? request.getParentId() : null, request != null ? request.getSceneId() : null,
                 request != null ? request.getSyncElementsToLibrary() : null,
                 request != null ? request.getElementParentId() : null,
-                "aib_" + s.taskId + "_" + Integer.toHexString(fp.hashCode()));
+                "aib_" + s.taskId + "_" + Integer.toHexString(fp.hashCode()), effectiveSceneSetting);
 
         s.savedSceneId = sceneId;
         s.savedFingerprint = fp;
@@ -307,7 +333,7 @@ public class BrowserSceneExploreService {
         String verifyTag = "draft-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Map<String, Object> report = javaDraftReplayVerifier.verify(
                 normalized, Map.of(), request.getEnvironmentId(), storageState, projectId, verifyTag, 1,
-                request.getLiveToken(), request.getStepLocalIds());
+                request.getLiveToken(), request.getStepLocalIds(), request.getSceneSetting());
         int asserts = countAsserts(normalized);
         boolean pass = Boolean.TRUE.equals(report.get("passed")) && asserts > 0;
         return BrowserExploreModels.mapOf(
@@ -339,8 +365,11 @@ public class BrowserSceneExploreService {
             String storageState = resolveStorageStateJson(projectId, request.getAuthSceneId(),
                     request.getEnvironmentId(), request.getStorageStatePath());
             String verifyTag = "draftsave-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-            Map<String, Object> report = javaDraftReplayVerifier.verify(
-                    submitted, Map.of(), request.getEnvironmentId(), storageState, projectId, verifyTag, 1);
+            Map<String, Object> report = request.getSceneSetting() != null
+                    ? javaDraftReplayVerifier.verify(submitted, Map.of(), request.getEnvironmentId(), storageState,
+                            projectId, verifyTag, 1, null, null, request.getSceneSetting())
+                    : javaDraftReplayVerifier.verify(submitted, Map.of(), request.getEnvironmentId(), storageState,
+                            projectId, verifyTag, 1);
             if (!Boolean.TRUE.equals(report.get("passed")) || countAsserts(submitted) == 0) {
                 throw new BusinessException("保存前平台引擎回放未通过，已取消保存：" + summarizeFailure(report)
                         + "（可在保存弹窗勾选「强制保存」跳过验证）");
@@ -350,9 +379,13 @@ public class BrowserSceneExploreService {
         String rawBatch = request.getBatchId() == null ? "" : request.getBatchId().replaceAll("[^a-zA-Z0-9_-]", "");
         if (rawBatch.length() > 40) rawBatch = rawBatch.substring(0, 40);
         if (rawBatch.isEmpty()) rawBatch = UUID.randomUUID().toString().replace("-", "");
-        Integer sceneId = persistStepsToScene(projectId, request.getEnvironmentId(), submitted,
+        Integer envId = request.getSceneSetting() != null && request.getSceneSetting().getApiSceneConfig() != null
+                && request.getSceneSetting().getApiSceneConfig().getEnvironmentId() != null
+                ? request.getSceneSetting().getApiSceneConfig().getEnvironmentId() : request.getEnvironmentId();
+        Integer sceneId = persistStepsToScene(projectId, envId, submitted,
                 name.isEmpty() ? null : name, request.getDescription(), request.getParentId(),
-                request.getSceneId(), request.getSyncElementsToLibrary(), request.getElementParentId(), "aibd_" + rawBatch);
+                request.getSceneId(), request.getSyncElementsToLibrary(), request.getElementParentId(), "aibd_" + rawBatch,
+                request.getSceneSetting());
         return BrowserExploreModels.mapOf("sceneId", sceneId);
     }
 
@@ -376,7 +409,8 @@ public class BrowserSceneExploreService {
 
     private Integer persistStepsToScene(Integer projectId, Integer environmentId, List<RecordStepDraftVO> submitted,
                                         String name, String description, Integer parentId, Integer sceneId,
-                                        Boolean syncElementsToLibrary, Integer elementParentId, String batchId) {
+                                        Boolean syncElementsToLibrary, Integer elementParentId, String batchId,
+                                        SceneSetting sceneSetting) {
         List<RecordStepDraftVO> persistSteps = new ArrayList<>();
         for (RecordStepDraftVO item : submitted) {
             RecordStepDraftVO copy = new RecordStepDraftVO();
@@ -401,7 +435,7 @@ public class BrowserSceneExploreService {
 
         Integer savedSceneId = recordService.save(dto);
 
-        if (environmentId != null && savedSceneId != null) {
+        if ((environmentId != null || sceneSetting != null) && savedSceneId != null) {
             try {
                 Scene savedScene = sceneMapper.selectById(savedSceneId);
                 if (savedScene != null && String.valueOf(projectId).equals(savedScene.getProjectId())) {
@@ -409,12 +443,29 @@ public class BrowserSceneExploreService {
                             ? new SceneSetting()
                             : GSON.fromJson(savedScene.getSceneSetting(), SceneSetting.class);
                     if (ss.getApiSceneConfig() == null) ss.setApiSceneConfig(new ApiSceneConfig());
-                    ss.getApiSceneConfig().setEnvironmentId(environmentId);
+                    if (sceneSetting != null) {
+                        if (sceneSetting.getSceneBrowserConfig() != null) {
+                            ss.setSceneBrowserConfig(GSON.fromJson(GSON.toJson(sceneSetting.getSceneBrowserConfig()),
+                                    com.mokatest.platform.demos.domain.ui.SceneBrowserConfig.class));
+                        }
+                        if (sceneSetting.getSetting() != null) {
+                            ss.setSetting(GSON.fromJson(GSON.toJson(sceneSetting.getSetting()),
+                                    com.mokatest.platform.demos.domain.ui.Setting.class));
+                        }
+                        if (sceneSetting.getApiSceneConfig() != null
+                                && sceneSetting.getApiSceneConfig().getEnvironmentId() != null) {
+                            ss.getApiSceneConfig().setEnvironmentId(sceneSetting.getApiSceneConfig().getEnvironmentId());
+                        }
+                    }
+                    if (environmentId != null && (sceneSetting == null || sceneSetting.getApiSceneConfig() == null
+                            || sceneSetting.getApiSceneConfig().getEnvironmentId() == null)) {
+                        ss.getApiSceneConfig().setEnvironmentId(environmentId);
+                    }
                     savedScene.setSceneSetting(GSON.toJson(ss));
                     sceneMapper.updateById(savedScene);
                 }
             } catch (Exception e) {
-                log.warn("场景保存后回写环境ID失败 sceneId={}: {}", savedSceneId, e.getMessage());
+                log.warn("场景保存后回写场景配置失败 sceneId={}: {}", savedSceneId, e.getMessage());
             }
         }
         return savedSceneId;
@@ -562,6 +613,7 @@ public class BrowserSceneExploreService {
         volatile String mcpMessage;
         volatile List<RecordStepDraftVO> steps = new ArrayList<>();
         volatile Map<String, Object> javaReplayReport;
+        volatile SceneSetting sceneSetting;
 
         volatile String storageStateJson;
         volatile String verifiedFingerprint = "";
@@ -586,6 +638,7 @@ public class BrowserSceneExploreService {
         private List<RecordStepDraftVO> steps;
         private String liveToken;
         private List<Integer> stepLocalIds;
+        private SceneSetting sceneSetting;
     }
 
     @Data
@@ -598,6 +651,7 @@ public class BrowserSceneExploreService {
         private Integer elementParentId;
         private List<RecordStepDraftVO> steps;
         private Boolean skipVerify;
+        private SceneSetting sceneSetting;
     }
 
     @Data
@@ -608,6 +662,7 @@ public class BrowserSceneExploreService {
         private String storageStatePath;
         private String liveToken;
         private List<Integer> stepLocalIds;
+        private SceneSetting sceneSetting;
     }
 
     @Data
@@ -624,5 +679,6 @@ public class BrowserSceneExploreService {
         private Integer environmentId;
         private Integer authSceneId;
         private String storageStatePath;
+        private SceneSetting sceneSetting;
     }
 }

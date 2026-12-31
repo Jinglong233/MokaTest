@@ -528,6 +528,7 @@ public class AgentServiceImpl implements AgentService {
                 Map<String, Object> toolCtxMap = new HashMap<>();
                 toolCtxMap.put(AgentToolContext.KEY, toolContext);
                 if (AgentBrowserTools.TOOL_NAME.equals(toolCall.name())) {
+                    toolCtxMap.put(AgentBrowserTools.LIVE_TOKEN_KEY, toolCall.id());
                     toolCtxMap.put(AgentBrowserTools.WORKBENCH_BRIDGE_KEY, new AgentBrowserTools.WorkbenchProgressBridge() {
                         @Override
                         public void onInnerStart(String callId, String toolName, Map<String, Object> innerInput) {

@@ -59,7 +59,7 @@ import java.util.UUID;
 public class AiLocatorHealService {
 
     private static final Duration MODEL_TIMEOUT = Duration.ofSeconds(35);
-    private static final int MAX_OTHER_FRAMES = 4;
+    private static final int MAX_OTHER_FRAMES = 10;
     private static final int MAX_CANDIDATES_PER_BUCKET = 3;
 
     private static final Set<String> SUPPORTED_TYPES = Set.of(
@@ -458,9 +458,13 @@ public class AiLocatorHealService {
                     ? null : buildCrossMergedChain(plan.getCrossFrameCandidates(), chosen, oldChainMaps);
             List<LocatorCandidate> legChain = chosen.getFrameChain() != null
                     ? new ArrayList<>(chosen.getFrameChain()) : new ArrayList<>();
+            List<String> legIdentities = framePatchService.computeFrameIdentities(context.getCurrentPage(), targetFrame);
+            List<List<LocatorCandidate>> legLevelCandidates =
+                    framePatchService.computeRootFrameCandidateGroups(context.getCurrentPage(), targetFrame);
             FrameLeg leg = new FrameLeg(req.getStepId(), legChain, req.getTargetType(),
                     HealJson.isBlank(req.getElementField()) ? "element" : req.getElementField(),
-                    req.getAssertLocation(), req.getAssertIndex(), resolveElementName(req), innerNewChain);
+                    req.getAssertLocation(), req.getAssertIndex(), resolveElementName(req), innerNewChain,
+                    legIdentities, legLevelCandidates);
 
             AiRuntimeFrameContext rc = context.getAiRuntimeFrameContext();
             if (rc != null && rc.isActive()) {
@@ -472,7 +476,8 @@ public class AiLocatorHealService {
                     FrameLeg last = legs.get(lastIdx);
                     if (innerNewChain != null && java.util.Objects.equals(last.startStepId(), req.getStepId())) {
                         legs.set(lastIdx, new FrameLeg(last.startStepId(), last.rootChain(), leg.targetType(),
-                                leg.elementField(), leg.assertLocation(), leg.assertIndex(), leg.fallbackName(), innerNewChain));
+                                leg.elementField(), leg.assertLocation(), leg.assertIndex(), leg.fallbackName(), innerNewChain,
+                                last.frameIdentities(), last.levelCandidates()));
                     }
                 } else {
                     legs.add(leg);
@@ -489,6 +494,10 @@ public class AiLocatorHealService {
                     synchronized (p) {
                         p.setFrameLegs(new ArrayList<>(legs));
                         p.setTargetRootChain(legChain);
+                        p.setEndCurrentRootChain(legChain);
+                        p.setEndCurrentIdentities(leg.frameIdentities());
+                        rc.setEndCurrentRootChain(legChain);
+                        rc.setEndCurrentIdentities(leg.frameIdentities());
                         framePatchService.prepareImmediatePreview(p);
                     }
                     framePatchService.pushPatchResult(p);
@@ -555,6 +564,12 @@ public class AiLocatorHealService {
                 List<LocatorCandidate> currentRootChain = framePatchService.computeRootFrameChain(
                         context.getCurrentPage(), restoreFrame);
                 p.setCurrentRootChain(currentRootChain != null ? currentRootChain : List.of());
+                p.setStartFrameIdentities(framePatchService.computeFrameIdentities(context.getCurrentPage(), restoreFrame));
+                p.setStartLevelCandidates(framePatchService.computeRootFrameCandidateGroups(context.getCurrentPage(), restoreFrame));
+                p.setEndCurrentRootChain(legChain);
+                p.setEndCurrentIdentities(leg.frameIdentities());
+                runtime.setEndCurrentRootChain(legChain);
+                runtime.setEndCurrentIdentities(leg.frameIdentities());
                 p.setTargetRootChain(legChain);
                 p.setSceneSetting(context.getSceneSetting());
                 p.setStorageStateJson(safeStorageState(context));
@@ -702,7 +717,13 @@ public class AiLocatorHealService {
             if ((rc.isLastStepStartedInTargetFrame() || isLegStartStep(rc, step.getId())) && inTarget && success
                     && !rc.getCoveredStepIds().contains(step.getId())) {
                 rc.getCoveredStepIds().add(step.getId());
-                updateProposalBoundary(rc.getProposalId(), step.getId(), rc.getCoveredStepIds(), rc.isReuseExistingExit());
+                List<LocatorCandidate> endChain = framePatchService.computeRootFrameChain(context.getCurrentPage(), cur);
+                if (endChain != null) {
+                    rc.setEndCurrentRootChain(endChain);
+                    rc.setEndCurrentIdentities(framePatchService.computeFrameIdentities(context.getCurrentPage(), cur));
+                }
+                updateProposalBoundary(rc.getProposalId(), step.getId(), rc.getCoveredStepIds(), rc.isReuseExistingExit(),
+                        rc.getEndCurrentRootChain(), rc.getEndCurrentIdentities());
                 log.info("[AiHeal][前瞻] 步骤「{}」(id={}) 在当前 iframe 链路上执行成功 → 并入同一覆盖块（累计后续 {} 步）",
                         step.getStepName(), step.getId(), rc.getCoveredStepIds().size());
             }
@@ -726,6 +747,12 @@ public class AiLocatorHealService {
 
     private void updateProposalBoundary(String proposalId, Integer boundaryAfterStepId,
                                         List<Integer> coveredIds, boolean reuseExistingExit) {
+        updateProposalBoundary(proposalId, boundaryAfterStepId, coveredIds, reuseExistingExit, null, null);
+    }
+
+    private void updateProposalBoundary(String proposalId, Integer boundaryAfterStepId,
+                                        List<Integer> coveredIds, boolean reuseExistingExit,
+                                        List<LocatorCandidate> endCurrentChain, List<String> endCurrentIdentities) {
         if (proposalId == null) return;
         LocatorHealProposalStore.Proposal p = proposalStore.get(proposalId);
         if (p == null || "APPLIED".equals(p.getStatus())) return;
@@ -733,6 +760,10 @@ public class AiLocatorHealService {
             p.setBoundaryAfterStepId(boundaryAfterStepId);
             p.setCoveredStepIds(new ArrayList<>(coveredIds));
             p.setReuseExistingExit(reuseExistingExit);
+            if (endCurrentChain != null) {
+                p.setEndCurrentRootChain(endCurrentChain);
+                p.setEndCurrentIdentities(endCurrentIdentities);
+            }
             framePatchService.prepareImmediatePreview(p);
         }
         framePatchService.pushPatchResult(p);
@@ -790,7 +821,7 @@ public class AiLocatorHealService {
             if (c == null || HealJson.isBlank(c.getType()) || HealJson.isBlank(c.getValue())) continue;
             try {
                 Locator locator = ElementProcessor.buildCandidateLocator(frame, c);
-                if (locator != null && locator.count() > 0) return true;
+                if (locator != null && locator.count() > 0 && locator.first().isVisible()) return true;
             } catch (Exception ignored) {
             }
         }
@@ -1108,9 +1139,11 @@ public class AiLocatorHealService {
         }
         try {
             for (Frame f : page.frames()) {
-                if (f != null && f != currentFrame && !f.isDetached() && seen.add(f)) {
-                    result.add(f);
-                }
+                if (f == null || f == currentFrame || f.isDetached() || seen.contains(f)) continue;
+                String u = safeFrameUrl(f);
+                if (u.isEmpty() || "about:blank".equals(u)) continue;
+                seen.add(f);
+                result.add(f);
             }
         } catch (Exception ignored) {
         }

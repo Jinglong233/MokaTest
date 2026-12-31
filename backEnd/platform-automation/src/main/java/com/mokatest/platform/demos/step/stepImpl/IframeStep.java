@@ -100,10 +100,13 @@ public class IframeStep extends AbstractTestStep {
                 var handle = locator.elementHandle();
                 Frame frame = handle != null ? handle.contentFrame() : null;
                 int retries = 0;
-                while (frame == null && retries < 15) {
+                while (frame == null && retries < 50) {
                     sleepQuietly(200);
-                    handle = locator.elementHandle();
-                    frame = handle != null ? handle.contentFrame() : null;
+                    try {
+                        handle = locator.elementHandle();
+                        frame = handle != null ? handle.contentFrame() : null;
+                    } catch (Exception ignored) {
+                    }
                     retries++;
                 }
                 applyFrame(context, frame, "定位元素对应 iframe");

@@ -37,10 +37,13 @@ public class ElementLocatorProcessor {
                 result = frame.getByPlaceholder(locatorValue);
             }
             case ROLE -> {
-                // 如果是role，解析参数
                 String[] strs = parseRoleString(locatorValue);
                 AriaRole ariaRole = ElementLocatorRoleType.parseRoleType(strs[0]);
-                result = frame.getByRole(ariaRole, new Frame.GetByRoleOptions().setName(strs[1]).setExact(true));
+                Frame.GetByRoleOptions options = new Frame.GetByRoleOptions();
+                if (strs[1] != null && !strs[1].isBlank()) {
+                    options.setName(strs[1]).setExact(true);
+                }
+                result = frame.getByRole(ariaRole, options);
             }
             case TEST_ID -> {
                 result = frame.getByTestId(locatorValue);

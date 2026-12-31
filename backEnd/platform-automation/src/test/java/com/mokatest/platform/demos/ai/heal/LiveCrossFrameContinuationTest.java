@@ -65,10 +65,14 @@ class LiveCrossFrameContinuationTest {
         Locator outsideMainLoc = mock(Locator.class);
         when(targetFrame.locator("#pwd")).thenReturn(pwdLoc);
         when(pwdLoc.count()).thenReturn(1);
+        when(pwdLoc.first()).thenReturn(pwdLoc);
+        when(pwdLoc.isVisible()).thenReturn(true);
         when(targetFrame.locator("#outside-submit")).thenReturn(outsideLoc);
         when(outsideLoc.count()).thenReturn(0);
         when(originalMain.locator("#outside-submit")).thenReturn(outsideMainLoc);
         when(outsideMainLoc.count()).thenReturn(1);
+        when(outsideMainLoc.first()).thenReturn(outsideMainLoc);
+        when(outsideMainLoc.isVisible()).thenReturn(true);
 
         LocatorHealProposalStore store = new LocatorHealProposalStore();
         LocatorHealProposalStore.Proposal p = baseProposal("prop-1");
@@ -160,6 +164,8 @@ class LiveCrossFrameContinuationTest {
         Locator bLoc = mock(Locator.class);
         when(frameB.locator("#btnB")).thenReturn(bLoc);
         when(bLoc.count()).thenReturn(1);
+        when(bLoc.first()).thenReturn(bLoc);
+        when(bLoc.isVisible()).thenReturn(true);
 
         LocatorCandidate iframeA = new LocatorCandidate();
         iframeA.setType("CSS");

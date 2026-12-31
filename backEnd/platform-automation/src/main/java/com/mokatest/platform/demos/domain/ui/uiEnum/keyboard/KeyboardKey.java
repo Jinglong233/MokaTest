@@ -10,6 +10,10 @@ public enum KeyboardKey {
     SPACE,
     // 回退Backspace
     BACKSPACE,
+    // 取消/关闭 Escape
+    ESCAPE,
+    // 切换焦点 Tab
+    TAB,
 
     // 键盘输入
     PRESS_INPUT

@@ -87,6 +87,10 @@ public class LocatorHealProposalStore {
         private List<LocatorCandidate> currentRootChain;
         private List<LocatorCandidate> targetRootChain;
         private volatile List<FrameLeg> frameLegs;
+        private volatile List<String> startFrameIdentities;
+        private volatile List<List<LocatorCandidate>> startLevelCandidates;
+        private volatile List<LocatorCandidate> endCurrentRootChain;
+        private volatile List<String> endCurrentIdentities;
         private volatile List<TestStep> patchedSteps;
         private volatile String baseSceneFingerprint;
         private volatile String appliedSceneFingerprint;

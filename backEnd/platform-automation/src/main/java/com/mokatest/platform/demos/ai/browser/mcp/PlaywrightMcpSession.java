@@ -74,6 +74,22 @@ public class PlaywrightMcpSession implements AutoCloseable {
         return McpReply.from(result);
     }
 
+    /** 供前端直播预览调用（不进模型上下文）：返回当前页 JPEG base64，失败返回 null。 */
+    public String takeJpegScreenshotBase64() {
+        if (closed.get() || !client.isInitialized()) return null;
+        try {
+            McpSchema.CallToolResult result = client.callTool(new McpSchema.CallToolRequest(
+                    "browser_take_screenshot", Map.of("type", "jpeg", "scale", "css")));
+            if (result != null && !Boolean.TRUE.equals(result.isError()) && result.content() != null) {
+                for (McpSchema.Content content : result.content()) {
+                    if (content instanceof McpSchema.ImageContent img && img.data() != null) return img.data();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     public void closeBrowserQuietly() {
         if (client.isInitialized()) {
             try {

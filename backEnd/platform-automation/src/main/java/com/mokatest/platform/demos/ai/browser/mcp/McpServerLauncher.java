@@ -47,7 +47,12 @@ public final class McpServerLauncher {
      * 确保 MCP 服务在监听：已运行直接返回 null；本次新拉起返回其 Process（调用方测试可用于清理）。
      */
     public static Process ensureRunning(String baseUrl, String endpoint) {
-        if (isRunning(baseUrl)) return null;
+        if (isRunning(baseUrl)) {
+            if (!isPortListening("127.0.0.1", cdpPort())) {
+                log.warn("[McpLauncher] 复用已在运行的 MCP，但 CDP TCP 端口 {} 未监听，探索直播将回退为 MCP 单页截图（重启 MCP 可开启多 tab TCP 实时画面）", cdpPort());
+            }
+            return null;
+        }
 
         URI uri = URI.create(baseUrl);
         String host = uri.getHost();
@@ -195,13 +200,19 @@ public final class McpServerLauncher {
         }
     }
 
+    /** MCP Chromium 独立 CDP TCP 端口（供 Java 直连 WebSocket 拉取多 tab 实时画面，不影响 Playwright 自己的 pipe 通道）。 */
+    public static int cdpPort() {
+        return parseIntSetting("ai.browser.mcp-cdp-port", "AI_BROWSER_MCP_CDP_PORT", 18932);
+    }
+
     private static void writeConfig(Path configFile) throws IOException {
         int slowMo = parseIntSetting("ai.browser.mcp-slow-mo", "AI_BROWSER_MCP_SLOW_MO", 200);
+        int cdpPort = cdpPort();
         String json = """
                 {
                   "browser": {
                     "isolated": true,
-                    "launchOptions": { "slowMo": %d }
+                    "launchOptions": { "slowMo": %d, "args": ["--remote-debugging-port=%d", "--disable-dev-shm-usage"] }
                   },
                   "sharedBrowserContext": false,
                   "webmcp": false,
@@ -210,26 +221,47 @@ public final class McpServerLauncher {
                   "timeouts": { "action": 10000, "navigation": 30000, "settle": 400, "idle": 300000 },
                   "redactUrlParams": ["access_token", "id_token", "token", "code"]
                 }
-                """.formatted(slowMo);
+                """.formatted(slowMo, cdpPort);
         Files.writeString(configFile, json, StandardCharsets.UTF_8);
     }
 
     private static Path resolveChromeExecutable() {
-        String custom = System.getenv("CHROME_BIN");
+        String custom = setting("ai.browser.chrome-executable", "CHROME_BIN", null);
         if (custom != null && !custom.isBlank() && Files.isRegularFile(Paths.get(custom))) {
             return Paths.get(custom);
         }
+        List<Path> bases = new ArrayList<>();
         String localAppData = System.getenv("LOCALAPPDATA");
-        if (localAppData == null || localAppData.isBlank()) return null;
-        Path base = Paths.get(localAppData, "ms-playwright");
-        if (!Files.isDirectory(base)) return null;
+        if (localAppData != null && !localAppData.isBlank()) bases.add(Paths.get(localAppData, "ms-playwright"));
+        bases.add(Paths.get("/ms-playwright"));
+        String home = System.getProperty("user.home");
+        if (home != null) bases.add(Paths.get(home, ".cache", "ms-playwright"));
+
         List<Path> candidates = new ArrayList<>();
-        try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base, "chromium-*")) {
-            for (Path d : dirs) {
-                candidates.add(d.resolve("chrome-win/chrome.exe"));
-                candidates.add(d.resolve("chrome-win64/chrome.exe"));
+        for (Path base : bases) {
+            if (!Files.isDirectory(base)) continue;
+            try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base, "chromium-*")) {
+                for (Path d : dirs) {
+                    candidates.add(d.resolve("chrome-win/chrome.exe"));
+                    candidates.add(d.resolve("chrome-win64/chrome.exe"));
+                    candidates.add(d.resolve("chrome-linux/chrome"));
+                    candidates.add(d.resolve("chrome-linux64/chrome"));
+                }
+            } catch (IOException ignored) {
             }
-        } catch (IOException ignored) {
+        }
+        Path found = candidates.stream().sorted(Comparator.reverseOrder())
+                .filter(Files::isRegularFile).findFirst().orElse(null);
+        if (found != null) return found;
+        for (Path base : bases) {
+            if (!Files.isDirectory(base)) continue;
+            try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base, "chromium_headless_shell-*")) {
+                for (Path d : dirs) {
+                    Path p = d.resolve("chrome-linux/headless_shell");
+                    if (Files.isRegularFile(p)) candidates.add(p);
+                }
+            } catch (IOException ignored) {
+            }
         }
         return candidates.stream().sorted(Comparator.reverseOrder())
                 .filter(Files::isRegularFile).findFirst().orElse(null);
@@ -246,7 +278,12 @@ public final class McpServerLauncher {
     }
 
     private static boolean headedEnabled() {
-        return Boolean.parseBoolean(setting("ai.browser.mcp-headed", "AI_BROWSER_MCP_HEADED", "true"));
+        String configured = setting("ai.browser.mcp-headed", "AI_BROWSER_MCP_HEADED", null);
+        if (configured != null && !configured.isBlank()) return Boolean.parseBoolean(configured);
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        String display = System.getenv("DISPLAY");
+        if (os.contains("linux") && (display == null || display.isBlank())) return false;
+        return true;
     }
 
     private static int parseIntSetting(String propKey, String envKey, int def) {

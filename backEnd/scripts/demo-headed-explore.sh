@@ -68,7 +68,7 @@ cat > "$MCP_RUNTIME/headed-config.json" <<EOF
 {
   "browser": {
     "isolated": true,
-    "launchOptions": { "slowMo": ${SLOW_MO} }
+    "launchOptions": { "slowMo": ${SLOW_MO}, "args": ["--remote-debugging-port=${MCP_CDP_PORT:-18932}", "--disable-dev-shm-usage"] }
   },
   "sharedBrowserContext": false,
   "webmcp": false,
