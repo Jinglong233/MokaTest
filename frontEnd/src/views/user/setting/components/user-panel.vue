@@ -1,5 +1,5 @@
 <template>
-  <Card variant="borderless" class="user-panel-card">
+  <div class="user-panel">
     <div class="panel-row">
       <Upload
           :custom-request="customRequest"
@@ -7,7 +7,7 @@
           accept="image/*"
       >
         <div class="avatar-trigger">
-          <Avatar :size="100" shape="circle" :src="avatarUrl || undefined" class="info-avatar">
+          <Avatar :size="80" shape="circle" :src="avatarUrl || undefined" class="info-avatar">
             {{ (userStore.userInfo.username || 'U').slice(0, 1) }}
           </Avatar>
           <div class="avatar-upload-hint">点击上传，图片不超过 1MB</div>
@@ -16,16 +16,16 @@
       <div class="info-grid">
         <div v-for="item in renderData" :key="item.label" class="info-item">
           <span class="info-label">{{ item.label }}</span>
-          <span class="info-value" :title="item.value || ''">{{ item.value || '-' }}</span>
+          <span class="info-value" :title="String(item.value || '')">{{ item.value || '-' }}</span>
         </div>
       </div>
     </div>
-  </Card>
+  </div>
 </template>
 
 <script lang="ts" setup>
 import {computed} from 'vue';
-import {App, Avatar, Card, Upload} from 'antdv-next';
+import {App, Avatar, Upload} from 'antdv-next';
 import type {UploadProps} from 'antdv-next';
 import {useUserStore} from '@/store';
 import {uploadAvatar} from '@/api/MyApi/user';
@@ -37,14 +37,6 @@ const renderData = computed<any[]>(() => [
   {
     label: '用户名',
     value: userStore.userInfo.username,
-  },
-  {
-    label: '昵称',
-    value: userStore.userInfo.nickname,
-  },
-  {
-    label: '邮箱',
-    value: userStore.userInfo.email,
   },
   {
     label: '手机号码',
@@ -84,14 +76,14 @@ const customRequest: NonNullable<UploadProps['customRequest']> = ({ file, onErro
 </script>
 
 <style scoped lang="less">
-.user-panel-card :deep(.ant-card-body) {
-  padding: 14px 0 4px 4px;
+.user-panel {
+  padding: 4px 0 4px;
 }
 
 .panel-row {
   display: flex;
   align-items: center;
-  gap: 48px;
+  gap: 40px;
   padding: 4px 0;
 }
 
@@ -131,9 +123,9 @@ const customRequest: NonNullable<UploadProps['customRequest']> = ({ file, onErro
 
 .info-label {
   flex-shrink: 0;
-  width: 60px;
+  width: 64px;
   font-size: 13px;
-  color: #86909c;
+  color: var(--color-text-3);
 }
 
 .info-value {
@@ -141,7 +133,7 @@ const customRequest: NonNullable<UploadProps['customRequest']> = ({ file, onErro
   min-width: 0;
   font-size: 14px;
   font-weight: 500;
-  color: #1d2129;
+  color: var(--color-text-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -32,6 +32,15 @@
           <TypographyText style="white-space: pre-wrap;">{{ triageDetailText }}</TypographyText>
         </Space>
       </DescriptionsItem>
+      <!-- AI 临时定位自愈记录（未自动写库，随报告 JSON 下发） -->
+      <DescriptionsItem v-if="value.healInfo" :label="$t('scene.result.aiHeal')">
+        <Space direction="vertical" size="small">
+          <Tag color="green">{{ $t('scene.result.aiHealTempTag') }}</Tag>
+          <TypographyText style="word-break: break-all;">
+            {{ value.healInfo.oldType }} = {{ value.healInfo.oldValue }} → {{ value.healInfo.newType }} = {{ value.healInfo.newValue }}
+          </TypographyText>
+        </Space>
+      </DescriptionsItem>
     </Descriptions>
 
     <!-- SCRIPT 步骤：脚本日志（UI 场景走 additionalInfo；API 场景成功时日志在 errorMessage） -->

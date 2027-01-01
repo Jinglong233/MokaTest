@@ -12,10 +12,13 @@
     <template #footer>
       <div style="display: flex; justify-content: flex-end; gap: 8px">
         <Button @click="handleCancel">{{ cancelText || $t('qa.common.cancel') }}</Button>
-        <Button type="primary" :disabled="submitDisabled" @click="handleOk">{{ okText || $t('scene.common.ok') }}</Button>
+        <Button v-if="!hideSubmit" type="primary" :disabled="submitDisabled" @click="handleOk">{{ okText || $t('scene.common.ok') }}</Button>
       </div>
     </template>
     <div class="step-detail-body">
+      <div v-if="$slots.aiPanel" style="padding: 0 16px;">
+        <slot name="aiPanel"/>
+      </div>
       <div :style="`height:${scrollHeight};overflow-y:auto;overflow-x:hidden`">
         <!-- API请求步骤使用专用编辑器 -->
         <ApiRequestStepEditor
@@ -154,6 +157,10 @@ const props = defineProps({
    * 是否只读模式（无保存权限时禁用子表单）
    */
   disabled: {
+    type: Boolean,
+    default: false
+  },
+  hideSubmit: {
     type: Boolean,
     default: false
   }

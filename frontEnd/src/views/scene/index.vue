@@ -5,21 +5,20 @@
       <!--    左侧目录树-->
       <div class="scene-col scene-side-col" :style="sideColStyle">
         <Card class="scene-card scene-folder-card">
-          <Tabs
-              v-if="!isApiScene"
-              v-model:active-key="sceneGroupTab"
-              class="scene-group-tabs"
-                            @change="onSceneGroupTabChange"
-          >
-            <TabPane key="FORMAL" :tab="$t('scene.group.formal')"/>
-            <TabPane key="AI_DERIVED" :tab="$t('scene.group.aiDerived')"/>
-          </Tabs>
           <div class="scene-tree-search-wrap">
-            <InputSearch
-                :placeholder="$t('scene.tree.searchPlaceholder')"
-                class="scene-tree-search"
-                v-model:value="searchKey"
-            />
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <InputSearch
+                  :placeholder="$t('scene.tree.searchPlaceholder')"
+                  class="scene-tree-search"
+                  style="flex: 1; min-width: 0"
+                  v-model:value="searchKey"
+              />
+              <Tooltip v-if="!isApiScene && hasSceneCreatePermission" title="AI 浏览器生成场景" placement="bottom">
+                <Button type="primary" ghost style="flex-shrink: 0" aria-label="AI 浏览器生成场景" @click="openAiBrowserModal()">
+                  <template #icon><icon-robot/></template>
+                </Button>
+              </Tooltip>
+            </div>
           </div>
           <SpaceCompact block class="scene-tree-actions">
             <Tooltip :title="$t('scene.tree.newFolder')">
@@ -136,6 +135,13 @@
           class="scene-col scene-right-col"
           :styles="{ body: { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', padding: 0 } }"
       >
+        <AiDraftWorkbench
+            ref="aiDraftWorkbenchRef"
+            :default-parent-id="Number(currentEditFolder?.id || currentEditScene?.parentId || 0)"
+            @saved="onAiBrowserSaved"
+            @workspace-active-change="(v: boolean) => aiDraftPanelActive = v"
+        />
+        <template v-if="!aiDraftPanelActive">
         <template v-if="!currentEditScene?.id">
           <div class="scene-empty">
             <EmptyActionCard
@@ -199,22 +205,6 @@
                   <Button @click="editSceneConfig()">{{ $t('scene.top.sceneConfig') }}</Button>
                 </div>
                 <div class="scene-debug-actions">
-                  <Badge v-if="healSuggestions.length > 0" :count="pendingHealCount">
-                    <Button color="green" @click="healModalVisible = true" style="white-space: nowrap;">
-                      <template #icon>
-                        <icon-robot/>
-                      </template>
-                      {{ $t('scene.heal.title') }}
-                    </Button>
-                  </Badge>
-                  <Badge v-if="triageResults.length > 0" :count="triageResults.length">
-                    <Button color="orange" @click="triageModalVisible = true" style="white-space: nowrap;">
-                      <template #icon>
-                        <icon-bug/>
-                      </template>
-                      {{ $t('scene.triage.title') }}
-                    </Button>
-                  </Badge>
                   <Button danger @click="exit()" v-if="isDebugging" style="white-space: nowrap;">
                       <icon-record-stop/>
                       {{ $t('scene.top.stopDebug') }}
@@ -269,6 +259,11 @@
                 </span>
               </div>
               <div class="scene-list-extra">
+                <Button v-if="showAdoptAllButton" type="primary" ghost style="margin-right: 8px;"
+                        :loading="batchAdopting" :disabled="batchAdopting"
+                        @click="handleAdoptAll">
+                  {{ $t('scene.inline.adoptAll') }}
+                </Button>
                 <Button type="primary" v-if="stepDebugList && stepDebugList.length > 0 && !isApiScene"
                           @click="debugScreenShotDrawerVisible = true">{{ $t('scene.top.debugPreview') }}
                 </Button>
@@ -302,6 +297,15 @@
                   @runUntilStep="runUntilStep"
                   v-model:checked-keys="checkedStepNode"
                   :step-debug-list="stepDebugList"
+                  :ai-cards="aiInsightCards"
+                  @ai-adopt="handleInlineAdopt"
+                  @ai-adopt-patch-item="handleInlineAdoptPatchItem"
+                  @ai-dismiss-patch-item="handleInlineDismissPatchItem"
+                  @ai-ignore="handleInlineIgnore"
+                  @ai-rollback="handleInlineRollback"
+                  @ai-open-bug="handleInlineOpenBug"
+                  @ai-retry-step="handleInlineRetryStep"
+                  @ai-scope-change="handleInlineScopeChange"
               />
               <div v-else>
                 <Empty v-if="currentEditScene!= null && currentEditScene.id!=null" :description="$t('scene.step.empty')"/>
@@ -387,6 +391,7 @@
                 @run-until-step="runUntilStep"
             />
           </div>
+        </template>
         </template>
       </Card>
 
@@ -762,78 +767,13 @@
     <DebugImageList :visible="debugScreenShotDrawerVisible" :image-list="stepDebugList"
                     @update:visible="cancelDebugImage"/>
 
-    <!-- AI 定位自愈建议聚合弹窗：一轮调试的多条建议统一在此批量处理 -->
-    <Modal v-model:open="healModalVisible" :title="$t('scene.heal.title')" width="720px"
-             :ok-text="$t('scene.heal.applyAll')" :ok-button-props="{disabled: pendingLibrarySuggestions.length === 0}"
-             :cancel-text="$t('scene.heal.close')" @ok="handleHealOk">
-      <Alert type="info" style="margin-bottom: 12px;" :message="$t('scene.heal.alertInfo')" />
-      <div class="suggest-list">
-        <template v-for="item in healSuggestions" :key="item.stepId">
-          <div class="suggest-item">
-            <div style="width: 100%;">
-              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                <span style="font-weight: 600;">{{ item.stepName || $t('scene.common.stepFallback', { id: item.stepId }) }}</span>
-                <Tag v-if="item.elementName">{{ item.elementName }}</Tag>
-                <Tag v-if="item.locatorSource === 'CUSTOM'" color="orange">{{ $t('scene.heal.customLocator') }}</Tag>
-                <Tag v-if="item.status === 'applied'" color="green">{{ $t('scene.heal.applied') }}</Tag>
-                <Tag v-else-if="item.status === 'ignored'" color="default">{{ $t('scene.heal.ignored') }}</Tag>
-              </div>
-              <div style="font-size: 12px; line-height: 1.8;">
-                <div>
-                  <span style="color: #86909c;">{{ $t('scene.heal.oldLocator') }}</span>
-                  <code style="color: #f53f3f; word-break: break-all;">{{ item.oldType }} = {{ item.oldValue }}</code>
-                </div>
-                <div>
-                  <span style="color: #86909c;">{{ $t('scene.heal.newLocator') }}</span>
-                  <code style="color: #00b42a; word-break: break-all;">{{ item.newType }} = {{ item.newValue }}</code>
-                </div>
-                <div v-if="item.locatorSource === 'CUSTOM' && item.status === 'pending'" style="color: #86909c;">
-                  {{ $t('scene.heal.customNote') }}
-                </div>
-              </div>
-            </div>
-            <div class="suggest-actions">
-              <template v-if="item.status === 'pending'">
-                <Button variant="text" size="small" color="green" :loading="item.applying"
-                          @click="applyHealSuggestion(item)">{{ $t('scene.heal.apply') }}</Button>
-                <Button type="text" size="small" @click="ignoreHealSuggestion(item)">{{ $t('scene.heal.ignore') }}</Button>
-              </template>
-            </div>
-          </div>
-        </template>
-      </div>
-      <Empty v-if="healSuggestions.length === 0" :description="$t('scene.heal.empty')"/>
-    </Modal>
-
-    <Modal v-model:open="triageModalVisible" :title="$t('scene.triage.title')" width="720px" :footer="false">
-      <Alert type="info" style="margin-bottom: 12px;" :message="$t('scene.triage.alertInfo')" />
-      <div class="suggest-list">
-        <template v-for="item in triageResults" :key="item.stepId">
-          <div class="suggest-item">
-            <div style="width: 100%;">
-              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                <span style="font-weight: 600;">{{ item.stepName || $t('scene.common.stepFallback', { id: item.stepId }) }}</span>
-                <Tag :color="TRIAGE_CATEGORY_COLOR[item.category] || 'default'">
-                  {{ TRIAGE_CATEGORY_TEXT[item.category] || item.category }}
-                </Tag>
-                <Tag v-if="item.bugCreated" color="green">{{ $t('scene.triage.bugCreated') }}</Tag>
-              </div>
-              <div v-if="item.detail" style="font-size: 12px; line-height: 1.8; color: #4e5969; white-space: pre-wrap;">{{ item.detail }}</div>
-              <div v-if="item.bugDraft" style="font-size: 12px; line-height: 1.8; margin-top: 4px;">
-                <div><span style="color: #86909c;">{{ $t('scene.triage.bugTitle') }}</span>{{ item.bugDraft.title }}</div>
-                <div><span style="color: #86909c;">{{ $t('scene.triage.severity') }}</span>{{ item.bugDraft.severity }}</div>
-                <div><span style="color: #86909c;">{{ $t('scene.triage.reproduceSteps') }}</span><span style="white-space: pre-wrap;">{{ item.bugDraft.reproduceSteps }}</span></div>
-              </div>
-            </div>
-            <div class="suggest-actions">
-              <Button v-if="item.bugDraft && !item.bugCreated" type="text" size="small" danger
-                        :loading="triageBugCreating" @click="createBugFromTriage(item)">{{ $t('scene.triage.createBug') }}</Button>
-            </div>
-          </div>
-        </template>
-      </div>
-      <Empty v-if="triageResults.length === 0" :description="$t('scene.triage.empty')"/>
-    </Modal>
+    <!-- AI 诊断建议的「提 Bug」预填弹窗（仅用户点击步骤上的提 Bug 时打开） -->
+    <AiBugCreateModal
+        v-model:open="aiBugModalOpen"
+        :card="aiBugTargetCard"
+        :default-bug-env="defaultBugEnvForBug"
+        @created="handleInlineBugCreated"
+    />
 
     <Modal v-model:open="sceneConfigFormVisible" :title="$t('scene.config.title')"
              width="720px"
@@ -934,6 +874,37 @@
       </Form>
     </Modal>
 
+    <!-- 有未采纳 AI 修复建议时重新调试的确认弹窗 -->
+    <Modal
+        :open="pendingDebugModalVisible"
+        :title="$t('scene.inline.unadoptedDebugTitle')"
+        :width="540"
+        :mask-closable="false"
+        :keyboard="!pendingDebugApplying"
+        @cancel="onPendingDebugModalCancel"
+    >
+      <p style="line-height: 1.7;">
+        {{ $t('scene.inline.unadoptedDebugContent', { count: pendingDebugTargets.length, patchCount: pendingDebugPatchCount }) }}
+      </p>
+      <p v-if="pendingDebugLibCount > 0" style="color: #ff7d00; line-height: 1.6;">
+        {{ $t('scene.inline.unadoptedDebugLibNote', { libCount: pendingDebugLibCount }) }}
+      </p>
+      <template #footer>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+          <Button :disabled="pendingDebugApplying" @click="onPendingDebugModalCancel">
+            {{ $t('scene.inline.debugCancel') }}
+          </Button>
+          <Button :disabled="pendingDebugApplying" @click="onUnadoptedDebugWithoutAdopt">
+            {{ $t('scene.inline.debugWithoutAdopt') }}
+          </Button>
+          <Button type="primary" :loading="pendingDebugApplying" :disabled="!hasStepUpdatePermission"
+                  @click="onUnadoptedAdoptAllAndDebug">
+            {{ $t('scene.inline.adoptAllAndDebug') }}
+          </Button>
+        </div>
+      </template>
+    </Modal>
+
     <!--    公共函数对话框-->
     <CommonFunction :visible="commonFunctionVisible" @closeDialog="commonFunctionVisible = false"/>
 
@@ -945,11 +916,10 @@
 
 <script lang="ts" setup>
 import {IconComputer, IconCopy, IconCode, IconDesktop, IconFile, IconFolder, IconMore, IconRight} from '@/ui/icons';
-import {computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {computed, h, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import EmptyActionCard from '@/components/empty-action-card/index.vue';
-import {saveBug} from '@/api/MyApi/qa';
 import {Scene} from "@/types/domain/Scene";
 import { App, Alert, Badge, Button, Card, Checkbox, Col, Divider, Dropdown, Empty, Form, FormItem, Input, InputNumber, InputSearch, Modal, Radio, RadioGroup, Row, Select, SelectOption, Space, SpaceCompact, Tabs, TabPane, Tag, TextArea, Tooltip, Tree, TypographyLink, TypographyParagraph, TypographyText, Upload } from 'antdv-next';
 import TreeSelect from '@/components/common/SafeTreeSelect.vue';
@@ -1030,7 +1000,22 @@ import {
   type ApiStepSourceData
 } from "@/views/scene/component/apiStepTemplate";
 import {RecordUtilJsonFileParse} from "@/types/RecordUtilJsonFileParse";
-import {getElementById, update as updateElement} from "@/api/MyApi/element";
+import {applyLocatorHeal, applyLocatorHealItem, dismissLocatorHealItem, rollbackLocatorHeal} from "@/api/MyApi/locatorHeal";
+import AiBugCreateModal from "@/views/scene/component/AiBugCreateModal.vue";
+import {
+  type AiInsightCard,
+  type HealScope,
+  applyPatchResult,
+  getAdoptablePendingCards,
+  markBugCreated,
+  markCardApplied,
+  markCardRestored,
+  setCardApplying,
+  setCardIgnored,
+  setCardScope,
+  upsertHealSuggested,
+  upsertTriageResult,
+} from "@/views/scene/aiAssistModel";
 import {getStepTypeChinese} from "@/types/enum/StepType";
 import DebugImageList from "@/views/scene/component/DebugImageList.vue";
 // TODO: SceneFlow.vue 文件缺失，临时注释以恢复构建
@@ -1044,6 +1029,7 @@ import RecordImportInline from "@/views/scene/component/RecordImportInline.vue";
 import RecorderGuideModal from "@/components/recorder-guide/RecorderGuideModal.vue";
 import RecordStepList from "@/views/scene/component/RecordStepList.vue";
 import AiSceneDeriveModal from "@/views/scene/component/AiSceneDeriveModal.vue";
+import AiDraftWorkbench from "@/views/scene/component/AiDraftWorkbench.vue";
 import {isAiDerivedScene} from "@/api/MyApi/aiSceneDerive";
 import SceneWorkflowCanvas from "@/views/scene/component/SceneWorkflowCanvas.vue";
 import {useDebugStepLock} from "@/views/scene/component/useDebugStepLock";
@@ -1585,20 +1571,28 @@ onMounted(async () => {
   // 场景树与目录互不依赖：并行加载，单个失败不阻塞后续的 query 选中（串行时前一个抛错会导致选中逻辑不执行）
   await Promise.allSettled([reloadSceneTree(), reloadFolderLIst()]);
 
-  if (route.query.selectSceneId) {
-    const sceneId = Number(route.query.selectSceneId);
-    if (Number.isFinite(sceneId) && sceneId > 0) {
-      selectedScene.value = sceneId;
-      // 如果跳转携带有参数，就展开
-      isExpandAll.value = true;
-      expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
-      await reloadSelectedScene();
-    }
-  }
+  await applyRouteSelectSceneId();
 
   // 初始化的时候，默认展开场景树
   handleSceneTreeExpand();
 })
+
+let lastHandledSelectSceneKey = '';
+const applyRouteSelectSceneId = async () => {
+  const raw = route.query.selectSceneId;
+  const key = raw == null ? '' : String(raw);
+  if (!key || key === lastHandledSelectSceneKey) return;
+  const sceneId = Number(key);
+  if (!Number.isFinite(sceneId) || sceneId <= 0) return;
+  lastHandledSelectSceneKey = key;
+  isExpandAll.value = true;
+  expandedSceneKeys.value = collectSceneTreeKeys(treeData.value);
+  await selectScene([sceneId], {node: findSceneNodeInTree(sceneTree.value, sceneId) || {id: sceneId, sceneType: 'SCENE'}});
+};
+
+onActivated(() => {
+  applyRouteSelectSceneId();
+});
 
 // 调试期间刷新/关闭页面时给出浏览器原生拦截提示
 const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -1792,22 +1786,22 @@ const toggleSelectAllSteps = (e: any) => {
 };
 
 
-// 搜索场景/目录的结果树（叠加「正式场景 / AI派生场景」分组过滤）
-const treeData = computed(() => {
+// 搜索场景/目录的结果树（统一展示正式与派生场景，派生节点带「派生」标签区分）
+const treeData = computed<any[]>(() => {
   let data = sceneTree.value;
   if (searchKey.value) {
     data = searchData(searchKey.value, data);
   }
-  if (isApiScene.value) return data;
-  return filterSceneGroup(data);
+  return data;
 })
 
-// 场景分组 tab：FORMAL=正式场景，AI_DERIVED=AI派生场景
 const buildNodeMenuItems = (node: any) => {
   if (node.sceneType === 'FOLDER') {
     return [
       {key: 'addSubFolder', label: t('scene.tree.newSubFolder')},
       {key: 'addSubScene', label: t('scene.tree.newScene')},
+      ...(!isApiScene.value && hasSceneCreatePermission.value && node.id != null
+          ? [{key: 'aiBrowserGenerate', label: 'AI 浏览器生成'}] : []),
       {key: 'editFolder', label: t('scene.tree.editFolder')},
       ...(node.id != null && node.id != 0
           ? [{key: 'deleteFolder', label: t('scene.tree.deleteFolder'), danger: true}]
@@ -1833,6 +1827,9 @@ const handleNodeMenuClick = (node: any, {key}: { key: string }) => {
       break;
     case 'addSubScene':
       userAddSubScene(node.id);
+      break;
+    case 'aiBrowserGenerate':
+      openAiBrowserModalAtFolder(Number(node.id ?? 0));
       break;
     case 'editFolder':
       userAddOrUpdateFolder('编辑', node);
@@ -1871,43 +1868,6 @@ const handleBatchStepMenuClick = ({key}: { key: string }) => {
   }
 };
 
-const sceneGroupTab = ref<'FORMAL' | 'AI_DERIVED'>('FORMAL');
-
-// 当前节点是否归属当前分组 tab
-const matchesSceneGroup = (node: any) => {
-  const derived = isAiDerivedScene(node);
-  return sceneGroupTab.value === 'AI_DERIVED' ? derived : !derived;
-}
-
-// 按分组过滤场景树：目录仅在有匹配后代时保留（根节点始终保留，保证空态树可渲染）
-const filterSceneGroup = (nodes: any[]): any[] => {
-  const loop = (list: any[]): any[] => {
-    const result: any[] = [];
-    (list || []).forEach((item: any) => {
-      if (item.sceneType === 'FOLDER') {
-        const children = loop(item.children || []);
-        if (children.length > 0 || item.id === 0 || item.id === '0') {
-          result.push({...item, children});
-        }
-      } else if (item.sceneType === 'SCENE') {
-        if (matchesSceneGroup(item)) result.push({...item});
-      } else {
-        result.push({...item});
-      }
-    });
-    return result;
-  };
-  return loop(nodes);
-}
-
-// 切换分组时，若当前选中场景不属于新分组则清空选中态
-const onSceneGroupTabChange = () => {
-  const current = currentEditScene.value;
-  if (current?.id != null && current?.sceneType === 'SCENE' && !matchesSceneGroup(current)) {
-    clearAllSelectSceneInfo();
-  }
-}
-
 // ==================== AI 派生场景 ====================
 const deriveModalVisible = ref(false);
 const deriveSourceScene = ref<Scene | null>(null);
@@ -1935,11 +1895,39 @@ const openDeriveModal = (node: any) => {
   deriveModalVisible.value = true;
 }
 
-// 派生场景保存成功：切到「AI派生场景」tab 并刷新树
+// 派生场景保存成功：刷新场景树（统一树展示，派生节点带「派生」标签）
 const onDerivedSaved = async () => {
-  sceneGroupTab.value = 'AI_DERIVED';
   await reloadSceneTree();
   await reloadFolderLIst();
+}
+
+// ==================== AI 浏览器生成场景（复用自包含草稿工作台组件） ====================
+const aiDraftWorkbenchRef = ref<InstanceType<typeof AiDraftWorkbench> | null>(null);
+const aiDraftPanelActive = ref(false);
+
+const openAiBrowserModal = async () => {
+  const defaultPid = Number(currentEditFolder.value?.id || currentEditScene.value?.parentId || 0);
+  aiDraftWorkbenchRef.value?.openNewTaskDialog(defaultPid);
+};
+
+const openAiBrowserModalAtFolder = async (folderId: number) => {
+  aiDraftWorkbenchRef.value?.openNewTaskDialog(Number(folderId ?? 0));
+};
+
+const findSceneNodeInTree = (nodes: any[], id: number): any | null => {
+  for (const n of nodes || []) {
+    if (Number(n.id) === Number(id)) return n;
+    const found = findSceneNodeInTree(n.children || [], id);
+    if (found) return found;
+  }
+  return null;
+};
+const onAiBrowserSaved = async (payload: { sceneId: number }) => {
+  await Promise.allSettled([reloadSceneTree(), reloadFolderLIst()]);
+  const node = findSceneNodeInTree(sceneTree.value, Number(payload.sceneId));
+  if (node) {
+    await selectScene([node.id], {node});
+  }
 }
 
 // 搜索的目录
@@ -2288,12 +2276,6 @@ const handleSceneConfigOk = async () => {
   }
 };
 
-const handleHealOk = async () => {
-  if (await applyAllHealSuggestions()) {
-    healModalVisible.value = false;
-  }
-};
-
 const handleFolderBeforeOk = async () => {
   try {
     await addOrUpdateFolderFormRef.value?.validate();
@@ -2469,6 +2451,7 @@ const topSceneInfo = ref<Scene>({});
 
 // 选择场景
 const selectScene = async (data: any, selectedNodes: any) => {
+  aiDraftWorkbenchRef.value?.deactivateWorkspace();
   // 切换场景前，如果正在调试，提示用户终止调试
   if (isDebugging.value) {
     const confirmed = window.confirm(t('scene.debug.switchConfirm'));
@@ -2938,207 +2921,316 @@ const runApiSceneSingleStep = (step: any) => {
 
 // 场景调试
 // startCommand 可指定启动命令，如 start_<sceneId>_until_<stepId>（执行到指定步骤前自动暂停）
-// ==================== AI 定位自愈建议 ====================
-/** 自愈建议聚合列表：一轮调试可能命中多条，统一在弹窗中批量处理，不挨个弹窗 */
-const healSuggestions = ref<any[]>([]);
-const healModalVisible = ref(false);
+// ==================== AI 诊断/修复内嵌到步骤列表（无独立聚合抽屉入口） ====================
+const aiInsightCards = ref<AiInsightCard[]>([]);
+const aiNoticeShownThisRun = ref(false);
+const aiBugModalOpen = ref(false);
+const aiBugTargetCard = ref<AiInsightCard | null>(null);
 
-/** 收到自愈建议：入列表 + 轻提示，入口在调试栏「AI 修复建议」按钮 */
-const showHealSuggestion = (msg: any) => {
-  healSuggestions.value.push({...msg, status: 'pending', applying: false});
-  message.success({
-    content: t('scene.heal.healed', { name: msg.stepName || '#' + msg.stepId }),
-    duration: 4000,
-  });
-};
+const defaultBugEnvForBug = computed<'TEST' | 'STAGING' | 'PROD'>(() => {
+  const env: any = envList.value.find((e: any) => e.id === selectedEnvironmentId.value);
+  const label = String(env?.name || env?.envName || '').toLowerCase();
+  if (/prod|生产/.test(label)) return 'PROD';
+  if (/stag|预发|uat|灰度/.test(label)) return 'STAGING';
+  return 'TEST';
+});
 
-/** 待处理建议总数（角标计数） */
-const pendingHealCount = computed(() => healSuggestions.value.filter(s => s.status === 'pending').length);
+watch(() => aiInsightCards.value.length, (count, prev) => {
+  if (count > 0 && (prev || 0) === 0 && !aiNoticeShownThisRun.value) {
+    aiNoticeShownThisRun.value = true;
+    message.info({content: t('scene.inline.aiNotice'), duration: 3});
+  }
+});
 
-// ==================== AI 失败分诊 ====================
-/** 分诊结果聚合列表（一轮调试可能多条，与修复建议同模式，弹窗批量查看） */
-const triageResults = ref<any[]>([]);
-const triageModalVisible = ref(false);
-const triageBugCreating = ref(false);
-
-const TRIAGE_CATEGORY_TEXT = computed<Record<string, string>>(() => ({
-  DATA: t('scene.triage.catData'),
-  ENV: t('scene.triage.catEnv'),
-  PRODUCT_BUG: t('scene.triage.catProductBug'),
-  LOCATOR: t('scene.triage.catLocator'),
-}));
-const TRIAGE_CATEGORY_COLOR: Record<string, string> = {
-  DATA: 'blue',
-  ENV: 'orange',
-  PRODUCT_BUG: 'red',
-  LOCATOR: 'purple',
-};
-
-/** 收到分诊结果：入列表 + 轻提示，入口在调试栏「AI 失败分诊」按钮 */
-const showTriageResult = (msg: any) => {
-  triageResults.value.push({...msg, bugCreated: false});
-  message.info({
-    content: t('scene.triage.notice', { name: msg.stepName || '#' + msg.stepId, category: TRIAGE_CATEGORY_TEXT.value[msg.category] || msg.category }),
-    duration: 4000,
-  });
-};
-
-/** 从分诊 BUG 草稿创建 BUG（调 QA 模块保存接口，预填标题/描述/复现步骤/严重程度） */
-const createBugFromTriage = async (item: any) => {
-  if (!item.bugDraft || triageBugCreating.value) return;
-  triageBugCreating.value = true;
+const doInlineApply = async (card: AiInsightCard, scope: HealScope, andRetry: boolean, force = false): Promise<boolean> => {
+  if (!card.suggestionId) return false;
+  aiInsightCards.value = setCardApplying(aiInsightCards.value, card.suggestionId, true);
   try {
-    await saveBug({
-      title: item.bugDraft.title,
-      description: item.bugDraft.description,
-      reproduceSteps: item.bugDraft.reproduceSteps,
-      severity: item.bugDraft.severity || 'NORMAL',
-      environment: 'TEST',
+    await applyLocatorHeal(card.suggestionId, scope, force);
+    aiInsightCards.value = markCardApplied(aiInsightCards.value, card.suggestionId, scope);
+    message.success({
+      content: scope === 'LIBRARY'
+        ? t('scene.heal.libraryApplied', {name: card.elementName || '#' + card.elementId})
+        : t('scene.heal.stepApplied', {name: card.stepName || '#' + card.stepId}),
+      duration: 2.5,
     });
-    item.bugCreated = true;
-    message.success(t('scene.triage.bugCreatedOk'));
-  } catch {
-    message.error(t('scene.triage.bugCreatedFail'));
-  } finally {
-    triageBugCreating.value = false;
-  }
-};
-
-
-/** 待处理且可采纳的建议（库选写回元素库，自定义写回步骤） */
-const pendingLibrarySuggestions = computed(() =>
-  healSuggestions.value.filter(s => s.status === 'pending' && (s.elementId || s.stepId)));
-
-/** 采纳单条建议：库选写回元素库（全局影响，二次确认），自定义写回步骤的 customLocator */
-const applyHealSuggestion = async (item: any) => {
-  if (item.locatorSource === 'CUSTOM' || !item.elementId) {
-    return applyCustomHealSuggestion(item);
-  }
-  // 库选元素被所有引用它的步骤共享，写回前二次确认
-  modal.confirm({
-    title: t('scene.heal.libraryConfirmTitle'),
-    content: t('scene.heal.libraryConfirmContent', { name: item.elementName || '#' + item.elementId }),
-    okText: t('scene.heal.libraryConfirmOk'),
-    cancelText: t('scene.heal.thinkAgain'),
-    onOk: () => applyLibraryHealSuggestion(item),
-  });
-};
-
-/** 执行库选元素写回（已确认） */
-const applyLibraryHealSuggestion = async (item: any) => {
-  item.applying = true;
-  try {
-    const result: any = await getElementById(item.elementId);
-    const el = result.data;
-    if (!el) {
-      message.warning({content: t('scene.heal.elementDeleted'), duration: 3});
-      item.status = 'ignored';
-      return;
+    await reloadSelectedScene();
+    if (andRetry && isPausedOnFailure.value) {
+      sendContinueRetry();
     }
-    const newType = String(item.newType || '').toUpperCase();
-    const newValue = item.newValue;
-    const chain = Array.isArray(el.locatorChain) ? [...el.locatorChain] : [];
-    if (chain.length > 0) {
-      chain[0] = {...chain[0], type: newType, value: newValue};
-    } else if (newType && newValue) {
-      chain.push({type: newType, value: newValue});
-    }
-    await updateElement({
-      ...el,
-      locatorType: newType,
-      locatorValue: newValue,
-      locatorChain: chain.length > 0 ? chain : el.locatorChain,
-    });
-    item.status = 'applied';
-    message.success({content: t('scene.heal.libraryApplied', { name: item.elementName || t('scene.heal.elementFallback', { id: item.elementId }) }), duration: 2.5});
-  } catch (e) {
-    message.error({content: t('scene.heal.libraryApplyFail'), duration: 3});
-  } finally {
-    item.applying = false;
-  }
-};
-
-/**
- * 采纳自定义定位建议：拉步骤详情 → 替换 stepDetail 中的 customLocator → updateStep。
- * 调试运行中步骤受写保护，后端会拦截并提示，此时引导用户调试结束后重试。
- */
-const applyCustomHealSuggestion = async (item: any) => {
-  item.applying = true;
-  try {
-    const result: any = await getStepDetail(item.stepId);
-    const step = result.data;
-    const rawDetail = step.stepDetail;
-    const detail = {...(normalizeStepDetail(rawDetail) || {})};
-    if (!detail.element) {
-      detail.element = {locator: {}, customLocator: {}, locatorSource: 'CUSTOM'};
-    }
-    const newType = String(item.newType || '').toUpperCase();
-    const newValue = item.newValue;
-    const customLocator = detail.element.customLocator || {};
-    const chain = Array.isArray(customLocator.locatorChain) ? [...customLocator.locatorChain] : [];
-    if (chain.length > 0) {
-      chain[0] = {...chain[0], type: newType, value: newValue};
-    } else if (newType && newValue) {
-      chain.push({type: newType, value: newValue});
-    }
-    detail.element.customLocator = {
-      ...customLocator,
-      locatorType: newType,
-      locatorValue: newValue,
-      locatorChain: chain,
-    };
-    detail.element.locatorSource = 'CUSTOM';
-    await updateStep({...step, stepDetail: detail});
-    item.status = 'applied';
-    message.success({content: t('scene.heal.stepApplied', { name: item.stepName || '#' + item.stepId }), duration: 2.5});
-    // 刷新步骤列表，让步骤行展示最新定位
-    reloadSelectedScene();
+    return true;
   } catch (e: any) {
     const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
-    if (errMsg.includes('调试')) {
-      message.warning({content: t('scene.heal.writeProtected'), duration: 3.5});
+    if (!force && errMsg.includes('干净回放验证未通过')) {
+      modal.confirm({
+        title: '补丁干净回放未通过',
+        content: errMsg,
+        okText: '仍强制落库',
+        cancelText: t('scene.inline.debugCancel'),
+        onOk: () => doInlineApply(card, scope, andRetry, true),
+      });
+      return false;
+    }
+    message.error({content: errMsg || t('scene.heal.stepApplyFail'), duration: 4});
+    return false;
+  } finally {
+    aiInsightCards.value = setCardApplying(aiInsightCards.value, card.suggestionId, false);
+  }
+};
+
+const handleInlineAdopt = async (payload: {card: AiInsightCard; scope: HealScope; andRetry: boolean}) => {
+  const {card, andRetry} = payload;
+  const scope: HealScope = card.patchKind === 'IFRAME' ? 'CURRENT_STEP' : payload.scope;
+  if (!permission.hasPermission('auto:step:update')) {
+    message.warning(t('scene.assist.noStepPerm'));
+    return;
+  }
+  if (scope === 'LIBRARY') {
+    if (!permission.hasPermission('auto:element:update')) {
+      message.warning(t('scene.assist.noElementPerm'));
+      return;
+    }
+    modal.confirm({
+      title: t('scene.heal.libraryConfirmTitle'),
+      content: t('scene.heal.libraryConfirmContent', {name: card.elementName || '#' + card.elementId}),
+      okText: t('scene.heal.libraryConfirmOk'),
+      cancelText: t('scene.heal.thinkAgain'),
+      onOk: () => doInlineApply(card, scope, andRetry),
+    });
+    return;
+  }
+  await doInlineApply(card, scope, andRetry);
+};
+
+const handleInlineIgnore = (card: AiInsightCard) => {
+  aiInsightCards.value = setCardIgnored(aiInsightCards.value, card.key, true);
+};
+
+const applySnapshotToCard = (suggestionId: string, resp: any) => {
+  const payload = (resp && resp.data && resp.data.suggestionId) ? resp.data : resp;
+  if (payload && payload.suggestionId === suggestionId) {
+    aiInsightCards.value = applyPatchResult(aiInsightCards.value, payload);
+  }
+};
+
+const handleInlineAdoptPatchItem = async (payload: {card: AiInsightCard; itemKey: string}) => {
+  const sid = payload.card?.suggestionId;
+  if (!sid || !payload.itemKey) return;
+  if (!permission.hasPermission('auto:step:update')) {
+    message.warning(t('scene.assist.noStepPerm'));
+    return;
+  }
+  aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, true);
+  try {
+    const resp: any = await applyLocatorHealItem(sid, payload.itemKey);
+    applySnapshotToCard(sid, resp);
+    message.success({content: t('scene.inline.stepItemAdoptOk'), duration: 2});
+    await reloadSelectedScene();
+  } catch (e: any) {
+    const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
+    message.error({content: errMsg || t('scene.heal.stepApplyFail'), duration: 4});
+  } finally {
+    aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, false);
+  }
+};
+
+const handleInlineDismissPatchItem = async (payload: {card: AiInsightCard; itemKey: string}) => {
+  const sid = payload.card?.suggestionId;
+  if (!sid || !payload.itemKey) return;
+  if (!permission.hasPermission('auto:step:update')) {
+    message.warning(t('scene.assist.noStepPerm'));
+    return;
+  }
+  aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, true);
+  try {
+    const resp: any = await dismissLocatorHealItem(sid, payload.itemKey);
+    applySnapshotToCard(sid, resp);
+  } catch (e: any) {
+    const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
+    message.error({content: errMsg || t('scene.heal.stepApplyFail'), duration: 4});
+  } finally {
+    aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, false);
+  }
+};
+
+const batchAdopting = ref(false);
+const pendingFixProposalCount = computed(() =>
+    aiInsightCards.value.filter(c => c.status === 'pending' && c.hasFixProposal && !!c.suggestionId).length);
+const showAdoptAllButton = computed(() =>
+    hasStepUpdatePermission.value && pendingFixProposalCount.value > 0);
+
+const executeSequentialApply = async (targets: AiInsightCard[]): Promise<{ okCount: number; failCount: number }> => {
+  let okCount = 0;
+  let failCount = 0;
+  for (const item of targets) {
+    if (!item.suggestionId) continue;
+    const sid = item.suggestionId;
+    const scope: HealScope = item.patchKind === 'IFRAME' ? 'CURRENT_STEP' : item.scope;
+    aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, true);
+    try {
+      await applyLocatorHeal(sid, scope);
+      aiInsightCards.value = markCardApplied(aiInsightCards.value, sid, scope);
+      okCount++;
+    } catch (e: any) {
+      failCount++;
+      const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
+      console.warn('[AiHeal] 批量采纳单条失败 suggestionId=', sid, errMsg);
+    } finally {
+      aiInsightCards.value = setCardApplying(aiInsightCards.value, sid, false);
+    }
+  }
+  return {okCount, failCount};
+};
+
+const runAdoptAll = async (targets: AiInsightCard[]) => {
+  if (batchAdopting.value) return;
+  batchAdopting.value = true;
+  try {
+    const {okCount, failCount} = await executeSequentialApply(targets);
+    if (okCount > 0) {
+      await reloadSelectedScene();
+    }
+    if (failCount === 0) {
+      message.success({content: t('scene.inline.adoptAllSuccess', {count: okCount}), duration: 3});
     } else {
-      message.error({content: t('scene.heal.stepApplyFail'), duration: 3});
+      message.warning({content: t('scene.inline.adoptAllPartial', {ok: okCount, fail: failCount}), duration: 4});
     }
   } finally {
-    item.applying = false;
+    batchAdopting.value = false;
   }
 };
 
-/** 全部采纳：含库选元素时先弹一次汇总确认（全局影响），确认后逐条写回不再重复确认。
- *  返回 true 表示可以直接关闭建议弹窗；false 表示已弹二次确认，建议弹窗保持打开 */
-const applyAllHealSuggestions = async (): Promise<boolean> => {
-  const items = [...pendingLibrarySuggestions.value];
-  const libraryCount = items.filter(i => i.locatorSource !== 'CUSTOM' && i.elementId).length;
-  const doApplyAll = async () => {
-    for (const item of items) {
-      if (item.locatorSource === 'CUSTOM' || !item.elementId) {
-        await applyCustomHealSuggestion(item);
-      } else {
-        await applyLibraryHealSuggestion(item);
-      }
+const handleAdoptAll = () => {
+  if (batchAdopting.value) return;
+  if (!permission.hasPermission('auto:step:update')) {
+    message.warning(t('scene.assist.noStepPerm'));
+    return;
+  }
+  const targets = getAdoptablePendingCards(aiInsightCards.value);
+  if (targets.length === 0) {
+    message.info({content: t('scene.inline.batchNoneReady'), duration: 3});
+    return;
+  }
+  const libCount = targets.filter(c => c.patchKind !== 'IFRAME' && c.scope === 'LIBRARY').length;
+  modal.confirm({
+    title: t('scene.inline.adoptAll'),
+    content: t('scene.inline.adoptAllConfirm', {count: targets.length, libCount}),
+    okText: t('scene.inline.adoptAll'),
+    cancelText: t('scene.heal.thinkAgain'),
+    onOk: () => runAdoptAll(targets),
+  });
+};
+
+const handleInlineRollback = async (card: AiInsightCard) => {
+  if (!card.suggestionId || card.applying) return;
+  aiInsightCards.value = setCardApplying(aiInsightCards.value, card.suggestionId, true);
+  try {
+    await rollbackLocatorHeal(card.suggestionId);
+    aiInsightCards.value = markCardRestored(aiInsightCards.value, card.suggestionId);
+    message.success({content: t('scene.heal.rollbackOk'), duration: 2.5});
+    await reloadSelectedScene();
+  } catch (e: any) {
+    const errMsg = e?.msg || e?.response?.data?.msg || e?.response?.data?.message || e?.message || '';
+    message.error({content: errMsg || t('scene.heal.rollbackFail'), duration: 4});
+  } finally {
+    aiInsightCards.value = setCardApplying(aiInsightCards.value, card.suggestionId, false);
+  }
+};
+
+const handleInlineOpenBug = (card: AiInsightCard) => {
+  aiBugTargetCard.value = card;
+  aiBugModalOpen.value = true;
+};
+
+const handleInlineBugCreated = (payload: {cardKey: string; bugId?: number | string}) => {
+  aiInsightCards.value = markBugCreated(aiInsightCards.value, payload.cardKey, payload.bugId);
+};
+
+const handleInlineRetryStep = () => {
+  if (isPausedOnFailure.value) sendContinueRetry();
+};
+
+const handleInlineScopeChange = (payload: {key: string; scope: HealScope}) => {
+  aiInsightCards.value = setCardScope(aiInsightCards.value, payload.key, payload.scope);
+};
+
+const pendingDebugModalVisible = ref(false);
+const pendingDebugApplying = ref(false);
+const pendingDebugTargets = ref<AiInsightCard[]>([]);
+let pendingDebugResolver: ((started: boolean) => void) | null = null;
+
+const pendingDebugPatchCount = computed(() =>
+    pendingDebugTargets.value.filter(c => c.patchKind === 'IFRAME').length);
+const pendingDebugLibCount = computed(() =>
+    pendingDebugTargets.value.filter(c => c.patchKind !== 'IFRAME' && c.scope === 'LIBRARY').length);
+
+const settlePendingDebugModal = (started: boolean) => {
+  pendingDebugModalVisible.value = false;
+  const resolver = pendingDebugResolver;
+  pendingDebugResolver = null;
+  if (resolver) resolver(started);
+};
+
+const onPendingDebugModalCancel = () => {
+  if (pendingDebugApplying.value) return;
+  settlePendingDebugModal(false);
+};
+
+const startDebug = async (startCommand?: string): Promise<boolean> => {
+  const pendingTargets = aiInsightCards.value.filter(
+      c => c.status === 'pending' && c.hasFixProposal && !!c.suggestionId);
+  if (isApiScene.value || pendingTargets.length === 0) {
+    await executeStartDebug(startCommand);
+    return true;
+  }
+  if (pendingDebugModalVisible.value) return false;
+  pendingDebugTargets.value = pendingTargets.slice();
+  pendingDebugCommand = startCommand;
+  pendingDebugModalVisible.value = true;
+  return new Promise<boolean>((resolve) => {
+    pendingDebugResolver = resolve;
+  });
+};
+
+const onUnadoptedDebugWithoutAdopt = async () => {
+  if (pendingDebugApplying.value) return;
+  pendingDebugModalVisible.value = false;
+  const cmd = pendingDebugCommand;
+  const resolver = pendingDebugResolver;
+  pendingDebugResolver = null;
+  await executeStartDebug(cmd);
+  if (resolver) resolver(true);
+};
+
+let pendingDebugCommand: string | undefined;
+
+const onUnadoptedAdoptAllAndDebug = async () => {
+  if (pendingDebugApplying.value) return;
+  if (!permission.hasPermission('auto:step:update')) {
+    message.warning(t('scene.assist.noStepPerm'));
+    return;
+  }
+  const targets = pendingDebugTargets.value.slice();
+  pendingDebugApplying.value = true;
+  try {
+    const {okCount, failCount} = await executeSequentialApply(targets);
+    if (failCount > 0) {
+      message.error({content: t('scene.inline.adoptBeforeDebugFail', {ok: okCount, fail: failCount}), duration: 5});
+      return;
     }
-  };
-  if (libraryCount > 0) {
-    modal.confirm({
-      title: t('scene.heal.batchConfirmTitle'),
-      content: t('scene.heal.batchConfirmContent', { total: items.length, count: libraryCount }),
-      okText: t('scene.heal.batchConfirmOk'),
-      cancelText: t('scene.heal.thinkAgain'),
-      onOk: doApplyAll,
-    });
-    return false;
+    const cmd = pendingDebugCommand;
+    pendingDebugModalVisible.value = false;
+    const resolver = pendingDebugResolver;
+    pendingDebugResolver = null;
+    await reloadSelectedScene();
+    await executeStartDebug(cmd);
+    if (resolver) resolver(true);
+  } finally {
+    pendingDebugApplying.value = false;
   }
-  await doApplyAll();
-  return true;
 };
 
-/** 忽略单条 */
-const ignoreHealSuggestion = (item: any) => {
-  item.status = 'ignored';
-};
-
-const startDebug = async (startCommand?: string) => {
+const executeStartDebug = async (startCommand?: string) => {
   // 工作流视图有未保存节点时拦截
   if (stepListShowModel.value === 'workflow' && hasDirtyWorkflowNodes.value) {
     message.warning({
@@ -3170,11 +3262,11 @@ const startDebug = async (startCommand?: string) => {
   // 清空调试结果列表
   stepDebugList.value = [];
 
-  // 清空上一轮调试遗留的 AI 修复建议
-  healSuggestions.value = [];
-
-  // 清空上一轮调试遗留的 AI 失败分诊结果
-  triageResults.value = [];
+  // 清空上一轮调试遗留的内嵌 AI 建议
+  aiInsightCards.value = [];
+  aiNoticeShownThisRun.value = false;
+  aiBugModalOpen.value = false;
+  aiBugTargetCard.value = null;
 
   // 重置挂起重试状态，防止旧状态残留
   isPausedOnFailure.value = false;
@@ -3205,15 +3297,20 @@ const startDebug = async (startCommand?: string) => {
 
     // ============ 控制消息（纯字符串） ============
     if (!isStepResultMsg) {
-      // AI 定位自愈建议（JSON 对象消息）：步骤定位失败时后端 AI 推断并验证了新定位器
+      // AI 定位修复方案 / 跨 iframe 补丁提案：合并进统一诊断卡片
       if (parsedMsg && parsedMsg.type === 'HEAL_SUGGESTED') {
-        showHealSuggestion(parsedMsg);
+        aiInsightCards.value = upsertHealSuggested(aiInsightCards.value, parsedMsg);
         return;
       }
 
-      // AI 失败分诊结果（JSON 对象消息）：数据/环境/真BUG 分类 + 专家结论 + BUG 草稿
+      if (parsedMsg && parsedMsg.type === 'HEAL_PATCH_RESULT') {
+        aiInsightCards.value = applyPatchResult(aiInsightCards.value, parsedMsg);
+        return;
+      }
+
+      // AI 诊断结论（LOCATOR 及后续扩展类别）：并入按步骤聚合的统一卡片
       if (parsedMsg && parsedMsg.type === 'TRIAGE_RESULT') {
-        showTriageResult(parsedMsg);
+        aiInsightCards.value = upsertTriageResult(aiInsightCards.value, parsedMsg);
         return;
       }
 
@@ -3423,8 +3520,8 @@ const continu = async () => {
 const runUntilStep = async (step: any) => {
   if (!step?.id || !currentEditScene.value?.id) return;
   if (!isDebugging.value) {
-    await startDebug(`start_${currentEditScene.value.id}_until_${step.id}`);
-    runUntilTargetId.value = step.id;
+    const started = await startDebug(`start_${currentEditScene.value.id}_until_${step.id}`);
+    if (started) runUntilTargetId.value = step.id;
     return;
   }
   // 暂停/失败挂起中：发送 until 命令，继续执行到目标步骤前再次暂停
@@ -4528,15 +4625,6 @@ watch(
 .scene-tree-search-wrap {
   padding: 0 16px;
   margin-bottom: 8px;
-}
-
-/* 「正式场景 / AI派生场景」分组 tab */
-.scene-group-tabs {
-  padding: 0 16px;
-}
-
-.scene-group-tabs :deep(.ant-tabs-nav) {
-  width: 100%;
 }
 
 .scene-node-derived-tag {

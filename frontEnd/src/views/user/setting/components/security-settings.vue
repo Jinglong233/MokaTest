@@ -163,8 +163,10 @@ const handleUpdatePwd = async () => {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  border-bottom: 1px solid var(--color-border-2);
-  padding-bottom: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-2);
+  border-radius: 10px;
+  padding: 20px;
 }
 
 .sec-main {
