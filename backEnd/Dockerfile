@@ -47,6 +47,12 @@ WORKDIR /app
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 
+# playwright/java 运行镜像不带 Node/npm，从 node:22-slim 拷入 Node 22 与 npm（MCP 进程通过 PATH 中的 node 启动）
+COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
 # 预装锁定版 Playwright MCP，避免容器运行期联网 npm install 失败（MCP_RUNTIME_DIR 需对运行用户可写）
 RUN mkdir -p /app/mcp-runtime \
   && cd /app/mcp-runtime \
