@@ -80,6 +80,11 @@ public abstract class AbstractTestStep implements Serializable {
                 debugSession.setLastExecutedStepId(this.id);
             }
 
+            context.notifyStepStarted(this.id, this.stepName);
+
+            // 跨 iframe 现场修复后的前瞻上下文维护：下一步仍在该 iframe 则继续，不在则自动切回原上下文（不打断执行）
+            applyAiRuntimeFrameBeforeStep(context);
+
             // 执行前置
             if (preExecute(context)) {
                 result = context.getCurrentCommonStepResult();
@@ -87,7 +92,7 @@ public abstract class AbstractTestStep implements Serializable {
                 Frame currentFrame = context.getCurrentFrame();
                 result.setPageUrl(currentFrame.page().url());
                 result.setFrameUrl(currentFrame.url());
-                // 执行主逻辑（元素类步骤在 executeMain 中带 AI 定位自愈重试）
+                // 执行主逻辑（具体步骤或条件内部可按需挂接 AI 定位自愈重试）
                 executeMain(context);
 
                 if (context instanceof PlaywrightDebugSession && context.getCompletedResultQueue().size() > 0) {
@@ -127,6 +132,13 @@ public abstract class AbstractTestStep implements Serializable {
             // 由 executeTest 捕获热加载信号后统一清理执行状态
             boolean hotReloading = context instanceof PlaywrightDebugSession debugSession
                     && debugSession.isHotReloadInProgress();
+            if (hotReloading) {
+                context.getPendingHealNotices().clear();
+                context.getPendingTriageNotices().clear();
+            } else {
+                applyAiRuntimeFrameAfterStep(context);
+                flushHealNotices(context);
+            }
             if (!hotReloading) {
             // 「执行到此步骤」：步骤执行完成时，若是目标步骤则标记在下一个步骤前自动暂停
             if (context instanceof PlaywrightDebugSession debugSession) {
@@ -149,6 +161,7 @@ public abstract class AbstractTestStep implements Serializable {
             long finish = System.currentTimeMillis();
             long timeElapsed = finish - start;
             result.setTimeConsuming(timeElapsed);
+            context.notifyStepFinished(currentIsExectionStep);
             // 回传测试结果（只在调试阶段返回）
             if (context instanceof PlaywrightDebugSession debugSession && context.getCompletedResultQueue().size() > 0) {
                 // 判断如果是父步骤，则不进行回传，因为在AbstractChildrenStep.executeChildrenStep方法中已经进行了回传
@@ -226,7 +239,7 @@ public abstract class AbstractTestStep implements Serializable {
         setPostWaitTime(context);
 
         ConditionBuilder conditionBuilder = ApplicationContextHolder.getBean(ConditionBuilder.class);
-        List<TestCondition> testConditions = conditionBuilder.loadCondition(assertList);
+        List<TestCondition> testConditions = conditionBuilder.loadCondition(assertList, "POST_ASSERT");
         Integer count = 1;
         // 执行断言
         for (TestCondition testCondition : testConditions) {
@@ -283,6 +296,43 @@ public abstract class AbstractTestStep implements Serializable {
 
     protected Locator getLocator(Frame frame, ElementLocatorType locatorType, String selector) {
         return ElementLocatorProcessor.process(frame, locatorType, selector);
+    }
+
+    private void applyAiRuntimeFrameBeforeStep(TestExecutionContext context) {
+        try {
+            if (context.getAiRuntimeFrameContext() == null || !context.getAiRuntimeFrameContext().isActive()) return;
+            com.mokatest.platform.demos.ai.heal.AiLocatorHealService svc =
+                    ApplicationContextHolder.getBean(com.mokatest.platform.demos.ai.heal.AiLocatorHealService.class);
+            svc.onStepAboutToExecute(context, this);
+        } catch (Exception e) {
+            log.debug("[AiHeal] 步骤前前瞻上下文维护跳过: {}", e.getMessage());
+        }
+    }
+
+    private void applyAiRuntimeFrameAfterStep(TestExecutionContext context) {
+        try {
+            if (context.getAiRuntimeFrameContext() == null || !context.getAiRuntimeFrameContext().isActive()) return;
+            com.mokatest.platform.demos.ai.heal.AiLocatorHealService svc =
+                    ApplicationContextHolder.getBean(com.mokatest.platform.demos.ai.heal.AiLocatorHealService.class);
+            svc.onStepFinished(context, this);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void flushHealNotices(TestExecutionContext context) {
+        try {
+            if (context.getPendingHealNotices().isEmpty() && context.getPendingTriageNotices().isEmpty()) {
+                return;
+            }
+            com.mokatest.platform.demos.ai.heal.AiLocatorHealService healService =
+                    ApplicationContextHolder.getBean(com.mokatest.platform.demos.ai.heal.AiLocatorHealService.class);
+            healService.publishPendingNotices(context);
+        } catch (Exception e) {
+            log.warn("[AiHeal] 发布定位自愈/诊断通知异常: {}", e.getMessage());
+        } finally {
+            context.getPendingHealNotices().clear();
+            context.getPendingTriageNotices().clear();
+        }
     }
 
 

@@ -25,6 +25,9 @@ public class OpenPageStep extends AbstractTestStep {
         BrowserContext browserContext = context.getContext();
         // URL 支持 ${var}/{{var}} 变量与 @mock/{{__函数__}} 函数表达式
         String url = VariableReplacer.replace(this.url, context.getVariables());
+        if (context.getCurrentPage() != null && context.getCurrentFrame() != context.getCurrentPage().mainFrame()) {
+            context.setCurrentFrame(context.getCurrentPage().mainFrame());
+        }
         if (recover == 1) {
             context.getCurrentFrame().navigate(url);
         } else {

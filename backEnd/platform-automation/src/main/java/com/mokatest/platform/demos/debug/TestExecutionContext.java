@@ -70,6 +70,16 @@ public abstract class TestExecutionContext {
     // 是否继续执行
     protected boolean isContinue = true;
 
+    // 干净回放等场景禁用步骤内 AI 定位自愈，避免验证草稿时再次触发模型调用
+    private boolean locatorHealDisabled = false;
+
+    // 跨 iframe 现场自愈成功后的运行时前瞻跟踪（仅内存，不中断当前执行）
+    private transient com.mokatest.platform.demos.ai.heal.AiRuntimeFrameContext aiRuntimeFrameContext;
+
+    // 当前步骤执行期间产生的自愈建议/诊断通知，由 AbstractTestStep 在步骤收尾时统一发布
+    private final List<Map<String, Object>> pendingHealNotices = new CopyOnWriteArrayList<>();
+    private final List<Map<String, Object>> pendingTriageNotices = new CopyOnWriteArrayList<>();
+
     // 当前的场景id
     private Integer scenarioId;
 
@@ -125,7 +135,7 @@ public abstract class TestExecutionContext {
      *
      * @param index
      */
-    protected void switchToPage(int index) {
+    public void switchToPage(int index) {
         if (index >= 0 && index < allPages.size()) {
             currentPageIndex.set(index);
             Page page = allPages.get(index);
@@ -284,6 +294,14 @@ public abstract class TestExecutionContext {
         return allPages.get(currentPageIndex.get());
     }
 
+    /** 步骤即将执行钩子（默认空实现，由需要实时进度上报的回放会话覆写；正式调试原有推送不受影响） */
+    public void notifyStepStarted(Integer stepId, String stepName) {
+    }
+
+    /** 步骤执行完成钩子（默认空实现，在步骤 finally 截图后调用） */
+    public void notifyStepFinished(StepResult stepResult) {
+    }
+
     // 获取当前活动框架
     public Frame getCurrentFrame() {
         // 缓存框架已分离（跨进程导航会替换主框架对象）时，回退到当前页面的活动主框架
@@ -380,8 +398,8 @@ public abstract class TestExecutionContext {
         setViewportSize(options);
         setDeviceType(options);
         setLocale(options);
-        if (this instanceof PlaywrightPlanSession) {
-            options.setStorageState(((PlaywrightPlanSession) this).getAuthContext());
+        if (resolveStorageState() != null) {
+            options.setStorageState(resolveStorageState());
         }
         // setGeolocation(options);
         // todo 设置 下列配置后续根据情况待做
@@ -389,6 +407,10 @@ public abstract class TestExecutionContext {
         // options.setJavaScriptEnabled(true);         // 是否启用 JavaScript
         // options.setLocale("zh-CN");                 // 语言设置
         return options;
+    }
+
+    protected String resolveStorageState() {
+        return null;
     }
 
 

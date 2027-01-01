@@ -33,6 +33,12 @@ public class ChatRequest {
 
     private String skillScene;
 
+    /** 展示卡片类型：传入后用户消息仍按 message 喂给模型，但聊天界面展示该卡片并隐藏原始 prompt 气泡 */
+    private String displayCardType;
+
+    /** 展示卡片数据 */
+    private Object displayCardData;
+
     @Data
     public static class UiMessage {
         private String id;

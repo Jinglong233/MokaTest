@@ -30,6 +30,11 @@ public class ClickStep extends AbstractNecessaryElementTestStep {
     }
 
     @Override
+    protected String healActionDetail() {
+        return "点击类型=" + clickType + (clickType == ClickType.SELECT ? "，下拉选项值=" + optionValue : "");
+    }
+
+    @Override
     public StepResult doExecute(TestExecutionContext context) {
         StepResult result = context.getCurrentStepResult();
 

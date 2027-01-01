@@ -82,6 +82,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-mokatest123}
       # 启用 QA 模块
       MODULE_QA_ENABLED: "true"
+      # AI 浏览器探索：Linux 容器无 DISPLAY 使用无头 Chromium；MCP 与后端同容器走 127.0.0.1 CDP
+      AI_BROWSER_MCP_HEADED: ${AI_BROWSER_MCP_HEADED:-false}
+      AI_BROWSER_MCP_CDP_PORT: ${AI_BROWSER_MCP_CDP_PORT:-18932}
       # 时区
       TZ: ${TZ:-Asia/Shanghai}
       # 文件存储配置：默认使用 MinIO
@@ -97,6 +100,7 @@ services:
     volumes:
       # 本地存储模式下持久化上传文件（STORAGE_TYPE=minio 时不占用）
       - ./uploads:/app/uploads
+    shm_size: "512m"
     # 资源限制：2C4G 服务器专用
     deploy:
       resources:

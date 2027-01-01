@@ -8,6 +8,7 @@ import com.mokatest.platform.demos.domain.ui.dto.other.AddAdjacentStepDTO;
 import com.mokatest.platform.demos.domain.ui.dto.other.ImportExistSceneStepDTO;
 import com.mokatest.platform.demos.domain.ui.uiEnum.DebuggerState;
 import com.mokatest.platform.demos.domain.ui.vo.StepVO;
+import com.mokatest.platform.demos.element.ElementProcessor;
 import com.mokatest.platform.demos.exception.BusinessException;
 import com.mokatest.platform.demos.exception.ParamIsEmptyException;
 import com.mokatest.platform.demos.manager.DebugSessionManager;
@@ -153,6 +154,9 @@ public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep
         // todo 更新人id、创建人id待做
         step.setCreateUserId("1");
         step.setUpdateUserId("1");
+        if (step.getStepDetail() != null) {
+            step.setStepDetail(ElementProcessor.normalizeStepDetailElementChains(step.getStepDetail()));
+        }
 
         int insert = testStepMapper.insert(step);
         return insert > 0;
@@ -182,6 +186,9 @@ public class TestStepServiceImpl extends CrudRepository<TestStepMapper, TestStep
         // 更新请求可能不携带 scenarioId，从库中现有记录取
         TestStep dbStep = testStepMapper.selectById(step.getId());
         checkSceneDebugRunning(dbStep != null ? dbStep.getScenarioId() : step.getScenarioId());
+        if (step.getStepDetail() != null) {
+            step.setStepDetail(ElementProcessor.normalizeStepDetailElementChains(step.getStepDetail()));
+        }
         int update = testStepMapper.updateById(step);
         return update > 0;
     }

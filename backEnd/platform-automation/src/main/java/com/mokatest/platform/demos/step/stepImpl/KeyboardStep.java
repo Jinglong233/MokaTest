@@ -32,6 +32,16 @@ public class KeyboardStep extends AbstractNecessaryElementTestStep {
     }
 
     @Override
+    protected boolean isElementLocatorHealSupported() {
+        return inputType == KeyboardInputType.NORMAL && element != null;
+    }
+
+    @Override
+    protected String healActionDetail() {
+        return "输入值=" + inputValue + "，是否追加输入=" + isAdditional;
+    }
+
+    @Override
     public StepResult doExecute(TestExecutionContext context) {
         StepResult result = context.getCurrentStepResult();
         switch (inputType) {
@@ -57,6 +67,8 @@ public class KeyboardStep extends AbstractNecessaryElementTestStep {
                     case SPACE -> context.getCurrentPage().keyboard().press("Space");
                     // 回退Backspace
                     case BACKSPACE -> context.getCurrentPage().keyboard().press("Backspace");
+                    case ESCAPE -> context.getCurrentPage().keyboard().press("Escape");
+                    case TAB -> context.getCurrentPage().keyboard().press("Tab");
                     // 键盘输入
                     case PRESS_INPUT -> context.getCurrentPage().keyboard().insertText(inputValue);
                 }

@@ -21,6 +21,7 @@ import com.mokatest.platform.demos.qa.ai.dto.SessionCreateRequest;
 import com.mokatest.platform.demos.qa.ai.service.AgentService;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamRegistry;
 import com.mokatest.platform.demos.qa.ai.stream.AgentStreamState;
+import com.mokatest.platform.demos.qa.ai.tool.AgentBrowserTools;
 import com.mokatest.platform.demos.qa.ai.tool.AgentQueryTools;
 import com.mokatest.platform.demos.qa.ai.tool.AgentToolContext;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,6 +47,7 @@ import org.springframework.ai.session.SessionEvent;
 import org.springframework.ai.session.SessionRepository;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
@@ -101,6 +103,7 @@ public class AgentServiceImpl implements AgentService {
     private static final String META_UPDATED_AT = "updatedAt";
     private static final String META_DELETED = "deleted";
     private static final String META_RETRY = "retry";
+    private static final String META_UI_HIDDEN = "uiHidden";
     private static final String META_FINISH_REASON = "finishReason";
     private static final String META_ERROR_MSG = "errorMsg";
     private static final String META_TOOL_STEPS = "toolSteps";
@@ -110,7 +113,8 @@ public class AgentServiceImpl implements AgentService {
 
     private static final EventType CARD_EVENT = EventType.of("CARD");
     private static final Set<String> ALLOWED_CARD_TYPES =
-            Set.of("casegen-workflow", "review-entry", "api-candidates", "case-draft");
+            Set.of("casegen-workflow", "review-entry", "api-candidates", "case-draft", "browser-explore",
+                    "browser-explore-request");
     private static final Set<String> KNOWLEDGE_PRE_RETRIEVAL_TOOLS = Set.of(
             "start_case_generation", "start_requirement_review", "start_api_case_generation");
 
@@ -124,6 +128,9 @@ public class AgentServiceImpl implements AgentService {
     private final ExecutorService aiExecutor;
     private final ScheduledExecutorService aiScheduler;
     private final AgentQueryTools queryTools;
+
+    @Autowired(required = false)
+    private AgentBrowserTools agentBrowserTools;
 
     @Override
     public SaResult createSession(SessionCreateRequest request) {
@@ -179,6 +186,7 @@ public class AgentServiceImpl implements AgentService {
         Integer projectId = requireProjectId();
         Session session = requireSession(sessionId, projectId);
         List<AgentMessageView> views = displayEvents(session.id()).stream()
+                .filter(event -> !isUiHiddenEvent(event))
                 .map(event -> toMessageView(event))
                 .toList();
         return SaResult.ok().setData(views);
@@ -195,23 +203,27 @@ public class AgentServiceImpl implements AgentService {
         if (!ALLOWED_CARD_TYPES.contains(cardType)) {
             throw new BusinessException("不支持的卡片类型");
         }
-        Object data = request.getData() == null ? new LinkedHashMap<>() : request.getData();
-        String requestedId = StringUtils.hasText(request.getMessageId()) ? request.getMessageId().trim() : null;
-        String cardId = requestedId != null && findCardEvent(session.id(), requestedId) != null
+        String cardId = appendCardEvent(session.id(), request.getMessageId(), cardType, request.getData());
+        touchSession(session.id(), null);
+        return SaResult.ok("已保存").setData(cardId);
+    }
+
+    private String appendCardEvent(String sessionId, String requestedMessageId, String cardType, Object data) {
+        String requestedId = StringUtils.hasText(requestedMessageId) ? requestedMessageId.trim() : null;
+        String cardId = requestedId != null && findCardEvent(sessionId, requestedId) != null
                 ? requestedId
                 : newCardId();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("cardId", cardId);
         payload.put("cardType", cardType);
-        payload.put("data", data);
+        payload.put("data", data == null ? new LinkedHashMap<>() : data);
         sessionService.appendEvent(SessionEvent.builder()
                 .id("cardevt_" + UUID.randomUUID().toString().replace("-", ""))
-                .sessionId(session.id())
+                .sessionId(sessionId)
                 .type(CARD_EVENT)
                 .payload(payload)
                 .build());
-        touchSession(session.id(), null);
-        return SaResult.ok("已保存").setData(cardId);
+        return cardId;
     }
 
     @Override
@@ -244,7 +256,7 @@ public class AgentServiceImpl implements AgentService {
 
         // 流开始前完成模型配置校验，未配置时按普通 HTTP 错误返回
         ChatClient chatClient = chatClientProvider.getChatClient(projectId);
-        ToolCallback[] toolCallbacks = queryTools.getToolCallbacks();
+        ToolCallback[] toolCallbacks = buildToolCallbacks();
         AgentToolContext toolContext = new AgentToolContext(projectId, String.valueOf(userId));
 
         AiUiMessageStreamWriter writer = new AiUiMessageStreamWriter();
@@ -264,9 +276,22 @@ public class AgentServiceImpl implements AgentService {
 
         List<Message> history;
         try {
-            appendUserEvent(session.id(), messageId, prompt, request.getSkillScene(), retry);
+            String displayCardType = !retry && StringUtils.hasText(request.getDisplayCardType())
+                    ? request.getDisplayCardType().trim() : null;
+            if (displayCardType != null) {
+                if (!ALLOWED_CARD_TYPES.contains(displayCardType)) {
+                    throw new BusinessException("不支持的卡片类型");
+                }
+                appendCardEvent(session.id(), null, displayCardType, request.getDisplayCardData());
+            }
+            appendUserEvent(session.id(), messageId, prompt, request.getSkillScene(), retry, displayCardType != null);
             boolean needTitle = !retry && !StringUtils.hasText(metaString(session.metadata(), META_TITLE));
-            touchSession(session.id(), needTitle ? summarizeTitle(prompt) : null);
+            String titleSource = prompt;
+            if (displayCardType != null && request.getDisplayCardData() instanceof Map<?, ?> cardDataMap
+                    && cardDataMap.get("goal") != null) {
+                titleSource = String.valueOf(cardDataMap.get("goal"));
+            }
+            touchSession(session.id(), needTitle ? summarizeTitle(titleSource) : null);
             history = buildHistory(session.id());
         } catch (RuntimeException e) {
             registry.remove(session.id(), state);
@@ -500,8 +525,37 @@ public class AgentServiceImpl implements AgentService {
             result = "工具不存在";
         } else {
             try {
+                Map<String, Object> toolCtxMap = new HashMap<>();
+                toolCtxMap.put(AgentToolContext.KEY, toolContext);
+                if (AgentBrowserTools.TOOL_NAME.equals(toolCall.name())) {
+                    toolCtxMap.put(AgentBrowserTools.LIVE_TOKEN_KEY, toolCall.id());
+                    toolCtxMap.put(AgentBrowserTools.WORKBENCH_BRIDGE_KEY, new AgentBrowserTools.WorkbenchProgressBridge() {
+                        @Override
+                        public void onInnerStart(String callId, String toolName, Map<String, Object> innerInput) {
+                            if (state.isFinalized()) return;
+                            state.toolInputStart(callId, toolName);
+                            state.toolInputAvailable(callId, toolName, innerInput);
+                        }
+
+                        @Override
+                        public void onInnerFinish(String callId, String toolName, Map<String, Object> innerInput,
+                                                  boolean innerError, String summary, long durationMs) {
+                            if (state.isFinalized()) return;
+                            Map<String, Object> out = new LinkedHashMap<>();
+                            out.put("duration", durationMs);
+                            out.put("result", summary == null ? "" : summary);
+                            if (innerError) out.put("error", true);
+                            state.getWriter().toolOutputAvailable(callId, out);
+                        }
+
+                        @Override
+                        public boolean isCancelled() {
+                            return state.isStopRequested() || state.isFinalized();
+                        }
+                    });
+                }
                 result = callback.call(StringUtils.hasText(toolCall.arguments()) ? toolCall.arguments() : "{}",
-                        new ToolContext(Map.of(AgentToolContext.KEY, toolContext)));
+                        new ToolContext(toolCtxMap));
             } catch (Exception e) {
                 log.warn("AI 工具执行失败 tool={} sessionId={}: {}",
                         toolCall.name(), state.getSessionId(), e.getMessage());
@@ -574,12 +628,33 @@ public class AgentServiceImpl implements AgentService {
                 || (result.startsWith("工具 ") && result.contains("本次调用失败")));
     }
 
+    private ToolCallback[] buildToolCallbacks() {
+        ToolCallback[] base = queryTools.getToolCallbacks();
+        if (agentBrowserTools == null) {
+            return base;
+        }
+        ToolCallback[] extra = agentBrowserTools.getToolCallbacks();
+        ToolCallback[] combined = new ToolCallback[base.length + extra.length];
+        System.arraycopy(base, 0, combined, 0, base.length);
+        System.arraycopy(extra, 0, combined, base.length, extra.length);
+        return combined;
+    }
+
     private static String loadSystemPrompt() {
         ClassPathResource resource = new ClassPathResource("prompts/agent-system.md");
         try (InputStream inputStream = resource.getInputStream()) {
             return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8).trim();
         } catch (IOException e) {
             throw new IllegalStateException("加载系统提示词失败：prompts/agent-system.md", e);
+        }
+    }
+
+    private static String loadBrowserAddonPrompt() {
+        ClassPathResource resource = new ClassPathResource("prompts/agent-browser-addon.md");
+        try (InputStream inputStream = resource.getInputStream()) {
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (Exception e) {
+            return "用户要求用浏览器验证流程时可调用 run_browser_exploration，必须先有明确 startUrl。";
         }
     }
 
@@ -709,7 +784,7 @@ public class AgentServiceImpl implements AgentService {
     // ==================== 会话与上下文 ====================
 
     private void appendUserEvent(String sessionId, String messageId, String prompt,
-                                 String skillScene, boolean retry) {
+                                 String skillScene, boolean retry, boolean uiHidden) {
         SessionEvent.Builder builder = SessionEvent.builder()
                 .id("usr_" + messageId)
                 .sessionId(sessionId)
@@ -718,6 +793,9 @@ public class AgentServiceImpl implements AgentService {
                 .metadata(META_RETRY, retry);
         if (StringUtils.hasText(skillScene)) {
             builder.metadata(META_SKILL_SCENE, skillScene);
+        }
+        if (uiHidden) {
+            builder.metadata(META_UI_HIDDEN, true);
         }
         sessionService.appendEvent(builder.build());
     }
@@ -827,6 +905,11 @@ public class AgentServiceImpl implements AgentService {
         return Boolean.parseBoolean(String.valueOf(event.getMetadata().get(META_RETRY)));
     }
 
+    private static boolean isUiHiddenEvent(SessionEvent event) {
+        return event.getMetadata() != null
+                && Boolean.parseBoolean(String.valueOf(event.getMetadata().get(META_UI_HIDDEN)));
+    }
+
     /**
      * 读取最近 HISTORY_LIMIT 条消息所属轮次的展示事件，包含工具调用结果与卡片数据。
      */
@@ -887,7 +970,7 @@ public class AgentServiceImpl implements AgentService {
             }
         }
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(SYSTEM_PROMPT));
+        messages.add(new SystemMessage(agentBrowserTools != null ? SYSTEM_PROMPT + "\n\n" + loadBrowserAddonPrompt() : SYSTEM_PROMPT));
         for (HistoryTurn turn : turns) {
             if (StringUtils.hasText(turn.userText)) {
                 messages.add(new UserMessage(turn.userText));

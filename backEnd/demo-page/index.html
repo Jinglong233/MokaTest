@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>星云 CRM - 客户管理演示台</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --panel: #ffffff;
+      --line: #e4e8f1;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #dbeafe;
+      --green: #16a34a;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: linear-gradient(90deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(30, 58, 138, .2);
+    }
+    header h1 { font-size: 20px; margin: 0 0 4px; }
+    header .sub { font-size: 12px; opacity: .85; }
+    .header-right { text-align: right; font-size: 12px; }
+    .url-badge {
+      background: rgba(255,255,255,.15);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      margin-bottom: 6px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 20px;
+      padding: 20px 28px;
+      align-items: start;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+      margin-bottom: 18px;
+    }
+    .card-body { padding: 18px 20px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 18px; }
+    .kpi { padding: 16px 18px; }
+    .kpi .label { color: var(--muted); font-size: 13px; }
+    .kpi .num { font-size: 30px; font-weight: 700; margin-top: 6px; }
+    .kpi.vip .num { color: var(--amber); }
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    input, select {
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      min-width: 180px;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 9px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      background: #e2e8f0;
+      color: #1e293b;
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(.96); }
+    button.primary { background: var(--primary); color: #fff; }
+    .btn-link { margin-left: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; background: #e2e8f0; }
+    .tag.vip { background: #fef3c7; color: #b45309; }
+    .tag.svip { background: #ede9fe; color: #6d28d9; }
+    .tag.ok { background: #dcfce7; color: #15803d; }
+    .hint { font-size: 13px; color: var(--muted); margin-top: 10px; }
+    .toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #16a34a;
+      color: #fff;
+      padding: 13px 26px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      box-shadow: 0 10px 25px rgba(22, 163, 74, .3);
+      z-index: 200;
+      display: none;
+    }
+    .toast.show { display: block; animation: pop .3s ease-out; }
+    @keyframes pop { from { transform: translateX(-50%) translateY(-12px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, .35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal {
+      width: 460px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 25px 50px rgba(15, 23, 42, .25);
+    }
+    .modal h2 { margin: 0 0 18px; font-size: 18px; }
+    .form-row { margin-bottom: 14px; }
+    .form-row label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-row input, .form-row select { width: 100%; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+    .side-title { font-size: 15px; font-weight: 700; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; display: inline-block; }
+    .last-action {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      min-height: 44px;
+      margin-bottom: 12px;
+    }
+    .log-list { list-style: none; padding: 0; margin: 0; max-height: 310px; overflow-y: auto; font-size: 12px; }
+    .log-list li { padding: 7px 8px; border-bottom: 1px dashed #e2e8f0; line-height: 1.45; }
+    .log-time { color: #94a3b8; margin-right: 6px; font-family: Consolas, monospace; }
+    .state-row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+    .state-val { font-weight: 700; color: #0f172a; }
+    .state-val.pass { color: var(--green); }
+
+    .flash-target { animation: flashOutline 1s ease-out; }
+    @keyframes flashOutline {
+      0% { box-shadow: 0 0 0 5px rgba(234, 88, 12, .75); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0); }
+    }
+    .ai-pointer {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 4px solid rgba(234, 88, 12, .85);
+      background: rgba(249, 115, 22, .25);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      animation: ripple .8s ease-out forwards;
+    }
+    @keyframes ripple {
+      0% { opacity: 1; width: 20px; height: 20px; }
+      100% { opacity: 0; width: 58px; height: 58px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>星云 CRM · 客户管理演示台</h1>
+    <div class="sub">MokaTest AI 浏览器自动化探索演示专用页面（纯本地运行，无外部请求）</div>
+  </div>
+  <div class="header-right">
+    <div class="url-badge" id="urlBadge">/index.html</div>
+    <button id="resetDemoBtn">重置演示数据</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div>
+    <div class="kpis">
+      <div class="card kpi"><div class="label">客户总数</div><div class="num" id="kpiTotal">3</div></div>
+      <div class="card kpi vip"><div class="label">VIP 客户数</div><div class="num" id="kpiVip">1</div></div>
+      <div class="card kpi"><div class="label">SVIP 客户数</div><div class="num" id="kpiSvip">1</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="toolbar">
+          <input id="searchInput" placeholder="搜索客户姓名" aria-label="搜索客户姓名" />
+          <button id="searchBtn">搜索客户</button>
+          <button id="clearSearchBtn">清空搜索</button>
+          <button id="openModalBtn" class="primary btn-link">新建客户</button>
+        </div>
+        <div id="searchSummary" class="hint">当前显示全部 3 位客户</div>
+        <table aria-label="客户列表">
+          <thead>
+            <tr><th>客户姓名</th><th>客户等级</th><th>账号状态</th><th>创建来源</th></tr>
+          </thead>
+          <tbody id="customerRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="side-title">推荐演示目标（也可以自己改目标）</div>
+        <div style="font-size:13px;color:#475569;line-height:1.8">
+          打开“新建客户”弹窗 → 填写客户姓名和密码 → 选择客户等级 VIP → 点击“保存客户” → 验证“客户创建成功”提示、URL 参数以及新客户出现在表格里。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-body">
+        <div class="side-title"><span class="dot"></span>AI 操作实时观察窗</div>
+        <div class="last-action" id="lastAction">等待操作……（橙色光圈表示 AI 刚刚点击的位置）</div>
+        <ul class="log-list" id="eventLog"></ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="side-title">断言锚点实时状态</div>
+        <div class="state-row"><span>新建客户弹窗</span><span class="state-val" id="stateModal">已关闭</span></div>
+        <div class="state-row"><span>成功提示状态</span><span class="state-val" id="stateToast">未出现</span></div>
+        <div class="state-row"><span>最近创建客户</span><span class="state-val" id="stateLast">无</span></div>
+        <div class="state-row"><span>当前查询参数</span><span class="state-val" id="stateQuery">无</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status">客户创建成功</div>
+
+<div class="modal-backdrop" id="customerModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">新建客户</h2>
+    <div class="form-row">
+      <label for="customerNameInput">客户姓名</label>
+      <input id="customerNameInput" placeholder="请输入客户姓名" autocomplete="off" />
+    </div>
+    <div class="form-row">
+      <label for="customerPasswordInput">登录密码</label>
+      <input id="customerPasswordInput" type="password" placeholder="请输入登录密码" />
+    </div>
+    <div class="form-row">
+      <label for="customerLevelSelect">客户等级</label>
+      <select id="customerLevelSelect">
+        <option value="NORMAL">普通</option>
+        <option value="VIP">VIP</option>
+        <option value="SVIP">SVIP</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button id="cancelModalBtn">取消</button>
+      <button id="saveCustomerBtn" class="primary">保存客户</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const initialCustomers = [
+    { name: '张三', level: 'VIP', source: '初始数据' },
+    { name: '李四', level: 'NORMAL', source: '初始数据' },
+    { name: '王五', level: 'SVIP', source: '初始数据' }
+  ];
+  let customers = JSON.parse(JSON.stringify(initialCustomers));
+  let visibleCustomers = customers.slice();
+  let createdCount = 0;
+
+  const $ = id => document.getElementById(id);
+
+  function nowTime() {
+    const d = new Date();
+    return d.toTimeString().slice(0, 8);
+  }
+
+  function pushLog(text) {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.className = 'log-time';
+    span.textContent = nowTime();
+    li.appendChild(span);
+    li.appendChild(document.createTextNode(text));
+    $('eventLog').prepend(li);
+    while ($('eventLog').children.length > 40) $('eventLog').lastChild.remove();
+  }
+
+  function setLastAction(text) {
+    $('lastAction').textContent = nowTime() + ' · ' + text;
+  }
+
+  function refreshUrlBadge() {
+    const u = new URL(window.location.href);
+    $('urlBadge').textContent = u.pathname + u.search + u.hash;
+    $('stateQuery').textContent = u.search ? u.search : '无';
+  }
+
+  function levelText(l) {
+    return l === 'VIP' ? 'VIP' : (l === 'SVIP' ? 'SVIP' : '普通');
+  }
+
+  function renderTable() {
+    const tbody = $('customerRows');
+    tbody.innerHTML = '';
+    visibleCustomers.forEach(c => {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      tdName.textContent = c.name;
+      const tdLevel = document.createElement('td');
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + (c.level === 'NORMAL' ? '' : c.level.toLowerCase());
+      tag.textContent = levelText(c.level);
+      tdLevel.appendChild(tag);
+      const tdStatus = document.createElement('td');
+      const st = document.createElement('span');
+      st.className = 'tag ok';
+      st.textContent = '已生效';
+      tdStatus.appendChild(st);
+      const tdSource = document.createElement('td');
+      tdSource.textContent = c.source;
+      tr.append(tdName, tdLevel, tdStatus, tdSource);
+      tbody.appendChild(tr);
+    });
+    $('kpiTotal').textContent = customers.length;
+    $('kpiVip').textContent = customers.filter(c => c.level === 'VIP').length;
+    $('kpiSvip').textContent = customers.filter(c => c.level === 'SVIP').length;
+    const isFiltered = $('searchInput').value.trim().length > 0;
+    $('searchSummary').textContent = isFiltered
+      ? '搜索命中 ' + visibleCustomers.length + ' 位客户'
+      : '当前显示全部 ' + customers.length + ' 位客户';
+  }
+
+  function setModalOpen(open) {
+    $('customerModal').hidden = !open;
+    $('stateModal').textContent = open ? '已打开' : '已关闭';
+    $('stateModal').className = 'state-val' + (open ? ' pass' : '');
+    if (open) $('customerNameInput').focus();
+  }
+
+  $('openModalBtn').addEventListener('click', () => {
+    $('toast').classList.remove('show');
+    $('stateToast').textContent = '未出现';
+    $('stateToast').className = 'state-val';
+    setModalOpen(true);
+    pushLog('打开“新建客户”弹窗');
+  });
+
+  $('cancelModalBtn').addEventListener('click', () => {
+    setModalOpen(false);
+    pushLog('关闭弹窗（取消）');
+  });
+
+  $('saveCustomerBtn').addEventListener('click', () => {
+    const name = $('customerNameInput').value.trim();
+    const pwd = $('customerPasswordInput').value;
+    const level = $('customerLevelSelect').value;
+    if (!name || !pwd) {
+      pushLog('校验失败：客户姓名和密码不能为空');
+      $('stateToast').textContent = '缺少必填项';
+      return;
+    }
+    pushLog('提交保存客户：' + name + '（' + levelText(level) + '），密码已填写');
+    $('saveCustomerBtn').disabled = true;
+    setTimeout(() => {
+      customers.unshift({ name: name, level: level, source: 'AI/手动新建' });
+      visibleCustomers = customers.slice();
+      createdCount++;
+      $('searchInput').value = '';
+      renderTable();
+      setModalOpen(false);
+      $('customerNameInput').value = '';
+      $('customerPasswordInput').value = '';
+      $('customerLevelSelect').value = 'NORMAL';
+      $('toast').classList.add('show');
+      $('stateToast').textContent = '客户创建成功';
+      $('stateToast').className = 'state-val pass';
+      $('stateLast').textContent = name;
+      history.replaceState(null, '', '?created=' + createdCount + '#customers');
+      refreshUrlBadge();
+      $('saveCustomerBtn').disabled = false;
+      pushLog('异步处理完成：表格新增客户“' + name + '”，弹出成功提示，URL 更新为 ?created=' + createdCount);
+    }, 600);
+  });
+
+  $('searchBtn').addEventListener('click', () => {
+    const kw = $('searchInput').value.trim().toLowerCase();
+    visibleCustomers = customers.filter(c => c.name.toLowerCase().includes(kw));
+    renderTable();
+    pushLog('执行搜索客户，关键词「' + kw + '」命中 ' + visibleCustomers.length + ' 条');
+  });
+
+  $('clearSearchBtn').addEventListener('click', () => {
+    $('searchInput').value = '';
+    visibleCustomers = customers.slice();
+    renderTable();
+    pushLog('清空搜索条件');
+  });
+
+  $('resetDemoBtn').addEventListener('click', () => {
+    customers = JSON.parse(JSON.stringify(initialCustomers));
+    visibleCustomers = customers.slice();
+    createdCount = 0;
+    $('searchInput').value = '';
+    $('toast').classList.remove('show');
+    $('stateToast').textContent = '未出现';
+    $('stateLast').textContent = '无';
+    setModalOpen(false);
+    history.replaceState(null, '', location.pathname);
+    refreshUrlBadge();
+    renderTable();
+    pushLog('重置演示数据为初始 3 位客户');
+  });
+
+  // 让 AI 的无鼠标指针操作在肉眼观看时清晰可见：点击目标闪烁 + 橙色光圈 + 实时日志
+  document.addEventListener('click', function (e) {
+    const target = e.target.closest('button, input, select, label') || e.target;
+    const label = (target.innerText || target.getAttribute('placeholder') || target.getAttribute('aria-label') || target.id || target.tagName).trim().slice(0, 40);
+    target.classList.remove('flash-target');
+    void target.offsetWidth;
+    target.classList.add('flash-target');
+
+    const dot = document.createElement('div');
+    dot.className = 'ai-pointer';
+    const rect = target.getBoundingClientRect();
+    dot.style.left = (e.clientX || (rect.left + rect.width / 2)) + 'px';
+    dot.style.top = (e.clientY || (rect.top + rect.height / 2)) + 'px';
+    document.body.appendChild(dot);
+    setTimeout(() => dot.remove(), 850);
+
+    const tag = target.tagName === 'BUTTON' ? '按钮' : (target.tagName === 'SELECT' ? '下拉框' : '控件');
+    setLastAction('点击了' + tag + '「' + label + '」');
+    pushLog('点击：' + label);
+  }, true);
+
+  document.addEventListener('change', function (e) {
+    if (e.target.tagName === 'SELECT') {
+      pushLog('下拉选择变更为「' + e.target.options[e.target.selectedIndex].text + '」');
+    }
+  }, true);
+
+  renderTable();
+  refreshUrlBadge();
+  pushLog('页面初始化完成，初始 3 位客户已加载');
+})();
+</script>
+</body>
+</html>

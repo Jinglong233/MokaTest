@@ -47,6 +47,14 @@ WORKDIR /app
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 
+# 预装锁定版 Playwright MCP，避免容器运行期联网 npm install 失败（MCP_RUNTIME_DIR 需对运行用户可写）
+RUN mkdir -p /app/mcp-runtime \
+  && cd /app/mcp-runtime \
+  && npm init -y >/dev/null \
+  && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --save-exact --no-audit --no-fund @playwright/mcp@0.0.88 \
+  && chmod -R a+rwX /app/mcp-runtime
+ENV MCP_RUNTIME_DIR=/app/mcp-runtime
+
 # 复制构建好的 jar
 COPY --from=builder /build/platform-starter/target/api.jar app.jar
 

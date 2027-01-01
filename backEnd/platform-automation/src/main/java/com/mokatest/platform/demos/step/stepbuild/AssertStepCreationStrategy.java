@@ -45,7 +45,7 @@ public class AssertStepCreationStrategy extends StepAbstractBuilder {
         AssertStepDTO assertStepDTO = gson.fromJson(stepDetail.toString(), AssertStepDTO.class);
         List<AssertStepDTO> condition = new ArrayList<>();
         condition.add(assertStepDTO);
-        List<TestCondition> testConditions = conditionBuilder.loadCondition(condition);
+        List<TestCondition> testConditions = conditionBuilder.loadCondition(condition, "STEP");
 
         AssertStep assertStep = new AssertStep(testConditions, ConditionalRelationship.AND);
         setCommonProperties(assertStep, stepEntity);

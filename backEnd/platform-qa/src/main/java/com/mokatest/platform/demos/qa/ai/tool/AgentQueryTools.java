@@ -247,6 +247,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
         List<ApiRequest> apis = apiRequestMapper.selectList(new QueryWrapper<ApiRequest>()
                 .eq("project_id", access.projectId())
                 .eq("api_node", ApiNodeType.INTERFACE)
+                .and(w -> w.isNull("source_drat_id").or().eq("source_drat_id", 0))
                 .and(w -> w.like("api_name", kw).or().like("request_path", kw))
                 .select("id", "api_name", "request_method", "request_path")
                 .last("limit 10"));
@@ -388,6 +389,7 @@ public class AgentQueryTools implements ToolCallbackProvider {
                 .eq("id", apiId)
                 .eq("project_id", access.projectId())
                 .eq("api_node", ApiNodeType.INTERFACE)
+                .and(w -> w.isNull("source_drat_id").or().eq("source_drat_id", 0))
                 .select("id", "api_name", "request_method", "request_path"));
         if (api == null) {
             return API_NOT_FOUND;

@@ -249,6 +249,11 @@
             <artifactId>platform-ai</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- MCP Client：连接外部 Playwright MCP 服务 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp</artifactId>
+        </dependency>
         <!-- AI 流式接口直接返回 Flux<ServerSentEvent>，显式声明 Reactor 依赖 -->
         <dependency>
             <groupId>io.projectreactor</groupId>

@@ -18,6 +18,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @Author JingLong
@@ -203,6 +204,96 @@ public class ElementProcessor {
     }
 
     /**
+     * 步骤入库前的一致性兜底：当嵌套 ElementDTO 内 locatorChain 非空、且主定位字段非空但与链首不一致时，
+     * 视为人工修改了主定位，将链收敛为当前主定位的单元素链（方式 1）。
+     * 主字段与链首一致的多候选链不动；链为空时也不补链（保留历史 TEXT 空链兼容语义）。
+     */
+    public static Object normalizeStepDetailElementChains(Object stepDetail) {
+        if (stepDetail == null) {
+            return null;
+        }
+        Object javaObj = com.mokatest.platform.demos.util.JsonbEnvelopeUtils.toJavaObject(stepDetail);
+        if (!(javaObj instanceof Map<?, ?>)) {
+            return stepDetail;
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> detail = (Map<String, Object>) javaObj;
+        List<Map<String, Object>> elementDtos = new ArrayList<>();
+        collectElementDtoMaps(detail, elementDtos);
+        for (Map<String, Object> dto : elementDtos) {
+            for (String key : List.of("customLocator", "locator")) {
+                Object inner = dto.get(key);
+                if (inner instanceof Map<?, ?> innerMap) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> elMap = (Map<String, Object>) innerMap;
+                    normalizeElementMapPrimaryVsChain(elMap);
+                }
+            }
+        }
+        return detail;
+    }
+
+    private static void collectElementDtoMaps(Object node, List<Map<String, Object>> out) {
+        if (node instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                Object k = entry.getKey();
+                Object v = entry.getValue();
+                if (k != null && List.of("element", "dragElement", "targetElement").contains(k.toString())
+                        && v instanceof Map<?, ?> vm) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> dtoMap = (Map<String, Object>) vm;
+                    out.add(dtoMap);
+                }
+                collectElementDtoMaps(v, out);
+            }
+        } else if (node instanceof List<?> list) {
+            for (Object item : list) {
+                collectElementDtoMaps(item, out);
+            }
+        }
+    }
+
+    private static void normalizeElementMapPrimaryVsChain(Map<String, Object> elMap) {
+        String type = elMap.get("locatorType") != null ? elMap.get("locatorType").toString().trim() : "";
+        String value = elMap.get("locatorValue") != null ? elMap.get("locatorValue").toString() : "";
+        if (type.isEmpty() || value.isBlank()) {
+            return;
+        }
+        Object chainObj = elMap.get("locatorChain");
+        if (!(chainObj instanceof List<?> list) || list.isEmpty()) {
+            return;
+        }
+        Map<String, Object> head = null;
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> m && m.get("type") != null && m.get("value") != null) {
+                String ct = m.get("type").toString().trim();
+                String cv = m.get("value").toString();
+                if (!ct.isEmpty() && !cv.isBlank()) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> cast = (Map<String, Object>) m;
+                    head = cast;
+                    break;
+                }
+            }
+        }
+        if (head == null) {
+            return;
+        }
+        String headType = head.get("type").toString().trim();
+        String headValue = head.get("value").toString();
+        boolean samePrimary = type.equalsIgnoreCase(headType) && value.equals(headValue);
+        if (!samePrimary) {
+            Map<String, Object> single = new java.util.LinkedHashMap<>();
+            single.put("type", type.toUpperCase(java.util.Locale.ROOT));
+            single.put("value", value);
+            if (head.get("score") instanceof Number score) {
+                single.put("score", score.doubleValue());
+            }
+            elMap.put("locatorChain", List.of(single));
+        }
+    }
+
+    /**
      * 写入前的读写兼容同步：
      * 链非空 → 链第一项同步为主定位（locatorType/locatorValue）；
      * 链为空但有单定位 → 合成单元素链
@@ -275,6 +366,10 @@ public class ElementProcessor {
     }
 
     private static Locator buildLocator(Frame frame, LocatorCandidate candidate) {
+        return buildCandidateLocator(frame, candidate);
+    }
+
+    public static Locator buildCandidateLocator(Frame frame, LocatorCandidate candidate) {
         return ElementLocatorProcessor.process(frame,
                 ElementLocatorType.valueOf(candidate.getType().toUpperCase()),
                 candidate.getValue());
